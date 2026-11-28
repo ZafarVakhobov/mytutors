@@ -4670,3 +4670,18 @@ body.dark .diary-section-select .cs-trigger {
 .btn-doc-icon:hover {
   background: rgba(37, 99, 235, 0.2);
 }
+
+/* Анимация кнопки быстрого обновления базы из Google Drive */
+@keyframes spin360 {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.icon-circle-btn.syncing {
+  pointer-events: none;
+  opacity: 0.72;
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.icon-circle-btn.syncing svg {
+  animation: spin360 0.85s linear infinite;
+}
