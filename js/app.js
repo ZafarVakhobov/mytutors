@@ -174,6 +174,10 @@ const I18N = {
     lbl_hemis_url: "API Токен / Ссылка профиля tyutor.hemis.uz",
     lbl_hemis_bulk: "Пакетный импорт списка студентов",
     btn_import_db: "Импортировать в базу",
+    btn_summary_excel: "Сводный отчёт",
+    lbl_hemis_excel: "Импорт из Excel / CSV файла (tyutor.hemis.uz)",
+    hemis_drop_title: "Перетащите файл .xlsx / .csv сюда или нажмите для выбора",
+    hemis_drop_sub: "Автораспознавание столбцов: Ф.И.О., Группа, Курс, Пол, Телефон, ПИНФЛ, HEMIS ID",
     ev_modal_title: "Новое событие календаря",
     lbl_ev_title: "Название события",
     lbl_ev_time: "Время",
@@ -412,6 +416,10 @@ const I18N = {
     lbl_hemis_url: "API Token / tyutor.hemis.uz profil havolasi",
     lbl_hemis_bulk: "Talabalar röyxatini ommaviy import qiliş",
     btn_import_db: "Bazaga import qiliş",
+    btn_summary_excel: "Yiğma hisobot",
+    lbl_hemis_excel: "Excel / CSV fayldan import (tyutor.hemis.uz)",
+    hemis_drop_title: ".xlsx / .csv faylni bu yerga taşlang yoki tanlaş uçun bosing",
+    hemis_drop_sub: "Ustunlarni avtomatik taniş: F.I.Ş., Guruh, Kurs, Jinsi, Telefon, JŞŞIR, HEMIS ID",
     ev_modal_title: "Taqvimda yangi tadbir",
     lbl_ev_title: "Tadbir nomi",
     lbl_ev_time: "Vaqti",
@@ -1952,6 +1960,8 @@ function renderDashboard() {
 
   renderDistModeSelect();
   renderCharts();
+  renderAttentionAlerts();
+  renderTutorKpiRating();
 }
 
 function renderDistModeSelect() {
@@ -6542,8 +6552,20 @@ function saveMonitoringRecord() {
     });
   }
 
+  const savedRec = appState.monitoring.find(m => m.studentId === st.id && m.category === finalCat);
   saveState();
   syncSpecificTutorFolder(st.tutorId);
+  if (savedRec) {
+    const notifyIds = (appState.users || [])
+      .filter(u => u.id !== currentUser.id && ["inspector", "psychologist", "management", "admin"].includes(u.role))
+      .map(u => u.id);
+    notifyUsersViaBell(
+      notifyIds,
+      `${currentUser.name} ${t("поставил(а) на мониторинг", "monitoringga qöydi")}: ${st.name} (${st.group}) — ${getLabelFromDict(MONITORING_CATEGORIES, finalCat)}`,
+      "monitoring",
+      savedRec.id
+    );
+  }
   closeModal("monitoringModal");
   renderDiariesSection();
   showToast(t("Запись мониторинга сохранена", "Monitoring qaydi saqlandi"));
@@ -8563,6 +8585,18 @@ function saveSessionDiaryRecord() {
     syncSpecificTutorFolder(rec.tutorId);
   }
 
+  const savedSess = list.find(x => x.studentId === st.id);
+  if (savedSess && st.tutorId && st.tutorId !== currentUser.id) {
+    const kindLabel = cfg.kind === "psych"
+      ? t("психологическую беседу", "psixologik suhbatni")
+      : t("профилактическую беседу", "profilaktik suhbatni");
+    notifyUsersViaBell(
+      [st.tutorId],
+      `${currentUser.name} ${t("добавил(а)", "qöşdi")} ${kindLabel}: ${st.name} (${st.group})`,
+      cfg.kind,
+      savedSess.id
+    );
+  }
   closeModal("sessionDiaryModal");
   cfg.setStatusFilter("active");
   renderSessionDiaryTab(cfg.kind);
@@ -11798,6 +11832,11 @@ function openNotificationTarget(notifId) {
   const dd = document.getElementById("chatNotifDropdown");
   if (dd) dd.classList.add("hidden");
 
+  if (["monitoring", "psych", "preventive"].includes(n.refType)) {
+    toggleChatDrawer(false);
+    jumpToDiaryRecord(n.refType, n.refId);
+    return;
+  }
   if (n.refType === "task") {
     activeChatTabId = "tasks";
     activeTaskDiscussionId = n.refId;
@@ -12726,4 +12765,465 @@ async function exportStudentCardDocx(studentId) {
   triggerDownload(url, `${prefix}_${safeName}_${todayStr}.docx`);
   setTimeout(() => URL.revokeObjectURL(url), 5000);
   showToast(L("Карточка студента (DOCX) сформирована", "Talaba kartoçkasi (DOCX) tayyorlandi"));
+}
+
+
+// ==================== УМНЫЕ УВЕДОМЛЕНИЯ В КОЛОКОЛЬЧИК ЧАТА ====================
+function notifyUsersViaBell(targetUserIds, text, refType = "monitoring", refId = "") {
+  if (!Array.isArray(targetUserIds) || !targetUserIds.length || !currentUser) return;
+  const nowStr = new Date().toLocaleString();
+  let added = 0;
+  [...new Set(targetUserIds)].forEach(uid => {
+    if (!uid || uid === currentUser.id) return;
+    appState.notifications.unshift({
+      id: `notif_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      userId: uid,
+      text,
+      refType,
+      refId,
+      read: false,
+      time: nowStr
+    });
+    added++;
+  });
+  if (added > 0) {
+    saveState(true);
+    if (typeof syncChatHubToCloud === "function") syncChatHubToCloud();
+    if (typeof updateChatIndicators === "function") updateChatIndicators();
+  }
+}
+
+// ==================== ИНДИКАТОР «ТРЕБУЕТ ВНИМАНИЯ» (КОНТРОЛЬ СРОКОВ) ====================
+function renderAttentionAlerts() {
+  const container = document.getElementById("attentionAlertsContainer");
+  if (!container || !currentUser) return;
+
+  const students = getVisibleStudents();
+  const nowMs = Date.now();
+  const dayMs = 86400000;
+
+  // 1. Съёмные квартиры без проверки > 30 дней
+  const rentStudents = students.filter(s => s.housingType === "rent");
+  const overdueRent = rentStudents.filter(s => {
+    const log = (appState.rentLogs || []).find(r => r.studentId === s.id);
+    if (!log || !log.date) return true;
+    const diffDays = (nowMs - new Date(log.date).getTime()) / dayMs;
+    return diffDays > 30;
+  });
+
+  // 2. Активный мониторинг без записей > 14 дней
+  const scopedMon = (appState.monitoring || []).filter(m => {
+    if (m.status !== "active") return false;
+    if (isTutorOnly() && m.tutorId !== currentUser.id) return false;
+    if (!isTutorOnly() && dashFilters.tutor !== "all" && m.tutorId !== dashFilters.tutor) return false;
+    return true;
+  });
+  const staleMon = scopedMon.filter(m => {
+    const entries = Array.isArray(m.entries) ? m.entries : [];
+    const lastDate = entries.length ? entries[entries.length - 1].date : "";
+    if (!lastDate) return true;
+    return (nowMs - new Date(lastDate).getTime()) / dayMs > 14;
+  });
+
+  // 3. Незаполненные критичные поля (нет ПИНФЛ, адреса/комнаты или контактов родителей)
+  const incompleteSt = students.filter(s => {
+    const noPinfl = !String(s.pinfl || "").trim();
+    const noAddr = s.housingType === "dorm" ? !String(s.room || "").trim() : !String(s.address || "").trim();
+    const noParentPhone = !(Array.isArray(s.family) && s.family.some(f => String(f.phone || "").trim()));
+    return noPinfl || noAddr || noParentPhone;
+  });
+
+  container.innerHTML = `
+    <div class="bento-card">
+      <div class="card-head" style="margin-bottom:12px;">
+        <div>
+          <h3 class="card-title">${t("Требует внимания", "E’tibor talab qiladigan holatlar")}</h3>
+          <p class="card-sub">${t("Автоматический контроль сроков проверок и полноты базы студентов", "Tekşiruv muddatlari va talabalar bazasi töliqligining avtomatik nazorati")}</p>
+        </div>
+      </div>
+      <div class="attention-grid">
+        <div class="attention-card ${overdueRent.length ? 'warn' : 'ok'}" onclick="activeDiarySubtab='rent'; switchTab('diaries')">
+          <div class="attention-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12l-2 0l9 -9l9 9l-2 0"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7"/></svg>
+          </div>
+          <div>
+            <div class="attention-count">${overdueRent.length}</div>
+            <div class="attention-label">${t("Съёмные кв. без проверки > 30 дн.", "30 kundan ortiq tekşirilmagan ijaralar")}</div>
+          </div>
+        </div>
+
+        <div class="attention-card ${staleMon.length ? 'danger' : 'ok'}" onclick="activeDiarySubtab='monitoring'; switchTab('diaries')">
+          <div class="attention-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4"/><path d="M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0z"/><path d="M12 16h.01"/></svg>
+          </div>
+          <div>
+            <div class="attention-count">${staleMon.length}</div>
+            <div class="attention-label">${t("Мониторинг без обновлений > 14 дн.", "14 kundan ortiq yangilanmagan monitoring")}</div>
+          </div>
+        </div>
+
+        <div class="attention-card ${incompleteSt.length ? 'info' : 'ok'}" onclick="switchTab('students', 'all')">
+          <div class="attention-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2h-2"/><path d="M9 3m0 2a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v0a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2z"/><path d="M9 12h6"/><path d="M9 16h6"/></svg>
+          </div>
+          <div>
+            <div class="attention-count">${incompleteSt.length}</div>
+            <div class="attention-label">${t("Неполные карточки (ПИНФЛ / адрес / родители)", "Töliq töldirilmagan kartalar (JŞŞIR / manzil / ota-ona)")}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// ==================== АВТОМАТИЧЕСКИЙ KPI-РЕЙТИНГ ТЮТОРОВ (ПКМ №656) ====================
+function computeTutorKpiMetrics(tutor) {
+  const uid = tutor.id;
+  const stList = (appState.students || []).filter(s => s.tutorId === uid);
+  const stCount = stList.length;
+
+  // 1. Полнота базы студентов (до 20 б.)
+  let filledScore = 0;
+  if (stCount > 0) {
+    let sumRatio = 0;
+    stList.forEach(s => {
+      let pts = 0;
+      if (String(s.phone || "").trim()) pts += 0.25;
+      if (String(s.region || "").trim()) pts += 0.25;
+      if (s.housingType === "dorm" ? String(s.room || "").trim() : String(s.address || "").trim()) pts += 0.25;
+      if (Array.isArray(s.family) && s.family.some(f => String(f.phone || "").trim())) pts += 0.25;
+      sumRatio += pts;
+    });
+    filledScore = Math.round((sumRatio / stCount) * 20);
+  }
+
+  // 2. Информационная работа — посты в Telegram (до 20 б., 4 балла за пост, макс 5 постов = 20)
+  const postsCount = (appState.tgPosts || []).filter(p =>
+    p.authorId === uid || (p.collaborators || []).some(c => c.type === "user" && c.id === uid)
+  ).length;
+  const postsScore = Math.min(20, postsCount * 4);
+
+  // 3. Контроль проживания — проверки общежитий и съёмных квартир (до 20 б., 5 баллов за запись)
+  const dormCount = (appState.dormLogs || []).filter(d => d.tutorId === uid).length;
+  const rentCount = (appState.rentLogs || []).filter(r => r.tutorId === uid).length;
+  const housingChecks = dormCount + rentCount;
+  const housingScore = Math.min(20, housingChecks * 5);
+
+  // 4. Индивидуальная работа — родители + мониторинг (до 20 б., 4 балла за запись)
+  const pmCount = (appState.parentMeetings || []).filter(m => m.tutorId === uid).length;
+  const monEntriesCount = (appState.monitoring || [])
+    .filter(m => m.tutorId === uid)
+    .reduce((acc, m) => acc + ((m.entries || []).length), 0);
+  const indivScore = Math.min(20, (pmCount + monEntriesCount) * 4);
+
+  // 5. Исполнительская дисциплина — выполненные задания в чате (до 20 б.)
+  const myTasks = (appState.tasks || []).filter(tk => Array.isArray(tk.assignees) && tk.assignees.includes(uid));
+  const doneTasks = myTasks.filter(tk => tk.status === "completed").length;
+  const tasksScore = myTasks.length === 0 ? 20 : Math.round((doneTasks / myTasks.length) * 20);
+
+  const total = Math.min(100, filledScore + postsScore + housingScore + indivScore + tasksScore);
+  const bonus = total >= 86 ? "+20%" : (total >= 71 ? "+10%" : "0%");
+  const bonusClass = total >= 86 ? "high" : (total >= 71 ? "mid" : "low");
+
+  return {
+    tutor,
+    stCount,
+    postsCount,
+    housingChecks,
+    indivCount: pmCount + monEntriesCount,
+    doneTasks,
+    totalTasks: myTasks.length,
+    filledScore,
+    postsScore,
+    housingScore,
+    indivScore,
+    tasksScore,
+    total,
+    bonus,
+    bonusClass
+  };
+}
+
+function renderTutorKpiRating() {
+  const container = document.getElementById("tutorKpiRatingContainer");
+  if (!container || !currentUser) return;
+
+  if (isTutorOnly()) {
+    const m = computeTutorKpiMetrics(currentUser);
+    const barColor = m.total >= 86 ? "#10b981" : (m.total >= 71 ? "#2563eb" : "#f59e0b");
+    container.innerHTML = `
+      <div class="bento-card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">${t("Мой KPI-рейтинг (ПКМ №656)", "Mening KPI reytingim (VM 656-son qarori)")}</h3>
+            <p class="card-sub">${t("Автоматический расчёт эффективности тюторской деятельности по 100-балльной шкале", "Tyutorlik faoliyati samaradorligining 100 ballik şkala böyiça avtomatik hisobi")}</p>
+          </div>
+          <div style="display:flex; align-items:center; gap:10px;">
+            <span style="font-size:22px; font-weight:800; color:${barColor};">${m.total} / 100</span>
+            <span class="kpi-bonus-pill ${m.bonusClass}">${t("Надбавка", "Ustama")}: ${m.bonus}</span>
+          </div>
+        </div>
+        <div class="kpi-personal-grid">
+          <div class="kpi-crit-box">
+            <div class="st-meta">${t("Полнота базы", "Baza töliqligi")}</div>
+            <div style="font-size:18px; font-weight:800; margin-top:4px;">${m.filledScore} / 20</div>
+          </div>
+          <div class="kpi-crit-box">
+            <div class="st-meta">${t("Посты Telegram", "Telegram postlari")}</div>
+            <div style="font-size:18px; font-weight:800; margin-top:4px;">${m.postsScore} / 20</div>
+          </div>
+          <div class="kpi-crit-box">
+            <div class="st-meta">${t("Проверки жилья", "Turar joy tekşiruvi")}</div>
+            <div style="font-size:18px; font-weight:800; margin-top:4px;">${m.housingScore} / 20</div>
+          </div>
+          <div class="kpi-crit-box">
+            <div class="st-meta">${t("Родители и монитор.", "Ota-ona va monitoring")}</div>
+            <div style="font-size:18px; font-weight:800; margin-top:4px;">${m.indivScore} / 20</div>
+          </div>
+          <div class="kpi-crit-box">
+            <div class="st-meta">${t("Задания в чате", "Vazifalar ijrosi")}</div>
+            <div style="font-size:18px; font-weight:800; margin-top:4px;">${m.tasksScore} / 20</div>
+          </div>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  const tutors = (appState.users || []).filter(u => u.role === "tutor");
+  if (!tutors.length) {
+    container.innerHTML = "";
+    return;
+  }
+
+  const rows = tutors.map(computeTutorKpiMetrics).sort((a, b) => b.total - a.total);
+
+  container.innerHTML = `
+    <div class="bento-card">
+      <div class="card-head">
+        <div>
+          <h3 class="card-title">${t("KPI-рейтинг тюторов (ПКМ №656)", "Tyutorlar KPI reytingi (VM 656-son qarori)")}</h3>
+          <p class="card-sub">${t("100-балльная оценка: полнота базы, Telegram, проверки жилья, дневники и задания", "100 ballik baholaş: baza töliqligi, Telegram, turar joy tekşiruvi, kundaliklar va vazifalar")}</p>
+        </div>
+      </div>
+      <div class="table-responsive">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>${t("Тютор", "Tyutor")}</th>
+              <th>${t("Студенты", "Talabalar")}</th>
+              <th>${t("Посты", "Postlar")}</th>
+              <th>${t("Жильё", "Turar joy")}</th>
+              <th>${t("Дневники", "Kundalik")}</th>
+              <th>${t("Итоговый KPI", "Yakuniy KPI")}</th>
+              <th>${t("Надбавка", "Ustama")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map((r, idx) => {
+              const barColor = r.total >= 86 ? "#10b981" : (r.total >= 71 ? "#2563eb" : "#f59e0b");
+              return `
+                <tr>
+                  <td><strong>${idx + 1}</strong></td>
+                  <td>${renderUserBadgeHtml(r.tutor)}</td>
+                  <td>${r.stCount} <span class="st-meta">(${r.filledScore} б.)</span></td>
+                  <td>${r.postsCount} <span class="st-meta">(${r.postsScore} б.)</span></td>
+                  <td>${r.housingChecks} <span class="st-meta">(${r.housingScore} б.)</span></td>
+                  <td>${r.indivCount} <span class="st-meta">(${r.indivScore} б.)</span></td>
+                  <td style="white-space:nowrap;">
+                    <div class="kpi-bar-track"><div class="kpi-bar-fill" style="width:${r.total}%; background:${barColor};"></div></div>
+                    <strong>${r.total}</strong>
+                  </td>
+                  <td><span class="kpi-bonus-pill ${r.bonusClass}">${r.bonus}</span></td>
+                </tr>
+              `;
+            }).join("")}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+// ==================== СВОДНЫЙ ОФИЦИАЛЬНЫЙ ОТЧЁТ В 1 КЛИК (EXCEL .XLSX) ====================
+function exportSummaryExcelReport() {
+  if (typeof XLSX === "undefined") {
+    showToast(t("Библиотека Excel загружается, попробуйте через пару секунд", "Excel kutubxonasi yuklanmoqda, biroz kuting"));
+    return;
+  }
+  const students = getVisibleStudents();
+  const wb = XLSX.utils.book_new();
+
+  // Лист 1: Сводка по группам (Жильё и Пол)
+  const groups = [...new Set(students.map(s => s.group).filter(Boolean))].sort();
+  const sheet1Data = [
+    [t("Группа", "Guruh"), t("Всего", "Jami"), t("М", "E"), t("Ж", "A"), t("Общежитие", "Yotoqxona"), t("Съёмная кв.", "Ijara"), t("У родственников", "Qarindoş"), t("Свой дом", "Öz uyi"), t("Работают", "Işlaydi")]
+  ];
+  groups.forEach(g => {
+    const gs = students.filter(s => s.group === g);
+    sheet1Data.push([
+      g,
+      gs.length,
+      gs.filter(s => s.gender === "М").length,
+      gs.filter(s => s.gender === "Ж").length,
+      gs.filter(s => s.housingType === "dorm").length,
+      gs.filter(s => s.housingType === "rent").length,
+      gs.filter(s => s.housingType === "relatives").length,
+      gs.filter(s => s.housingType === "own").length,
+      gs.filter(s => s.employed === true).length
+    ]);
+  });
+  sheet1Data.push([
+    t("ИТОГО", "JAMI"),
+    students.length,
+    students.filter(s => s.gender === "М").length,
+    students.filter(s => s.gender === "Ж").length,
+    students.filter(s => s.housingType === "dorm").length,
+    students.filter(s => s.housingType === "rent").length,
+    students.filter(s => s.housingType === "relatives").length,
+    students.filter(s => s.housingType === "own").length,
+    students.filter(s => s.employed === true).length
+  ]);
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sheet1Data), "Groups_Housing");
+
+  // Лист 2: Соцреестр и Волонтёрство по курсам
+  const sheet2Data = [
+    [t("Курс", "Kurs"), t("Всего студентов", "Jami talabalar"), t("Соцреестр", "Ijtimoiy reestr"), t("Волонтёры", "Volontyorlar"), t("Грант", "Grant"), t("Контракт", "Kontrakt")]
+  ];
+  ["1", "2", "3", "4"].forEach(c => {
+    const cs = students.filter(s => String(s.course) === c);
+    if (!cs.length) return;
+    sheet2Data.push([
+      `${c} ${t("курс", "kurs")}`,
+      cs.length,
+      cs.filter(s => Array.isArray(s.social) && s.social.length > 0).length,
+      cs.filter(s => getStudentVolunteers(s).length > 0).length,
+      cs.filter(s => s.studyForm && s.studyForm !== "contract").length,
+      cs.filter(s => !s.studyForm || s.studyForm === "contract").length
+    ]);
+  });
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sheet2Data), "Courses_Social");
+
+  // Лист 3: KPI-рейтинг тюторов (ПКМ №656)
+  const tutors = isTutorOnly() ? [currentUser] : (appState.users || []).filter(u => u.role === "tutor");
+  const kpiRows = tutors.map(computeTutorKpiMetrics).sort((a, b) => b.total - a.total);
+  const sheet3Data = [
+    ["№", t("Тютор", "Tyutor"), t("Студенты", "Talabalar"), t("Полнота (20)", "Töliqlik (20)"), t("Telegram (20)", "Telegram (20)"), t("Жильё (20)", "Turar joy (20)"), t("Дневники (20)", "Kundalik (20)"), t("Задания (20)", "Vazifalar (20)"), t("Итого KPI", "Jami KPI"), t("Надбавка", "Ustama")]
+  ];
+  kpiRows.forEach((r, i) => {
+    sheet3Data.push([i + 1, r.tutor.name, r.stCount, r.filledScore, r.postsScore, r.housingScore, r.indivScore, r.tasksScore, r.total, r.bonus]);
+  });
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sheet3Data), "KPI_Rating_656");
+
+  const dateStr = new Date().toISOString().slice(0, 10);
+  XLSX.writeFile(wb, `MyTutors_Summary_Report_${dateStr}.xlsx`);
+  showToast(t("Сводный отчёт Excel сформирован и скачан", "Yiğma Excel hisobot yuklab olindi"));
+}
+
+// ==================== ИМПОРТ СТУДЕНТОВ НАПРЯМУЮ ИЗ EXCEL (HEMIS .XLSX / .CSV) ====================
+function handleHemisExcelDrop(e) {
+  e.preventDefault();
+  const dz = document.getElementById("hemisDropzone");
+  if (dz) dz.classList.remove("dragover");
+  const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (file) handleHemisExcelFile(file);
+}
+
+function handleHemisExcelFile(file) {
+  if (!file) return;
+  if (typeof XLSX === "undefined") {
+    showToast(t("Библиотека Excel не загружена", "Excel kutubxonasi yuklanmadi"));
+    return;
+  }
+  const statusEl = document.getElementById("hemisExcelStatus");
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    try {
+      const data = new Uint8Array(ev.target.result);
+      const wb = XLSX.read(data, { type: "array" });
+      const firstSheet = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(firstSheet, { defval: "" });
+      if (!rows.length) {
+        showToast(t("Файл пустой", "Fayl böş"));
+        return;
+      }
+
+      const pickCol = (row, patterns) => {
+        const keys = Object.keys(row);
+        for (const pat of patterns) {
+          const found = keys.find(k => pat.test(String(k).toLowerCase()));
+          if (found !== undefined && String(row[found]).trim() !== "") return String(row[found]).trim();
+        }
+        return "";
+      };
+
+      const targetTutorId = isTutorOnly() ? currentUser.id : "tutor1";
+      let added = 0;
+      let updated = 0;
+
+      rows.forEach((row, idx) => {
+        const name = pickCol(row, [/ф\.?и\.?о/, /f\.?i\.?s/, /fish/, /фиш/, /full\s*name/, /студент/, /talaba/, /name/]);
+        if (!name) return;
+        const group = pickCol(row, [/груп/, /guruh/, /group/]) || "TR-101";
+        const courseRaw = pickCol(row, [/курс/, /kurs/, /course/]);
+        const course = (courseRaw.match(/[1-4]/) || ["1"])[0];
+        const genderRaw = pickCol(row, [/пол/, /jins/, /gender/]).toUpperCase();
+        const gender = (genderRaw.startsWith("Ж") || genderRaw.startsWith("A") || genderRaw.startsWith("F")) ? "Ж" : "М";
+        const phone = pickCol(row, [/тел/, /tel/, /phone/]);
+        const pinfl = pickCol(row, [/пинфл/, /pinfl/, /jshshir/, /jşşir/]).replace(/\D/g, "").slice(0, 14);
+        const hemisId = pickCol(row, [/hemis/, /id/]);
+        const passport = pickCol(row, [/пасп/, /pasp/]);
+
+        const existing = appState.students.find(s =>
+          (hemisId && s.hemisId && String(s.hemisId) === String(hemisId)) ||
+          (pinfl && s.pinfl && String(s.pinfl) === String(pinfl)) ||
+          (s.name.toLowerCase() === name.toLowerCase() && s.group.toLowerCase() === group.toLowerCase())
+        );
+
+        if (existing) {
+          if (phone) existing.phone = phone;
+          if (pinfl) existing.pinfl = pinfl;
+          if (hemisId) existing.hemisId = hemisId;
+          if (passport) existing.passport = passport;
+          existing.group = group;
+          existing.course = course;
+          updated++;
+        } else {
+          appState.students.unshift({
+            id: `hemis_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+            name,
+            group,
+            course,
+            gender,
+            phone,
+            pinfl,
+            hemisId,
+            passport,
+            tutorId: targetTutorId,
+            studyForm: "contract",
+            housingType: "own",
+            room: "", address: "", landlord: "", relativeHost: "",
+            employed: false, empOrg: "", empPosition: "", empAddress: "",
+            empBossName: "", empBossPhone: "", empTimeFrom: "", empTimeTo: "", empSalary: "",
+            family: [], social: [], volunteer: []
+          });
+          added++;
+        }
+      });
+
+      saveState();
+      syncSpecificTutorFolder(targetTutorId);
+      if (statusEl) {
+        statusEl.textContent = `${file.name} — ${t("Добавлено", "Qöşildi")}: ${added}, ${t("Обновлено", "Yangilandi")}: ${updated}`;
+      }
+      closeModal("hemisModal");
+      renderAllViews();
+      showToast(`${t("Excel импорт завершён", "Excel import yakunlandi")}: +${added} / ↻${updated}`);
+    } catch (err) {
+      console.error("HEMIS Excel import error:", err);
+      showToast(t("Не удалось прочитать Excel файл", "Excel faylni öqib bölmadi"));
+    }
+  };
+  reader.readAsArrayBuffer(file);
 }
