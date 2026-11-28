@@ -9926,6 +9926,29 @@ function convertUzbekLatinText(str) {
   return text;
 }
 
+function isForeignStudentRegion() {
+  const reg = (modalStudentState && modalStudentState.region) ? String(modalStudentState.region).trim() : "";
+  return Boolean(reg && !UZ_REGIONS.includes(reg));
+}
+
+function convertUzbekLatinTextPreservingQuotes(str) {
+  if (!str || typeof str !== "string") return str;
+  const placeholders = [];
+  const protect = (match) => {
+    const token = `__QUOTE_GUARD_${placeholders.length}__`;
+    placeholders.push(match);
+    return token;
+  };
+
+  // Защищаем завершенные фрагменты в кавычках ("...", «...», “...”, „...“)
+  let text = str.replace(/"[^"]*"|«[^»]*»|“[^”]*”|„[^“”]*[“”]/g, protect);
+  // Защищаем незавершенный ввод после открывающей кавычки, чтобы буквы не заменялись в процессе набора
+  text = text.replace(/(?:"[^"]*|«[^»]*|“[^”]*|„[^“”]*)$/, protect);
+
+  text = convertUzbekLatinText(text);
+  return text.replace(/__QUOTE_GUARD_(\d+)__/g, (_, idx) => placeholders[Number(idx)] || "");
+}
+
 function shouldAutoConvertField(el) {
   if (!el) return false;
   const tag = (el.tagName || "").toUpperCase();
@@ -9935,6 +9958,7 @@ function shouldAutoConvertField(el) {
     if (type !== "text" && type !== "search") return false;
   }
   if (el.id && UZ_CONVERTER_EXCLUDED_IDS.has(el.id)) return false;
+  if (el.id === "stFullName" && isForeignStudentRegion()) return false;
   if (el.dataset && el.dataset.noUzConvert === "1") return false;
   return true;
 }
@@ -9943,7 +9967,9 @@ document.addEventListener("input", (e) => {
   const el = e.target;
   if (!shouldAutoConvertField(el)) return;
   const oldVal = el.value;
-  const newVal = convertUzbekLatinText(oldVal);
+  const newVal = el.id === "stEmpOrg"
+    ? convertUzbekLatinTextPreservingQuotes(oldVal)
+    : convertUzbekLatinText(oldVal);
   if (newVal !== oldVal) {
     const start = el.selectionStart;
     const diff = oldVal.length - newVal.length;
