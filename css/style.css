@@ -4844,3 +4844,16 @@ body.dark .hemis-dropzone {
   70% { transform: scale(1.12); box-shadow: 0 0 0 6px rgba(255, 107, 61, 0); }
   100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255, 107, 61, 0); }
 }
+
+
+/* Гарантированное отображение иконки Excel в кнопках экспорта */
+.btn-export svg.excel-btn-icon,
+svg.excel-btn-icon {
+  display: inline-block !important;
+  width: 18px !important;
+  height: 18px !important;
+  min-width: 18px !important;
+  flex-shrink: 0 !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
