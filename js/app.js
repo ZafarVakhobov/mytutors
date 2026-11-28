@@ -13021,6 +13021,10 @@ function renderTutorKpiRating() {
           <h3 class="card-title">${t("KPI-рейтинг тюторов (ПКМ №656)", "Tyutorlar KPI reytingi (VM 656-son qarori)")}</h3>
           <p class="card-sub">${t("100-балльная оценка: полнота базы, Telegram, проверки жилья, дневники и задания", "100 ballik baholaş: baza töliqligi, Telegram, turar joy tekşiruvi, kundaliklar va vazifalar")}</p>
         </div>
+        <button type="button" class="btn-export" style="height:40px;" onclick="exportTutorKpiRatingExcel()" title="${t("Скачать таблицу KPI в Excel", "KPI jadvalini Excel formatida yuklab oliş")}">
+          ${EXCEL_ICON_SVG}
+          <span>${t("Excel / CSV", "Excel / CSV")}</span>
+        </button>
       </div>
       <div class="table-responsive">
         <table class="data-table">
@@ -13301,4 +13305,65 @@ function renderStudentIncompleteDotHtml(s) {
   if (!missing.length) return "";
   const tip = `${t("Не заполнены поля", "Töldirilmagan maydonlar")}: ${missing.join(", ")}`;
   return `<span class="st-incomplete-dot" title="${tip.replace(/"/g, '&quot;')}"></span>`;
+}
+
+
+// ==================== ЭКСПОРТ ТАБЛИЦЫ KPI-РЕЙТИНГА ТЮТОРОВ В EXCEL (.XLSX) ====================
+function exportTutorKpiRatingExcel() {
+  if (typeof XLSX === "undefined") {
+    showToast(t("Библиотека Excel загружается, попробуйте через пару секунд", "Excel kutubxonasi yuklanmoqda, biroz kuting"));
+    return;
+  }
+  const tutors = (appState.users || []).filter(u => u.role === "tutor");
+  if (!tutors.length) {
+    showToast(t("Нет данных для выгрузки", "Yuklab oliş uçun ma’lumotlar yöq"));
+    return;
+  }
+
+  const showBonusCol = Boolean(currentUser && currentUser.showKpiBonus);
+  const rows = tutors.map(computeTutorKpiMetrics).sort((a, b) => b.total - a.total);
+
+  const headers = [
+    "#",
+    t("Тютор", "Tyutor"),
+    t("Студенты", "Talabalar"),
+    t("Баллы за базу", "Baza balli"),
+    t("Посты", "Postlar"),
+    t("Баллы за посты", "Postlar balli"),
+    t("Жильё", "Turar joy"),
+    t("Баллы за жильё", "Turar joy balli"),
+    t("Дневники", "Kundalik"),
+    t("Баллы за дневники", "Kundalik balli"),
+    t("Баллы за задания", "Vazifalar balli"),
+    t("Итоговый KPI", "Yakuniy KPI")
+  ];
+  if (showBonusCol) headers.push(t("Надбавка", "Ustama"));
+
+  const sheetData = [headers];
+  rows.forEach((r, idx) => {
+    const rowArr = [
+      idx + 1,
+      r.tutor.name,
+      r.stCount,
+      r.filledScore,
+      r.postsCount,
+      r.postsScore,
+      r.housingChecks,
+      r.housingScore,
+      r.indivCount,
+      r.indivScore,
+      r.tasksScore,
+      r.total
+    ];
+    if (showBonusCol) rowArr.push(r.bonus);
+    sheetData.push(rowArr);
+  });
+
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet(sheetData);
+  XLSX.utils.book_append_sheet(wb, ws, "KPI_Rating_656");
+
+  const dateStr = new Date().toISOString().slice(0, 10);
+  XLSX.writeFile(wb, `MyTutors_KPI_Rating_${dateStr}.xlsx`);
+  showToast(t("Таблица KPI скачана в Excel", "KPI jadvali Excel formatida yuklab olindi"));
 }
