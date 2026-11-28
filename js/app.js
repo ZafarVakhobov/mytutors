@@ -162,6 +162,7 @@ const I18N = {
     lbl_soc_cats: "Социальные категории",
     lbl_vol_dir: "Волонтерское направление",
     btn_cancel: "Отмена",
+    btn_delete: "Удалить",
     btn_save_changes: "Сохранить изменения",
     btn_save: "Сохранить",
     mon_modal_title: "Поставить студента на мониторинг",
@@ -399,6 +400,7 @@ const I18N = {
     lbl_soc_cats: "Ijtimoiy toifalar",
     lbl_vol_dir: "Volontyorlik yönalişi",
     btn_cancel: "Bekor qiliş",
+    btn_delete: "Öçiriş",
     btn_save_changes: "Özgarişlarni saqlaş",
     btn_save: "Saqlaş",
     mon_modal_title: "Talabani monitoringga qöyiş",
@@ -3193,9 +3195,7 @@ function renderStudentsAllTable() {
                       <button type="button" class="btn-doc-icon" onclick="exportStudentCardDocx('${s.id}')" title="${t("Скачать карточку студента (DOCX)", "Talaba kartoçkasini yuklab oliş (DOCX)")}">
                         <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z"/><path d="M12 17v-6"/><path d="M9.5 14.5l2.5 2.5l2.5 -2.5"/></svg>
                       </button>
-                      ${canDeleteData(s.tutorId) ? `<button type="button" class="btn-del-icon" data-del-trigger="1" onclick="deleteStudent('${s.id}', this)" title="${t("Удалить", "Öçiriş")}">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg>
-                      </button>` : ""}
+
                     </div>
                   </td>
                 </tr>
@@ -3674,6 +3674,11 @@ function openStudentModal(studentId = null, prefillName = "") {
   volSearchQuery = "";
   renderStudentVolunteerSelect();
 
+  const stDelBtn = document.getElementById("stModalDeleteBtn");
+  if (stDelBtn) {
+    stDelBtn.classList.toggle("hidden", !(st && canDeleteData(st.tutorId)));
+  }
+
   document.getElementById("studentModal").classList.remove("hidden");
 }
 
@@ -4101,7 +4106,7 @@ function saveStudent() {
   showToast(t("Карточка студента сохранена", "Talaba kartasi saqlandi"));
 }
 
-function deleteStudent(id, btnEl) {
+function deleteStudent(id, btnEl, onDeleted = null) {
   const checkTarget = appState.students.find(s => s.id === id);
   if (!checkTarget || !canDeleteData(checkTarget.tutorId)) {
     showToast(t("Недостаточно прав для удаления", "Öçiriş uçun ruxsat yetarli emas"));
@@ -4113,9 +4118,16 @@ function deleteStudent(id, btnEl) {
     appState.students = appState.students.filter(s => s.id !== id);
     saveState();
     if (ownerTutorId) syncSpecificTutorFolder(ownerTutorId);
+    if (typeof onDeleted === "function") onDeleted();
     renderAllViews();
     showToast(t("Студент удален из базы", "Talaba bazadan öçirildi"));
   });
+}
+
+function deleteStudentFromModal(btnEl) {
+  const id = document.getElementById("editStudentId") ? document.getElementById("editStudentId").value : "";
+  if (!id) return;
+  deleteStudent(id, btnEl, () => closeModal("studentModal"));
 }
 
 // Импорт HEMIS
@@ -9375,6 +9387,10 @@ function ensureEditUserModal() {
         </div>
 
         <div class="modal-foot">
+          <button type="button" id="euDeleteBtn" class="btn-ghost hidden" data-del-trigger="1" style="margin-right:auto; color:var(--danger); border-color:rgba(239,68,68,0.3); background:rgba(239,68,68,0.08);" onclick="deleteUserFromEditModal(this)">
+            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg>
+            <span>${t("Удалить", "Öçiriş")}</span>
+          </button>
           <button type="button" class="btn-ghost" onclick="closeEditUserModal()">${t("Отмена", "Bekor qiliş")}</button>
           <button type="button" class="btn-orange" onclick="saveEditedUser()">${t("Сохранить изменения", "Özgarişlarni saqlaş")}</button>
         </div>
@@ -9417,6 +9433,11 @@ function openEditUserModal(userId) {
   };
   renderCustomSelect("euCourseWrap", courseOpts, editingUserCourse, onEditCourseChange);
   updateEditUserRoleVisibility();
+
+  const euDelBtn = document.getElementById("euDeleteBtn");
+  if (euDelBtn) {
+    euDelBtn.classList.toggle("hidden", !(u.id !== "admin" && isFullAdmin()));
+  }
 
   document.getElementById("editUserModal").classList.remove("hidden");
 }
@@ -9579,9 +9600,97 @@ function toggleUserPassVisibility(userId) {
   renderUsersAdminTableRows();
 }
 
+
+// ==================== СТАТИСТИКА РАЗМЕРА БД В GOOGLE DRIVE (АДМИН) ====================
+let driveStorageStats = null;
+let _isLoadingStorageStats = false;
+
+function formatBytesSize(bytes) {
+  const b = Number(bytes) || 0;
+  if (b < 1024) return `${b} B`;
+  if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
+  if (b < 1024 * 1024 * 1024) return `${(b / (1024 * 1024)).toFixed(2)} MB`;
+  return `${(b / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
+function renderDriveStorageStatsCard() {
+  const card = document.getElementById("driveStorageStatsCard");
+  if (!card) return;
+  if (!currentUser || currentUser.role !== "admin") {
+    card.classList.add("hidden");
+    return;
+  }
+  card.classList.remove("hidden");
+
+  const stats = driveStorageStats;
+  const folderCount = stats && stats.folders ? Object.keys(stats.folders).length : 0;
+
+  card.innerHTML = `
+    <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+      <div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10l-6 10l-3 -5l6 -10z"/><path d="M9 15h12l-3 5h-12"/><path d="M15 15l-6 -10h6l6 10z"/></svg>
+          <h3 class="card-title" style="margin:0;">${t("Хранилище БД (Google Drive)", "Ma’lumotlar bazasi hajmi (Google Drive)")}</h3>
+        </div>
+        <div class="st-meta" style="margin-top:4px;">
+          ${_isLoadingStorageStats
+            ? t("Подсчёт размера всех папок в Google Drive...", "Google Drive dagi barça papkalar hajmi hisoblanmoqda...")
+            : stats
+              ? `${t("Общий размер БД", "Umumiy baza hajmi")}: <strong style="color:var(--text);">${formatBytesSize(stats.totalBytes)}</strong> • ${t("Системные файлы", "Tizim fayllari")}: <strong>${formatBytesSize(stats.rootBytes)}</strong> (${stats.rootFilesCount || 0}) • ${t("Папок пользователей", "Foydalanuvçi papkalari")}: <strong>${folderCount}</strong>`
+              : t("Нажмите «Обновить размер», чтобы подсчитать объём базы", "Baza hajmini hisoblaş uçun «Hajmni yangilaş» tugmasini bosing")}
+        </div>
+      </div>
+      <button type="button" class="btn-export" ${_isLoadingStorageStats ? "disabled" : ""} onclick="loadDriveStorageStats(true)">
+        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg>
+        <span>${_isLoadingStorageStats ? t("Подсчёт...", "Hisoblanmoqda...") : t("Обновить размер", "Hajmni yangilaş")}</span>
+      </button>
+    </div>
+  `;
+}
+
+async function loadDriveStorageStats(forceToast = false) {
+  if (_isLoadingStorageStats || !currentUser || currentUser.role !== "admin" || !sessionToken) return;
+  if (typeof APPS_SCRIPT_URL === "undefined" || !APPS_SCRIPT_URL.includes("/exec")) return;
+
+  _isLoadingStorageStats = true;
+  renderDriveStorageStatsCard();
+
+  try {
+    const url = `${APPS_SCRIPT_URL}?action=getStorageStats&token=${encodeURIComponent(sessionToken)}&t=${Date.now()}`;
+    const res = await fetch(url, { method: "GET", redirect: "follow" });
+    const json = await res.json();
+    if (json && json.status === "ok") {
+      driveStorageStats = {
+        totalBytes: Number(json.totalBytes) || 0,
+        rootBytes: Number(json.rootBytes) || 0,
+        rootFilesCount: Number(json.rootFilesCount) || 0,
+        folders: json.folders || {}
+      };
+      if (forceToast) {
+        showToast(`${t("Размер БД обновлён", "Baza hajmi yangilandi")}: ${formatBytesSize(driveStorageStats.totalBytes)}`);
+      }
+    } else if (forceToast) {
+      showToast(t("Не удалось получить размер БД. Проверьте обновление Code.gs.", "Baza hajmini olib bölmadi. Code.gs yangilanganini tekşiring."));
+    }
+  } catch (err) {
+    console.warn("Ошибка получения размера БД:", err);
+    if (forceToast) {
+      showToast(t("Ошибка запроса размера БД", "Baza hajmini olişda xatolik"));
+    }
+  } finally {
+    _isLoadingStorageStats = false;
+    renderDriveStorageStatsCard();
+    renderUsersAdminTableRows();
+  }
+}
+
 function renderUsersAdminTable() {
   ensureUsersAdminToolbar();
+  renderDriveStorageStatsCard();
   renderUsersAdminTableRows();
+  if (!driveStorageStats && !_isLoadingStorageStats) {
+    loadDriveStorageStats(false);
+  }
 }
 
 function renderUsersAdminTableRows() {
@@ -9638,7 +9747,6 @@ function renderUsersAdminTableRows() {
         <th>${t("Логин", "Login")}</th>
         <th>${t("Пароль", "Parol")}</th>
         <th>${t("Папка Google Drive", "Google Drive papkasi")}</th>
-        <th></th>
       </tr>
     </thead>
     <tbody>
@@ -9650,7 +9758,7 @@ function renderUsersAdminTableRows() {
         const safePass = String(u.pass || "").replace(/"/g, '&quot;');
         return `
         <tr>
-          <td>${renderUserBadgeHtml(u)}</td>
+          <td>${renderUserBadgeHtml(u, { clickable: true, onclick: `openEditUserModal('${u.id}')`, title: t("Редактировать профиль", "Profilni tahrirlaş") })}</td>
           <td>
             <span>${localizeRoleTitle(u.role, u.roleTitle)}</span>
             ${u.partialAdmin && u.role !== "admin" ? `<span class="badge-pill partial-admin">${t("Част. админ", "Qisman admin")}</span>` : ""}
@@ -9665,23 +9773,23 @@ function renderUsersAdminTableRows() {
               </button>
             </div>
           </td>
-          <td><span class="st-meta">${u.driveFolder}</span></td>
-          <td style="text-align:right; white-space:nowrap;">
-            <button type="button" class="btn-export sm" onclick="openEditUserModal('${u.id}')" title="${t("Редактировать профиль", "Profilni tahrirlaş")}" style="display:inline-flex; align-items:center; gap:4px; margin-right:6px;">
-              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1"/><path d="M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415z"/><path d="M16 5l3 3"/></svg>
-              <span>${t("Изменить", "Tahrirlaş")}</span>
-            </button>
-            ${u.id !== "admin" && isFullAdmin() ? `
-              <button type="button" class="btn-del-icon" data-del-trigger="1" onclick="deleteUserAccount('${u.id}', this)" title="${t("Удалить профиль", "Profilni öçiriş")}">
-                <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg>
-              </button>
-            ` : ""}
+          <td>
+            <div style="display:flex; flex-direction:column; gap:3px;">
+              <span class="st-meta">${u.driveFolder}</span>
+              ${(() => {
+                if (!driveStorageStats || !driveStorageStats.folders) return "";
+                const info = driveStorageStats.folders[u.id];
+                if (!info) return `<span class="st-meta" style="font-size:11px; opacity:0.65;">0 B</span>`;
+                return `<span class="badge-pill" style="width:fit-content; font-size:11px; padding:2px 8px;">${formatBytesSize(info.bytes)} • ${info.filesCount} ${t("ф.", "f.")}</span>`;
+              })()}
+            </div>
           </td>
+
         </tr>
       `;
       }).join("") : `
         <tr>
-          <td colspan="7" style="text-align:center; padding:28px; color:var(--text-muted);">
+          <td colspan="6" style="text-align:center; padding:28px; color:var(--text-muted);">
             ${t("Пользователи по выбранным фильтрам не найдены.", "Tanlangan filtrlar böyiça foydalanuvçilar topilmadi.")}
           </td>
         </tr>
@@ -9789,7 +9897,7 @@ function createNewUser() {
   showToast(`${t("Кабинет успешно открыт", "Kabinet muvaffaqiyatli oçildi")}: ${name}`);
 }
 
-function deleteUserAccount(userId, btnEl) {
+function deleteUserAccount(userId, btnEl, onDeleted = null) {
   if (!isFullAdmin()) {
     showToast(t("Недостаточно прав для удаления", "Öçiriş uçun ruxsat yetarli emas"));
     return;
@@ -9798,9 +9906,15 @@ function deleteUserAccount(userId, btnEl) {
     appState.users = appState.users.filter(u => u.id !== userId);
     saveState();
     syncUsersToGoogleDrive();
+    if (typeof onDeleted === "function") onDeleted();
     renderUsersAdminTable();
     showToast(t("Профиль удален", "Profil öçirildi"));
   });
+}
+
+function deleteUserFromEditModal(btnEl) {
+  if (!editingUserId || editingUserId === "admin") return;
+  deleteUserAccount(editingUserId, btnEl, () => closeEditUserModal());
 }
 
 function closeModal(id) {
