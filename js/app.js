@@ -1316,6 +1316,8 @@ document.addEventListener("click", (e) => {
   if (!e.target.closest(".custom-tag-inline-wrap")) {
     const ac = document.getElementById("customTagAutocomplete");
     if (ac) ac.classList.add("hidden");
+    const eac = document.getElementById("editTgCustomTagAutocomplete");
+    if (eac) eac.classList.add("hidden");
     const sac = document.getElementById("customSocialAutocomplete");
     if (sac) sac.classList.add("hidden");
   }
@@ -5032,6 +5034,7 @@ function openEditTgPostModal(postId) {
   document.getElementById("editTgDate").value = post.date || new Date().toISOString().slice(0, 10);
   document.getElementById("editTgText").value = post.text || "";
 
+  isEditCustomTagInputOpen = false;
   renderEditTgAuthorSelect();
   renderEditTgGroupsSelect();
   renderEditTgCollabSelect();
@@ -5271,13 +5274,100 @@ function toggleEditTgGroup(groupName) {
   renderEditTgGroupsSelect(true);
 }
 
+let isEditCustomTagInputOpen = false;
+
+function openEditCustomTagInput() {
+  isEditCustomTagInputOpen = true;
+  renderEditTgTagsArea();
+  const inp = document.getElementById("editTgCustomTagInput");
+  if (inp) {
+    inp.focus();
+    updateEditCustomTagAutocomplete();
+  }
+}
+
+function closeEditCustomTagInput() {
+  isEditCustomTagInputOpen = false;
+  renderEditTgTagsArea();
+}
+
+function addOrSelectEditCustomTag(rawVal) {
+  const tag = normalizeTagInput(rawVal);
+  if (!tag || tag === "#") return;
+
+  if (!TG_TAGS.includes(tag) && !(appState.customTags || []).includes(tag)) {
+    appState.customTags = [tag, ...(appState.customTags || [])];
+  }
+  if (!editTgState.tags.includes(tag)) {
+    editTgState.tags.push(tag);
+  }
+  recordRecentTags([tag]);
+  saveState();
+  isEditCustomTagInputOpen = false;
+  renderEditTgTagsArea();
+}
+
+function updateEditCustomTagAutocomplete() {
+  const inp = document.getElementById("editTgCustomTagInput");
+  const menu = document.getElementById("editTgCustomTagAutocomplete");
+  if (!inp || !menu) return;
+
+  const q = inp.value.trim().toLowerCase().replace(/^#/, "");
+  const allTags = getAllKnownTags();
+  const matches = q
+    ? allTags.filter(tg => tg.toLowerCase().replace(/^#/, "").includes(q))
+    : allTags.slice(0, 8);
+
+  const normalizedInput = normalizeTagInput(inp.value);
+  const exactExists = allTags.some(tg => tg.toLowerCase() === normalizedInput.toLowerCase());
+
+  let html = matches.slice(0, 8).map(tg => `
+    <div class="tag-ac-item" onmousedown="event.preventDefault(); addOrSelectEditCustomTag('${tg.replace(/'/g, "\\'")}')">
+      <span>${tg}</span>
+      ${editTgState.tags.includes(tg) ? '<span style="color:var(--accent)">✓</span>' : ''}
+    </div>
+  `).join("");
+
+  if (normalizedInput && normalizedInput !== "#" && !exactExists) {
+    html += `
+      <div class="tag-ac-item create-new" onmousedown="event.preventDefault(); addOrSelectEditCustomTag('${normalizedInput.replace(/'/g, "\\'")}')">
+        <span>+ ${t("Добавить тег", "Yangi teg qöşiş")}: <strong>${normalizedInput}</strong></span>
+      </div>
+    `;
+  }
+
+  if (!html) {
+    menu.classList.add("hidden");
+  } else {
+    menu.innerHTML = html;
+    menu.classList.remove("hidden");
+  }
+}
+
 function renderEditTgTagsArea() {
   const wrap = document.getElementById("editTgTagsWrap");
   if (!wrap) return;
   const allTags = getAllKnownTags();
-  wrap.innerHTML = allTags.map(tag => `
+  const chipsHtml = allTags.map(tag => `
     <div class="tag-chip ${editTgState.tags.includes(tag) ? 'active' : ''}" onclick="toggleEditTgTag('${tag.replace(/'/g, "\\'")}')">${tag}</div>
   `).join("");
+
+  const customControlHtml = isEditCustomTagInputOpen
+    ? `
+      <div class="custom-tag-inline-wrap">
+        <input type="text" id="editTgCustomTagInput" class="custom-tag-input" placeholder="${t("Введите #тег...", "#teg kiriting...")}" oninput="updateEditCustomTagAutocomplete()" onkeydown="if(event.key==='Enter'){event.preventDefault(); addOrSelectEditCustomTag(this.value);} else if(event.key==='Escape'){closeEditCustomTagInput();}" />
+        <button type="button" class="tag-chip custom-tag-btn" onclick="addOrSelectEditCustomTag(document.getElementById('editTgCustomTagInput').value)">+</button>
+        <div id="editTgCustomTagAutocomplete" class="tag-autocomplete-menu hidden" style="top:auto; bottom:calc(100% + 6px);"></div>
+      </div>
+    `
+    : `
+      <button type="button" class="tag-chip custom-tag-btn" onclick="openEditCustomTagInput()">
+        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5l0 14"/><path d="M5 12l14 0"/></svg>
+        <span>${t("Свой тег", "Öz tegim")}</span>
+      </button>
+    `;
+
+  wrap.innerHTML = chipsHtml + customControlHtml;
 }
 
 function toggleEditTgTag(tag) {
