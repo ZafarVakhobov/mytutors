@@ -4685,3 +4685,142 @@ body.dark .diary-section-select .cs-trigger {
 .icon-circle-btn.syncing svg {
   animation: spin360 0.85s linear infinite;
 }
+
+
+/* ==================== ИНДИКАТОР «ТРЕБУЕТ ВНИМАНИЯ» И KPI-РЕЙТИНГ (ПКМ №656) ==================== */
+.attention-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.attention-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.attention-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
+}
+
+.attention-card.warn { border-left: 4px solid #f59e0b; }
+.attention-card.danger { border-left: 4px solid #ef4444; }
+.attention-card.info { border-left: 4px solid #2563eb; }
+.attention-card.ok { border-left: 4px solid #10b981; }
+
+.attention-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.attention-card.warn .attention-icon { background: rgba(245, 158, 11, 0.12); color: #d97706; }
+.attention-card.danger .attention-icon { background: rgba(239, 68, 68, 0.12); color: #dc2626; }
+.attention-card.info .attention-icon { background: rgba(37, 99, 235, 0.12); color: #2563eb; }
+.attention-card.ok .attention-icon { background: rgba(16, 185, 129, 0.12); color: #059669; }
+
+.attention-count {
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--text);
+}
+
+.attention-label {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.kpi-bar-track {
+  width: 110px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--bg-soft, #eef0f4);
+  overflow: hidden;
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 8px;
+}
+
+body.dark .kpi-bar-track {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.kpi-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+.kpi-bonus-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.kpi-bonus-pill.high { background: rgba(16, 185, 129, 0.14); color: #059669; }
+.kpi-bonus-pill.mid { background: rgba(37, 99, 235, 0.14); color: #2563eb; }
+.kpi-bonus-pill.low { background: rgba(148, 163, 184, 0.16); color: var(--text-muted); }
+
+.kpi-personal-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.kpi-crit-box {
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg-soft, #f8fafc);
+}
+
+body.dark .kpi-crit-box {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.hemis-dropzone {
+  border: 2px dashed var(--border);
+  border-radius: 14px;
+  padding: 18px 14px;
+  text-align: center;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg-soft, #f8fafc);
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+
+body.dark .hemis-dropzone {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.hemis-dropzone:hover,
+.hemis-dropzone.dragover {
+  border-color: var(--blue);
+  background: rgba(37, 99, 235, 0.06);
+}
+
+@media (max-width: 900px) {
+  .attention-grid { grid-template-columns: 1fr; }
+  .kpi-personal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
