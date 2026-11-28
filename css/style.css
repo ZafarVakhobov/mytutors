@@ -5024,11 +5024,27 @@ body.dark .login-cyrillic-warn {
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
 }
 
-/* ==================== УВЕЛИЧЕННАЯ ВЫСОТА МОДАЛЬНОГО ОКНА БЕСЕД (ПСИХ. / ПРОФ.) ==================== */
-#sessionDiaryModal .modal-box {
+/* ==================== УВЕЛИЧЕННАЯ ВЫСОТА МОДАЛЬНЫХ ОКОН С ВЫПАДАЮЩИМИ СПИСКАМИ ==================== */
+#sessionDiaryModal .modal-box,
+#dormDiaryModal .modal-box,
+#rentDiaryModal .modal-box,
+#editTgPostModal .modal-box {
   min-height: 600px;
 }
 
-#sessionDiaryModal .modal-body {
+#sessionDiaryModal .modal-body,
+#dormDiaryModal .modal-body,
+#rentDiaryModal .modal-body,
+#editTgPostModal .modal-body {
   min-height: 460px;
+}
+
+#monitoringModal .modal-box,
+#chatTaskModal .modal-box {
+  min-height: 540px;
+}
+
+#monitoringModal .modal-body,
+#chatTaskModal .modal-body {
+  min-height: 400px;
 }
