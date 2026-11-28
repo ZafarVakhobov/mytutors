@@ -162,6 +162,7 @@ const I18N = {
     btn_add_short: "Добавить",
     lbl_soc_cats: "Социальные категории",
     lbl_vol_dir: "Волонтерское направление",
+    lbl_vol_langs: "Владение языками",
     btn_cancel: "Отмена",
     btn_delete: "Удалить",
     btn_save_changes: "Сохранить изменения",
@@ -413,6 +414,7 @@ const I18N = {
     btn_add_short: "Qöşiş",
     lbl_soc_cats: "Ijtimoiy toifalar",
     lbl_vol_dir: "Volontyorlik yönalişi",
+    lbl_vol_langs: "Til bilişi",
     btn_cancel: "Bekor qiliş",
     btn_delete: "Öçiriş",
     btn_save_changes: "Özgarişlarni saqlaş",
@@ -756,6 +758,51 @@ const VOLUNTEER_DIRECTIONS = [
   { value: "Культурно-массовый сектор", ru: "Культурно-массовый сектор", oz: "Madaniy-ommaviy sektor" }
 ];
 
+
+
+const VOLUNTEER_LANGUAGES = [
+  { value: "Узбекский", ru: "Узбекский", oz: "Özbek tili" },
+  { value: "Русский", ru: "Русский", oz: "Rus tili" },
+  { value: "Английский", ru: "Английский", oz: "Ingliz tili" },
+  { value: "Немецкий", ru: "Немецкий", oz: "Nemis tili" },
+  { value: "Французский", ru: "Французский", oz: "Fransuz tili" },
+  { value: "Итальянский", ru: "Итальянский", oz: "Italyan tili" },
+  { value: "Испанский", ru: "Испанский", oz: "Ispan tili" },
+  { value: "Японский", ru: "Японский", oz: "Yapon tili" },
+  { value: "Китайский", ru: "Китайский", oz: "Xitoy tili" },
+  { value: "Корейский", ru: "Корейский", oz: "Koreys tili" },
+  { value: "Казахский", ru: "Казахский", oz: "Qozoq tili" },
+  { value: "Каракалпакский", ru: "Каракалпакский", oz: "Qoraqalpoq tili" },
+  { value: "Кыргызский", ru: "Кыргызский", oz: "Qirğiz tili" },
+  { value: "Таджикский", ru: "Таджикский", oz: "Tojik tili" },
+  { value: "Туркменский", ru: "Туркменский", oz: "Turkman tili" },
+  { value: "Украинский", ru: "Украинский", oz: "Ukrain tili" },
+  { value: "Арабский", ru: "Арабский", oz: "Arab tili" },
+  { value: "Фарси", ru: "Фарси", oz: "Fors tili" },
+  { value: "Индонезийский", ru: "Индонезийский", oz: "Indonez tili" },
+  { value: "Малайский", ru: "Малайский", oz: "Malay tili" }
+];
+
+function getStudentLanguages(s) {
+  if (!s) return [];
+  const raw = Array.isArray(s.languages) ? s.languages : (s.languages ? [s.languages] : []);
+  return [...new Set(raw.map(v => String(v || "").trim()).filter(Boolean))];
+}
+
+function getAllVolunteerLanguages() {
+  const baseVals = new Set(VOLUNTEER_LANGUAGES.map(l => l.value));
+  const list = VOLUNTEER_LANGUAGES.map(l => ({ value: l.value, label: currentLang === "oz" ? l.oz : l.ru }));
+  const customSet = new Set(appState.customLanguages || []);
+  (appState.students || []).forEach(s => {
+    getStudentLanguages(s).forEach(lang => {
+      if (!baseVals.has(lang)) customSet.add(lang);
+    });
+  });
+  customSet.forEach(c => {
+    if (c && !baseVals.has(c)) list.push({ value: c, label: c });
+  });
+  return list;
+}
 
 function getStudentVolunteers(s) {
   if (!s) return [];
@@ -1185,7 +1232,10 @@ let activeSocialTutorFilter = "all";
 let socialFilterSearchQuery = "";
 let activeVolunteerFilter = "all";
 let activeVolunteerTutorFilter = "all";
+let activeVolunteerLangFilter = "all";
 let volFilterSearchQuery = "";
+let volLangFilterSearchQuery = "";
+let stLangSearchQuery = "";
 let activeDiarySubtab = "monitoring";
 let activeMonitoringFilter = "active";
 let activeTgTagFilter = "all";
@@ -1240,6 +1290,7 @@ function sanitizeAppState(rawObj) {
     customTags: Array.isArray(base.customTags) ? [...new Set(base.customTags.filter(Boolean))] : [],
     recentTags: Array.isArray(base.recentTags) ? [...new Set(base.recentTags.filter(Boolean))] : [],
     customVolunteers: Array.isArray(base.customVolunteers) ? [...new Set(base.customVolunteers.filter(Boolean))] : [],
+    customLanguages: Array.isArray(base.customLanguages) ? [...new Set(base.customLanguages.filter(Boolean))] : [],
     customSocialCategories: Array.isArray(base.customSocialCategories) ? [...new Set(base.customSocialCategories.filter(Boolean))] : [],
     chats: deduplicateById(base.chats || []),
     tasks: deduplicateById(base.tasks || []),
@@ -1278,6 +1329,8 @@ function buildPayloadForCurrentUser() {
       customTags: appState.customTags || [],
       recentTags: appState.recentTags || [],
       customVolunteers: appState.customVolunteers || [],
+    customLanguages: appState.customLanguages || [],
+      customLanguages: appState.customLanguages || [],
       customSocialCategories: appState.customSocialCategories || []
     };
   }
@@ -1297,6 +1350,7 @@ function buildPayloadForCurrentUser() {
     customTags: appState.customTags || [],
     recentTags: appState.recentTags || [],
     customVolunteers: appState.customVolunteers || [],
+    customLanguages: appState.customLanguages || [],
     customSocialCategories: appState.customSocialCategories || []
   };
 }
@@ -1612,6 +1666,7 @@ async function loadFromGoogleDrive() {
           customTags: [...new Set([...(incoming.customTags || []), ...((json.sharedDicts && json.sharedDicts.customTags) || []), ...(appState.customTags || [])])],
           recentTags: incoming.recentTags || appState.recentTags || [],
           customVolunteers: [...new Set([...(incoming.customVolunteers || []), ...((json.sharedDicts && json.sharedDicts.customVolunteers) || []), ...(appState.customVolunteers || [])])],
+          customLanguages: [...new Set([...(incoming.customLanguages || []), ...((json.sharedDicts && json.sharedDicts.customLanguages) || []), ...(appState.customLanguages || [])])],
           customSocialCategories: [...new Set([...(incoming.customSocialCategories || []), ...((json.sharedDicts && json.sharedDicts.customSocialCategories) || []), ...(appState.customSocialCategories || [])])],
           chats: appState.chats || [],
           tasks: appState.tasks || [],
@@ -1636,6 +1691,7 @@ async function loadFromGoogleDrive() {
           customTags: [...new Set([...(incoming.customTags || []), ...((json.sharedDicts && json.sharedDicts.customTags) || []), ...(appState.customTags || [])])],
           recentTags: incoming.recentTags || appState.recentTags || [],
           customVolunteers: [...new Set([...(incoming.customVolunteers || []), ...((json.sharedDicts && json.sharedDicts.customVolunteers) || []), ...(appState.customVolunteers || [])])],
+          customLanguages: [...new Set([...(incoming.customLanguages || []), ...((json.sharedDicts && json.sharedDicts.customLanguages) || []), ...(appState.customLanguages || [])])],
           customSocialCategories: [...new Set([...(incoming.customSocialCategories || []), ...((json.sharedDicts && json.sharedDicts.customSocialCategories) || []), ...(appState.customSocialCategories || [])])],
           chats: appState.chats || [],
           tasks: appState.tasks || [],
@@ -2722,33 +2778,44 @@ function renderStudentsSection() {
 
   if (activeStudentSubtab === "volunteers") {
     const vols = students.filter(s => getStudentVolunteers(s).length > 0);
-    const activeDirs = getAllVolunteerDirections().filter(d => d.value !== "Не состоит");
-    const first5Dirs = activeDirs.slice(0, 5);
-    const extraDirs = activeDirs.slice(5);
+    const activeDirs = getAllVolunteerDirections()
+      .filter(d => d.value !== "Не состоит")
+      .map(d => ({ ...d, count: vols.filter(s => getStudentVolunteers(s).includes(d.value)).length }))
+      .sort((a, b) => b.count - a.count);
 
-    const isExtraActive = activeVolunteerFilter !== "all" && !first5Dirs.some(d => d.value === activeVolunteerFilter);
+    const top3Dirs = activeDirs.slice(0, 3);
+    const extraDirs = activeDirs.slice(3);
+    window._volExtraDirsCache = extraDirs;
+
+    const isExtraActive = activeVolunteerFilter !== "all" && !top3Dirs.some(d => d.value === activeVolunteerFilter);
     const activeExtraObj = isExtraActive ? activeDirs.find(d => d.value === activeVolunteerFilter) : null;
 
     let list = vols;
     if (activeVolunteerFilter !== "all") {
-      list = vols.filter(s => getStudentVolunteers(s).includes(activeVolunteerFilter));
+      list = list.filter(s => getStudentVolunteers(s).includes(activeVolunteerFilter));
+    }
+    if (activeVolunteerLangFilter !== "all") {
+      list = list.filter(s => getStudentLanguages(s).includes(activeVolunteerLangFilter));
     }
     if (!isTutorOnly() && activeVolunteerTutorFilter !== "all") {
       list = list.filter(s => s.tutorId === activeVolunteerTutorFilter);
     }
 
+    const activeLangLabel = activeVolunteerLangFilter === "all"
+      ? t("Язык: Все", "Til: Barçasi")
+      : `${t("Язык", "Til")}: ${getLabelFromDict(VOLUNTEER_LANGUAGES, activeVolunteerLangFilter)}`;
+
     const filterButtons = `
       <div class="subtabs-pills mb-16">
         <button type="button" class="subtab-btn ${activeVolunteerFilter === 'all' ? 'active' : ''}" onclick="setVolunteerFilter('all')">${t("Все", "Barçasi")} (${vols.length})</button>
-        ${first5Dirs.map(d => {
-          const cnt = vols.filter(s => getStudentVolunteers(s).includes(d.value)).length;
-          return `<button type="button" class="subtab-btn ${activeVolunteerFilter === d.value ? 'active' : ''}" onclick="setVolunteerFilter('${d.value.replace(/'/g, "\\'")}')">${d.label} (${cnt})</button>`;
-        }).join("")}
-        ${activeExtraObj ? `<button type="button" class="subtab-btn active" onclick="setVolunteerFilter('${activeExtraObj.value.replace(/'/g, "\\'")}')">${activeExtraObj.label} (${vols.filter(s => getStudentVolunteers(s).includes(activeExtraObj.value)).length})</button>` : ""}
+        ${top3Dirs.map(d => `
+          <button type="button" class="subtab-btn ${activeVolunteerFilter === d.value ? 'active' : ''}" onclick="setVolunteerFilter('${d.value.replace(/'/g, "\\'")}')">${d.label} (${d.count})</button>
+        `).join("")}
+        ${activeExtraObj ? `<button type="button" class="subtab-btn active" onclick="setVolunteerFilter('${activeExtraObj.value.replace(/'/g, "\\'")}')">${activeExtraObj.label} (${activeExtraObj.count})</button>` : ""}
         ${extraDirs.length > 0 ? `
           <div class="tg-all-tags-dropdown" id="volOtherDirsDropdown">
             <button type="button" class="tg-all-tags-trigger" onclick="toggleVolOtherDirsDropdown(event)">
-              <span>${t("Другие направления", "Boşqa yönalişlar")}</span>
+              <span>${t("Другие направления", "Boşqa yönalişlar")} (${extraDirs.length})</span>
               <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6l6 -6"/></svg>
             </button>
             <div class="tg-all-tags-menu" onclick="event.stopPropagation()">
@@ -2757,6 +2824,16 @@ function renderStudentsSection() {
             </div>
           </div>
         ` : ""}
+        <div class="tg-all-tags-dropdown" id="volLangFilterDropdown">
+          <button type="button" class="tg-all-tags-trigger ${activeVolunteerLangFilter !== 'all' ? 'active' : ''}" style="${activeVolunteerLangFilter !== 'all' ? 'border-color:var(--accent); color:var(--accent);' : ''}" onclick="toggleVolLangFilterDropdown(event)">
+            <span>${activeLangLabel}</span>
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6l6 -6"/></svg>
+          </button>
+          <div class="tg-all-tags-menu" onclick="event.stopPropagation()">
+            <input type="text" id="volLangFilterSearchInput" class="tg-tag-search-input" placeholder="${t("Поиск языка...", "Til qidiriş...")}" oninput="renderVolLangFilterSearchList()" />
+            <div id="volLangFilterSearchList" class="tg-tag-search-list"></div>
+          </div>
+        </div>
         <button type="button" class="btn-export" style="height:38px; margin-left:auto;" onclick="exportSubtabStudentsToCsv('volunteers')" title="${t("Скачать текущий список в CSV для Excel", "Joriy röyxatni Excel uçun CSV formatida yuklab oliş")}">
           ${getBrandIconSvg("excel", 18, 18)}
           <span>${t("Excel / CSV", "Excel / CSV")}</span>
@@ -2774,8 +2851,8 @@ function renderStudentsSection() {
 
     if (!list.length) {
       area.innerHTML = `${filterButtons}<div class="empty-state">${t(
-        "По выбранному направлению волонтеров пока нет.",
-        "Tanlangan yönaliş böyiça volontyorlar hozirça yöq."
+        "По выбранным фильтрам волонтеров не найдено.",
+        "Tanlangan filtrlar böyiça volontyorlar topilmadi."
       )}</div>`;
       return;
     }
@@ -2787,6 +2864,7 @@ function renderStudentsSection() {
       <div class="cards-grid-3">
         ${list.map(s => {
           const dirs = getStudentVolunteers(s);
+          const langs = getStudentLanguages(s);
           const tutorPillHtml = renderCardTutorPill("volunteers", s, activeVolunteerTutorFilter);
           return `
             <div class="student-card">
@@ -2797,6 +2875,11 @@ function renderStudentsSection() {
                 <div class="checkbox-chips">
                   ${dirs.map(v => `<span class="badge-pill rel">${getLabelFromDict(VOLUNTEER_DIRECTIONS, v)}</span>`).join("")}
                 </div>
+                ${langs.length ? `
+                  <div class="checkbox-chips mt-6">
+                    ${langs.map(l => `<span class="badge-pill lang-pill">${getLabelFromDict(VOLUNTEER_LANGUAGES, l)}</span>`).join("")}
+                  </div>
+                ` : ""}
               </div>
               <div class="st-card-actions">
                 <span class="st-meta">${s.phone || ""}</span>
@@ -3315,6 +3398,9 @@ function exportSubtabStudentsToCsv(subtab) {
     list = activeVolunteerFilter === "all"
       ? vols
       : vols.filter(s => getStudentVolunteers(s).includes(activeVolunteerFilter));
+    if (activeVolunteerLangFilter !== "all") {
+      list = list.filter(s => getStudentLanguages(s).includes(activeVolunteerLangFilter));
+    }
     if (!isTutorOnly() && activeVolunteerTutorFilter !== "all") {
       list = list.filter(s => s.tutorId === activeVolunteerTutorFilter);
     }
@@ -3635,12 +3721,10 @@ function renderVolFilterSearchList() {
   if (!listEl) return;
 
   volFilterSearchQuery = inp ? inp.value : "";
-  const q = volFilterSearchQuery.trim().toLowerCase();
-  const students = getRoleScopedStudents();
-  const vols = students.filter(s => getStudentVolunteers(s).length > 0);
-  const extraDirs = getAllVolunteerDirections().filter(d => d.value !== "Не состоит").slice(5);
+  const q = volFilterSearchQuery.trim();
+  const extraDirs = Array.isArray(window._volExtraDirsCache) ? window._volExtraDirsCache : [];
   const filtered = q
-    ? extraDirs.filter(d => d.label.toLowerCase().includes(q) || d.value.toLowerCase().includes(q))
+    ? extraDirs.filter(d => isSimilarCategoryMatch(q, d.label) || isSimilarCategoryMatch(q, d.value))
     : extraDirs;
 
   if (!filtered.length) {
@@ -3648,15 +3732,74 @@ function renderVolFilterSearchList() {
     return;
   }
 
-  listEl.innerHTML = filtered.map(d => {
-    const cnt = vols.filter(s => getStudentVolunteers(s).includes(d.value)).length;
+  listEl.innerHTML = filtered.map(d => `
+    <div class="cs-option ${activeVolunteerFilter === d.value ? 'selected' : ''}" onclick="setVolunteerFilter('${d.value.replace(/'/g, "\\'")}')">
+      <span>${d.label} (${d.count})</span>
+      ${activeVolunteerFilter === d.value ? '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12l5 5l10 -10"/></svg>' : ''}
+    </div>
+  `).join("");
+}
+
+function setVolunteerLangFilter(val) {
+  activeVolunteerLangFilter = val;
+  volLangFilterSearchQuery = "";
+  renderStudentsSection();
+}
+
+function toggleVolLangFilterDropdown(e) {
+  if (e) e.stopPropagation();
+  const dd = document.getElementById("volLangFilterDropdown");
+  if (!dd) return;
+  const wasOpen = dd.classList.contains("open");
+  document.querySelectorAll(".tg-all-tags-dropdown.open").forEach(el => el.classList.remove("open"));
+  if (!wasOpen) {
+    dd.classList.add("open");
+    const inp = document.getElementById("volLangFilterSearchInput");
+    if (inp) {
+      inp.value = volLangFilterSearchQuery;
+      inp.focus();
+      renderVolLangFilterSearchList();
+    }
+  }
+}
+
+function renderVolLangFilterSearchList() {
+  const listEl = document.getElementById("volLangFilterSearchList");
+  const inp = document.getElementById("volLangFilterSearchInput");
+  if (!listEl) return;
+
+  volLangFilterSearchQuery = inp ? inp.value : "";
+  const q = volLangFilterSearchQuery.trim();
+  const students = getRoleScopedStudents();
+  const vols = students.filter(s => getStudentVolunteers(s).length > 0);
+  const allLangs = getAllVolunteerLanguages();
+  const filtered = q
+    ? allLangs.filter(l => isSimilarCategoryMatch(q, l.label) || isSimilarCategoryMatch(q, l.value))
+    : allLangs;
+
+  const checkSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12l5 5l10 -10"/></svg>';
+
+  let html = "";
+  if (!q) {
+    html += `
+      <div class="cs-option ${activeVolunteerLangFilter === 'all' ? 'selected' : ''}" onclick="setVolunteerLangFilter('all')">
+        <span>${t("Все языки", "Barça tillar")} (${vols.length})</span>
+        ${activeVolunteerLangFilter === 'all' ? checkSvg : ''}
+      </div>
+    `;
+  }
+
+  html += filtered.map(l => {
+    const cnt = vols.filter(s => getStudentLanguages(s).includes(l.value)).length;
     return `
-      <div class="cs-option ${activeVolunteerFilter === d.value ? 'selected' : ''}" onclick="setVolunteerFilter('${d.value.replace(/'/g, "\'")}')">
-        <span>${d.label} (${cnt})</span>
-        ${activeVolunteerFilter === d.value ? '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12l5 5l10 -10"/></svg>' : ''}
+      <div class="cs-option ${activeVolunteerLangFilter === l.value ? 'selected' : ''}" onclick="setVolunteerLangFilter('${l.value.replace(/'/g, "\\'")}')">
+        <span>${l.label} (${cnt})</span>
+        ${activeVolunteerLangFilter === l.value ? checkSvg : ''}
       </div>
     `;
   }).join("");
+
+  listEl.innerHTML = html || `<div class="st-meta" style="padding:8px 10px;">${t("Языки не найдены", "Tillar topilmadi")}</div>`;
 }
 
 function setHousingFilter(filter) {
@@ -3729,6 +3872,7 @@ let modalStudentState = {
   region: "",
   housingType: "dorm",
   volunteers: [],
+  languages: [],
   selectedSocial: [],
   employed: "no",
   maritalStatus: "single",
@@ -3894,6 +4038,7 @@ function openStudentModal(studentId = null, prefillName = "") {
     region: st && st.region ? st.region : "",
     housingType: st ? st.housingType : "dorm",
     volunteers: st ? getStudentVolunteers(st) : [],
+    languages: st ? getStudentLanguages(st) : [],
     employed: st && st.employed ? "yes" : "no",
     maritalStatus: st && st.maritalStatus ? st.maritalStatus : "single",
     photo: st && st.photo ? st.photo : ""
@@ -3993,7 +4138,9 @@ function openStudentModal(studentId = null, prefillName = "") {
 
   // Волонтерское направление (drop-up + автопоиск + добавление своего направления)
   volSearchQuery = "";
+  stLangSearchQuery = "";
   renderStudentVolunteerSelect();
+  renderStudentLanguagesArea();
 
   const canEditThisSt = canEditStudent(st);
   const stModalEl = document.getElementById("studentModal");
@@ -4420,7 +4567,8 @@ function saveStudent() {
     childrenCount: modalStudentState.maritalStatus === "married" && document.getElementById("stChildrenCount") ? document.getElementById("stChildrenCount").value : "",
     family: tempFamilyMembers,
     social,
-    volunteer: [...new Set(modalStudentState.volunteers || [])]
+    volunteer: [...new Set(modalStudentState.volunteers || [])],
+    languages: (modalStudentState.volunteers || []).length > 0 ? [...new Set(modalStudentState.languages || [])] : []
   };
 
   if (editId) {
@@ -10581,6 +10729,116 @@ function renderStudentVolunteerSelect(keepOpen = false) {
 
   if (wasOpen) wrap.classList.add("open");
   renderVolunteerOptionsList();
+  renderStudentLanguagesArea();
+}
+
+
+function formatLanguagesTriggerLabel(selectedArr, allLangs) {
+  if (!selectedArr || !selectedArr.length) {
+    return t("Выберите языки...", "Tillarni tanlang...");
+  }
+  const labels = selectedArr.map(v => {
+    const found = allLangs.find(l => l.value === v);
+    return found ? found.label : v;
+  });
+  if (labels.length <= 2) return labels.join(", ");
+  return `${labels[0]}, ${labels[1]} (+${labels.length - 2})`;
+}
+
+function renderStudentLanguagesArea(keepOpen = false) {
+  const fieldWrap = document.getElementById("stLanguagesFieldWrap");
+  const wrap = document.getElementById("stLanguagesWrap");
+  if (!fieldWrap || !wrap) return;
+
+  const hasVol = (modalStudentState.volunteers || []).length > 0;
+  fieldWrap.classList.toggle("hidden", !hasVol);
+  if (!hasVol) return;
+
+  wrap.classList.add("drop-up");
+  const wasOpen = keepOpen || wrap.classList.contains("open");
+  const allLangs = getAllVolunteerLanguages();
+  const selected = modalStudentState.languages || [];
+  const triggerText = formatLanguagesTriggerLabel(selected, allLangs);
+
+  wrap.innerHTML = `
+    <div class="cs-trigger" onclick="toggleCustomSelect('stLanguagesWrap'); setTimeout(() => { const i = document.getElementById('stLangSearchInput'); if(i) i.focus(); }, 30);">
+      <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${triggerText}</span>
+      <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M6 15l6 -6l6 6"/></svg>
+    </div>
+    <div class="cs-menu" onclick="event.stopPropagation()">
+      <input type="text" id="stLangSearchInput" class="tg-tag-search-input" placeholder="${t("Поиск или добавить свой язык...", "Til qidiriş yoki yangi til qöşiş...")}" value="${stLangSearchQuery.replace(/"/g, '&quot;')}" oninput="renderStudentLanguagesOptionsList()" onkeydown="if(event.key==='Enter'){event.preventDefault(); addOrSelectStudentLanguage(this.value);}" />
+      <div id="stLangOptionsList" class="tg-tag-search-list"></div>
+    </div>
+  `;
+
+  if (wasOpen) wrap.classList.add("open");
+  renderStudentLanguagesOptionsList();
+}
+
+function renderStudentLanguagesOptionsList() {
+  const listEl = document.getElementById("stLangOptionsList");
+  const inp = document.getElementById("stLangSearchInput");
+  if (!listEl) return;
+
+  stLangSearchQuery = inp ? inp.value : "";
+  const q = stLangSearchQuery.trim();
+  const qLower = q.toLowerCase();
+  const allLangs = getAllVolunteerLanguages();
+  const selected = modalStudentState.languages || [];
+
+  const matched = q
+    ? allLangs.filter(l => isSimilarCategoryMatch(q, l.label) || isSimilarCategoryMatch(q, l.value))
+    : allLangs;
+
+  const exactExists = allLangs.some(l => l.label.toLowerCase() === qLower || l.value.toLowerCase() === qLower);
+
+  let html = matched.map(l => {
+    const checked = selected.includes(l.value);
+    return `
+      <label class="social-check-option">
+        <input type="checkbox" ${checked ? "checked" : ""} onchange="toggleStudentLanguage('${l.value.replace(/'/g, "\\'")}')" />
+        <span>${l.label}</span>
+      </label>
+    `;
+  }).join("");
+
+  if (q && !exactExists) {
+    html += `
+      <div class="tag-ac-item create-new" onclick="addOrSelectStudentLanguage('${q.replace(/'/g, "\\'")}')">
+        <span>+ ${t("Добавить язык", "Yangi til qöşiş")}: <strong>${q}</strong></span>
+      </div>
+    `;
+  }
+
+  listEl.innerHTML = html || `<div class="st-meta" style="padding:8px 10px;">${t("Ничего не найдено", "Heç narsa topilmadi")}</div>`;
+}
+
+function toggleStudentLanguage(val) {
+  const arr = modalStudentState.languages || [];
+  if (arr.includes(val)) {
+    modalStudentState.languages = arr.filter(x => x !== val);
+  } else {
+    modalStudentState.languages = [...arr, val];
+  }
+  renderStudentLanguagesArea(true);
+}
+
+function addOrSelectStudentLanguage(rawVal) {
+  const clean = convertUzbekLatinText(String(rawVal || "").trim());
+  if (!clean) return;
+  const allLangs = getAllVolunteerLanguages();
+  const existing = allLangs.find(l => l.label.toLowerCase() === clean.toLowerCase() || l.value.toLowerCase() === clean.toLowerCase());
+  const valToUse = existing ? existing.value : clean;
+
+  if (!existing) {
+    appState.customLanguages = [...new Set([...(appState.customLanguages || []), clean])];
+    saveState();
+  }
+  if (!(modalStudentState.languages || []).includes(valToUse)) {
+    modalStudentState.languages = [...(modalStudentState.languages || []), valToUse];
+  }
+  stLangSearchQuery = "";
+  renderStudentLanguagesArea(true);
 }
 
 function renderVolunteerOptionsList() {
