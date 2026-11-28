@@ -11490,7 +11490,9 @@ function renderChatDrawerBody() {
             </div>
             ${task.status === "active" && task.authorId === currentUser.id ? `
               <button type="button" class="btn-orange sm" onclick="markTaskCompleted('${task.id}')">${t("Выполнено", "Bajarildi")}</button>
-            ` : ""}
+            ` : (task.status === "completed" && (task.authorId === currentUser.id || hasAdminPrivileges()) ? `
+              <button type="button" class="btn-export sm" onclick="reopenTaskToActive('${task.id}')">${t("Вернуть в активные", "Faolga qaytariş")}</button>
+            ` : "")}
           </div>
           ${(task.todos || []).length ? `
             <div class="task-todos-mini">
@@ -11573,7 +11575,9 @@ function renderChatDrawerBody() {
               </button>
               ${tk.status === "active" && tk.authorId === currentUser.id ? `
                 <button type="button" class="btn-orange sm" onclick="markTaskCompleted('${tk.id}')">${t("Отметить выполненным", "Bajarildi")}</button>
-              ` : ""}
+              ` : (tk.status === "completed" && (tk.authorId === currentUser.id || hasAdminPrivileges()) ? `
+                <button type="button" class="btn-export sm" onclick="reopenTaskToActive('${tk.id}')">${t("Вернуть в активные", "Faolga qaytariş")}</button>
+              ` : "")}
             </div>
           </div>
         `;
@@ -12292,6 +12296,147 @@ function markTaskCompleted(taskId) {
   renderChatDrawer();
   if (activeTab === "calendar") renderCalendarAndBlog();
   showToast(t("Задача перенесена в выполненные", "Vazifa bajarilganlarga ötkazildi"));
+}
+
+let _pendingReopenTaskId = null;
+
+function ensureTaskReopenModal() {
+  let modal = document.getElementById("taskReopenReasonModal");
+  if (modal) return modal;
+  modal = document.createElement("div");
+  modal.id = "taskReopenReasonModal";
+  modal.className = "modal-backdrop hidden";
+  modal.style.zIndex = "1350";
+  modal.innerHTML = `
+    <div class="modal-box" style="max-width:440px;">
+      <div class="modal-head">
+        <h3 class="modal-title" id="taskReopenModalTitle"></h3>
+        <button type="button" class="icon-circle-btn sm" onclick="closeModal('taskReopenReasonModal')">
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="st-meta mb-10" id="taskReopenModalSub" style="font-weight:600; color:var(--text);"></div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label" id="taskReopenReasonLabel"></label>
+          <textarea id="taskReopenReasonInput" class="form-textarea" rows="3" style="min-height:84px;"></textarea>
+        </div>
+        <div id="taskReopenResetTodosWrap" class="hidden mt-12">
+          <label class="perm-checkbox-card" style="padding:9px 12px;">
+            <input type="checkbox" id="taskReopenResetTodosCheck" />
+            <div>
+              <div class="perm-title" id="taskReopenResetTodosLabel" style="font-size:12.5px;"></div>
+            </div>
+          </label>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn-ghost" id="taskReopenCancelBtn" onclick="closeModal('taskReopenReasonModal')"></button>
+        <button type="button" class="btn-orange" id="taskReopenConfirmBtn" onclick="confirmReopenTaskToActive()"></button>
+      </div>
+    </div>
+  `;
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) closeModal("taskReopenReasonModal");
+  });
+  document.body.appendChild(modal);
+
+  const inp = document.getElementById("taskReopenReasonInput");
+  if (inp) {
+    inp.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        confirmReopenTaskToActive();
+      } else if (e.key === "Escape") {
+        closeModal("taskReopenReasonModal");
+      }
+    });
+  }
+  return modal;
+}
+
+function reopenTaskToActive(taskId) {
+  const task = (appState.tasks || []).find(tk => tk.id === taskId);
+  if (!task || (task.authorId !== currentUser.id && !hasAdminPrivileges())) return;
+
+  _pendingReopenTaskId = taskId;
+  const modal = ensureTaskReopenModal();
+
+  document.getElementById("taskReopenModalTitle").textContent = t("Возврат задания в активные", "Vazifani faolga qaytariş");
+  document.getElementById("taskReopenModalSub").textContent = `«${task.title}»`;
+  document.getElementById("taskReopenReasonLabel").textContent = t("Причина возврата", "Qaytariş sababi");
+  const inp = document.getElementById("taskReopenReasonInput");
+  inp.placeholder = t("Укажите, что нужно доработать (отправится в чат задачи и уведомление)...", "Nimalarni töğrilaş kerakligini yozing (vazifa çati va bildirişnomaga yuboriladi)...");
+  inp.value = "";
+
+  const hasDoneTodos = Array.isArray(task.todos) && task.todos.some(td => td && td.done);
+  const resetWrap = document.getElementById("taskReopenResetTodosWrap");
+  const resetCheck = document.getElementById("taskReopenResetTodosCheck");
+  const resetLabel = document.getElementById("taskReopenResetTodosLabel");
+  if (resetWrap && resetCheck && resetLabel) {
+    resetWrap.classList.toggle("hidden", !hasDoneTodos);
+    resetCheck.checked = false;
+    resetLabel.textContent = t("Сбросить отметки выполненных пунктов To-Do", "Bajarilgan To-Do bandlari belgilarini tozalaş");
+  }
+
+  document.getElementById("taskReopenCancelBtn").textContent = t("Отмена", "Bekor qiliş");
+  document.getElementById("taskReopenConfirmBtn").textContent = t("Вернуть в активные", "Faolga qaytariş");
+
+  modal.classList.remove("hidden");
+  setTimeout(() => inp.focus(), 40);
+}
+
+function confirmReopenTaskToActive() {
+  const taskId = _pendingReopenTaskId;
+  const task = (appState.tasks || []).find(tk => tk.id === taskId);
+  if (!task || (task.authorId !== currentUser.id && !hasAdminPrivileges())) {
+    closeModal("taskReopenReasonModal");
+    return;
+  }
+
+  const inp = document.getElementById("taskReopenReasonInput");
+  const reason = inp ? inp.value.trim() : "";
+  const resetCheck = document.getElementById("taskReopenResetTodosCheck");
+  if (resetCheck && resetCheck.checked && Array.isArray(task.todos)) {
+    task.todos.forEach(td => { if (td) td.done = false; });
+  }
+
+  task.status = "active";
+  if (!Array.isArray(task.messages)) task.messages = [];
+
+  const nowTs = Date.now();
+  const chatMsgText = reason
+    ? `${t("Задание возвращено в активные. Причина", "Vazifa faolga qaytarildi. Sababi")}: ${reason}`
+    : t("Задание возвращено в активные.", "Vazifa faolga qaytarildi.");
+
+  task.messages.push({
+    id: `msg_${nowTs}_${Math.random().toString(36).slice(2, 5)}`,
+    ts: nowTs,
+    senderId: currentUser.id,
+    text: chatMsgText,
+    images: [],
+    files: [],
+    poll: null,
+    replyTo: null,
+    mentions: [],
+    time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+  });
+
+  const notifText = reason
+    ? `${currentUser.name} ${t("вернул(а) задание в активные", "vazifani qayta faol holatga qaytardi")}: «${task.title}» — ${t("Причина", "Sababi")}: ${reason}`
+    : `${currentUser.name} ${t("вернул(а) задание в активные", "vazifani qayta faol holatga qaytardi")}: «${task.title}»`;
+
+  addSystemNotification(task.assignees, notifText, "task", task.id);
+
+  _pendingReopenTaskId = null;
+  closeModal("taskReopenReasonModal");
+  saveState(true);
+  syncChatHubToCloud();
+  activeTaskDiscussionId = null;
+  activeTasksSubtab = "active";
+  renderChatDrawer();
+  if (activeTab === "calendar") renderCalendarAndBlog();
+  showToast(t("Задание возвращено в активные", "Vazifa faol vazifalarga qaytarildi"));
 }
 
 function deleteTaskById(taskId, btnEl) {
