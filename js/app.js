@@ -196,6 +196,11 @@ const I18N = {
     lbl_show_kpi_bonus: "Показывать графу надбавок в KPI",
     desc_show_kpi_bonus: "Отображать столбец «Надбавка» в рейтинге тюторов (ПКМ №656)",
     chat_btn_label: "Чат и Задания",
+    chat_btn_title: "Открыть чат и задания",
+    ttl_toggle_pass: "Показать / скрыть пароль",
+    login_cyrillic_warn: "Включена кириллическая раскладка! Переключите клавиатуру на латиницу.",
+    ttl_summary_excel: "Скачать сводный отчёт (Excel .xlsx)",
+    ttl_leader_toggle: "Отметить как старосту группы",
     chat_att_photo: "Фото / Изображение",
     chat_att_file: "Документ / Файл",
     chat_att_poll: "Создать опрос",
@@ -440,6 +445,11 @@ const I18N = {
     lbl_show_kpi_bonus: "KPI da ustama ustunini körsatiş",
     desc_show_kpi_bonus: "Tyutorlar reytingida «Ustama» ustunini körsatiş (VM 656-son qarori)",
     chat_btn_label: "Çat va Vazifalar",
+    chat_btn_title: "Çat va vazifalarni oçiş",
+    ttl_toggle_pass: "Parolni körsatiş / yaşiriş",
+    login_cyrillic_warn: "Kirill klaviaturasi yoqilgan! Klaviaturani lotin alifbosiga ötkazing.",
+    ttl_summary_excel: "Yiğma hisobotni yuklab oliş (Excel .xlsx)",
+    ttl_leader_toggle: "Guruh sardori sifatida belgilaş",
     chat_att_photo: "Rasm / Foto",
     chat_att_file: "Hujjat / Fayl",
     chat_att_poll: "Sörovnoma yaratiş",
@@ -499,6 +509,21 @@ const WORD_ICON_SVG = `<svg class="brand-svg-icon word-btn-icon" width="16" heig
 const GDRIVE_ICON_SVG = `<svg class="brand-svg-icon gdrive-btn-icon" width="18" height="18" viewBox="0 0 192 192" fill="none" aria-hidden="true"><mask id="drive__gdrive-a" width="168" height="154" x="12" y="18" maskUnits="userSpaceOnUse" style="mask-type:alpha"><path fill="#b43333" d="M63.09 37c14.626-25.333 51.193-25.334 65.819 0l45.033 78c14.626 25.334-3.657 57.001-32.91 57.001H50.967c-29.253 0-47.536-31.667-32.91-57.001z"/></mask><g mask="url(#drive__gdrive-a)"><path fill="url(#drive__gdrive-b)" d="M206.905 172.02h-91.888l-19.015-32.934 45.944-79.578z"/><path fill="url(#drive__gdrive-c)" d="M-14.919 172.006 50.04 59.494v.002L31.032 92.422h38.02L115 172.004l-129.918.001z"/><path fill="url(#drive__gdrive-d)" d="M96.007-20.085 141.954 59.5l-19.011 32.928H31.048z"/></g><defs><linearGradient id="drive__gdrive-b" x1="193.6" x2="103.09" y1="165.6" y2="111.21" gradientUnits="userSpaceOnUse"><stop offset=".09" stop-color="#ffe921"/><stop offset="1" stop-color="#fec700"/></linearGradient><linearGradient id="drive__gdrive-c" x1="114.4" x2="15.53" y1="181.61" y2="121.8" gradientUnits="userSpaceOnUse"><stop offset=".15" stop-color="#a9a8ff"/><stop offset=".33" stop-color="#6d97ff"/><stop offset=".48" stop-color="#3186ff"/></linearGradient><linearGradient id="drive__gdrive-d" x1="128.88" x2="28.7" y1="37.88" y2="84.64" gradientUnits="userSpaceOnUse"><stop offset=".55" stop-color="#0ebc5f"/><stop offset=".85" stop-color="#78c9ff"/></linearGradient></defs></svg>`;
 
 const TELEGRAM_ICON_SVG = `<svg class="brand-svg-icon telegram-btn-icon" width="17" height="17" viewBox="0 0 256 256" preserveAspectRatio="xMidYMid" aria-hidden="true"><defs><linearGradient id="telegram__a" x1="50%" x2="50%" y1="0%" y2="100%"><stop offset="0%" stop-color="#2AABEE"/><stop offset="100%" stop-color="#229ED9"/></linearGradient></defs><path fill="url(#telegram__a)" d="M128 0C94.06 0 61.48 13.494 37.5 37.49A128.038 128.038 0 0 0 0 128c0 33.934 13.5 66.514 37.5 90.51C61.48 242.506 94.06 256 128 256s66.52-13.494 90.5-37.49c24-23.996 37.5-56.576 37.5-90.51 0-33.934-13.5-66.514-37.5-90.51C194.52 13.494 161.94 0 128 0Z"/><path fill="#FFF" d="M57.94 126.648c37.32-16.256 62.2-26.974 74.64-32.152 35.56-14.786 42.94-17.354 47.76-17.441 1.06-.017 3.42.245 4.96 1.49 1.28 1.05 1.64 2.47 1.82 3.467.16.996.38 3.266.2 5.038-1.92 20.24-10.26 69.356-14.5 92.026-1.78 9.592-5.32 12.808-8.74 13.122-7.44.684-13.08-4.912-20.28-9.63-11.26-7.386-17.62-11.982-28.56-19.188-12.64-8.328-4.44-12.906 2.76-20.386 1.88-1.958 34.64-31.748 35.26-34.45.08-.338.16-1.598-.6-2.262-.74-.666-1.84-.438-2.64-.258-1.14.256-19.12 12.152-54 35.686-5.1 3.508-9.72 5.218-13.88 5.128-4.56-.098-13.36-2.584-19.9-4.708-8-2.606-14.38-3.984-13.82-8.41.28-2.304 3.46-4.662 9.52-7.072Z"/></svg>`;
+
+function getBrandIconSvg(type, w = 18, h = 18) {
+  const uid = `svg_${type}_${Math.random().toString(36).slice(2, 7)}`;
+  if (type === "excel") {
+    return `<svg class="brand-svg-icon excel-btn-icon" width="${w}" height="${h}" viewBox="0 0 486 500" style="width:${w}px;height:${h}px;min-width:${w}px;display:inline-block;flex-shrink:0;" aria-hidden="true"><defs><radialGradient id="${uid}_a" cx="-746.66" cy="781.44" r="13.89" fx="-746.66" fy="781.44" gradientTransform="matrix(-28.32596 -29.80763 -23.11916 21.97986 -2596.39 -38900.31)" gradientUnits="userSpaceOnUse"><stop offset=".06" stop-color="#379539"/><stop offset=".42" stop-color="#297c2d"/><stop offset=".7" stop-color="#15561c"/></radialGradient><radialGradient id="${uid}_b" cx="-773.19" cy="771.25" r="13.89" fx="-773.19" fy="771.25" gradientTransform="matrix(-11.97612 -11.58137 -8.95853 9.26806 -2155.12 -15858.88)" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#073b10"/><stop offset=".99" stop-color="#084a13" stop-opacity="0"/></radialGradient><radialGradient id="${uid}_f" cx="-824.11" cy="810.99" r="13.89" fx="-824.11" fy="810.99" gradientTransform="matrix(-9.02 0 0 19.09 -7120.4 -15378.69)" gradientUnits="userSpaceOnUse"><stop offset=".29" stop-color="#4eb43b"/><stop offset="1" stop-color="#72cc61" stop-opacity="0"/></radialGradient><radialGradient id="${uid}_h" cx="-769.14" cy="808.9" r="13.89" fx="-769.14" fy="808.9" gradientTransform="matrix(-16.9077 -13.68182 13.64112 -16.86345 -23523.37 3309.71)" gradientUnits="userSpaceOnUse"><stop offset=".44" stop-color="#79e96d"/><stop offset="1" stop-color="#d0eb76"/></radialGradient><radialGradient id="${uid}_i" cx="-675.64" cy="793.28" r="13.89" fx="-675.64" fy="793.28" gradientTransform="matrix(15.99196 15.99755 45.54153 -45.54797 -25315.85 47178.18)" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#20a85e"/><stop offset=".94" stop-color="#09442a"/></radialGradient><radialGradient id="${uid}_j" cx="-657.62" cy="853.99" r="13.89" fx="-657.62" fy="853.99" gradientTransform="matrix(0 11.2 12.9 0 -10902.85 7734.8)" gradientUnits="userSpaceOnUse"><stop offset=".58" stop-color="#33a662" stop-opacity="0"/><stop offset=".97" stop-color="#98f0b0"/></radialGradient><linearGradient id="${uid}_c" x1="69.43" x2="260.84" y1="210.33" y2="210.33" gradientTransform="matrix(1 0 0 -1 0 502)" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#52d17c"/><stop offset=".33" stop-color="#4aa647"/></linearGradient><linearGradient id="${uid}_d" x1="194.4" x2="194.4" y1="335.33" y2="161.68" gradientTransform="matrix(1 0 0 -1 0 502)" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#29852f"/><stop offset=".5" stop-color="#4aa647" stop-opacity="0"/></linearGradient><linearGradient id="${uid}_e" x1="80.49" x2="311.45" y1="297.22" y2="497.54" gradientTransform="matrix(1 0 0 -1 0 502)" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#66d052"/><stop offset="1" stop-color="#85e972"/></linearGradient><linearGradient id="${uid}_g" x1="182.11" x2="69.43" y1="377" y2="377" gradientTransform="matrix(1 0 0 -1 0 502)" gradientUnits="userSpaceOnUse"><stop offset=".18" stop-color="#c0e075" stop-opacity="0"/><stop offset="1" stop-color="#d1eb95"/></linearGradient></defs><path d="M69.43 159.72c0-34.52 27.98-62.5 62.49-62.5h354.09v361.11c0 23.01-18.65 41.67-41.66 41.67H152.74c-46.01 0-83.31-37.31-83.31-83.33V159.72Z" style="fill:url(#${uid}_a)"/><path d="M69.43 159.72c0-34.52 27.98-62.5 62.49-62.5h354.09v361.11c0 23.01-18.65 41.67-41.66 41.67H152.74c-46.01 0-83.31-37.31-83.31-83.33V159.72Z" style="fill:url(#${uid}_b);fill-opacity:.7"/><path d="M69.43 229.17c0-34.52 27.98-62.5 62.49-62.5h187.46c-23.01 0-41.66 18.66-41.66 41.67v83.33c0 23.01-18.65 41.67-41.66 41.67h-83.31c-46.01 0-83.31 37.31-83.31 83.33v-187.5Z" style="fill:url(#${uid}_c)"/><path d="M69.43 229.17c0-34.52 27.98-62.5 62.49-62.5h187.46c-23.01 0-41.66 18.66-41.66 41.67v83.33c0 23.01-18.65 41.67-41.66 41.67h-83.31c-46.01 0-83.31 37.31-83.31 83.33v-187.5Z" style="fill:url(#${uid}_d);fill-opacity:.3"/><path d="M69.43 83.33C69.43 37.31 106.73 0 152.74 0h166.63v166.67H152.74c-46.01 0-83.31 37.31-83.31 83.33V83.33Z" style="fill:url(#${uid}_e)"/><path d="M69.43 83.33C69.43 37.31 106.73 0 152.74 0h166.63v166.67H152.74c-46.01 0-83.31 37.31-83.31 83.33V83.33Z" style="fill:url(#${uid}_f)"/><path d="M69.43 83.33C69.43 37.31 106.73 0 152.74 0h166.63v166.67H152.74c-46.01 0-83.31 37.31-83.31 83.33V83.33Z" style="fill:url(#${uid}_g)"/><rect width="208.29" height="166.67" x="277.71" rx="41.66" ry="41.66" style="fill:url(#${uid}_h)"/><rect width="222.17" height="222.22" y="236.11" rx="45.13" ry="45.13" style="fill:url(#${uid}_i)"/><rect width="222.17" height="222.22" y="236.11" rx="45.13" ry="45.13" style="fill-opacity:.3;fill:url(#${uid}_j)"/><path d="M169.48 410.71h-34.25l-21.5-40.47c-.77-1.42-1.36-2.54-1.77-3.37-.35-.88-.74-1.89-1.15-3.01h-.35c-.53 1.42-1.03 2.57-1.5 3.45-.47.89-1.03 1.98-1.68 3.28l-22.3 40.11h-32.3l38.76-63.58-36.1-63.4h33.8l19.11 36.13c.77 1.48 1.42 2.78 1.95 3.9.59 1.06 1.18 2.33 1.77 3.81h.35l1.95-4.07c.53-1 1.24-2.33 2.12-3.98l19.82-35.77h32.21l-36.63 62.43 37.7 64.55Z" style="fill:#fff"/></svg>`;
+  }
+  if (type === "word") {
+    return `<svg class="brand-svg-icon word-btn-icon" width="${w}" height="${h}" viewBox="0 0 486 500" style="width:${w}px;height:${h}px;min-width:${w}px;display:inline-block;flex-shrink:0;" aria-hidden="true"><defs><radialGradient id="${uid}_a" cx="-689.34" cy="753.93" r="13.89" fx="-689.34" fy="753.93" gradientTransform="matrix(47.56 0 0 -20.15 33260.63 15691.18)" gradientUnits="userSpaceOnUse"><stop offset=".18" stop-color="#1657f4"/><stop offset=".57" stop-color="#0036c4"/></radialGradient><radialGradient id="${uid}_c" cx="-730.97" cy="806.4" r="13.89" fx="-730.97" fy="806.4" gradientTransform="matrix(-20.22495 21.28288 52.40647 49.82267 -56559.12 -24498.36)" gradientUnits="userSpaceOnUse"><stop offset=".14" stop-color="#d471ff"/><stop offset=".83" stop-color="#509df5" stop-opacity="0"/></radialGradient><radialGradient id="${uid}_d" cx="-682.21" cy="801.86" r="13.89" fx="-682.21" fy="801.86" gradientTransform="matrix(0 18.62 101.62 0 -81063.08 13022.32)" gradientUnits="userSpaceOnUse"><stop offset=".28" stop-color="#4f006f" stop-opacity="0"/><stop offset="1" stop-color="#4f006f"/></radialGradient><radialGradient id="${uid}_f" cx="-749.58" cy="798.74" r="13.89" fx="-749.58" fy="798.74" gradientTransform="matrix(-28.7167 6.70901 16.06567 68.78884 -33867.69 -49911.37)" gradientUnits="userSpaceOnUse"><stop offset=".06" stop-color="#e4a7fe"/><stop offset=".54" stop-color="#e4a7fe" stop-opacity="0"/></radialGradient><radialGradient id="${uid}_g" cx="-675.64" cy="797.48" r="13.89" fx="-675.64" fy="797.48" gradientTransform="matrix(15.99196 15.99755 15.99476 -15.99476 -1949 23805.98)" gradientUnits="userSpaceOnUse"><stop offset=".08" stop-color="#367af2"/><stop offset=".87" stop-color="#001a8f"/></radialGradient><radialGradient id="${uid}_h" cx="-657.62" cy="854.65" r="13.89" fx="-657.62" fy="854.65" gradientTransform="matrix(0 11.2 12.76 0 -10796.09 7734.8)" gradientUnits="userSpaceOnUse"><stop offset=".59" stop-color="#2763e5" stop-opacity="0"/><stop offset=".97" stop-color="#58aafe"/></radialGradient><linearGradient id="${uid}_b" x1="69.43" x2="388.45" y1="238.11" y2="238.11" gradientTransform="matrix(1 0 0 -1 0 502)" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#66c0ff"/><stop offset=".26" stop-color="#0094f0"/></linearGradient><linearGradient id="${uid}_e" x1="69.48" x2="485.94" y1="380.04" y2="373.16" gradientTransform="matrix(1 0 0 -1 0 502)" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#9deaff"/><stop offset=".2" stop-color="#3bd5ff"/></linearGradient></defs><path d="m69.43 376.25 194.4-237.36L486 293.13v158.26c0 26.85-21.76 48.61-48.6 48.61H152.74c-46.01 0-83.31-37.31-83.31-83.33v-40.42Z" style="fill:url(#${uid}_a)"/><path d="M69.43 208.87c0-34.52 27.98-62.5 62.49-62.5h283.11L486 111.11v173.61c0 26.85-21.76 48.61-48.6 48.61H152.74c-46.01 0-83.31 37.31-83.31 83.33v-207.8Z" style="fill:url(#${uid}_b)"/><path d="M69.43 208.87c0-34.52 27.98-62.5 62.49-62.5h283.11L486 111.11v173.61c0 26.85-21.76 48.61-48.6 48.61H152.74c-46.01 0-83.31 37.31-83.31 83.33v-207.8Z" style="fill:url(#${uid}_c);fill-opacity:.6"/><path d="M69.43 208.87c0-34.52 27.98-62.5 62.49-62.5h283.11L486 111.11v173.61c0 26.85-21.76 48.61-48.6 48.61H152.74c-46.01 0-83.31 37.31-83.31 83.33v-207.8Z" style="fill:url(#${uid}_d);fill-opacity:.1"/><path d="M69.43 83.33C69.43 37.31 106.73 0 152.74 0H437.4C464.24 0 486 21.76 486 48.61v69.44c0 26.85-21.76 48.61-48.6 48.61H152.74c-46.01 0-83.31 37.31-83.31 83.33V83.33Z" style="fill:url(#${uid}_e)"/><path d="M69.43 83.33C69.43 37.31 106.73 0 152.74 0H437.4C464.24 0 486 21.76 486 48.61v69.44c0 26.85-21.76 48.61-48.6 48.61H152.74c-46.01 0-83.31 37.31-83.31 83.33V83.33Z" style="fill:url(#${uid}_f);fill-opacity:.8"/><rect width="222.17" height="222.22" y="236.11" rx="45.13" ry="45.13" style="fill:url(#${uid}_g)"/><rect width="222.17" height="222.22" y="236.11" rx="45.13" ry="45.13" style="fill:url(#${uid}_h);fill-opacity:.65"/><path d="M187.26 283.73 159.92 410.7l-32.69.02-16.14-76.19-16.9 76.19h-33L34.91 283.75h26.95l16.21 83.79 16.11-83.79h33.04l16.87 83.79 15.82-83.79 27.34-.02Z" style="fill:#fff"/></svg>`;
+  }
+  if (type === "gdrive") {
+    return `<svg class="brand-svg-icon gdrive-btn-icon" width="${w}" height="${h}" viewBox="0 0 192 192" fill="none" style="width:${w}px;height:${h}px;min-width:${w}px;display:inline-block;flex-shrink:0;" aria-hidden="true"><mask id="${uid}_m" width="168" height="154" x="12" y="18" maskUnits="userSpaceOnUse" style="mask-type:alpha"><path fill="#b43333" d="M63.09 37c14.626-25.333 51.193-25.334 65.819 0l45.033 78c14.626 25.334-3.657 57.001-32.91 57.001H50.967c-29.253 0-47.536-31.667-32.91-57.001z"/></mask><g mask="url(#${uid}_m)"><path fill="url(#${uid}_b)" d="M206.905 172.02h-91.888l-19.015-32.934 45.944-79.578z"/><path fill="url(#${uid}_c)" d="M-14.919 172.006 50.04 59.494v.002L31.032 92.422h38.02L115 172.004l-129.918.001z"/><path fill="url(#${uid}_d)" d="M96.007-20.085 141.954 59.5l-19.011 32.928H31.048z"/></g><defs><linearGradient id="${uid}_b" x1="193.6" x2="103.09" y1="165.6" y2="111.21" gradientUnits="userSpaceOnUse"><stop offset=".09" stop-color="#ffe921"/><stop offset="1" stop-color="#fec700"/></linearGradient><linearGradient id="${uid}_c" x1="114.4" x2="15.53" y1="181.61" y2="121.8" gradientUnits="userSpaceOnUse"><stop offset=".15" stop-color="#a9a8ff"/><stop offset=".33" stop-color="#6d97ff"/><stop offset=".48" stop-color="#3186ff"/></linearGradient><linearGradient id="${uid}_d" x1="128.88" x2="28.7" y1="37.88" y2="84.64" gradientUnits="userSpaceOnUse"><stop offset=".55" stop-color="#0ebc5f"/><stop offset=".85" stop-color="#78c9ff"/></linearGradient></defs></svg>`;
+  }
+  return `<svg class="brand-svg-icon telegram-btn-icon" width="${w}" height="${h}" viewBox="0 0 256 256" preserveAspectRatio="xMidYMid" style="width:${w}px;height:${h}px;min-width:${w}px;display:inline-block;flex-shrink:0;" aria-hidden="true"><defs><linearGradient id="${uid}_a" x1="50%" x2="50%" y1="0%" y2="100%"><stop offset="0%" stop-color="#2AABEE"/><stop offset="100%" stop-color="#229ED9"/></linearGradient></defs><path fill="url(#${uid}_a)" d="M128 0C94.06 0 61.48 13.494 37.5 37.49A128.038 128.038 0 0 0 0 128c0 33.934 13.5 66.514 37.5 90.51C61.48 242.506 94.06 256 128 256s66.52-13.494 90.5-37.49c24-23.996 37.5-56.576 37.5-90.51 0-33.934-13.5-66.514-37.5-90.51C194.52 13.494 161.94 0 128 0Z"/><path fill="#FFF" d="M57.94 126.648c37.32-16.256 62.2-26.974 74.64-32.152 35.56-14.786 42.94-17.354 47.76-17.441 1.06-.017 3.42.245 4.96 1.49 1.28 1.05 1.64 2.47 1.82 3.467.16.996.38 3.266.2 5.038-1.92 20.24-10.26 69.356-14.5 92.026-1.78 9.592-5.32 12.808-8.74 13.122-7.44.684-13.08-4.912-20.28-9.63-11.26-7.386-17.62-11.982-28.56-19.188-12.64-8.328-4.44-12.906 2.76-20.386 1.88-1.958 34.64-31.748 35.26-34.45.08-.338.16-1.598-.6-2.262-.74-.666-1.84-.438-2.64-.258-1.14.256-19.12 12.152-54 35.686-5.1 3.508-9.72 5.218-13.88 5.128-4.56-.098-13.36-2.584-19.9-4.708-8-2.606-14.38-3.984-13.82-8.41.28-2.304 3.46-4.662 9.52-7.072Z"/></svg>`;
+}
+
 
 function t(ruText, ozText) {
   return currentLang === "oz" ? ozText : ruText;
@@ -826,6 +851,65 @@ function hasAdminPrivileges(user = currentUser) {
 
 function isTutorOnly(user = currentUser) {
   return !!(user && user.role === "tutor" && !user.partialAdmin);
+}
+
+
+function isLeadershipRole(user = currentUser) {
+  return !!(user && (user.role === "admin" || user.role === "management"));
+}
+
+function canEditStudent(st = null, user = currentUser) {
+  if (!user) return false;
+  if (isLeadershipRole(user)) return true;
+  if (user.role === "tutor") {
+    if (!st) return true;
+    return st.tutorId === user.id;
+  }
+  return false;
+}
+
+function canEditTgPost(post, user = currentUser) {
+  if (!user || !post) return false;
+  if (isLeadershipRole(user)) return true;
+  if (post.authorId === user.id) return true;
+  return Array.isArray(post.collaborators) && post.collaborators.some(c => c && c.type === "user" && c.id === user.id);
+}
+
+function isUserInvolvedInSession(rec, uid) {
+  if (!rec || !uid) return false;
+  if (rec.tutorId === uid || rec.authorId === uid) return true;
+  return Array.isArray(rec.entries) && rec.entries.some(e =>
+    e && (e.authorId === uid || (Array.isArray(e.collaborators) && e.collaborators.some(c => c && c.type === "user" && c.id === uid)))
+  );
+}
+
+function isUserInvolvedInLog(rec, uid) {
+  if (!rec || !uid) return false;
+  if (rec.tutorId === uid || rec.authorId === uid) return true;
+  if (Array.isArray(rec.collaborators) && rec.collaborators.some(c => c && c.type === "user" && c.id === uid)) return true;
+  return Array.isArray(rec.entries) && rec.entries.some(e =>
+    e && (e.authorId === uid || (Array.isArray(e.collaborators) && e.collaborators.some(c => c && c.type === "user" && c.id === uid)))
+  );
+}
+
+function toggleLoginPasswordVisibility() {
+  const inp = document.getElementById("loginPassword");
+  const eyeOpen = document.getElementById("loginEyeOpen");
+  const eyeClosed = document.getElementById("loginEyeClosed");
+  if (!inp) return;
+  const show = inp.type === "password";
+  inp.type = show ? "text" : "password";
+  if (eyeOpen) eyeOpen.classList.toggle("hidden", show);
+  if (eyeClosed) eyeClosed.classList.toggle("hidden", !show);
+}
+
+function checkLoginCyrillic(val) {
+  const warn = document.getElementById("loginCyrillicWarning");
+  if (!warn) return;
+  const uVal = (document.getElementById("loginUsername")?.value || "");
+  const pVal = (document.getElementById("loginPassword")?.value || "");
+  const hasCyr = /[А-Яа-яЁё]/.test(uVal) || /[А-Яа-яЁё]/.test(pVal) || /[А-Яа-яЁё]/.test(val || "");
+  warn.classList.toggle("hidden", !hasCyr);
 }
 
 function canDeleteData(ownerId) {
@@ -2258,6 +2342,11 @@ function formatPhoneTgLink(phone) {
 function renderStudentsSection() {
   const area = document.getElementById("studentsContentArea");
   const students = getRoleScopedStudents();
+  const canAddSt = canEditStudent(null);
+  const btnSync = document.getElementById("btnSyncHemisHeader");
+  const btnAdd = document.getElementById("btnAddStudentHeader");
+  if (btnSync) btnSync.classList.toggle("hidden", !canAddSt);
+  if (btnAdd) btnAdd.classList.toggle("hidden", !canAddSt);
 
   const syncEl = document.getElementById("hemisSyncStatus");
   if (syncEl && !syncEl.dataset.customTime) {
@@ -2291,7 +2380,7 @@ function renderStudentsSection() {
           <div class="custom-select" id="stFilterGenderWrap"></div>
           <button type="button" id="stFilterResetBtn" class="btn-export sm hidden" onclick="resetStudentListFilters()">${t("Сбросить", "Tozalaş")}</button>
           <button type="button" id="stExportCsvBtn" class="btn-export" style="height:40px;" onclick="exportFilteredStudentsToCsv()" title="${t("Скачать текущий отфильтрованный список в CSV для Excel", "Filtrlangan röyxatni Excel uçun CSV formatida yuklab oliş")}">
-            ${EXCEL_ICON_SVG}
+            ${getBrandIconSvg("excel", 18, 18)}
             <span>${t("Excel / CSV", "Excel / CSV")}</span>
           </button>
         </div>
@@ -2332,7 +2421,7 @@ function renderStudentsSection() {
         <button type="button" class="subtab-btn ${activeHousingFilter === 'relatives' ? 'active' : ''}" onclick="setHousingFilter('relatives')">${t("У родственников", "Qarindoşinikida")} (${rels.length})</button>
         <button type="button" class="subtab-btn ${activeHousingFilter === 'own' ? 'active' : ''}" onclick="setHousingFilter('own')">${t("Свой дом", "Öz uyi")} (${owns.length})</button>
         <button type="button" class="btn-export" style="height:38px; margin-left:auto;" onclick="exportSubtabStudentsToCsv('housing')" title="${t("Скачать текущий список в CSV для Excel", "Joriy röyxatni Excel uçun CSV formatida yuklab oliş")}">
-          ${EXCEL_ICON_SVG}
+          ${getBrandIconSvg("excel", 18, 18)}
           <span>${t("Excel / CSV", "Excel / CSV")}</span>
         </button>
       </div>
@@ -2472,7 +2561,7 @@ function renderStudentsSection() {
           </div>
         ` : ""}
         <button type="button" class="btn-export" style="height:38px; margin-left:auto;" onclick="exportSubtabStudentsToCsv('social')" title="${t("Скачать текущий список в CSV для Excel", "Joriy röyxatni Excel uçun CSV formatida yuklab oliş")}">
-          ${EXCEL_ICON_SVG}
+          ${getBrandIconSvg("excel", 18, 18)}
           <span>${t("Excel / CSV", "Excel / CSV")}</span>
         </button>
       </div>
@@ -2561,7 +2650,7 @@ function renderStudentsSection() {
           </div>
         ` : ""}
         <button type="button" class="btn-export" style="height:38px; margin-left:auto;" onclick="exportSubtabStudentsToCsv('volunteers')" title="${t("Скачать текущий список в CSV для Excel", "Joriy röyxatni Excel uçun CSV formatida yuklab oliş")}">
-          ${EXCEL_ICON_SVG}
+          ${getBrandIconSvg("excel", 18, 18)}
           <span>${t("Excel / CSV", "Excel / CSV")}</span>
         </button>
       </div>
@@ -2630,7 +2719,7 @@ function renderStudentsSection() {
         <button type="button" class="subtab-btn ${activeEmploymentFilter === 'employed' ? 'active' : ''}" onclick="activeEmploymentFilter='employed'; renderStudentsSection()">${t("Трудоустроенные", "Iş bilan bandlar")} (${employedList.length})</button>
         <button type="button" class="subtab-btn ${activeEmploymentFilter === 'unemployed' ? 'active' : ''}" onclick="activeEmploymentFilter='unemployed'; renderStudentsSection()">${t("Не трудоустроенные", "Işlamaydiganlar")} (${unemployedList.length})</button>
         <button type="button" class="btn-export" style="height:38px; margin-left:auto;" onclick="exportSubtabStudentsToCsv('employment')" title="${t("Скачать текущий список в CSV для Excel", "Joriy röyxatni Excel uçun CSV formatida yuklab oliş")}">
-          ${EXCEL_ICON_SVG}
+          ${getBrandIconSvg("excel", 18, 18)}
           <span>${t("Excel / CSV", "Excel / CSV")}</span>
         </button>
       </div>
@@ -3218,7 +3307,7 @@ function renderStudentsAllTable() {
                   <td style="text-align:right; white-space:nowrap;">
                     <div class="st-row-actions">
                       <button type="button" class="btn-doc-icon" onclick="exportStudentCardDocx('${s.id}')" title="${t("Скачать карточку студента (DOCX)", "Talaba kartoçkasini yuklab oliş (DOCX)")}">
-                        ${WORD_ICON_SVG}
+                        ${getBrandIconSvg("word", 16, 16)}
                       </button>
 
                     </div>
@@ -3699,9 +3788,17 @@ function openStudentModal(studentId = null, prefillName = "") {
   volSearchQuery = "";
   renderStudentVolunteerSelect();
 
+  const canEditThisSt = canEditStudent(st);
+  const stModalEl = document.getElementById("studentModal");
+  if (stModalEl) stModalEl.classList.toggle("readonly-mode", !canEditThisSt);
+  const stSaveBtn = document.getElementById("stModalSaveBtn");
+  if (stSaveBtn) stSaveBtn.classList.toggle("hidden", !canEditThisSt);
   const stDelBtn = document.getElementById("stModalDeleteBtn");
   if (stDelBtn) {
-    stDelBtn.classList.toggle("hidden", !(st && canDeleteData(st.tutorId)));
+    stDelBtn.classList.toggle("hidden", !(st && canEditThisSt && canDeleteData(st.tutorId)));
+  }
+  if (!canEditThisSt && st) {
+    document.getElementById("studentModalTitle").textContent = t("Карточка студента (только просмотр)", "Talaba kartasi (faqat köriş)");
   }
 
   document.getElementById("studentModal").classList.remove("hidden");
@@ -4063,6 +4160,12 @@ function removeFamilyMemberRow(idx, btnEl) {
 }
 
 function saveStudent() {
+  const _checkEditId = document.getElementById("editStudentId").value;
+  const _checkOldSt = _checkEditId ? appState.students.find(s => s.id === _checkEditId) : null;
+  if (!canEditStudent(_checkOldSt)) {
+    showToast(t("У вас нет прав на редактирование карточки студента", "Sizda talaba kartasini tahrirlaş huquqi yöq"));
+    return;
+  }
   const name = document.getElementById("stFullName").value.trim();
   const group = (modalStudentState.group || "").trim();
   if (!name || !group) {
@@ -4815,12 +4918,12 @@ function renderTelegramSection() {
 
   renderReportTagSelect();
 
-  let posts = isTutorOnly()
-    ? appState.tgPosts.filter(p =>
+  let posts = isLeadershipRole()
+    ? appState.tgPosts
+    : appState.tgPosts.filter(p =>
         p.authorId === currentUser.id ||
         (p.collaborators || []).some(c => c.type === "user" && c.id === currentUser.id)
-      )
-    : appState.tgPosts;
+      );
 
   if (activeTgTagFilter !== "all") {
     posts = posts.filter(p => (p.tags || []).includes(activeTgTagFilter));
@@ -4877,12 +4980,12 @@ function renderTelegramSection() {
         <div class="post-card">
           <div class="post-head">
             <div style="display:inline-flex; align-items:center; gap:7px; flex-wrap:wrap;">
-              ${TELEGRAM_ICON_SVG}
+              ${getBrandIconSvg("telegram", 17, 17)}
               <a href="${p.url}" target="_blank" style="color:var(--blue); font-weight:700; text-decoration:none;">${p.url}</a>
               <span class="st-meta"> • ${p.date}</span>
             </div>
             <div class="post-head-actions">
-              ${hasAdminPrivileges() ? `<button type="button" class="btn-link-orange" onclick="openEditTgPostModal('${p.id}')">${t("Изменить", "Tahrirlaş")}</button>` : ""}
+              ${canEditTgPost(p) ? `<button type="button" class="btn-link-orange" onclick="openEditTgPostModal('${p.id}')">${t("Изменить", "Tahrirlaş")}</button>` : ""}
               ${canDeleteData(p.authorId) ? `<button type="button" class="btn-del-icon" data-del-trigger="1" onclick="deleteTgPost('${p.id}', this)" title="${t("Удалить пост", "Postni öçiriş")}">
                 <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg>
               </button>` : ""}
@@ -5048,12 +5151,12 @@ async function parseTelegramPost() {
 
 // ==================== РЕДАКТИРОВАНИЕ ПОСТА TELEGRAM (ТОЛЬКО АДМИН / ЧАСТ. АДМИН) ====================
 function openEditTgPostModal(postId) {
-  if (!hasAdminPrivileges()) {
+  const post = appState.tgPosts.find(p => p.id === postId);
+  if (!post) return;
+  if (!canEditTgPost(post)) {
     showToast(t("Недостаточно прав для редактирования", "Tahrirlaş uçun ruxsat yetarli emas"));
     return;
   }
-  const post = appState.tgPosts.find(p => p.id === postId);
-  if (!post) return;
 
   const postGroups = Array.isArray(post.groups) ? [...post.groups] : [];
   editTgState = {
@@ -5418,10 +5521,9 @@ function toggleEditTgTag(tag) {
 }
 
 function saveEditedTgPost() {
-  if (!hasAdminPrivileges()) return;
   const postId = document.getElementById("editTgPostId").value;
   const post = appState.tgPosts.find(p => p.id === postId);
-  if (!post) return;
+  if (!post || !canEditTgPost(post)) return;
 
   const url = document.getElementById("editTgUrl").value.trim();
   const date = document.getElementById("editTgDate").value || post.date;
@@ -5812,9 +5914,9 @@ function renderDiariesSection() {
     return;
   }
   if (activeDiarySubtab === "monitoring") {
-    let list = isTutorOnly()
-      ? appState.monitoring.filter(m => m.tutorId === currentUser.id)
-      : appState.monitoring;
+    let list = isLeadershipRole()
+      ? appState.monitoring
+      : appState.monitoring.filter(m => isUserInvolvedInLog(m, currentUser.id));
 
     area.innerHTML = `
       <div class="subtabs-row">
@@ -5924,10 +6026,11 @@ function renderDiariesSection() {
         <div class="custom-select ${isTutorOnly() ? 'hidden' : ''}" id="pmFilterTutorWrap"></div>
         <div class="custom-select" id="pmFilterGroupWrap"></div>
       </div>
-      <div class="pm-entry-grid">
+      <div class="pm-entry-grid-4">
         <div class="custom-select" id="pmStudentSelectWrap"></div>
         <input type="date" id="pmDateInput" class="form-input" value="${new Date().toISOString().slice(0, 10)}" />
         <div class="custom-select" id="pmParentWhoWrap"></div>
+        <div class="custom-select" id="pmCommModeWrap"></div>
       </div>
       <div class="form-group hidden mt-10" id="pmParentCustomWrap" style="margin-bottom:0;">
         <input type="text" id="pmParentCustomInput" class="form-input" placeholder="${t("Укажите вручную (например: Дядя — Каримов Б.)", "Qölda kiriting (masalan: Toğasi — Karimov B.)")}" />
@@ -6005,9 +6108,9 @@ function renderMonitoringCardsList() {
   const resetBtn = document.getElementById("monListResetBtn");
   if (!container) return;
 
-  let list = isTutorOnly()
-    ? appState.monitoring.filter(m => m.tutorId === currentUser.id)
-    : appState.monitoring;
+  let list = isLeadershipRole()
+    ? appState.monitoring
+    : appState.monitoring.filter(m => isUserInvolvedInLog(m, currentUser.id));
 
   list = list.filter(m => m.status === activeMonitoringFilter);
 
@@ -6149,14 +6252,162 @@ function resetPmListFilters() {
   renderParentMeetingsCardsList();
 }
 
+let pmSelectedParents = [];
+let pmCommMode = "in_person";
+let pmQuickParentsDraft = {};
+let pmQuickModeDraft = {};
+
+function getParentMeetingEntries(m) {
+  if (Array.isArray(m.entries) && m.entries.length) return m.entries;
+  return [{
+    date: m.date || "",
+    who: m.who || t("Родители", "Ota-onasi"),
+    mode: m.mode || "in_person",
+    notes: m.notes || "",
+    authorId: m.tutorId || ""
+  }];
+}
+
+function getStudentParentOptionsList(studentId) {
+  const st = appState.students.find(s => s.id === studentId);
+  const family = (st && Array.isArray(st.family)) ? st.family : [];
+  const opts = [];
+  family.forEach(mem => {
+    const relLabel = mem.relation === "Другое..."
+      ? (mem.customRelation || t("Родственник", "Qarindoşi"))
+      : getLabelFromDict(RELATIVE_TYPES, mem.relation);
+    const namePart = (mem.name || "").trim();
+    const phonePart = (mem.phone || "").trim();
+    if (namePart || phonePart || mem.relation) {
+      const fullLabel = namePart
+        ? `${relLabel} — ${namePart}${phonePart ? ` (${phonePart})` : ""}`
+        : `${relLabel}${phonePart ? ` (${phonePart})` : ""}`;
+      if (!opts.some(o => o.value === fullLabel)) {
+        opts.push({ value: fullLabel, label: fullLabel });
+      }
+    }
+  });
+  opts.push({ value: "__custom__", label: t("Другой (ввести вручную)...", "Boşqa (qölda kiritiş)...") });
+  return opts;
+}
+
+function formatPmModeBadge(mode) {
+  if (mode === "phone") {
+    return `<span class="pm-mode-badge phone">${t("По телефону", "Telefon orqali")}</span>`;
+  }
+  return `<span class="pm-mode-badge in_person">${t("Очно", "Yuzma-yuz")}</span>`;
+}
+
+function renderPmCommModeSelect() {
+  const opts = [
+    { value: "in_person", label: t("Очно", "Yuzma-yuz") },
+    { value: "phone", label: t("По телефону", "Telefon orqali") }
+  ];
+  renderCustomSelect("pmCommModeWrap", opts, pmCommMode, (val) => {
+    pmCommMode = val;
+    renderPmCommModeSelect();
+  });
+}
+
+function renderPmQuickControls(m) {
+  const opts = getStudentParentOptionsList(m.studentId);
+  if (!Array.isArray(pmQuickParentsDraft[m.id])) {
+    pmQuickParentsDraft[m.id] = opts.length > 1 ? [opts[0].value] : [];
+  }
+  if (!pmQuickModeDraft[m.id]) pmQuickModeDraft[m.id] = "in_person";
+
+  const selected = pmQuickParentsDraft[m.id];
+  const wrap = document.getElementById(`pmQuickWhoWrap_${m.id}`);
+  if (wrap) {
+    const label = !selected.length
+      ? t("Выберите родителя(ей)...", "Ota-onani tanlang...")
+      : (selected.length === 1
+          ? (selected[0] === "__custom__" ? t("Другой (вручную)", "Boşqa (qölda)") : selected[0])
+          : `${t("Выбрано", "Tanlangan")}: ${selected.length}`);
+    const wasOpen = wrap.classList.contains("open");
+    wrap.innerHTML = `
+      <div class="cs-trigger" onclick="toggleCustomSelect('pmQuickWhoWrap_${m.id}')">
+        <span>${label}</span>
+        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6l6 -6"/></svg>
+      </div>
+      <div class="cs-menu" onclick="event.stopPropagation()">
+        ${opts.map(o => `
+          <label class="social-check-option">
+            <input type="checkbox" ${selected.includes(o.value) ? "checked" : ""} onchange="togglePmQuickParent('${m.id}', '${o.value.replace(/'/g, "\'")}')" />
+            <span>${o.label}</span>
+          </label>
+        `).join("")}
+      </div>
+    `;
+    if (wasOpen) wrap.classList.add("open");
+  }
+
+  const customInp = document.getElementById(`pmQuickCustom_${m.id}`);
+  if (customInp) customInp.classList.toggle("hidden", !selected.includes("__custom__"));
+
+  const modeOpts = [
+    { value: "in_person", label: t("Очно", "Yuzma-yuz") },
+    { value: "phone", label: t("По телефону", "Telefon orqali") }
+  ];
+  renderCustomSelect(`pmQuickModeWrap_${m.id}`, modeOpts, pmQuickModeDraft[m.id], (val) => {
+    pmQuickModeDraft[m.id] = val;
+    renderPmQuickControls(m);
+  });
+}
+
+function togglePmQuickParent(meetingId, val) {
+  const arr = Array.isArray(pmQuickParentsDraft[meetingId]) ? pmQuickParentsDraft[meetingId] : [];
+  if (arr.includes(val)) {
+    pmQuickParentsDraft[meetingId] = arr.filter(x => x !== val);
+  } else {
+    pmQuickParentsDraft[meetingId] = [...arr, val];
+  }
+  const m = (appState.parentMeetings || []).find(x => x.id === meetingId);
+  if (m) renderPmQuickControls(m);
+}
+
+function addParentMeetingQuickEntry(meetingId) {
+  const m = (appState.parentMeetings || []).find(x => x.id === meetingId);
+  if (!m) return;
+  const noteEl = document.getElementById(`pmQuickNote_${meetingId}`);
+  const text = noteEl ? noteEl.value.trim() : "";
+  if (!text) {
+    showToast(t("Введите текст новой записи", "Yangi qayd matnini kiriting"));
+    return;
+  }
+  const sel = Array.isArray(pmQuickParentsDraft[meetingId]) ? pmQuickParentsDraft[meetingId] : [];
+  const customVal = document.getElementById(`pmQuickCustom_${meetingId}`)?.value.trim() || "";
+  const whoList = sel.map(v => v === "__custom__" ? customVal : v).filter(Boolean);
+  const whoStr = whoList.join(", ") || t("Родители", "Ota-onasi");
+  const mode = pmQuickModeDraft[meetingId] || "in_person";
+  const today = new Date().toISOString().slice(0, 10);
+
+  if (!Array.isArray(m.entries)) m.entries = getParentMeetingEntries(m);
+  m.entries.push({
+    date: today,
+    who: whoStr,
+    mode,
+    notes: text,
+    authorId: currentUser.id
+  });
+  m.date = today;
+  m.who = whoStr;
+  m.mode = mode;
+
+  saveState();
+  syncSpecificTutorFolder(m.tutorId);
+  renderParentMeetingsCardsList();
+  showToast(t("Запись добавлена в карточку общения с родителями", "Qayd ota-onalar bilan suhbat kartasiga qöşildi"));
+}
+
 function renderParentMeetingsCardsList() {
   const container = document.getElementById("parentMeetingsCardsContainer");
   const resetBtn = document.getElementById("pmListResetBtn");
   if (!container) return;
 
-  let meetings = isTutorOnly()
-    ? appState.parentMeetings.filter(m => m.tutorId === currentUser.id)
-    : appState.parentMeetings;
+  let meetings = isLeadershipRole()
+    ? appState.parentMeetings
+    : appState.parentMeetings.filter(m => isUserInvolvedInLog(m, currentUser.id));
 
   if (!isTutorOnly() && pmListFilters.tutors.length > 0) {
     meetings = meetings.filter(m => pmListFilters.tutors.includes(m.tutorId));
@@ -6168,18 +6419,22 @@ function renderParentMeetingsCardsList() {
       return pmListFilters.groups.some(g => (m.studentName || "").includes(`(${g})`));
     });
   }
-  if (pmListFilters.dateFrom) {
-    meetings = meetings.filter(m => (m.date || "") >= pmListFilters.dateFrom);
-  }
-  if (pmListFilters.dateTo) {
-    meetings = meetings.filter(m => (m.date || "") <= pmListFilters.dateTo);
+  if (pmListFilters.dateFrom || pmListFilters.dateTo) {
+    meetings = meetings.filter(m => getParentMeetingEntries(m).some(e => {
+      const d = e.date || "";
+      if (pmListFilters.dateFrom && d < pmListFilters.dateFrom) return false;
+      if (pmListFilters.dateTo && d > pmListFilters.dateTo) return false;
+      return true;
+    }));
   }
   const q = (pmListFilters.search || "").trim().toLowerCase();
   if (q) {
     meetings = meetings.filter(m =>
       (m.studentName || "").toLowerCase().includes(q) ||
-      (m.who || "").toLowerCase().includes(q) ||
-      (m.notes || "").toLowerCase().includes(q)
+      getParentMeetingEntries(m).some(e =>
+        (e.who || "").toLowerCase().includes(q) ||
+        (e.notes || "").toLowerCase().includes(q)
+      )
     );
   }
 
@@ -6193,22 +6448,51 @@ function renderParentMeetingsCardsList() {
 
   container.innerHTML = `
     <div class="diary-grid">
-      ${meetings.map(m => `
-        <div class="diary-card">
-          <div class="st-card-top">
-            <div>
-              <div class="st-name">${m.studentName}</div>
-              <div class="st-meta">${m.date} • ${m.who} • ${t("Тютор", "Tyutor")}: ${renderClickableDiaryTutorPill("parents", m.tutorId)}</div>
+      ${meetings.map(m => {
+        const entries = getParentMeetingEntries(m);
+        return `
+          <div class="diary-card">
+            <div class="st-card-top">
+              <div>
+                <div class="st-name">${m.studentName}</div>
+                <div class="st-meta">${t("Тютор", "Tyutor")}: ${renderClickableDiaryTutorPill("parents", m.tutorId)} • ${t("Записей", "Qaydlar")}: ${entries.length}</div>
+              </div>
+              ${canDeleteData(m.tutorId) ? `<button type="button" class="btn-del-icon" data-del-trigger="1" onclick="deleteParentMeeting('${m.id}', this)" title="${t("Удалить", "Öçiriş")}">
+                <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg>
+              </button>` : ""}
             </div>
-            ${canDeleteData(m.tutorId) ? `<button type="button" class="btn-del-icon" data-del-trigger="1" onclick="deleteParentMeeting('${m.id}', this)" title="${t("Удалить", "Öçiriş")}">
-              <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg>
-            </button>` : ""}
+
+            <div class="diary-entries">
+              ${entries.map(ent => `
+                <div class="diary-entry-item">
+                  <div class="diary-entry-date" style="display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:4px;">
+                    <span>${ent.date}</span>
+                    ${formatPmModeBadge(ent.mode)}
+                    <span class="st-meta" style="font-weight:600;">${ent.who}</span>
+                  </div>
+                  <div style="white-space:pre-line;">${ent.notes}</div>
+                </div>
+              `).join("")}
+            </div>
+
+            <div class="mt-10" style="padding-top:10px; border-top:1px solid var(--border);">
+              <div class="pm-inline-controls">
+                <div class="custom-select" id="pmQuickWhoWrap_${m.id}"></div>
+                <div class="custom-select" id="pmQuickModeWrap_${m.id}"></div>
+              </div>
+              <input type="text" id="pmQuickCustom_${m.id}" class="form-input mb-8 hidden" style="padding:7px 10px; font-size:12px;" placeholder="${t("Укажите родственника вручную...", "Qarindoşini qölda kiriting...")}" />
+              <textarea id="pmQuickNote_${m.id}" class="form-textarea" rows="2" style="min-height:66px;" placeholder="${t("Продолжить дневник общения с родителями...", "Ota-onalar bilan suhbat kundaligini davom ettiriş...")}"></textarea>
+              <div style="display:flex; justify-content:flex-end; margin-top:8px;">
+                <button type="button" class="btn-dark" onclick="addParentMeetingQuickEntry('${m.id}')">${t("Добавить запись", "Qayd qöşiş")}</button>
+              </div>
+            </div>
           </div>
-          <p style="font-size:13px;">${m.notes}</p>
-        </div>
-      `).join("")}
+        `;
+      }).join("")}
     </div>
   `;
+
+  meetings.forEach(m => renderPmQuickControls(m));
 }
 
 let monModalStudentId = "";
@@ -6306,50 +6590,53 @@ function renderPmStudentOptions() {
   renderPmParentWhoSelect();
 }
 
-function renderPmParentWhoSelect() {
-  const st = appState.students.find(s => s.id === window._selectedPmStudentId);
-  const family = (st && Array.isArray(st.family)) ? st.family : [];
-  const opts = [];
+function togglePmSelectedParent(val) {
+  if (pmSelectedParents.includes(val)) {
+    pmSelectedParents = pmSelectedParents.filter(x => x !== val);
+  } else {
+    pmSelectedParents = [...pmSelectedParents, val];
+  }
+  renderPmParentWhoSelect(true);
+}
 
-  family.forEach(mem => {
-    const relLabel = mem.relation === "Другое..."
-      ? (mem.customRelation || t("Родственник", "Qarindoşi"))
-      : getLabelFromDict(RELATIVE_TYPES, mem.relation);
-    const namePart = (mem.name || "").trim();
-    const phonePart = (mem.phone || "").trim();
-    if (namePart || phonePart || mem.relation) {
-      const fullLabel = namePart
-        ? `${relLabel} — ${namePart}${phonePart ? ` (${phonePart})` : ""}`
-        : `${relLabel}${phonePart ? ` (${phonePart})` : ""}`;
-      if (!opts.some(o => o.value === fullLabel)) {
-        opts.push({ value: fullLabel, label: fullLabel });
-      }
-    }
-  });
+function renderPmParentWhoSelect(keepOpen = false) {
+  const opts = getStudentParentOptionsList(window._selectedPmStudentId);
+  const validVals = new Set(opts.map(o => o.value));
+  pmSelectedParents = (pmSelectedParents || []).filter(v => validVals.has(v));
+  if (!pmSelectedParents.length && opts.length > 1) {
+    pmSelectedParents = [opts[0].value];
+  }
 
-  opts.push({ value: "__custom__", label: t("Другой (ввести вручную)...", "Boşqa (qölda kiritiş)...") });
-
-  if (!opts.some(o => o.value === pmSelectedParentWho)) {
-    pmSelectedParentWho = opts[0].value;
+  const wrap = document.getElementById("pmParentWhoWrap");
+  if (wrap) {
+    const wasOpen = keepOpen || wrap.classList.contains("open");
+    const label = !pmSelectedParents.length
+      ? t("Выберите родителя(ей)...", "Ota-onani tanlang...")
+      : (pmSelectedParents.length === 1
+          ? (pmSelectedParents[0] === "__custom__" ? t("Другой (вручную)", "Boşqa (qölda)") : pmSelectedParents[0])
+          : `${t("Выбрано", "Tanlangan")}: ${pmSelectedParents.length}`);
+    wrap.innerHTML = `
+      <div class="cs-trigger" onclick="toggleCustomSelect('pmParentWhoWrap')">
+        <span>${label}</span>
+        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6l6 -6"/></svg>
+      </div>
+      <div class="cs-menu" onclick="event.stopPropagation()">
+        ${opts.map(o => `
+          <label class="social-check-option">
+            <input type="checkbox" ${pmSelectedParents.includes(o.value) ? "checked" : ""} onchange="togglePmSelectedParent('${o.value.replace(/'/g, "\'")}')" />
+            <span>${o.label}</span>
+          </label>
+        `).join("")}
+      </div>
+    `;
+    if (wasOpen) wrap.classList.add("open");
   }
 
   const customWrap = document.getElementById("pmParentCustomWrap");
   if (customWrap) {
-    customWrap.classList.toggle("hidden", pmSelectedParentWho !== "__custom__");
+    customWrap.classList.toggle("hidden", !pmSelectedParents.includes("__custom__"));
   }
-
-  const onWhoChange = (val) => {
-    pmSelectedParentWho = val;
-    renderCustomSelect("pmParentWhoWrap", opts, val, onWhoChange);
-    if (customWrap) {
-      customWrap.classList.toggle("hidden", val !== "__custom__");
-      if (val === "__custom__") {
-        const inp = document.getElementById("pmParentCustomInput");
-        if (inp) inp.focus();
-      }
-    }
-  };
-  renderCustomSelect("pmParentWhoWrap", opts, pmSelectedParentWho, onWhoChange);
+  renderPmCommModeSelect();
 }
 
 // --- Фильтры и выбор студента для модалки «Поставить на мониторинг» ---
@@ -6663,19 +6950,44 @@ function addParentMeeting() {
     return;
   }
   const ownerId = st.tutorId || currentUser.id;
-  appState.parentMeetings.unshift({
-    id: `pm_${Date.now()}`,
-    tutorId: ownerId,
-    studentId: st.id,
-    studentName: `${st.name} (${st.group})`,
-    date: document.getElementById("pmDateInput").value,
-    who: (pmSelectedParentWho === "__custom__"
-      ? (document.getElementById("pmParentCustomInput") ? document.getElementById("pmParentCustomInput").value.trim() : "")
-      : pmSelectedParentWho) || t("Родители", "Ota-onasi"),
-    notes
-  });
-  saveState();
-  syncSpecificTutorFolder(ownerId);
+  const entryDate = document.getElementById("pmDateInput").value || new Date().toISOString().slice(0, 10);
+  const customVal = document.getElementById("pmParentCustomInput") ? document.getElementById("pmParentCustomInput").value.trim() : "";
+  const whoList = (pmSelectedParents || []).map(v => v === "__custom__" ? customVal : v).filter(Boolean);
+  const whoStr = whoList.join(", ") || t("Родители", "Ota-onasi");
+  const mode = pmCommMode || "in_person";
+
+  const newEntry = {
+    date: entryDate,
+    who: whoStr,
+    mode,
+    notes,
+    authorId: currentUser.id
+  };
+
+  const existing = (appState.parentMeetings || []).find(m => m.studentId === st.id);
+  if (existing) {
+    if (!Array.isArray(existing.entries)) existing.entries = getParentMeetingEntries(existing);
+    existing.entries.push(newEntry);
+    existing.date = entryDate;
+    existing.who = whoStr;
+    existing.mode = mode;
+    saveState();
+    syncSpecificTutorFolder(existing.tutorId);
+  } else {
+    appState.parentMeetings.unshift({
+      id: `pm_${Date.now()}`,
+      tutorId: ownerId,
+      studentId: st.id,
+      studentName: `${st.name} (${st.group})`,
+      date: entryDate,
+      who: whoStr,
+      mode,
+      notes,
+      entries: [newEntry]
+    });
+    saveState();
+    syncSpecificTutorFolder(ownerId);
+  }
   renderDiariesSection();
   showToast(t("Встреча с родителями зафиксирована", "Ota-onalar bilan uçraşuv qayd etildi"));
 }
@@ -7291,9 +7603,9 @@ function renderDormLogsList() {
   const resetBtn = document.getElementById("dormListResetBtn");
   if (!container) return;
 
-  let list = isTutorOnly()
-    ? (appState.dormLogs || []).filter(d => d.tutorId === currentUser.id)
-    : (appState.dormLogs || []);
+  let list = isLeadershipRole()
+    ? (appState.dormLogs || [])
+    : (appState.dormLogs || []).filter(d => isUserInvolvedInLog(d, currentUser.id));
 
   if (!isTutorOnly() && dormListFilters.tutors.length > 0) {
     list = list.filter(d => dormListFilters.tutors.includes(d.tutorId));
@@ -7820,9 +8132,9 @@ function renderRentLogsList() {
   const resetBtn = document.getElementById("rentListResetBtn");
   if (!container) return;
 
-  let list = isTutorOnly()
-    ? (appState.rentLogs || []).filter(r => r.tutorId === currentUser.id)
-    : (appState.rentLogs || []);
+  let list = isLeadershipRole()
+    ? (appState.rentLogs || [])
+    : (appState.rentLogs || []).filter(r => isUserInvolvedInLog(r, currentUser.id));
 
   if (!isTutorOnly() && rentListFilters.tutors.length > 0) {
     list = list.filter(r => rentListFilters.tutors.includes(r.tutorId));
@@ -7989,9 +8301,9 @@ function renderSessionDiaryTab(kind) {
   const cfg = getSessionConfig(kind);
   const area = document.getElementById("diariesContentArea");
   const rawList = appState[cfg.stateKey] || [];
-  const scoped = isTutorOnly()
-    ? rawList.filter(x => x.tutorId === currentUser.id || x.authorId === currentUser.id)
-    : rawList;
+  const scoped = isLeadershipRole()
+    ? rawList
+    : rawList.filter(x => isUserInvolvedInSession(x, currentUser.id));
 
   area.innerHTML = `
     <div class="subtabs-row">
@@ -8120,8 +8432,8 @@ function renderSessionLogsList(kind) {
   if (!container) return;
 
   let list = appState[cfg.stateKey] || [];
-  if (isTutorOnly()) {
-    list = list.filter(x => x.tutorId === currentUser.id || x.authorId === currentUser.id);
+  if (!isLeadershipRole()) {
+    list = list.filter(x => isUserInvolvedInSession(x, currentUser.id));
   }
   list = list.filter(x => (cfg.statusFilter === "archived" ? x.status === "archived" : x.status !== "archived"));
 
@@ -9360,11 +9672,14 @@ function updateNewUserRoleVisibility() {
   const courseGroup = document.getElementById("nuCourseGroup");
   const groupsGroup = document.getElementById("nuGroupsGroup");
   const partialWrap = document.getElementById("nuPartialAdminWrap");
+  const kpiBonusWrap = document.getElementById("nuShowKpiBonusWrap");
   const isTut = newUserRole === "tutor";
+  const allowKpiBonus = (newUserRole === "admin" || newUserRole === "management");
   if (row) row.classList.toggle("is-tutor", isTut);
   if (courseGroup) courseGroup.classList.toggle("hidden", !isTut);
   if (groupsGroup) groupsGroup.classList.toggle("hidden", !isTut);
   if (partialWrap) partialWrap.classList.toggle("hidden", newUserRole === "admin");
+  if (kpiBonusWrap) kpiBonusWrap.classList.toggle("hidden", !allowKpiBonus);
 }
 
 function updateEditUserRoleVisibility() {
@@ -9372,11 +9687,14 @@ function updateEditUserRoleVisibility() {
   const courseGroup = document.getElementById("euCourseGroup");
   const groupsGroup = document.getElementById("euGroupsGroup");
   const partialWrap = document.getElementById("euPartialAdminWrap");
+  const kpiBonusWrap = document.getElementById("euShowKpiBonusWrap");
   const isTut = editingUserRole === "tutor";
+  const allowKpiBonus = (editingUserRole === "admin" || editingUserRole === "management");
   if (row) row.classList.toggle("is-tutor", isTut);
   if (courseGroup) courseGroup.classList.toggle("hidden", !isTut);
   if (groupsGroup) groupsGroup.classList.toggle("hidden", !isTut);
   if (partialWrap) partialWrap.classList.toggle("hidden", editingUserRole === "admin");
+  if (kpiBonusWrap) kpiBonusWrap.classList.toggle("hidden", !allowKpiBonus);
 }
 
 function ensureEditUserModal() {
@@ -9550,7 +9868,7 @@ function saveEditedUser() {
   u.login = login;
   u.pass = pass;
   u.partialAdmin = partialAdmin;
-  u.showKpiBonus = !!document.getElementById("euShowKpiBonus")?.checked;
+  u.showKpiBonus = (role === "admin" || role === "management") && !!document.getElementById("euShowKpiBonus")?.checked;
 
   if (currentUser && currentUser.id === u.id) {
     currentUser = u;
@@ -9692,7 +10010,7 @@ function renderDriveStorageStatsCard() {
     <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
       <div>
         <div style="display:flex; align-items:center; gap:8px;">
-          ${GDRIVE_ICON_SVG}
+          ${getBrandIconSvg("gdrive", 18, 18)}
           <h3 class="card-title" style="margin:0;">${t("Хранилище БД (Google Drive)", "Ma’lumotlar bazasi hajmi (Google Drive)")}</h3>
         </div>
         <div class="st-meta" style="margin-top:4px;">
@@ -9949,7 +10267,7 @@ function createNewUser() {
     roleTitle: foundRole ? foundRole.ru : "Тютор",
     course: newUserRole === "tutor" ? newUserCourse : "",
     partialAdmin,
-    showKpiBonus: !!document.getElementById("nuShowKpiBonus")?.checked,
+    showKpiBonus: (newUserRole === "admin" || newUserRole === "management") && !!document.getElementById("nuShowKpiBonus")?.checked,
     dept: "Университет туризма",
     groups,
     driveFolder: `MyTutors_Private_${login}`,
@@ -12830,20 +13148,142 @@ function renderAttentionAlerts() {
   const container = document.getElementById("attentionAlertsContainer");
   if (!container || !currentUser) return;
 
-  const students = getVisibleStudents();
   const nowMs = Date.now();
   const dayMs = 86400000;
+  const myActiveTasks = typeof getMyActiveAssignedTasks === "function" ? getMyActiveAssignedTasks() : [];
 
-  // 1. Съёмные квартиры без проверки > 30 дней
+  // 1. Для Психолога
+  if (currentUser.role === "psychologist") {
+    const myPsych = (appState.psychLogs || []).filter(x => isUserInvolvedInSession(x, currentUser.id));
+    const activePsych = myPsych.filter(x => x.status !== "archived");
+    const stalePsych = activePsych.filter(x => {
+      const entries = Array.isArray(x.entries) ? x.entries : [];
+      const lastDate = entries.length ? entries[entries.length - 1].date : "";
+      if (!lastDate) return true;
+      return (nowMs - new Date(lastDate).getTime()) / dayMs > 14;
+    });
+
+    container.innerHTML = `
+      <div class="bento-card">
+        <div class="card-head" style="margin-bottom:12px;">
+          <div>
+            <h3 class="card-title">${t("Требует внимания", "E’tibor talab qiladigan holatlar")}</h3>
+            <p class="card-sub">${t("Активные психологические беседы и назначенные задания", "Faol psixologik suhbatlar va biriktirilgan vazifalar")}</p>
+          </div>
+        </div>
+        <div class="attention-grid">
+          <div class="attention-card ${activePsych.length ? 'info' : 'ok'}" onclick="activeDiarySubtab='psych'; switchTab('diaries')">
+            <div class="attention-icon">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M9 10l.01 0"/><path d="M15 10l.01 0"/><path d="M9.5 15a3.5 3.5 0 0 0 5 0"/></svg>
+            </div>
+            <div>
+              <div class="attention-count">${activePsych.length}</div>
+              <div class="attention-label">${t("Активные психологические беседы", "Faol psixologik suhbatlar")}</div>
+            </div>
+          </div>
+
+          <div class="attention-card ${stalePsych.length ? 'danger' : 'ok'}" onclick="activeDiarySubtab='psych'; switchTab('diaries')">
+            <div class="attention-icon">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4"/><path d="M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0z"/><path d="M12 16h.01"/></svg>
+            </div>
+            <div>
+              <div class="attention-count">${stalePsych.length}</div>
+              <div class="attention-label">${t("Беседы без обновлений > 14 дн.", "14 kundan ortiq yangilanmagan suhbatlar")}</div>
+            </div>
+          </div>
+
+          ${myActiveTasks.length > 0 ? `
+          <div class="attention-card warn" onclick="activeChatTabId='tasks'; toggleChatDrawer(true)">
+            <div class="attention-icon">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2h-2"/><path d="M9 3m0 2a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v0a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2z"/><path d="M9 12l2 2l4 -4"/></svg>
+            </div>
+            <div>
+              <div class="attention-count">${myActiveTasks.length}</div>
+              <div class="attention-label">${t("Активные задания", "Faol vazifalar")}</div>
+            </div>
+          </div>` : ""}
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  // 2. Для Инспектора
+  if (currentUser.role === "inspector") {
+    const myPrev = (appState.preventiveLogs || []).filter(x => isUserInvolvedInSession(x, currentUser.id));
+    const activePrev = myPrev.filter(x => x.status !== "archived");
+    const stalePrev = activePrev.filter(x => {
+      const entries = Array.isArray(x.entries) ? x.entries : [];
+      const lastDate = entries.length ? entries[entries.length - 1].date : "";
+      if (!lastDate) return true;
+      return (nowMs - new Date(lastDate).getTime()) / dayMs > 14;
+    });
+
+    container.innerHTML = `
+      <div class="bento-card">
+        <div class="card-head" style="margin-bottom:12px;">
+          <div>
+            <h3 class="card-title">${t("Требует внимания", "E’tibor talab qiladigan holatlar")}</h3>
+            <p class="card-sub">${t("Активные профилактические беседы и назначенные задания", "Faol profilaktik suhbatlar va biriktirilgan vazifalar")}</p>
+          </div>
+        </div>
+        <div class="attention-grid">
+          <div class="attention-card ${activePrev.length ? 'info' : 'ok'}" onclick="activeDiarySubtab='preventive'; switchTab('diaries')">
+            <div class="attention-icon">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3"/></svg>
+            </div>
+            <div>
+              <div class="attention-count">${activePrev.length}</div>
+              <div class="attention-label">${t("Активные профилактические беседы", "Faol profilaktik suhbatlar")}</div>
+            </div>
+          </div>
+
+          <div class="attention-card ${stalePrev.length ? 'danger' : 'ok'}" onclick="activeDiarySubtab='preventive'; switchTab('diaries')">
+            <div class="attention-icon">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4"/><path d="M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0z"/><path d="M12 16h.01"/></svg>
+            </div>
+            <div>
+              <div class="attention-count">${stalePrev.length}</div>
+              <div class="attention-label">${t("Беседы без обновлений > 14 дн.", "14 kundan ortiq yangilanmagan suhbatlar")}</div>
+            </div>
+          </div>
+
+          ${myActiveTasks.length > 0 ? `
+          <div class="attention-card warn" onclick="activeChatTabId='tasks'; toggleChatDrawer(true)">
+            <div class="attention-icon">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2h-2"/><path d="M9 3m0 2a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v0a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2z"/><path d="M9 12l2 2l4 -4"/></svg>
+            </div>
+            <div>
+              <div class="attention-count">${myActiveTasks.length}</div>
+              <div class="attention-label">${t("Активные задания", "Faol vazifalar")}</div>
+            </div>
+          </div>` : ""}
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  // 3. Для Тюторов, Руководства и Админа
+  const students = getVisibleStudents();
+
+  // Съёмные квартиры без проверки > 30 дней
   const rentStudents = students.filter(s => s.housingType === "rent");
   const overdueRent = rentStudents.filter(s => {
     const log = (appState.rentLogs || []).find(r => r.studentId === s.id);
     if (!log || !log.date) return true;
-    const diffDays = (nowMs - new Date(log.date).getTime()) / dayMs;
-    return diffDays > 30;
+    return (nowMs - new Date(log.date).getTime()) / dayMs > 30;
   });
 
-  // 2. Активный мониторинг без записей > 14 дней
+  // Комнаты общежития без проверки > 30 дней
+  const dormRooms = [...new Set(students.filter(s => s.housingType === "dorm" && String(s.room || "").trim()).map(s => String(s.room).trim()))];
+  const overdueDorm = dormRooms.filter(roomNum => {
+    const log = (appState.dormLogs || []).find(d => String(d.room || "").trim() === roomNum);
+    if (!log || !log.date) return true;
+    return (nowMs - new Date(log.date).getTime()) / dayMs > 30;
+  });
+
+  // Активный мониторинг без записей > 14 дней
   const scopedMon = (appState.monitoring || []).filter(m => {
     if (m.status !== "active") return false;
     if (isTutorOnly() && m.tutorId !== currentUser.id) return false;
@@ -12857,7 +13297,7 @@ function renderAttentionAlerts() {
     return (nowMs - new Date(lastDate).getTime()) / dayMs > 14;
   });
 
-  // 3. Незаполненные текстовые поля в карточке студента
+  // Незаполненные текстовые поля в карточке студента
   const incompleteSt = students.filter(s => getMissingStudentTextFields(s).length > 0);
 
   container.innerHTML = `
@@ -12876,6 +13316,16 @@ function renderAttentionAlerts() {
           <div>
             <div class="attention-count">${overdueRent.length}</div>
             <div class="attention-label">${t("Съёмные кв. без проверки > 30 дн.", "30 kundan ortiq tekşirilmagan ijaralar")}</div>
+          </div>
+        </div>
+
+        <div class="attention-card ${overdueDorm.length ? 'warn' : 'ok'}" onclick="activeDiarySubtab='dorm'; switchTab('diaries')">
+          <div class="attention-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21l18 0"/><path d="M5 21v-14l8 -4v18"/><path d="M19 21v-10l-6 -4"/><path d="M9 9l0 .01"/><path d="M9 12l0 .01"/><path d="M9 15l0 .01"/><path d="M9 18l0 .01"/></svg>
+          </div>
+          <div>
+            <div class="attention-count">${overdueDorm.length}</div>
+            <div class="attention-label">${t("Общежитие без проверки > 30 дн.", "30 kundan ortiq tekşirilmagan yotoqxona")}</div>
           </div>
         </div>
 
@@ -12898,12 +13348,23 @@ function renderAttentionAlerts() {
             <div class="attention-label">${t("Неполные карточки (ПИНФЛ / адрес / родители)", "Töliq töldirilmagan kartalar (JŞŞIR / manzil / ota-ona)")}</div>
           </div>
         </div>
+
+        ${myActiveTasks.length > 0 ? `
+        <div class="attention-card warn" onclick="activeChatTabId='tasks'; toggleChatDrawer(true)">
+          <div class="attention-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2h-2"/><path d="M9 3m0 2a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v0a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2z"/><path d="M9 12l2 2l4 -4"/></svg>
+          </div>
+          <div>
+            <div class="attention-count">${myActiveTasks.length}</div>
+            <div class="attention-label">${t("Активные задания", "Faol vazifalar")}</div>
+          </div>
+        </div>` : ""}
       </div>
     </div>
   `;
 }
 
-// ==================== АВТОМАТИЧЕСКИЙ KPI-РЕЙТИНГ ТЮТОРОВ (ПКМ №656) ====================
+// ==================== АВТОМАТИЧЕСКИЙ KPI-РЕЙТИНГ ТЮТОРОВ, ПСИХОЛОГОВ И ИНСПЕКТОРОВ ====================
 function computeTutorKpiMetrics(tutor) {
   const uid = tutor.id;
   const stList = (appState.students || []).filter(s => s.tutorId === uid);
@@ -12924,20 +13385,20 @@ function computeTutorKpiMetrics(tutor) {
     filledScore = Math.round((sumRatio / stCount) * 20);
   }
 
-  // 2. Информационная работа — посты в Telegram (до 20 б., 4 балла за пост, макс 5 постов = 20)
+  // 2. Информационная работа — посты в Telegram (до 20 б.)
   const postsCount = (appState.tgPosts || []).filter(p =>
     p.authorId === uid || (p.collaborators || []).some(c => c.type === "user" && c.id === uid)
   ).length;
   const postsScore = Math.min(20, postsCount * 4);
 
-  // 3. Контроль проживания — проверки общежитий и съёмных квартир (до 20 б., 5 баллов за запись)
+  // 3. Контроль проживания — проверки общежитий и съёмных квартир (до 20 б.)
   const dormCount = (appState.dormLogs || []).filter(d => d.tutorId === uid).length;
   const rentCount = (appState.rentLogs || []).filter(r => r.tutorId === uid).length;
   const housingChecks = dormCount + rentCount;
   const housingScore = Math.min(20, housingChecks * 5);
 
-  // 4. Индивидуальная работа — родители + мониторинг (до 20 б., 4 балла за запись)
-  const pmCount = (appState.parentMeetings || []).filter(m => m.tutorId === uid).length;
+  // 4. Индивидуальная работа — родители + мониторинг (до 20 б.)
+  const pmCount = (appState.parentMeetings || []).filter(m => m.tutorId === uid).reduce((acc, m) => acc + getParentMeetingEntries(m).length, 0);
   const monEntriesCount = (appState.monitoring || [])
     .filter(m => m.tutorId === uid)
     .reduce((acc, m) => acc + ((m.entries || []).length), 0);
@@ -12971,11 +13432,57 @@ function computeTutorKpiMetrics(tutor) {
   };
 }
 
+function computeSpecialistKpiMetrics(user, kind) {
+  const uid = user.id;
+  const stateKey = kind === "psych" ? "psychLogs" : "preventiveLogs";
+  const logs = (appState[stateKey] || []).filter(x => isUserInvolvedInSession(x, uid));
+  const sessionsCount = logs.reduce((acc, rec) => {
+    const entries = Array.isArray(rec.entries) ? rec.entries : [];
+    const matched = entries.filter(e =>
+      e && (e.authorId === uid || (Array.isArray(e.collaborators) && e.collaborators.some(c => c && c.type === "user" && c.id === uid)))
+    ).length;
+    return acc + Math.max(matched, rec.authorId === uid ? 1 : 0);
+  }, 0);
+  // 1. Беседы (до 40 б., 5 б. за беседу)
+  const sessionsScore = Math.min(40, sessionsCount * 5);
+
+  // 2. Посты в Telegram (до 30 б., 6 б. за пост)
+  const postsCount = (appState.tgPosts || []).filter(p =>
+    p.authorId === uid || (p.collaborators || []).some(c => c.type === "user" && c.id === uid)
+  ).length;
+  const postsScore = Math.min(30, postsCount * 6);
+
+  // 3. Выполнение заданий (до 30 б.)
+  const myTasks = (appState.tasks || []).filter(tk => Array.isArray(tk.assignees) && tk.assignees.includes(uid));
+  const doneTasks = myTasks.filter(tk => tk.status === "completed").length;
+  const tasksScore = myTasks.length === 0 ? 30 : Math.round((doneTasks / myTasks.length) * 30);
+
+  const total = Math.min(100, sessionsScore + postsScore + tasksScore);
+  const bonus = total >= 86 ? "+20%" : (total >= 71 ? "+10%" : "0%");
+  const bonusClass = total >= 86 ? "high" : (total >= 71 ? "mid" : "low");
+
+  return {
+    user,
+    sessionsCount,
+    sessionsScore,
+    postsCount,
+    postsScore,
+    doneTasks,
+    totalTasks: myTasks.length,
+    tasksScore,
+    total,
+    bonus,
+    bonusClass
+  };
+}
+
 function renderTutorKpiRating() {
   const container = document.getElementById("tutorKpiRatingContainer");
   if (!container || !currentUser) return;
+  const ptsUnit = t("б.", "b.");
 
-  if (isTutorOnly()) {
+  // 1. Личная сводка KPI для Тютора
+  if (currentUser.role === "tutor") {
     const m = computeTutorKpiMetrics(currentUser);
     const barColor = m.total >= 86 ? "#10b981" : (m.total >= 71 ? "#2563eb" : "#f59e0b");
     container.innerHTML = `
@@ -12987,7 +13494,6 @@ function renderTutorKpiRating() {
           </div>
           <div style="display:flex; align-items:center; gap:10px;">
             <span style="font-size:22px; font-weight:800; color:${barColor};">${m.total} / 100</span>
-            ${currentUser && currentUser.showKpiBonus ? `<span class="kpi-bonus-pill ${m.bonusClass}">${t("Надбавка", "Ustama")}: ${m.bonus}</span>` : ""}
           </div>
         </div>
         <div class="kpi-personal-grid">
@@ -13017,64 +13523,208 @@ function renderTutorKpiRating() {
     return;
   }
 
-  const tutors = (appState.users || []).filter(u => u.role === "tutor");
-  if (!tutors.length) {
+  // 2. Личная сводка KPI для Психолога и Инспектора
+  if (currentUser.role === "psychologist" || currentUser.role === "inspector") {
+    const isPsych = currentUser.role === "psychologist";
+    const m = computeSpecialistKpiMetrics(currentUser, isPsych ? "psych" : "preventive");
+    const barColor = m.total >= 86 ? "#10b981" : (m.total >= 71 ? "#2563eb" : "#f59e0b");
+    container.innerHTML = `
+      <div class="bento-card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">${isPsych ? t("Мой KPI-рейтинг (Психолог)", "Mening KPI reytingim (Psixolog)") : t("Мой KPI-рейтинг (Инспектор)", "Mening KPI reytingim (Inspektor)")}</h3>
+            <p class="card-sub">${isPsych ? t("Оценка по психологическим беседам, постам Telegram и заданиям", "Psixologik suhbatlar, Telegram postlari va vazifalar böyiça baholaş") : t("Оценка по профилактическим беседам, постам Telegram и заданиям", "Profilaktik suhbatlar, Telegram postlari va vazifalar böyiça baholaş")}</p>
+          </div>
+          <span style="font-size:22px; font-weight:800; color:${barColor};">${m.total} / 100</span>
+        </div>
+        <div class="kpi-personal-grid" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
+          <div class="kpi-crit-box">
+            <div class="st-meta">${isPsych ? t("Психологические беседы", "Psixologik suhbatlar") : t("Профилактические беседы", "Profilaktik suhbatlar")}</div>
+            <div style="font-size:18px; font-weight:800; margin-top:4px;">${m.sessionsScore} / 40 <span class="st-meta" style="font-size:12px;">(${m.sessionsCount})</span></div>
+          </div>
+          <div class="kpi-crit-box">
+            <div class="st-meta">${t("Посты Telegram", "Telegram postlari")}</div>
+            <div style="font-size:18px; font-weight:800; margin-top:4px;">${m.postsScore} / 30 <span class="st-meta" style="font-size:12px;">(${m.postsCount})</span></div>
+          </div>
+          <div class="kpi-crit-box">
+            <div class="st-meta">${t("Выполнение заданий", "Vazifalar ijrosi")}</div>
+            <div style="font-size:18px; font-weight:800; margin-top:4px;">${m.tasksScore} / 30 <span class="st-meta" style="font-size:12px;">(${m.doneTasks}/${m.totalTasks})</span></div>
+          </div>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  // 3. Сводные таблицы KPI — ТОЛЬКО для Админа и Руководства
+  if (!isLeadershipRole()) {
     container.innerHTML = "";
     return;
   }
 
-  const rows = tutors.map(computeTutorKpiMetrics).sort((a, b) => b.total - a.total);
+  const showBonus = Boolean(currentUser && currentUser.showKpiBonus);
+  const tutors = (appState.users || []).filter(u => u.role === "tutor");
+  const psychologists = (appState.users || []).filter(u => u.role === "psychologist");
+  const inspectors = (appState.users || []).filter(u => u.role === "inspector");
 
-  container.innerHTML = `
-    <div class="bento-card">
-      <div class="card-head">
-        <div>
-          <h3 class="card-title">${t("KPI-рейтинг тюторов (ПКМ №656)", "Tyutorlar KPI reytingi (VM 656-son qarori)")}</h3>
-          <p class="card-sub">${t("100-балльная оценка: полнота базы, Telegram, проверки жилья, дневники и задания", "100 ballik baholaş: baza töliqligi, Telegram, turar joy tekşiruvi, kundaliklar va vazifalar")}</p>
+  let html = "";
+
+  // Таблица 1: Тюторы (с добавленным столбцом Задания)
+  if (tutors.length) {
+    const rows = tutors.map(computeTutorKpiMetrics).sort((a, b) => b.total - a.total);
+    html += `
+      <div class="bento-card mb-16">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">${t("KPI-рейтинг тюторов (ПКМ №656)", "Tyutorlar KPI reytingi (VM 656-son qarori)")}</h3>
+            <p class="card-sub">${t("100-балльная оценка: полнота базы, Telegram, проверки жилья, дневники и задания", "100 ballik baholaş: baza töliqligi, Telegram, turar joy tekşiruvi, kundaliklar va vazifalar")}</p>
+          </div>
+          <button type="button" class="btn-export" style="height:40px;" onclick="exportTutorKpiRatingExcel()" title="${t("Скачать таблицу KPI в Excel", "KPI jadvalini Excel formatida yuklab oliş")}">
+            ${getBrandIconSvg("excel", 18, 18)}
+            <span>${t("Excel / CSV", "Excel / CSV")}</span>
+          </button>
         </div>
-        <button type="button" class="btn-export" style="height:40px;" onclick="exportTutorKpiRatingExcel()" title="${t("Скачать таблицу KPI в Excel", "KPI jadvalini Excel formatida yuklab oliş")}">
-          ${EXCEL_ICON_SVG}
-          <span>${t("Excel / CSV", "Excel / CSV")}</span>
-        </button>
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>${t("Тютор", "Tyutor")}</th>
+                <th>${t("Студенты", "Talabalar")}</th>
+                <th>${t("Посты", "Postlar")}</th>
+                <th>${t("Жильё", "Turar joy")}</th>
+                <th>${t("Дневники", "Kundalik")}</th>
+                <th>${t("Задания", "Vazifalar")}</th>
+                <th>${t("Итоговый KPI", "Yakuniy KPI")}</th>
+                ${showBonus ? `<th>${t("Надбавка", "Ustama")}</th>` : ""}
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.map((r, idx) => {
+                const barColor = r.total >= 86 ? "#10b981" : (r.total >= 71 ? "#2563eb" : "#f59e0b");
+                return `
+                  <tr>
+                    <td><strong>${idx + 1}</strong></td>
+                    <td>${renderUserBadgeHtml(r.tutor)}</td>
+                    <td>${r.stCount} <span class="st-meta">(${r.filledScore} ${ptsUnit})</span></td>
+                    <td>${r.postsCount} <span class="st-meta">(${r.postsScore} ${ptsUnit})</span></td>
+                    <td>${r.housingChecks} <span class="st-meta">(${r.housingScore} ${ptsUnit})</span></td>
+                    <td>${r.indivCount} <span class="st-meta">(${r.indivScore} ${ptsUnit})</span></td>
+                    <td>${r.doneTasks}/${r.totalTasks} <span class="st-meta">(${r.tasksScore} ${ptsUnit})</span></td>
+                    <td style="white-space:nowrap;">
+                      <div class="kpi-bar-track"><div class="kpi-bar-fill" style="width:${r.total}%; background:${barColor};"></div></div>
+                      <strong>${r.total}</strong>
+                    </td>
+                    ${showBonus ? `<td><span class="kpi-bonus-pill ${r.bonusClass}">${r.bonus}</span></td>` : ""}
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
       </div>
-      <div class="table-responsive">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>${t("Тютор", "Tyutor")}</th>
-              <th>${t("Студенты", "Talabalar")}</th>
-              <th>${t("Посты", "Postlar")}</th>
-              <th>${t("Жильё", "Turar joy")}</th>
-              <th>${t("Дневники", "Kundalik")}</th>
-              <th>${t("Итоговый KPI", "Yakuniy KPI")}</th>
-              ${currentUser && currentUser.showKpiBonus ? `<th>${t("Надбавка", "Ustama")}</th>` : ""}
-            </tr>
-          </thead>
-          <tbody>
-            ${rows.map((r, idx) => {
-              const barColor = r.total >= 86 ? "#10b981" : (r.total >= 71 ? "#2563eb" : "#f59e0b");
-              return `
-                <tr>
-                  <td><strong>${idx + 1}</strong></td>
-                  <td>${renderUserBadgeHtml(r.tutor)}</td>
-                  <td>${r.stCount} <span class="st-meta">(${r.filledScore} б.)</span></td>
-                  <td>${r.postsCount} <span class="st-meta">(${r.postsScore} б.)</span></td>
-                  <td>${r.housingChecks} <span class="st-meta">(${r.housingScore} б.)</span></td>
-                  <td>${r.indivCount} <span class="st-meta">(${r.indivScore} б.)</span></td>
-                  <td style="white-space:nowrap;">
-                    <div class="kpi-bar-track"><div class="kpi-bar-fill" style="width:${r.total}%; background:${barColor};"></div></div>
-                    <strong>${r.total}</strong>
-                  </td>
-                  ${currentUser && currentUser.showKpiBonus ? `<td><span class="kpi-bonus-pill ${r.bonusClass}">${r.bonus}</span></td>` : ""}
-                </tr>
-              `;
-            }).join("")}
-          </tbody>
-        </table>
+    `;
+  }
+
+  // Таблица 2: Психологи
+  if (psychologists.length) {
+    const pRows = psychologists.map(u => computeSpecialistKpiMetrics(u, "psych")).sort((a, b) => b.total - a.total);
+    html += `
+      <div class="bento-card mb-16">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">${t("KPI-рейтинг психологов", "Psixologlar KPI reytingi")}</h3>
+            <p class="card-sub">${t("Оценка по психологическим беседам (включая партнерство), постам Telegram и заданиям", "Psixologik suhbatlar (hamkorlik bilan), Telegram postlari va vazifalar böyiça baholaş")}</p>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>${t("Психолог", "Psixolog")}</th>
+                <th>${t("Психологические беседы", "Psixologik suhbatlar")}</th>
+                <th>${t("Посты Telegram", "Telegram postlari")}</th>
+                <th>${t("Задания", "Vazifalar")}</th>
+                <th>${t("Итоговый KPI", "Yakuniy KPI")}</th>
+                ${showBonus ? `<th>${t("Надбавка", "Ustama")}</th>` : ""}
+              </tr>
+            </thead>
+            <tbody>
+              ${pRows.map((r, idx) => {
+                const barColor = r.total >= 86 ? "#10b981" : (r.total >= 71 ? "#2563eb" : "#f59e0b");
+                return `
+                  <tr>
+                    <td><strong>${idx + 1}</strong></td>
+                    <td>${renderUserBadgeHtml(r.user)}</td>
+                    <td>${r.sessionsCount} <span class="st-meta">(${r.sessionsScore} ${ptsUnit})</span></td>
+                    <td>${r.postsCount} <span class="st-meta">(${r.postsScore} ${ptsUnit})</span></td>
+                    <td>${r.doneTasks}/${r.totalTasks} <span class="st-meta">(${r.tasksScore} ${ptsUnit})</span></td>
+                    <td style="white-space:nowrap;">
+                      <div class="kpi-bar-track"><div class="kpi-bar-fill" style="width:${r.total}%; background:${barColor};"></div></div>
+                      <strong>${r.total}</strong>
+                    </td>
+                    ${showBonus ? `<td><span class="kpi-bonus-pill ${r.bonusClass}">${r.bonus}</span></td>` : ""}
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
       </div>
-    </div>
-  `;
+    `;
+  }
+
+  // Таблица 3: Инспекторы
+  if (inspectors.length) {
+    const iRows = inspectors.map(u => computeSpecialistKpiMetrics(u, "preventive")).sort((a, b) => b.total - a.total);
+    html += `
+      <div class="bento-card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">${t("KPI-рейтинг инспекторов", "Inspektorlar KPI reytingi")}</h3>
+            <p class="card-sub">${t("Оценка по профилактическим беседам (включая партнерство), постам Telegram и заданиям", "Profilaktik suhbatlar (hamkorlik bilan), Telegram postlari va vazifalar böyiça baholaş")}</p>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>${t("Инспектор", "Inspektor")}</th>
+                <th>${t("Профилактические беседы", "Profilaktik suhbatlar")}</th>
+                <th>${t("Посты Telegram", "Telegram postlari")}</th>
+                <th>${t("Задания", "Vazifalar")}</th>
+                <th>${t("Итоговый KPI", "Yakuniy KPI")}</th>
+                ${showBonus ? `<th>${t("Надбавка", "Ustama")}</th>` : ""}
+              </tr>
+            </thead>
+            <tbody>
+              ${iRows.map((r, idx) => {
+                const barColor = r.total >= 86 ? "#10b981" : (r.total >= 71 ? "#2563eb" : "#f59e0b");
+                return `
+                  <tr>
+                    <td><strong>${idx + 1}</strong></td>
+                    <td>${renderUserBadgeHtml(r.user)}</td>
+                    <td>${r.sessionsCount} <span class="st-meta">(${r.sessionsScore} ${ptsUnit})</span></td>
+                    <td>${r.postsCount} <span class="st-meta">(${r.postsScore} ${ptsUnit})</span></td>
+                    <td>${r.doneTasks}/${r.totalTasks} <span class="st-meta">(${r.tasksScore} ${ptsUnit})</span></td>
+                    <td style="white-space:nowrap;">
+                      <div class="kpi-bar-track"><div class="kpi-bar-fill" style="width:${r.total}%; background:${barColor};"></div></div>
+                      <strong>${r.total}</strong>
+                    </td>
+                    ${showBonus ? `<td><span class="kpi-bonus-pill ${r.bonusClass}">${r.bonus}</span></td>` : ""}
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }
+
+  container.innerHTML = html;
 }
 
 // ==================== СВОДНЫЙ ОФИЦИАЛЬНЫЙ ОТЧЁТ В 1 КЛИК (EXCEL .XLSX) ====================
