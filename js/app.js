@@ -1296,7 +1296,8 @@ function sanitizeAppState(rawObj) {
     chats: deduplicateById(base.chats || []),
     tasks: deduplicateById(base.tasks || []),
     notifications: deduplicateById(base.notifications || []),
-    auditLog: deduplicateById(base.auditLog || []).slice(0, 300)
+    auditLog: deduplicateById(base.auditLog || []).slice(0, 300),
+    taskTemplates: deduplicateById(base.taskTemplates || [])
   };
 }
 
@@ -1329,6 +1330,7 @@ function buildPayloadForCurrentUser() {
       blogPosts: appState.blogPosts.filter(b => b.userId === currentUser.id),
       todos: appState.todos.filter(td => td.userId === currentUser.id),
     auditLog: (appState.auditLog || []).slice(0, 150),
+    taskTemplates: appState.taskTemplates || [],
       customTags: appState.customTags || [],
       recentTags: appState.recentTags || [],
       customVolunteers: appState.customVolunteers || [],
@@ -1351,6 +1353,7 @@ function buildPayloadForCurrentUser() {
     blogPosts: appState.blogPosts.filter(b => b.userId === currentUser.id),
     todos: appState.todos.filter(td => td.userId === currentUser.id),
     auditLog: (appState.auditLog || []).slice(0, 150),
+    taskTemplates: appState.taskTemplates || [],
     customTags: appState.customTags || [],
     recentTags: appState.recentTags || [],
     customVolunteers: appState.customVolunteers || [],
@@ -1675,7 +1678,8 @@ async function loadFromGoogleDrive() {
           chats: appState.chats || [],
           tasks: appState.tasks || [],
           notifications: appState.notifications || [],
-          auditLog: deduplicateById([...(incoming.auditLog || []), ...(appState.auditLog || [])]).sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 300)
+          auditLog: deduplicateById([...(incoming.auditLog || []), ...(appState.auditLog || [])]).sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 300),
+          taskTemplates: deduplicateById([...(incoming.taskTemplates || []), ...(appState.taskTemplates || [])])
         });
       } else {
         // Админ/руководство получает объединенный и дедуплицированный реестр по всем папкам
@@ -1701,7 +1705,8 @@ async function loadFromGoogleDrive() {
           chats: appState.chats || [],
           tasks: appState.tasks || [],
           notifications: appState.notifications || [],
-          auditLog: deduplicateById([...(incoming.auditLog || []), ...(appState.auditLog || [])]).sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 300)
+          auditLog: deduplicateById([...(incoming.auditLog || []), ...(appState.auditLog || [])]).sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 300),
+          taskTemplates: deduplicateById([...(incoming.taskTemplates || []), ...(appState.taskTemplates || [])])
         });
       }
 
@@ -11527,6 +11532,7 @@ function selectChatTab(tabId) {
   document.querySelectorAll(".chat-dd-menu").forEach(m => m.classList.add("hidden"));
   activeChatTabId = tabId;
   activeTaskDiscussionId = null;
+  chatMessageSearchQuery = "";
   chatPendingAttachments = { images: [], files: [] };
   renderPendingAttachBar();
   renderChatDrawer();
@@ -11536,6 +11542,7 @@ function renderChatDrawerBody() {
   const body = document.getElementById("chatDrawerBody");
   const composer = document.getElementById("chatComposer");
   if (!body || !composer) return;
+  ensureStage3Styles();
 
   // 1. Вкладка «Задания»
   if (activeChatTabId === "tasks") {
@@ -11546,15 +11553,24 @@ function renderChatDrawerBody() {
         renderChatDrawerBody();
         return;
       }
+      markTaskSeenByCurrentUser(task, true);
       composer.classList.remove("hidden");
       const author = appState.users.find(u => u.id === task.authorId);
-      const msgs = task.messages || [];
+      const allMsgs = task.messages || [];
+      const msgs = filterChatMessagesByQuery(allMsgs, chatMessageSearchQuery);
+      const deadlineBadge = renderTaskDeadlineBadge(task);
+      const seenHtml = renderTaskSeenStatusHtml(task);
+      const isSearching = Boolean((chatMessageSearchQuery || "").trim());
+
       body.innerHTML = `
         <div class="task-card" style="border-left-color:${task.color || '#ff6b3d'}; flex-shrink:0;">
           <div class="task-card-head">
             <div>
-              <button type="button" class="btn-export sm mb-8" onclick="activeTaskDiscussionId=null; renderChatDrawerBody();">← ${t("К списку заданий", "Vazifalar röyxatiga")}</button>
-              <div class="task-title">${task.title}</div>
+              <button type="button" class="btn-export sm mb-8" onclick="activeTaskDiscussionId=null; chatMessageSearchQuery=''; renderChatDrawerBody();">← ${t("К списку заданий", "Vazifalar röyxatiga")}</button>
+              <div class="task-title" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                <span>${task.title}</span>
+                ${deadlineBadge}
+              </div>
               <div class="st-meta">${t("Автор", "Muallif")}: ${author ? author.name : "—"} ${task.deadline ? `• ${t("Дедлайн", "Muddat")}: ${task.deadline.replace('T', ' ')}` : ""}</div>
             </div>
             ${task.status === "active" && task.authorId === currentUser.id ? `
@@ -11563,6 +11579,7 @@ function renderChatDrawerBody() {
               <button type="button" class="btn-export sm" onclick="reopenTaskToActive('${task.id}')">${t("Вернуть в активные", "Faolga qaytariş")}</button>
             ` : "")}
           </div>
+          ${seenHtml}
           ${(task.todos || []).length ? `
             <div class="task-todos-mini">
               ${task.todos.map((td, idx) => `
@@ -11574,9 +11591,12 @@ function renderChatDrawerBody() {
             </div>
           ` : ""}
         </div>
-        ${msgs.length ? msgs.map(m => renderChatMessageBubble(m, "task", task.id)).join("") : `<div class="st-meta" style="text-align:center; padding:16px;">${t("Напишите комментарий или прикрепите отчет по заданию.", "Vazifa böyiça izoh yozing yoki hisobot biriktiring.")}</div>`}
+        ${allMsgs.length ? renderChatSearchBarHtml(msgs.length, allMsgs.length) : ""}
+        <div id="chatMessagesListWrap" style="display:flex; flex-direction:column; gap:10px;">
+          ${msgs.length ? msgs.map(m => renderChatMessageBubble(m, "task", task.id)).join("") : `<div class="st-meta" style="text-align:center; padding:16px;">${isSearching ? t("По вашему запросу сообщений не найдено.", "Sörovingiz böyiça xabarlar topilmadi.") : t("Напишите комментарий или прикрепите отчет по заданию.", "Vazifa böyiça izoh yozing yoki hisobot biriktiring.")}</div>`}
+        </div>
       `;
-      body.scrollTop = body.scrollHeight;
+      if (!isSearching) body.scrollTop = body.scrollHeight;
       return;
     }
 
@@ -11587,35 +11607,55 @@ function renderChatDrawerBody() {
       (Array.isArray(tk.assignees) && tk.assignees.includes(currentUser.id))
     );
     const activeCount = visibleTasks.filter(tk => tk.status === "active").length;
+    const overdueCount = visibleTasks.filter(tk => isTaskOverdue(tk)).length;
     const doneCount = visibleTasks.filter(tk => tk.status === "completed").length;
-    const filtered = visibleTasks.filter(tk => tk.status === activeTasksSubtab);
+
+    let filtered = visibleTasks;
+    if (activeTasksSubtab === "overdue") {
+      filtered = visibleTasks.filter(tk => isTaskOverdue(tk));
+    } else {
+      filtered = visibleTasks.filter(tk => tk.status === activeTasksSubtab);
+    }
 
     body.innerHTML = `
       <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
         <div class="subtabs-pills" style="padding-bottom:0;">
-          <button type="button" class="subtab-btn ${activeTasksSubtab === 'active' ? 'active' : ''}" onclick="activeTasksSubtab='active'; renderChatDrawerBody()">${t("Активные задачи", "Faol vazifalar")} (${activeCount})</button>
+          <button type="button" class="subtab-btn ${activeTasksSubtab === 'active' ? 'active' : ''}" onclick="activeTasksSubtab='active'; renderChatDrawerBody()">${t("Активные", "Faol")} (${activeCount})</button>
+          <button type="button" class="subtab-btn ${activeTasksSubtab === 'overdue' ? 'active' : ''}" style="${overdueCount > 0 && activeTasksSubtab !== 'overdue' ? 'color:#ef4444; border-color:rgba(239,68,68,0.35);' : ''}" onclick="activeTasksSubtab='overdue'; renderChatDrawerBody()">${t("Просроченные", "Muddati ötgan")} (${overdueCount})</button>
           <button type="button" class="subtab-btn ${activeTasksSubtab === 'completed' ? 'active' : ''}" onclick="activeTasksSubtab='completed'; renderChatDrawerBody()">${t("Выполненные", "Bajarilgan")} (${doneCount})</button>
         </div>
-        ${hasAdminPrivileges() ? `<button type="button" class="btn-orange sm" onclick="openChatTaskModal()">+ ${t("Задание", "Vazifa")}</button>` : ""}
+        ${hasAdminPrivileges() ? `
+          <div style="display:flex; align-items:center; gap:6px;">
+            <button type="button" class="btn-export sm" onclick="openTaskTemplatesModal()" title="${t("Шаблоны регулярных заданий", "Doimiy vazifalar şablonlari")}">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2h-2"/><path d="M9 3m0 2a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v0a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2z"/><path d="M9 12h6"/><path d="M9 16h6"/></svg>
+              <span>${t("Шаблоны", "Şablonlar")}</span>
+            </button>
+            <button type="button" class="btn-orange sm" onclick="openChatTaskModal()">+ ${t("Задание", "Vazifa")}</button>
+          </div>
+        ` : ""}
       </div>
 
-      ${!filtered.length ? `<div class="empty-state" style="padding:28px 16px;">${t("Задач в этой вкладке пока нет.", "Uşbu bölimda vazifalar hozirça yöq.")}</div>` : filtered.map(tk => {
+      ${!filtered.length ? `<div class="empty-state" style="padding:28px 16px;">${activeTasksSubtab === 'overdue' ? t("Просроченных заданий нет.", "Muddati ötgan vazifalar yöq.") : t("Задач в этой вкладке пока нет.", "Uşbu bölimda vazifalar hozirça yöq.")}</div>` : filtered.map(tk => {
         const author = appState.users.find(u => u.id === tk.authorId);
         const assigneeNames = (tk.assignees || []).map(id => {
           const u = appState.users.find(x => x.id === id);
           return u ? u.name : id;
         }).join(", ");
         const isAssignedToMe = (tk.assignees || []).includes(currentUser.id);
+        const isOverdue = isTaskOverdue(tk);
+        const deadlineBadge = renderTaskDeadlineBadge(tk);
+        const seenHtml = renderTaskSeenStatusHtml(tk);
         return `
-          <div class="task-card" style="border-left-color:${tk.color || '#ff6b3d'};">
+          <div class="task-card ${isOverdue ? 'task-overdue' : ''}" style="border-left-color:${isOverdue ? '#ef4444' : (tk.color || '#ff6b3d')};">
             <div class="task-card-head">
               <div>
-                <div class="task-title" style="display:flex; align-items:center; gap:6px;">
+                <div class="task-title" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                   ${tk.status === 'active' && isAssignedToMe ? '<span class="chat-pulse-dot"></span>' : ''}
                   <span>${tk.title}</span>
+                  ${deadlineBadge}
                 </div>
                 <div class="st-meta">${t("От", "Kimdan")}: ${author ? author.name : "—"} • ${t("Исполнители", "Ijroçilar")}: ${assigneeNames || "—"}</div>
-                ${tk.deadline ? `<div class="st-meta" style="color:var(--accent); font-weight:600;">${t("Дедлайн", "Muddat")}: ${tk.deadline.replace('T', ' ')}</div>` : ""}
+                ${tk.deadline ? `<div class="st-meta" style="color:${isOverdue ? '#ef4444' : 'var(--accent)'}; font-weight:600;">${t("Дедлайн", "Muddat")}: ${tk.deadline.replace('T', ' ')}</div>` : ""}
               </div>
               ${hasAdminPrivileges() || tk.authorId === currentUser.id ? `
                 <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
@@ -11628,6 +11668,7 @@ function renderChatDrawerBody() {
                 </div>
               ` : ""}
             </div>
+            ${seenHtml}
             ${(tk.todos || []).length ? `
               <div class="task-todos-mini">
                 ${tk.todos.map((td, idx) => `
@@ -11639,7 +11680,7 @@ function renderChatDrawerBody() {
               </div>
             ` : ""}
             <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:4px;">
-              <button type="button" class="btn-export sm" onclick="activeTaskDiscussionId='${tk.id}'; renderChatDrawerBody()">
+              <button type="button" class="btn-export sm" onclick="openTaskDiscussion('${tk.id}')">
                 ${t("Чат задачи", "Vazifa çati")} (${(tk.messages || []).length})
               </button>
               ${tk.status === "active" && tk.authorId === currentUser.id ? `
@@ -11664,11 +11705,19 @@ function renderChatDrawerBody() {
   }
 
   composer.classList.remove("hidden");
-  const msgs = chat.messages || [];
-  body.innerHTML = msgs.length
-    ? msgs.map(m => renderChatMessageBubble(m, "chat", chat.id)).join("")
-    : `<div class="empty-state" style="padding:30px 16px;">${t("История чата пуста. Напишите первое сообщение!", "Çat tarixi böş. Birinçi xabarni yozing!")}</div>`;
-  body.scrollTop = body.scrollHeight;
+  const allMsgs = chat.messages || [];
+  const msgs = filterChatMessagesByQuery(allMsgs, chatMessageSearchQuery);
+  const isSearching = Boolean((chatMessageSearchQuery || "").trim());
+
+  body.innerHTML = `
+    ${allMsgs.length ? renderChatSearchBarHtml(msgs.length, allMsgs.length) : ""}
+    <div id="chatMessagesListWrap" style="display:flex; flex-direction:column; gap:10px;">
+      ${msgs.length
+        ? msgs.map(m => renderChatMessageBubble(m, "chat", chat.id)).join("")
+        : `<div class="empty-state" style="padding:30px 16px;">${isSearching ? t("По вашему запросу сообщений не найдено.", "Sörovingiz böyiça xabarlar topilmadi.") : t("История чата пуста. Напишите первое сообщение!", "Çat tarixi böş. Birinçi xabarni yozing!")}</div>`}
+    </div>
+  `;
+  if (!isSearching) body.scrollTop = body.scrollHeight;
 }
 
 function formatChatTextWithMentions(text, mentionIds) {
@@ -12230,6 +12279,7 @@ function openChatTaskModal(taskId = null) {
 
   renderTaskAssigneesMultiSelect();
   renderDraftTaskTodos();
+  ensureTaskModalSaveTemplateBtn();
   document.getElementById("chatTaskModal").classList.remove("hidden");
 }
 
@@ -12348,6 +12398,7 @@ function toggleTaskTodoItem(taskId, todoIdx) {
   const task = (appState.tasks || []).find(tk => tk.id === taskId);
   if (!task || !task.todos || !task.todos[todoIdx]) return;
   task.todos[todoIdx].done = !task.todos[todoIdx].done;
+  markTaskSeenByCurrentUser(task, false);
   saveState(true);
   syncChatHubToCloud();
   renderChatDrawerBody();
@@ -13180,6 +13231,7 @@ function mergeChatHubData(remote, local, opts = {}) {
       taskMap.set(tk.id, {
         ...prev,
         ...tk,
+        seenBy: { ...(prev.seenBy || {}), ...(tk.seenBy || {}) },
         messages: mergeMessagesById(prev.messages, tk.messages, delMsgId)
       });
     }
@@ -16058,4 +16110,380 @@ function exportAuditLogCsv() {
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
   triggerDownload(URL.createObjectURL(blob), `mytutors_audit_log_${new Date().toISOString().slice(0, 10)}.csv`);
   showToast(t("Журнал действий выгружен в CSV", "Harakatlar jurnali CSV ga yuklandi"));
+}
+
+
+// ==================== ЭТАП 3: ШАБЛОНЫ ЗАДАНИЙ, СТАТУС ПРОЧТЕНИЯ, ПОИСК ПО ЧАТУ И ПРОСРОЧЕННЫЕ ====================
+let chatMessageSearchQuery = "";
+
+function ensureStage3Styles() {
+  if (document.getElementById("stage3DynamicStyles")) return;
+  const st = document.createElement("style");
+  st.id = "stage3DynamicStyles";
+  st.textContent = `
+    .chat-search-bar {
+      display: flex; align-items: center; gap: 6px;
+      padding: 6px 10px; border-radius: 12px;
+      background: var(--surface); border: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 5; flex-shrink: 0;
+    }
+    .chat-search-bar input {
+      flex: 1; border: none; outline: none; background: transparent;
+      color: var(--text); font-size: 12.5px; font-family: inherit;
+    }
+    .chat-search-count {
+      font-size: 11px; font-weight: 700; color: var(--text-muted); white-space: nowrap;
+    }
+    .task-overdue {
+      background: rgba(239, 68, 68, 0.03);
+    }
+    .task-dl-badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 2px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700;
+    }
+    .task-dl-badge.overdue { background: rgba(239, 68, 68, 0.14); color: #ef4444; }
+    .task-dl-badge.soon { background: rgba(245, 158, 11, 0.16); color: #d97706; }
+    .task-seen-bar {
+      display: flex; align-items: center; flex-wrap: wrap; gap: 5px;
+      margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--border);
+      font-size: 11px; color: var(--text-muted);
+    }
+    .task-seen-chip {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 600;
+      border: 1px solid var(--border); background: var(--surface-alt); color: var(--text-muted);
+    }
+    .task-seen-chip.seen {
+      border-color: rgba(16, 185, 129, 0.35); background: rgba(16, 185, 129, 0.1); color: #10b981;
+    }
+  `;
+  document.head.appendChild(st);
+}
+
+// --- 1. Просроченные и скорые дедлайны ---
+function isTaskOverdue(tk) {
+  if (!tk || tk.status !== "active" || !tk.deadline) return false;
+  const ts = new Date(tk.deadline).getTime();
+  return !isNaN(ts) && ts < Date.now();
+}
+
+function isTaskDueSoon(tk) {
+  if (!tk || tk.status !== "active" || !tk.deadline) return false;
+  const ts = new Date(tk.deadline).getTime();
+  if (isNaN(ts)) return false;
+  const diff = ts - Date.now();
+  return diff >= 0 && diff <= 86400000;
+}
+
+function renderTaskDeadlineBadge(tk) {
+  if (isTaskOverdue(tk)) {
+    return `<span class="task-dl-badge overdue">${t("Просрочено", "Muddati ötgan")}</span>`;
+  }
+  if (isTaskDueSoon(tk)) {
+    return `<span class="task-dl-badge soon">${t("Скоро дедлайн", "Muddat yaqin")}</span>`;
+  }
+  return "";
+}
+
+// --- 2. Статус «Прочитано / Принято в работу» ---
+function openTaskDiscussion(taskId) {
+  activeTaskDiscussionId = taskId;
+  chatMessageSearchQuery = "";
+  const task = (appState.tasks || []).find(tk => tk.id === taskId);
+  if (task) markTaskSeenByCurrentUser(task, true);
+  renderChatDrawerBody();
+}
+
+function markTaskSeenByCurrentUser(task, shouldSync = true) {
+  if (!task || !currentUser) return false;
+  const isAssignee = Array.isArray(task.assignees) && task.assignees.includes(currentUser.id);
+  if (!isAssignee) return false;
+  if (!task.seenBy || typeof task.seenBy !== "object") task.seenBy = {};
+  if (task.seenBy[currentUser.id]) return false;
+
+  const now = new Date();
+  task.seenBy[currentUser.id] = `${now.toISOString().slice(0, 10)} ${now.toTimeString().slice(0, 5)}`;
+  if (shouldSync) {
+    saveState(true);
+    syncChatHubToCloud();
+  }
+  return true;
+}
+
+function renderTaskSeenStatusHtml(task) {
+  if (!task || !currentUser) return "";
+  if (task.authorId !== currentUser.id && !hasAdminPrivileges()) return "";
+  const assignees = Array.isArray(task.assignees) ? task.assignees : [];
+  if (!assignees.length) return "";
+  const seenMap = (task.seenBy && typeof task.seenBy === "object") ? task.seenBy : {};
+  const seenCount = assignees.filter(uid => Boolean(seenMap[uid])).length;
+
+  const checkSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5l10 -10"/></svg>`;
+  const clockSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M12 7v5l3 3"/></svg>`;
+
+  return `
+    <div class="task-seen-bar">
+      <span style="font-weight:700;">${t("Принято в работу", "Körildi / qabul qilindi")}: ${seenCount}/${assignees.length}</span>
+      ${assignees.map(uid => {
+        const u = (appState.users || []).find(x => x.id === uid);
+        const name = u ? u.name : uid;
+        const seenAt = seenMap[uid];
+        const tip = seenAt
+          ? `${t("Открыл(а) задачу", "Vazifani oçgan vaqti")}: ${seenAt}`
+          : t("Ещё не открывал(а) задачу", "Hali vazifani oçmagan");
+        return `<span class="task-seen-chip ${seenAt ? 'seen' : ''}" title="${tip}">${seenAt ? checkSvg : clockSvg}<span>${name}</span></span>`;
+      }).join("")}
+    </div>
+  `;
+}
+
+// --- 3. Поиск по перепискам внутри чатов и чатов задач ---
+function filterChatMessagesByQuery(msgs, query) {
+  const q = String(query || "").trim().toLowerCase();
+  if (!q) return msgs;
+  return (msgs || []).filter(m => {
+    if ((m.text || "").toLowerCase().includes(q)) return true;
+    const sender = (appState.users || []).find(u => u.id === m.senderId);
+    if (sender && (sender.name || "").toLowerCase().includes(q)) return true;
+    if (Array.isArray(m.files) && m.files.some(f => (f.name || "").toLowerCase().includes(q))) return true;
+    if (m.poll && (m.poll.question || "").toLowerCase().includes(q)) return true;
+    return false;
+  });
+}
+
+function renderChatSearchBarHtml(foundCount, totalCount) {
+  const q = (chatMessageSearchQuery || "").replace(/"/g, "&quot;");
+  const hasQ = Boolean((chatMessageSearchQuery || "").trim());
+  return `
+    <div class="chat-search-bar">
+      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></svg>
+      <input type="text" id="chatMsgSearchInput" value="${q}" placeholder="${t("Поиск по сообщениям...", "Xabarlar böyiça qidiriş...")}" oninput="onChatMsgSearchInput(this.value)" />
+      ${hasQ ? `<span class="chat-search-count">${foundCount} / ${totalCount}</span>` : ""}
+      ${hasQ ? `<button type="button" class="icon-circle-btn sm" style="width:22px; height:22px;" onclick="clearChatMsgSearch()" title="${t("Очистить", "Tozalaş")}">
+        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>
+      </button>` : ""}
+    </div>
+  `;
+}
+
+function onChatMsgSearchInput(val) {
+  chatMessageSearchQuery = val || "";
+  const listWrap = document.getElementById("chatMessagesListWrap");
+  if (!listWrap) {
+    renderChatDrawerBody();
+    return;
+  }
+
+  let allMsgs = [];
+  let ctxType = "chat";
+  let ctxId = activeChatTabId;
+  if (activeChatTabId === "tasks" && activeTaskDiscussionId) {
+    const task = (appState.tasks || []).find(tk => tk.id === activeTaskDiscussionId);
+    if (task) {
+      allMsgs = task.messages || [];
+      ctxType = "task";
+      ctxId = task.id;
+    }
+  } else {
+    const chat = (appState.chats || []).find(c => c.id === activeChatTabId);
+    if (chat) allMsgs = chat.messages || [];
+  }
+
+  const msgs = filterChatMessagesByQuery(allMsgs, chatMessageSearchQuery);
+  const hasQ = Boolean(chatMessageSearchQuery.trim());
+  listWrap.innerHTML = msgs.length
+    ? msgs.map(m => renderChatMessageBubble(m, ctxType, ctxId)).join("")
+    : `<div class="empty-state" style="padding:24px 16px;">${hasQ ? t("По вашему запросу сообщений не найдено.", "Sörovingiz böyiça xabarlar topilmadi.") : t("Сообщений пока нет.", "Hozirça xabarlar yöq.")}</div>`;
+
+  // Обновляем счётчик без потери фокуса инпута
+  const bar = listWrap.previousElementSibling;
+  if (bar && bar.classList.contains("chat-search-bar")) {
+    let cntEl = bar.querySelector(".chat-search-count");
+    if (hasQ) {
+      if (!cntEl) {
+        cntEl = document.createElement("span");
+        cntEl.className = "chat-search-count";
+        bar.appendChild(cntEl);
+      }
+      cntEl.textContent = `${msgs.length} / ${allMsgs.length}`;
+    } else if (cntEl) {
+      cntEl.remove();
+    }
+  }
+}
+
+function clearChatMsgSearch() {
+  chatMessageSearchQuery = "";
+  renderChatDrawerBody();
+}
+
+// --- 4. Шаблоны регулярных заданий ---
+function getDefaultTaskTemplates() {
+  const allTutorIds = (appState.users || []).filter(u => u.role === "tutor").map(u => u.id);
+  return [
+    {
+      id: "tpl_builtin_dorm_check",
+      builtin: true,
+      title: t("Ежемесячный обход общежития", "Oylik yotoqxona tekşiruvi"),
+      color: "#ff6b3d",
+      assignees: allTutorIds,
+      todos: [
+        { text: t("Проверить санитарно-гигиеническое состояние комнат", "Xonalarning sanitariya-gigiyena holatini tekşiriş"), done: false },
+        { text: t("Зафиксировать результаты в дневнике общежития", "Natijalarni yotoqxona kundaligiga qayd etiş"), done: false },
+        { text: t("Прикрепить фото/краткий отчёт в чат задачи", "Vazifa çatiga qisqa hisobot yuboriş"), done: false }
+      ]
+    },
+    {
+      id: "tpl_builtin_social_audit",
+      builtin: true,
+      title: t("Сверка социального реестра и контактов", "Ijtimoiy reestr va kontaktlarni yangilaş"),
+      color: "#2563eb",
+      assignees: allTutorIds,
+      todos: [
+        { text: t("Проверить полноту карточек студентов (ПИНФЛ, адрес, родители)", "Talaba kartalari töliqligini tekşiriş (JŞŞIR, manzil, ota-ona)"), done: false },
+        { text: t("Актуализировать статусы социально уязвимых категорий", "Ijtimoiy toifalar holatini yangilaş"), done: false }
+      ]
+    }
+  ];
+}
+
+function getAllTaskTemplates() {
+  const custom = Array.isArray(appState.taskTemplates) ? appState.taskTemplates : [];
+  return [...custom, ...getDefaultTaskTemplates()];
+}
+
+function ensureTaskModalSaveTemplateBtn() {
+  const modal = document.getElementById("chatTaskModal");
+  if (!modal) return;
+  const foot = modal.querySelector(".modal-foot");
+  if (!foot) return;
+  let btn = document.getElementById("taskSaveAsTemplateBtn");
+  if (!btn) {
+    btn = document.createElement("button");
+    btn.type = "button";
+    btn.id = "taskSaveAsTemplateBtn";
+    btn.className = "btn-export sm";
+    btn.style.marginRight = "auto";
+    btn.onclick = saveCurrentDraftAsTaskTemplate;
+    foot.insertBefore(btn, foot.firstChild);
+  }
+  btn.textContent = t("Сохранить как шаблон", "Şablon sifatida saqlaş");
+}
+
+function saveCurrentDraftAsTaskTemplate() {
+  const title = (document.getElementById("taskTitleInput")?.value || "").trim();
+  if (!title) {
+    showToast(t("Введите название задания для шаблона", "Şablon uçun vazifa nomini kiriting"));
+    return;
+  }
+  if (!Array.isArray(appState.taskTemplates)) appState.taskTemplates = [];
+  const tpl = {
+    id: `tpl_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+    title,
+    color: taskDraftColor || "#ff6b3d",
+    assignees: [...(taskDraftAssignees || [])],
+    todos: (taskDraftTodos || []).map(td => ({ text: td.text, done: false }))
+  };
+  appState.taskTemplates.unshift(tpl);
+  saveState();
+  showToast(t("Шаблон задания сохранён", "Vazifa şabloni saqlandi"));
+}
+
+function openTaskTemplatesModal() {
+  if (!hasAdminPrivileges()) return;
+  let modal = document.getElementById("taskTemplatesModal");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "taskTemplatesModal";
+    modal.className = "modal-backdrop hidden";
+    modal.style.zIndex = "1355";
+    modal.innerHTML = `
+      <div class="modal-box" style="max-width:540px;">
+        <div class="modal-head">
+          <div>
+            <h3 class="modal-title" id="taskTplModalTitle"></h3>
+            <div class="st-meta" id="taskTplModalSub"></div>
+          </div>
+          <button type="button" class="icon-circle-btn sm" onclick="closeModal('taskTemplatesModal')">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div class="modal-body" id="taskTplModalBody" style="display:flex; flex-direction:column; gap:10px; max-height:60vh; overflow-y:auto;"></div>
+        <div class="modal-foot">
+          <button type="button" class="btn-ghost" id="taskTplCloseBtn" onclick="closeModal('taskTemplatesModal')"></button>
+        </div>
+      </div>
+    `;
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) closeModal("taskTemplatesModal");
+    });
+    document.body.appendChild(modal);
+  }
+
+  document.getElementById("taskTplModalTitle").textContent = t("Шаблоны регулярных заданий", "Doimiy vazifalar şablonlari");
+  document.getElementById("taskTplModalSub").textContent = t("Выберите шаблон — название, исполнители и чек-лист To-Do подставятся автоматически", "Şablonni tanlang — nomi, ijroçilar va To-Do bandlari avtomatik töldiriladi");
+  document.getElementById("taskTplCloseBtn").textContent = t("Закрыть", "Yopiş");
+  renderTaskTemplatesModalBody();
+  modal.classList.remove("hidden");
+}
+
+function renderTaskTemplatesModalBody() {
+  const body = document.getElementById("taskTplModalBody");
+  if (!body) return;
+  const list = getAllTaskTemplates();
+  body.innerHTML = list.map(tpl => {
+    const assCount = (tpl.assignees || []).length;
+    const todoCount = (tpl.todos || []).length;
+    return `
+      <div class="task-card" style="border-left-color:${tpl.color || '#ff6b3d'};">
+        <div class="task-card-head">
+          <div>
+            <div class="task-title">${tpl.title}</div>
+            <div class="st-meta">${t("Исполнителей", "Ijroçilar")}: ${assCount} • To-Do: ${todoCount}</div>
+          </div>
+          <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+            <button type="button" class="btn-orange sm" onclick="applyTaskTemplate('${tpl.id}')">${t("Использовать", "Qöllaş")}</button>
+            ${!tpl.builtin ? `<button type="button" class="btn-del-icon" data-del-trigger="1" onclick="deleteTaskTemplate('${tpl.id}', this)" title="${t("Удалить шаблон", "Şablonni öçiriş")}">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg>
+            </button>` : ""}
+          </div>
+        </div>
+        ${todoCount ? `<div class="st-meta" style="margin-top:4px;">${tpl.todos.map(td => `• ${td.text}`).join("<br/>")}</div>` : ""}
+      </div>
+    `;
+  }).join("");
+}
+
+function applyTaskTemplate(tplId) {
+  const tpl = getAllTaskTemplates().find(x => x.id === tplId);
+  if (!tpl) return;
+  closeModal("taskTemplatesModal");
+  openChatTaskModal();
+  document.getElementById("taskTitleInput").value = tpl.title || "";
+  taskDraftColor = tpl.color || "#ff6b3d";
+  taskDraftAssignees = (tpl.assignees || []).filter(uid => (appState.users || []).some(u => u.id === uid && u.id !== currentUser.id));
+  taskDraftTodos = (tpl.todos || []).map(td => ({ text: td.text, done: false }));
+
+  const colorOpts = [
+    { value: "#ef4444", label: t("Красный (Срочно)", "Qizil (Şoşilinç)") },
+    { value: "#ff6b3d", label: t("Оранжевый (Важно)", "Zarğaldoq (Muhim)") },
+    { value: "#2563eb", label: t("Синий (Обычная)", "Kök (Oddiy)") },
+    { value: "#10b981", label: t("Зеленый (Низкая)", "Yaşil (Past)") }
+  ];
+  const onColor = (v) => {
+    taskDraftColor = v;
+    renderCustomSelect("taskColorSelectWrap", colorOpts, v, onColor);
+  };
+  renderCustomSelect("taskColorSelectWrap", colorOpts, taskDraftColor, onColor);
+  renderTaskAssigneesMultiSelect();
+  renderDraftTaskTodos();
+}
+
+function deleteTaskTemplate(tplId, btnEl) {
+  askConfirmDelete(btnEl, () => {
+    appState.taskTemplates = (appState.taskTemplates || []).filter(x => x.id !== tplId);
+    saveState();
+    renderTaskTemplatesModalBody();
+    showToast(t("Шаблон удалён", "Şablon öçirildi"));
+  });
 }
