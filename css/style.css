@@ -5055,3 +5055,25 @@ body.dark .login-cyrillic-warn {
   pointer-events: none;
   cursor: not-allowed;
 }
+
+/* Выпадающий список языков волонтера (drop-up) и бейджи языков */
+#stLanguagesWrap .cs-menu {
+  top: auto;
+  bottom: calc(100% + 6px);
+  max-height: none;
+  overflow: visible;
+  min-width: 100%;
+  width: 100%;
+  max-width: none;
+  padding: 8px;
+}
+
+.badge-pill.lang-pill {
+  background: rgba(16, 185, 129, 0.1);
+  color: #059669;
+  border: 1px solid rgba(16, 185, 129, 0.22);
+}
+
+body.dark .badge-pill.lang-pill {
+  color: #34d399;
+}
