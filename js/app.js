@@ -1853,7 +1853,7 @@ function renderCustomSelect(containerId, options, selectedVal, onChange) {
     </div>
     <div class="cs-menu">
       ${options.map(opt => `
-        <div class="cs-option ${String(opt.value) === String(selectedVal) ? 'selected' : ''}" data-val="${opt.value}">
+        <div class="cs-option ${String(opt.value) === String(selectedVal) ? 'selected' : ''} ${opt.disabled ? 'disabled' : ''}" data-val="${opt.value}" ${opt.disabled ? 'data-disabled="1"' : ''}>
           <span>${opt.label}</span>
           ${String(opt.value) === String(selectedVal) ? '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12l5 5l10 -10"/></svg>' : ''}
         </div>
@@ -1862,6 +1862,7 @@ function renderCustomSelect(containerId, options, selectedVal, onChange) {
   `;
 
   wrap.querySelectorAll(".cs-option").forEach(el => {
+    if (el.dataset.disabled === "1") return;
     el.addEventListener("click", () => {
       wrap.classList.remove("open");
       onChange(el.dataset.val);
@@ -1921,67 +1922,9 @@ function renderAllViews() {
 
 // ==================== 1. DASHBOARD И ГРАФИКИ (2K PNG / SVG) ====================
 function renderDashboard() {
-  const tutors = appState.users.filter(u => u.role === "tutor");
+  const allTutors = appState.users.filter(u => u.role === "tutor");
   const filterTutorWrap = document.getElementById("filterTutorWrap");
   const scopedStudents = getRoleScopedStudents();
-
-  if (isTutorOnly()) {
-    filterTutorWrap.classList.add("hidden");
-  } else {
-    filterTutorWrap.classList.remove("hidden");
-    const tutorOpts = [{ value: "all", label: t("Все тюторы", "Barça tyutorlar") }]
-      .concat(tutors.map(tr => ({ value: tr.id, label: tr.name })));
-    renderCustomSelect("filterTutorWrap", tutorOpts, dashFilters.tutor, (val) => {
-      dashFilters.tutor = val;
-      if (val === "all") {
-        dashFilters.course = "all";
-      } else {
-        const trObj = appState.users.find(u => u.id === val);
-        dashFilters.course = (trObj && trObj.course) ? String(trObj.course) : "all";
-      }
-      renderDashboard();
-    });
-  }
-
-  // Умный фильтр курсов: учитывает курс, прикрепленный к профилю тютора
-  let courseOpts = [];
-  const activeTutorForCourse = isTutorOnly()
-    ? currentUser
-    : (dashFilters.tutor !== "all" ? appState.users.find(u => u.id === dashFilters.tutor) : null);
-
-  if (activeTutorForCourse && activeTutorForCourse.course) {
-    const tc = String(activeTutorForCourse.course);
-    dashFilters.course = tc;
-    courseOpts = [{ value: tc, label: `${tc} ${t("курс", "kurs")}` }];
-  } else if (isTutorOnly()) {
-    const tutorCourses = [...new Set(scopedStudents.map(s => String(s.course)).filter(Boolean))].sort();
-    if (tutorCourses.length === 1) {
-      dashFilters.course = tutorCourses[0];
-      courseOpts = [{ value: tutorCourses[0], label: `${tutorCourses[0]} ${t("курс", "kurs")}` }];
-    } else if (tutorCourses.length > 1) {
-      if (dashFilters.course !== "all" && !tutorCourses.includes(String(dashFilters.course))) {
-        dashFilters.course = "all";
-      }
-      courseOpts = [{ value: "all", label: t("Все курсы", "Barça kurslar") }]
-        .concat(tutorCourses.map(c => ({ value: c, label: `${c} ${t("курс", "kurs")}` })));
-    } else {
-      dashFilters.course = "all";
-      courseOpts = [{ value: "all", label: t("Курс не задан", "Kurs kiritilmagan") }];
-    }
-  } else {
-    courseOpts = [
-      { value: "all", label: t("Все курсы", "Barça kurslar") },
-      { value: "1", label: `1 ${t("курс", "kurs")}` },
-      { value: "2", label: `2 ${t("курс", "kurs")}` },
-      { value: "3", label: `3 ${t("курс", "kurs")}` },
-      { value: "4", label: `4 ${t("курс", "kurs")}` }
-    ];
-  }
-
-  renderCustomSelect("filterCourseWrap", courseOpts, dashFilters.course, (val) => {
-    dashFilters.course = val;
-    renderDashboard();
-  });
 
   const invalidGroupLabels = new Set(["Все группы", "Не назначены", "Biriktirilmagan", "—", ""]);
   const parseUserGroups = (u) => {
@@ -1992,6 +1935,130 @@ function renderDashboard() {
       .filter(g => g && !invalidGroupLabels.has(g));
   };
 
+  const getTutorCourse = (u) => {
+    if (!u) return "";
+    if (u.course) return String(u.course);
+    const stCourses = [...new Set((appState.students || []).filter(s => s.tutorId === u.id && s.course).map(s => String(s.course)))];
+    return stCourses.length === 1 ? stCourses[0] : "";
+  };
+
+  // Если выбрана конкретная группа — автоматически подтягиваем её тютора и курс
+  if (dashFilters.group !== "all") {
+    const ownerTutor = allTutors.find(tr => parseUserGroups(tr).includes(dashFilters.group));
+    if (ownerTutor) {
+      if (!isTutorOnly()) dashFilters.tutor = ownerTutor.id;
+      const tc = getTutorCourse(ownerTutor);
+      if (tc) dashFilters.course = tc;
+    } else {
+      const stMatch = (appState.students || []).find(s => s.group === dashFilters.group);
+      if (stMatch) {
+        if (!isTutorOnly() && stMatch.tutorId) dashFilters.tutor = stMatch.tutorId;
+        if (stMatch.course) dashFilters.course = String(stMatch.course);
+      }
+    }
+  }
+
+  // 1. Фильтр тюторов: если выбран курс, показываем только тюторов этого курса
+  const tutorsForFilter = (!isTutorOnly() && dashFilters.course !== "all")
+    ? allTutors.filter(tr => {
+        const tc = getTutorCourse(tr);
+        if (tc) return tc === String(dashFilters.course);
+        return (appState.students || []).some(s => s.tutorId === tr.id && String(s.course) === String(dashFilters.course));
+      })
+    : allTutors;
+
+  if (!isTutorOnly() && dashFilters.tutor !== "all" && !tutorsForFilter.some(tr => tr.id === dashFilters.tutor)) {
+    dashFilters.tutor = "all";
+  }
+
+  if (isTutorOnly()) {
+    filterTutorWrap.classList.add("hidden");
+  } else {
+    filterTutorWrap.classList.remove("hidden");
+    const tutorOpts = [{ value: "all", label: t("Все тюторы", "Barça tyutorlar") }]
+      .concat(tutorsForFilter.map(tr => ({ value: tr.id, label: tr.name })));
+    renderCustomSelect("filterTutorWrap", tutorOpts, dashFilters.tutor, (val) => {
+      dashFilters.tutor = val;
+      if (val === "all") {
+        dashFilters.course = "all";
+        dashFilters.group = "all";
+      } else {
+        const trObj = appState.users.find(u => u.id === val);
+        const tc = getTutorCourse(trObj);
+        dashFilters.course = tc || "all";
+        const trGroups = parseUserGroups(trObj);
+        if (dashFilters.group !== "all" && !trGroups.includes(dashFilters.group)) {
+          dashFilters.group = "all";
+        }
+      }
+      renderDashboard();
+    });
+  }
+
+  // 2. Фильтр курсов: при выбранном тюторе его курс активен, остальные — неактивные
+  const allCoursesList = ["1", "2", "3", "4"];
+  let courseOpts = [];
+  const activeTutorForCourse = isTutorOnly()
+    ? currentUser
+    : (dashFilters.tutor !== "all" ? appState.users.find(u => u.id === dashFilters.tutor) : null);
+
+  if (activeTutorForCourse) {
+    const tc = getTutorCourse(activeTutorForCourse);
+    if (tc) {
+      dashFilters.course = tc;
+      courseOpts = allCoursesList.map(c => ({
+        value: c,
+        label: `${c} ${t("курс", "kurs")}`,
+        disabled: c !== tc
+      }));
+    } else {
+      const tutorCourses = [...new Set(scopedStudents.filter(s => s.tutorId === activeTutorForCourse.id && s.course).map(s => String(s.course)))].sort();
+      if (tutorCourses.length === 1) {
+        dashFilters.course = tutorCourses[0];
+        courseOpts = allCoursesList.map(c => ({
+          value: c,
+          label: `${c} ${t("курс", "kurs")}`,
+          disabled: c !== tutorCourses[0]
+        }));
+      } else {
+        if (dashFilters.course !== "all" && tutorCourses.length && !tutorCourses.includes(String(dashFilters.course))) {
+          dashFilters.course = "all";
+        }
+        courseOpts = [{ value: "all", label: t("Все курсы", "Barça kurslar") }]
+          .concat(allCoursesList.map(c => ({
+            value: c,
+            label: `${c} ${t("курс", "kurs")}`,
+            disabled: tutorCourses.length > 0 && !tutorCourses.includes(c)
+          })));
+      }
+    }
+  } else {
+    courseOpts = [{ value: "all", label: t("Все курсы", "Barça kurslar") }]
+      .concat(allCoursesList.map(c => ({ value: c, label: `${c} ${t("курс", "kurs")}` })));
+  }
+
+  renderCustomSelect("filterCourseWrap", courseOpts, dashFilters.course, (val) => {
+    dashFilters.course = val;
+    if (!isTutorOnly() && val !== "all") {
+      if (dashFilters.tutor !== "all") {
+        const curTr = appState.users.find(u => u.id === dashFilters.tutor);
+        if (getTutorCourse(curTr) !== String(val)) {
+          dashFilters.tutor = "all";
+        }
+      }
+      if (dashFilters.group !== "all") {
+        const ownerTr = allTutors.find(tr => parseUserGroups(tr).includes(dashFilters.group));
+        if (!ownerTr || getTutorCourse(ownerTr) !== String(val)) {
+          dashFilters.group = "all";
+        }
+      }
+    } else if (val === "all") {
+      dashFilters.group = "all";
+    }
+    renderDashboard();
+  });
+
+  // 3. Фильтр групп: синхронизирован и с тютором, и с курсом
   let uniqueGroups = [];
   if (isTutorOnly()) {
     uniqueGroups = [...new Set(parseUserGroups(currentUser))];
@@ -2000,7 +2067,7 @@ function renderDashboard() {
     uniqueGroups = [...new Set(parseUserGroups(selectedTutor))];
   } else {
     const allSet = new Set();
-    appState.users.filter(u => u.role === "tutor").forEach(tr => {
+    tutorsForFilter.forEach(tr => {
       parseUserGroups(tr).forEach(g => allSet.add(g));
     });
     uniqueGroups = [...allSet].sort((a, b) => a.localeCompare(b));
@@ -2014,6 +2081,14 @@ function renderDashboard() {
     .concat(uniqueGroups.map(g => ({ value: g, label: g })));
   renderCustomSelect("filterGroupWrap", groupOpts, dashFilters.group, (val) => {
     dashFilters.group = val;
+    if (val !== "all") {
+      const ownerTutor = allTutors.find(tr => parseUserGroups(tr).includes(val));
+      if (ownerTutor) {
+        if (!isTutorOnly()) dashFilters.tutor = ownerTutor.id;
+        const tc = getTutorCourse(ownerTutor);
+        if (tc) dashFilters.course = tc;
+      }
+    }
     renderDashboard();
   });
 
