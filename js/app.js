@@ -11362,7 +11362,7 @@ function deleteChatMessage(scopeType, scopeId, msgId, btnEl) {
   askConfirmDelete(btnEl, () => {
     container.messages = (container.messages || []).filter(m => m.id !== msgId);
     saveState(true);
-    syncChatHubToCloud();
+    syncChatHubToCloud({ deletedMsgId: msgId });
     renderChatDrawerBody();
     showToast(t("Сообщение удалено", "Xabar öçirildi"));
   });
@@ -11627,7 +11627,7 @@ function deleteChatById(chatId, btnEl) {
     appState.chats = (appState.chats || []).filter(c => c.id !== chatId);
     if (activeChatTabId === chatId) activeChatTabId = "tasks";
     saveState(true);
-  syncChatHubToCloud();
+    syncChatHubToCloud({ deletedChatId: chatId });
     renderChatDrawer();
     showToast(t("Чат удален", "Çat öçirildi"));
   });
@@ -11825,7 +11825,7 @@ function deleteTaskById(taskId, btnEl) {
     appState.tasks = (appState.tasks || []).filter(tk => tk.id !== taskId);
     if (activeTaskDiscussionId === taskId) activeTaskDiscussionId = null;
     saveState(true);
-    syncChatHubToCloud();
+    syncChatHubToCloud({ deletedTaskId: taskId });
     renderChatDrawer();
     if (activeTab === "calendar") renderCalendarAndBlog();
     showToast(t("Задание удалено", "Vazifa öçirildi"));
@@ -12157,7 +12157,7 @@ function deleteSingleChatNotification(notifId, e) {
   if (e) e.stopPropagation();
   appState.notifications = (appState.notifications || []).filter(n => n.id !== notifId);
   saveState(true);
-  syncChatHubToCloud();
+  syncChatHubToCloud({ deletedNotifId: notifId });
   updateChatIndicators();
   renderChatNotificationsDropdown();
 }
@@ -12167,7 +12167,7 @@ function clearAllChatNotifications(e) {
   if (!currentUser) return;
   appState.notifications = (appState.notifications || []).filter(n => n.userId !== currentUser.id);
   saveState(true);
-  syncChatHubToCloud();
+  syncChatHubToCloud({ clearedNotifsUserId: currentUser.id });
   updateChatIndicators();
   renderChatNotificationsDropdown();
   showToast(t("Все уведомления удалены", "Barça bildirişnomalar öçirildi"));
@@ -12365,7 +12365,137 @@ function normalizeFirebaseArray(val) {
   return [];
 }
 
-async function syncChatHubToCloud() {
+let chatHubLoadedFromCloud = false;
+
+function normalizeHubStructure(val) {
+  if (!val || typeof val !== "object") {
+    return { chats: [], tasks: [], notifications: [] };
+  }
+  return {
+    chats: deduplicateById(normalizeFirebaseArray(val.chats)).map(c => ({
+      ...c,
+      members: normalizeFirebaseArray(c.members),
+      messages: normalizeFirebaseArray(c.messages).map(m => ({
+        ...m,
+        images: normalizeFirebaseArray(m.images),
+        files: normalizeFirebaseArray(m.files),
+        mentions: normalizeFirebaseArray(m.mentions),
+        poll: m.poll ? {
+          ...m.poll,
+          options: normalizeFirebaseArray(m.poll.options).map(o => ({
+            ...o,
+            votes: normalizeFirebaseArray(o.votes)
+          }))
+        } : null
+      }))
+    })),
+    tasks: deduplicateById(normalizeFirebaseArray(val.tasks)).map(tk => ({
+      ...tk,
+      assignees: normalizeFirebaseArray(tk.assignees),
+      todos: normalizeFirebaseArray(tk.todos),
+      messages: normalizeFirebaseArray(tk.messages).map(m => ({
+        ...m,
+        images: normalizeFirebaseArray(m.images),
+        files: normalizeFirebaseArray(m.files),
+        mentions: normalizeFirebaseArray(m.mentions),
+        poll: m.poll ? {
+          ...m.poll,
+          options: normalizeFirebaseArray(m.poll.options).map(o => ({
+            ...o,
+            votes: normalizeFirebaseArray(o.votes)
+          }))
+        } : null
+      }))
+    })),
+    notifications: deduplicateById(normalizeFirebaseArray(val.notifications))
+  };
+}
+
+function mergeMessagesById(remoteMsgs, localMsgs, deletedMsgId) {
+  const map = new Map();
+  (remoteMsgs || []).forEach(m => {
+    if (m && m.id && m.id !== deletedMsgId) map.set(m.id, m);
+  });
+  (localMsgs || []).forEach(m => {
+    if (m && m.id && m.id !== deletedMsgId) map.set(m.id, m);
+  });
+  return Array.from(map.values()).sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0));
+}
+
+function mergeChatHubData(remote, local, opts = {}) {
+  const delChatId = opts.deletedChatId || null;
+  const delTaskId = opts.deletedTaskId || null;
+  const delMsgId = opts.deletedMsgId || null;
+  const delNotifId = opts.deletedNotifId || null;
+  const clearedUid = opts.clearedNotifsUserId || null;
+
+  // 1. Merge chats
+  const chatMap = new Map();
+  (remote.chats || []).forEach(c => {
+    if (c && c.id && c.id !== delChatId) chatMap.set(c.id, c);
+  });
+  (local.chats || []).forEach(c => {
+    if (!c || !c.id || c.id === delChatId) return;
+    const prev = chatMap.get(c.id);
+    if (!prev) {
+      chatMap.set(c.id, c);
+    } else {
+      chatMap.set(c.id, {
+        ...prev,
+        ...c,
+        members: [...new Set([...(prev.members || []), ...(c.members || [])])],
+        messages: mergeMessagesById(prev.messages, c.messages, delMsgId)
+      });
+    }
+  });
+
+  // 2. Merge tasks
+  const taskMap = new Map();
+  (remote.tasks || []).forEach(tk => {
+    if (tk && tk.id && tk.id !== delTaskId) taskMap.set(tk.id, tk);
+  });
+  (local.tasks || []).forEach(tk => {
+    if (!tk || !tk.id || tk.id === delTaskId) return;
+    const prev = taskMap.get(tk.id);
+    if (!prev) {
+      taskMap.set(tk.id, tk);
+    } else {
+      taskMap.set(tk.id, {
+        ...prev,
+        ...tk,
+        messages: mergeMessagesById(prev.messages, tk.messages, delMsgId)
+      });
+    }
+  });
+
+  // 3. Merge notifications
+  const notifMap = new Map();
+  (remote.notifications || []).forEach(n => {
+    if (!n || !n.id) return;
+    if (n.id === delNotifId) return;
+    if (clearedUid && n.userId === clearedUid) return;
+    notifMap.set(n.id, n);
+  });
+  (local.notifications || []).forEach(n => {
+    if (!n || !n.id) return;
+    if (n.id === delNotifId) return;
+    if (clearedUid && n.userId === clearedUid) return;
+    const prev = notifMap.get(n.id);
+    notifMap.set(n.id, prev ? { ...prev, ...n, read: Boolean(prev.read || n.read) } : n);
+  });
+
+  const mergedNotifs = Array.from(notifMap.values())
+    .sort((a, b) => (Number(b.ts) || 0) - (Number(a.ts) || 0))
+    .slice(0, 150);
+
+  return {
+    chats: Array.from(chatMap.values()),
+    tasks: Array.from(taskMap.values()),
+    notifications: mergedNotifs
+  };
+}
+
+async function syncChatHubToCloud(opts = {}) {
   if (!currentUser) return;
   const db = getFirebaseDb();
   if (!db) {
@@ -12373,11 +12503,59 @@ async function syncChatHubToCloud() {
     return;
   }
 
-  // Firebase не допускает undefined в полях — очищаем через JSON-сериализацию
-  const hubPayload = JSON.parse(JSON.stringify({
+  let remoteHub = { chats: [], tasks: [], notifications: [] };
+  let hadRemoteData = false;
+
+  // Всегда подтягиваем актуальный снимок из Firebase перед записью, чтобы не затереть чужие сообщения
+  try {
+    const snap = await db.ref("chatHub").once("value");
+    const rawRemote = snap.val();
+    if (rawRemote) {
+      hadRemoteData = true;
+      const decrypted = await decryptChatPayload(rawRemote);
+      if (!decrypted) {
+        // Не смогли расшифровать существующие данные в облаке — прерываем запись, чтобы не затереть БД
+        console.warn("Отмена записи chatHub: не удалось расшифровать текущие данные в Firebase.");
+        return;
+      }
+      remoteHub = normalizeHubStructure(decrypted);
+      chatHubLoadedFromCloud = true;
+    } else {
+      chatHubLoadedFromCloud = true;
+    }
+  } catch (readErr) {
+    if (!chatHubLoadedFromCloud) {
+      console.warn("Отмена записи chatHub до первой загрузки из облака:", readErr);
+      return;
+    }
+  }
+
+  const localHub = {
     chats: appState.chats || [],
     tasks: appState.tasks || [],
-    notifications: (appState.notifications || []).slice(0, 150),
+    notifications: (appState.notifications || []).slice(0, 150)
+  };
+
+  const merged = mergeChatHubData(remoteHub, localHub, opts);
+
+  // Защита от случайного затирания непустой базы пустым массивом
+  const remoteHadItems = (remoteHub.chats.length > 0 || remoteHub.tasks.length > 0);
+  const mergedIsEmpty = (merged.chats.length === 0 && merged.tasks.length === 0);
+  if (hadRemoteData && remoteHadItems && mergedIsEmpty && !opts.deletedChatId && !opts.deletedTaskId) {
+    console.warn("Заблокирована попытка перезаписи непустого chatHub пустыми данными.");
+    return;
+  }
+
+  appState.chats = merged.chats;
+  appState.tasks = merged.tasks;
+  appState.notifications = merged.notifications;
+  safeSaveLocalState();
+
+  // Firebase не допускает undefined в полях — очищаем через JSON-сериализацию
+  const hubPayload = JSON.parse(JSON.stringify({
+    chats: merged.chats,
+    tasks: merged.tasks,
+    notifications: merged.notifications,
     updatedAt: Date.now()
   }));
 
@@ -12424,10 +12602,14 @@ function startChatHubPolling() {
   firebaseHubRef = db.ref("chatHub");
   firebaseHubRef.on("value", async (snapshot) => {
     const rawVal = snapshot.val();
-    if (!rawVal) return;
+    if (!rawVal) {
+      chatHubLoadedFromCloud = true;
+      return;
+    }
 
     const val = await decryptChatPayload(rawVal);
     if (!val) return;
+    chatHubLoadedFromCloud = true;
 
     const incomingHub = {
       chats: deduplicateById(normalizeFirebaseArray(val.chats)).map(c => ({
@@ -12534,6 +12716,7 @@ function startChatHubPolling() {
 }
 
 function stopChatHubPolling() {
+  chatHubLoadedFromCloud = false;
   chatHubInitialLoaded = false;
   chatKnownMsgIds = new Set();
   if (firebaseHubRef) {
