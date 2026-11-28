@@ -12321,6 +12321,10 @@ function ensureTaskReopenModal() {
           <label class="form-label" id="taskReopenReasonLabel"></label>
           <textarea id="taskReopenReasonInput" class="form-textarea" rows="3" style="min-height:84px;"></textarea>
         </div>
+        <div class="form-group mt-12" style="margin-bottom:0;">
+          <label class="form-label" id="taskReopenDeadlineLabel"></label>
+          <input type="datetime-local" id="taskReopenDeadlineInput" class="form-input" />
+        </div>
         <div id="taskReopenResetTodosWrap" class="hidden mt-12">
           <label class="perm-checkbox-card" style="padding:9px 12px;">
             <input type="checkbox" id="taskReopenResetTodosCheck" />
@@ -12369,6 +12373,13 @@ function reopenTaskToActive(taskId) {
   inp.placeholder = t("Укажите, что нужно доработать (отправится в чат задачи и уведомление)...", "Nimalarni töğrilaş kerakligini yozing (vazifa çati va bildirişnomaga yuboriladi)...");
   inp.value = "";
 
+  const dlLabel = document.getElementById("taskReopenDeadlineLabel");
+  const dlInput = document.getElementById("taskReopenDeadlineInput");
+  if (dlLabel && dlInput) {
+    dlLabel.textContent = t("Новый дедлайн (необязательно)", "Yangi muddat (ixtiyoriy)");
+    dlInput.value = task.deadline || "";
+  }
+
   const hasDoneTodos = Array.isArray(task.todos) && task.todos.some(td => td && td.done);
   const resetWrap = document.getElementById("taskReopenResetTodosWrap");
   const resetCheck = document.getElementById("taskReopenResetTodosCheck");
@@ -12396,6 +12407,13 @@ function confirmReopenTaskToActive() {
 
   const inp = document.getElementById("taskReopenReasonInput");
   const reason = inp ? inp.value.trim() : "";
+  const dlInput = document.getElementById("taskReopenDeadlineInput");
+  const newDeadline = dlInput ? dlInput.value.trim() : "";
+  const deadlineChanged = newDeadline && newDeadline !== (task.deadline || "");
+  if (dlInput) {
+    task.deadline = newDeadline;
+  }
+
   const resetCheck = document.getElementById("taskReopenResetTodosCheck");
   if (resetCheck && resetCheck.checked && Array.isArray(task.todos)) {
     task.todos.forEach(td => { if (td) td.done = false; });
@@ -12404,10 +12422,13 @@ function confirmReopenTaskToActive() {
   task.status = "active";
   if (!Array.isArray(task.messages)) task.messages = [];
 
+  const dlFormatted = deadlineChanged ? newDeadline.replace("T", " ") : "";
+  const dlSuffix = dlFormatted ? ` | ${t("Новый дедлайн", "Yangi muddat")}: ${dlFormatted}` : "";
+
   const nowTs = Date.now();
-  const chatMsgText = reason
+  const chatMsgText = (reason
     ? `${t("Задание возвращено в активные. Причина", "Vazifa faolga qaytarildi. Sababi")}: ${reason}`
-    : t("Задание возвращено в активные.", "Vazifa faolga qaytarildi.");
+    : t("Задание возвращено в активные.", "Vazifa faolga qaytarildi.")) + dlSuffix;
 
   task.messages.push({
     id: `msg_${nowTs}_${Math.random().toString(36).slice(2, 5)}`,
@@ -12422,9 +12443,9 @@ function confirmReopenTaskToActive() {
     time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
   });
 
-  const notifText = reason
+  const notifText = (reason
     ? `${currentUser.name} ${t("вернул(а) задание в активные", "vazifani qayta faol holatga qaytardi")}: «${task.title}» — ${t("Причина", "Sababi")}: ${reason}`
-    : `${currentUser.name} ${t("вернул(а) задание в активные", "vazifani qayta faol holatga qaytardi")}: «${task.title}»`;
+    : `${currentUser.name} ${t("вернул(а) задание в активные", "vazifani qayta faol holatga qaytardi")}: «${task.title}»`) + dlSuffix;
 
   addSystemNotification(task.assignees, notifText, "task", task.id);
 
