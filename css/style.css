@@ -5023,3 +5023,12 @@ body.dark .login-cyrillic-warn {
 .attention-grid {
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
 }
+
+/* ==================== УВЕЛИЧЕННАЯ ВЫСОТА МОДАЛЬНОГО ОКНА БЕСЕД (ПСИХ. / ПРОФ.) ==================== */
+#sessionDiaryModal .modal-box {
+  min-height: 600px;
+}
+
+#sessionDiaryModal .modal-body {
+  min-height: 460px;
+}
