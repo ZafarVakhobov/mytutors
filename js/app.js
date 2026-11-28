@@ -1710,6 +1710,7 @@ async function loadFromGoogleDrive() {
       loadProfileForm();
       renderAllViews();
       showToast(t("База синхронизирована с Google Drive", "Baza Google Drive dan sinxronlandi"));
+      if (typeof checkTodayBirthdayNotifications === "function") checkTodayBirthdayNotifications();
     }
   } catch (err) {
     showToast(t("Работаем с локальной копией данных", "Lokal keşdan foydalanilmoqda"));
@@ -3602,7 +3603,9 @@ function renderStudentsAllTable() {
                       <button type="button" class="btn-doc-icon" onclick="exportStudentCardDocx('${s.id}')" title="${t("Скачать карточку студента (DOCX)", "Talaba kartoçkasini yuklab oliş (DOCX)")}">
                         ${getBrandIconSvg("word", 16, 16)}
                       </button>
-
+                      <button type="button" class="btn-doc-icon" onclick="openStudentDocTemplatesModal('${s.id}')" title="${t("Шаблоны документов (DOCX)", "Hujjat şablonlari (DOCX)")}">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z"/><path d="M9 9l1 0"/><path d="M9 13l6 0"/><path d="M9 17l6 0"/></svg>
+                      </button>
                     </div>
                   </td>
                 </tr>
@@ -4015,6 +4018,10 @@ function openStudentModal(studentId = null, prefillName = "") {
     : t("Новый студент", "Yangi talaba");
   document.getElementById("stFullName").value = st ? st.name : (prefillName || "");
   document.getElementById("stPhone").value = st ? st.phone : "";
+  ensureStudentBirthDateField();
+  const bdEl = document.getElementById("stBirthDate");
+  if (bdEl) bdEl.value = st && st.birthDate ? st.birthDate : "";
+  ensureStudentModalTemplatesBtn(st ? st.id : "");
   const passEl = document.getElementById("stPassport");
   if (passEl) passEl.value = st && st.passport ? st.passport : "";
   const pinflEl = document.getElementById("stPinfl");
@@ -4545,6 +4552,7 @@ function saveStudent() {
     hemisId: document.getElementById("stHemisId") ? document.getElementById("stHemisId").value.trim() : "",
     region: modalStudentState.region || "",
     phone: document.getElementById("stPhone").value.trim(),
+    birthDate: document.getElementById("stBirthDate") ? document.getElementById("stBirthDate").value : "",
     tutorId: modalStudentState.tutorId,
     housingType: modalStudentState.housingType,
     room: document.getElementById("stRoomInput") ? document.getElementById("stRoomInput").value.trim() : "",
@@ -9614,7 +9622,8 @@ function renderCalendarAndBlog() {
 
   const myEvents = appState.calendarEvents.filter(ev => ev.userId === currentUser.id);
   const myTaskEvents = getCalendarSyncedTasks();
-  const allCalendarItems = [...myEvents, ...myTaskEvents];
+  const myBirthdays = getCalendarBirthdays(calYear, calMonth);
+  const allCalendarItems = [...myEvents, ...myTaskEvents, ...myBirthdays];
 
   let cells = "";
   for (let i = 0; i < offset; i++) cells += `<div></div>`;
@@ -9644,6 +9653,20 @@ function renderCalendarAndBlog() {
   const listEl = document.getElementById("selectedDayEventsList");
   listEl.innerHTML = selectedEvents.length
     ? selectedEvents.map(ev => {
+        if (ev.isBirthday) {
+          return `
+            <div class="cal-ev-item" style="border-left-color:${ev.color}; cursor:pointer;" onclick="openStudentModal('${ev.studentId}')">
+              <div>
+                <div style="font-weight:700; font-size:13px; display:flex; align-items:center; gap:6px;">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="${ev.color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18v-8a3 3 0 0 0 -3 -3h-12a3 3 0 0 0 -3 3v8z"/><path d="M3 14.803c.312 .135 .654 .204 1 .197a2.4 2.4 0 0 0 2 -1a2.4 2.4 0 0 1 2 -1a2.4 2.4 0 0 1 2 1a2.4 2.4 0 0 0 2 1a2.4 2.4 0 0 0 2 -1a2.4 2.4 0 0 1 2 -1a2.4 2.4 0 0 1 2 1a2.4 2.4 0 0 0 2 1c.35 .007 .692 -.062 1 -.197"/><path d="M12 4l1.465 1.638a2 2 0 1 1 -3.015 .099l1.55 -1.737z"/></svg>
+                  <span>${ev.title}</span>
+                </div>
+                <div class="st-meta">${ev.desc}</div>
+              </div>
+              <span class="badge-pill" style="background:rgba(236,72,153,0.12); color:#ec4899;">${t("День рождения", "Tuğilgan kun")}</span>
+            </div>
+          `;
+        }
         if (ev.isTask) {
           const isDone = ev.status === "completed";
           const author = appState.users.find(u => u.id === ev.authorId);
@@ -14408,10 +14431,16 @@ function renderTutorKpiRating() {
             <h3 class="card-title">${t("KPI-рейтинг тюторов (ПКМ №656)", "Tyutorlar KPI reytingi (VM 656-son qarori)")}</h3>
             <p class="card-sub">${t("100-балльная оценка: полнота базы, Telegram, проверки жилья, дневники и задания", "100 ballik baholaş: baza töliqligi, Telegram, turar joy tekşiruvi, kundaliklar va vazifalar")}</p>
           </div>
-          <button type="button" class="btn-export" style="height:40px;" onclick="exportTutorKpiRatingExcel()" title="${t("Скачать таблицу KPI в Excel", "KPI jadvalini Excel formatida yuklab oliş")}">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn-orange" style="height:40px;" onclick="openManagementSummaryModal()">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2h-2"/><path d="M9 3m0 2a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v0a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2z"/><path d="M9 12l.01 0"/><path d="M13 12l2 0"/><path d="M9 16l.01 0"/><path d="M13 16l2 0"/></svg>
+              <span>${t("Сводка за период", "Davr hisoboti")}</span>
+            </button>
+            <button type="button" class="btn-export" style="height:40px;" onclick="exportTutorKpiRatingExcel()" title="${t("Скачать таблицу KPI в Excel", "KPI jadvalini Excel formatida yuklab oliş")}">
             ${getBrandIconSvg("excel", 18, 18)}
             <span>${t("Excel / CSV", "Excel / CSV")}</span>
           </button>
+          </div>
         </div>
         <div class="table-responsive">
           <table class="data-table">
@@ -14856,4 +14885,622 @@ function exportTutorKpiRatingExcel() {
   const dateStr = new Date().toISOString().slice(0, 10);
   XLSX.writeFile(wb, `MyTutors_KPI_Rating_${dateStr}.xlsx`);
   showToast(t("Таблица KPI скачана в Excel", "KPI jadvali Excel formatida yuklab olindi"));
+}
+
+
+// ==================== ЭТАП 1: ШАБЛОНЫ DOCX, СВОДКА РУКОВОДСТВА И ДНИ РОЖДЕНИЯ ====================
+function stage1XmlEsc(str) {
+  return String(str === undefined || str === null ? "" : str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+function stage1DocxParagraph(text, opts = {}) {
+  const align = opts.align ? `<w:jc w:val="${opts.align}"/>` : "";
+  const spBefore = opts.before !== undefined ? opts.before : 0;
+  const spAfter = opts.after !== undefined ? opts.after : 120;
+  const indent = opts.firstLine ? `<w:ind w:firstLine="${opts.firstLine}"/>` : "";
+  const bold = opts.bold ? "<w:b/>" : "";
+  const italic = opts.italic ? "<w:i/>" : "";
+  const size = opts.size ? opts.size * 2 : 24; // default 12pt
+  const color = opts.color ? `<w:color w:val="${opts.color}"/>` : "";
+  return `<w:p><w:pPr>${align}<w:spacing w:before="${spBefore}" w:after="${spAfter}" w:line="276" w:lineRule="auto"/>${indent}</w:pPr><w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>${bold}${italic}${color}<w:sz w:val="${size}"/><w:szCs w:val="${size}"/></w:rPr><w:t xml:space="preserve">${stage1XmlEsc(text)}</w:t></w:r></w:p>`;
+}
+
+function buildSimpleTemplateDocxBlob(paragraphsXml) {
+  const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    ${paragraphsXml}
+    <w:sectPr>
+      <w:pgSz w:w="11906" w:h="16838"/>
+      <w:pgMar w:top="1134" w:right="850" w:bottom="1134" w:left="1417" w:header="708" w:footer="708" w:gutter="0"/>
+    </w:sectPr>
+  </w:body>
+</w:document>`;
+
+  const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+</Types>`;
+
+  const rootRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+</Relationships>`;
+
+  return buildDocxZipBlob([
+    { name: "[Content_Types].xml", data: contentTypesXml },
+    { name: "_rels/.rels", data: rootRelsXml },
+    { name: "word/document.xml", data: documentXml }
+  ]);
+}
+
+let _docTemplateStudentId = null;
+
+function ensureStudentDocTemplatesModal() {
+  let modal = document.getElementById("studentDocTemplatesModal");
+  if (modal) return modal;
+  modal = document.createElement("div");
+  modal.id = "studentDocTemplatesModal";
+  modal.className = "modal-backdrop hidden";
+  modal.style.zIndex = "1360";
+  modal.innerHTML = `
+    <div class="modal-box" style="max-width:520px;">
+      <div class="modal-head">
+        <h3 class="modal-title" id="docTplModalTitle"></h3>
+        <button type="button" class="icon-circle-btn sm" onclick="closeModal('studentDocTemplatesModal')">
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="st-meta mb-12" id="docTplStudentSubtitle" style="font-weight:700; color:var(--text);"></div>
+        <div class="form-group">
+          <label class="form-label" id="docTplNoteLabel"></label>
+          <input type="text" id="docTplExtraNoteInput" class="form-input" />
+        </div>
+        <div id="docTplCardsList" style="display:grid; gap:10px;"></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn-ghost" id="docTplCloseBtn" onclick="closeModal('studentDocTemplatesModal')"></button>
+      </div>
+    </div>
+  `;
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) closeModal("studentDocTemplatesModal");
+  });
+  document.body.appendChild(modal);
+  return modal;
+}
+
+function openStudentDocTemplatesModal(studentId) {
+  const s = (appState.students || []).find(x => x.id === studentId);
+  if (!s) return;
+  _docTemplateStudentId = studentId;
+  const modal = ensureStudentDocTemplatesModal();
+
+  document.getElementById("docTplModalTitle").textContent = t("Генератор документов (DOCX)", "Hujjatlar generatori (DOCX)");
+  document.getElementById("docTplStudentSubtitle").textContent = `${s.name} • ${s.group} (${s.course} ${t("курс", "kurs")})`;
+  document.getElementById("docTplNoteLabel").textContent = t("Дополнительный комментарий / основание (необязательно)", "Qöşimça izoh / asos (ixtiyoriy)");
+  const extraInp = document.getElementById("docTplExtraNoteInput");
+  extraInp.value = "";
+  extraInp.placeholder = t("Например: сумма долга, количество пропусков или место предъявления...", "Masalan: qarz summasi, qoldirilgan darslar yoki taqdim etiliş joyi...");
+  document.getElementById("docTplCloseBtn").textContent = t("Закрыть", "Yopiş");
+
+  const templates = [
+    {
+      key: "characteristic",
+      title: t("Характеристика студента", "Talaba tavsifnomasi"),
+      desc: t("Официальная характеристика с курсом, группой, статусом старосты и общественной активностью", "Kurs, guruh, sardorlik va jamoat faolligi körsatilgan rasmiy tavsifnoma")
+    },
+    {
+      key: "volunteer_rec",
+      title: t("Рекомендательное письмо волонтёру", "Volontyor uçun tavsiyanoma"),
+      desc: t("Подставляет направления волонтёрства и языки из карточки студента", "Talaba kartasidagi volontyorlik yönalişlari va tillarni avtomatik qöşadi")
+    },
+    {
+      key: "housing_act",
+      title: t("Акт обследования жилищных условий", "Turar joy şaroitlarini örganiş dalolatnomasi"),
+      desc: t("Автоподстановка типа жилья, комнаты/адреса, владельца и даты проверки", "Turar joy turi, xona/manzil, uy egasi va tekşiruv sanasini avtomatik kiritadi")
+    },
+    {
+      key: "parent_notice",
+      title: t("Уведомление родителям (прогулы / долг)", "Ota-onalarga ogohlantiriş xati (davomat / qarz)"),
+      desc: t("Официальное обращение к родителям с контактами тютора и данными мониторинга", "Tyutor aloqa raqamlari va monitoring ma’lumotlari bilan rasmiy xat")
+    }
+  ];
+
+  document.getElementById("docTplCardsList").innerHTML = templates.map(tpl => `
+    <div class="bento-card" style="padding:12px 14px; display:flex; align-items:center; justify-content:space-between; gap:12px; box-shadow:none; border:1px solid var(--border);">
+      <div>
+        <div style="font-weight:700; font-size:13.5px; color:var(--text);">${tpl.title}</div>
+        <div class="st-meta" style="margin-top:2px;">${tpl.desc}</div>
+      </div>
+      <button type="button" class="btn-export sm" style="flex-shrink:0;" onclick="generateStudentTemplateDocx('${tpl.key}')">
+        ${getBrandIconSvg("word", 15, 15)}
+        <span>DOCX</span>
+      </button>
+    </div>
+  `).join("");
+
+  modal.classList.remove("hidden");
+}
+
+function generateStudentTemplateDocx(templateKey) {
+  const s = (appState.students || []).find(x => x.id === _docTemplateStudentId);
+  if (!s) return;
+
+  const isOz = currentLang === "oz";
+  const L = (ru, oz) => (isOz ? oz : ru);
+  const todayStr = formatDateDDMMYYYY(new Date());
+  const tutor = (appState.users || []).find(u => u.id === s.tutorId);
+  const tutorName = tutor ? tutor.name : (currentUser ? currentUser.name : "—");
+  const tutorPhone = (tutor && tutor.phone) ? tutor.phone : ((currentUser && currentUser.phone) ? currentUser.phone : "");
+  const extraNote = (document.getElementById("docTplExtraNoteInput")?.value || "").trim();
+
+  const univHeader = L(
+    "МЕЖДУНАРОДНЫЙ УНИВЕРСИТЕТ ТУРИЗМА И КУЛЬТУРНОГО НАСЛЕДИЯ «ШЁЛКОВЫЙ ПУТЬ»",
+    "«IPAK YÖLI» TURIZM VA MADANIY MEROS XALQARO UNIVERSITETI"
+  );
+
+  const vols = getStudentVolunteers(s).map(v => getLabelFromDict(VOLUNTEER_DIRECTIONS, v));
+  const langs = getStudentLanguages(s).map(l => getLabelFromDict(VOLUNTEER_LANGUAGES, l));
+  const studyFormStr = getLabelFromDict(STUDY_FORMS, s.studyForm || "contract");
+  const familyList = Array.isArray(s.family) ? s.family.filter(f => f && (f.name || f.phone)) : [];
+  const parentLine = familyList.length
+    ? familyList.map(f => `${f.name || f.relation}${f.phone ? ` (${f.phone})` : ""}`).join(", ")
+    : L("Родителям / законным представителям", "Ota-onasi / qonuniy vakillariga");
+
+  let pXml = "";
+  let filePrefix = "Document";
+
+  if (templateKey === "characteristic") {
+    filePrefix = isOz ? "Tavsifnoma" : "Xarakteristika";
+    pXml += stage1DocxParagraph(univHeader, { align: "center", bold: true, size: 11, after: 180 });
+    pXml += stage1DocxParagraph(L("ХАРАКТЕРИСТИКА", "TAVSIFNOMA"), { align: "center", bold: true, size: 14, after: 60 });
+    pXml += stage1DocxParagraph(
+      L(`на студента(ку) ${s.course || "—"} курса группы ${s.group || "—"} — ${s.name}`, `${s.course || "—"}-kurs ${s.group || "—"} guruhi talabasi ${s.name}ga`),
+      { align: "center", italic: true, size: 12, after: 200 }
+    );
+    pXml += stage1DocxParagraph(
+      L(
+        `${s.name}${s.birthDate ? ` (${s.birthDate} г.р.)` : ""} обучается в Международном университете туризма и культурного наследия «Шёлковый путь» на ${s.course || "—"} курсе в группе ${s.group || "—"} (${studyFormStr}). Постоянный регион проживания: ${s.region || "не указан"}.`,
+        `${s.name}${s.birthDate ? ` (${s.birthDate} yilda tuğilgan)` : ""} «Ipak yöli» turizm va madaniy meros xalqaro universitetining ${s.course || "—"}-kurs ${s.group || "—"} guruhida (${studyFormStr}) tahsil oladi. Doimiy yaşaş hududi: ${s.region || "kiritilmagan"}.`
+      ),
+      { align: "both", firstLine: 708 }
+    );
+    if (s.isLeader) {
+      pXml += stage1DocxParagraph(
+        L(
+          "Является старостой академической группы, ответственно организует взаимодействие студентов с деканатом и тюторской службой, проявляет лидерские качества и дисциплинированность.",
+          "Akademik guruh sardori sifatida talabalar, dekanat va tyutorlik xizmati örtasida samarali aloqani ta’minlaydi, taşabbuskorlik va intizomliligi bilan ajralib turadi."
+        ),
+        { align: "both", firstLine: 708 }
+      );
+    }
+    if (vols.length) {
+      pXml += stage1DocxParagraph(
+        L(
+          `Активно участвует в общественной жизни университета и волонтёрском движении (${vols.join(", ")}).${langs.length ? ` Владеет языками: ${langs.join(", ")}.` : ""}`,
+          `Universitetning ijtimoiy hayotida va volontyorlik harakatida (${vols.join(", ")}) faol iştirok etadi.${langs.length ? ` Biladigan tillari: ${langs.join(", ")}.` : ""}`
+        ),
+        { align: "both", firstLine: 708 }
+      );
+    }
+    pXml += stage1DocxParagraph(
+      L(
+        "В общении с преподавателями и одногруппниками вежлив(а), соблюдает правила внутреннего распорядка университета.",
+        "Professor-öqituvçilar va guruhdoşlari bilan muomalada xuşmuomala, universitet içki tartib-qoidalariga qat’iy rioya qiladi."
+      ),
+      { align: "both", firstLine: 708 }
+    );
+    if (extraNote) {
+      pXml += stage1DocxParagraph(
+        L(`Характеристика выдана для предъявления: ${extraNote}.`, `Tavsifnoma taqdim etiliş joyi / qöşimça: ${extraNote}.`),
+        { align: "both", firstLine: 708 }
+      );
+    }
+    pXml += stage1DocxParagraph("", { after: 200 });
+    pXml += stage1DocxParagraph(`${L("Тютор группы:", "Guruh tyutori:")} ___________________  ${tutorName}`, { after: 120 });
+    pXml += stage1DocxParagraph(`${L("Дата выдачи:", "Berilgan sana:")} ${todayStr}`, { after: 60 });
+  } else if (templateKey === "volunteer_rec") {
+    filePrefix = isOz ? "Volontyor_tavsiyanoma" : "Rekomendatelnoe_pismo";
+    pXml += stage1DocxParagraph(univHeader, { align: "center", bold: true, size: 11, after: 180 });
+    pXml += stage1DocxParagraph(L("РЕКОМЕНДАТЕЛЬНОЕ ПИСЬМО", "TAVSIYANOMA"), { align: "center", bold: true, size: 14, after: 200 });
+    pXml += stage1DocxParagraph(
+      L(
+        `Настоящим подтверждается, что ${s.name}, студент(ка) ${s.course || "—"} курса группы ${s.group || "—"}, является активным участником волонтёрских программ университета.`,
+        `Uşbu tavsiyanoma orqali ${s.course || "—"}-kurs ${s.group || "—"} guruhi talabasi ${s.name} universitet volontyorlik dasturlarining faol iştirokçisi ekanligi tasdiqlanadi.`
+      ),
+      { align: "both", firstLine: 708 }
+    );
+    pXml += stage1DocxParagraph(
+      L(
+        `Направления волонтёрской деятельности: ${vols.length ? vols.join(", ") : "общеуниверситетские мероприятия и форумы"}. Владение иностранными языками: ${langs.length ? langs.join(", ") : "уточняется"}.`,
+        `Volontyorlik yönalişlari: ${vols.length ? vols.join(", ") : "umumuniversitet tadbirlari va xalqaro forumlar"}. Til bilişi: ${langs.length ? langs.join(", ") : "aniqlanmoqda"}.`
+      ),
+      { align: "both", firstLine: 708 }
+    );
+    pXml += stage1DocxParagraph(
+      L(
+        "За время участия в международных и республиканских мероприятиях зарекомендовал(а) себя как ответственный, коммуникабельный и стрессоустойчивый волонтёр, способный эффективно работать в команде.",
+        "Xalqaro va respublika miqyosidagi tadbirlarda özini mas’uliyatli, kirşimli va jamoada samarali işlay oladigan volontyor sifatida namoyon etdi."
+      ),
+      { align: "both", firstLine: 708 }
+    );
+    if (extraNote) {
+      pXml += stage1DocxParagraph(extraNote, { align: "both", firstLine: 708 });
+    }
+    pXml += stage1DocxParagraph("", { after: 200 });
+    pXml += stage1DocxParagraph(`${L("Тютор / Координатор:", "Tyutor / Koordinator:")} ___________________  ${tutorName}`, { after: 120 });
+    pXml += stage1DocxParagraph(`${L("Дата:", "Sana:")} ${todayStr}`, { after: 60 });
+  } else if (templateKey === "housing_act") {
+    filePrefix = isOz ? "Turar_joy_dalolatnoma" : "Akt_obsledovaniya_jilya";
+    const hTypeStr = s.housingType === "dorm"
+      ? L(`Общежитие (комната № ${s.room || "—"})`, `Yotoqxona (${s.room || "—"}-xona)`)
+      : s.housingType === "rent"
+        ? L("Съемная квартира", "Ijara xonadon")
+        : s.housingType === "relatives"
+          ? L("Проживание у родственников", "Qarindoşinikida yaşaş")
+          : L("Собственный дом", "Öz uyi");
+
+    pXml += stage1DocxParagraph(univHeader, { align: "center", bold: true, size: 11, after: 180 });
+    pXml += stage1DocxParagraph(L("АКТ ОБСЛЕДОВАНИЯ ЖИЛИЩНЫХ УСЛОВИЙ СТУДЕНТА", "TALABANING TURAR JOY ŞAROITLARINI ÖRGANIŞ DALOLATNOMASI"), { align: "center", bold: true, size: 13, after: 160 });
+    pXml += stage1DocxParagraph(`${L("г. Самарканд", "Samarqand şahri")} — ${todayStr}`, { align: "right", after: 160 });
+    pXml += stage1DocxParagraph(`${L("Студент:", "Talaba:")} ${s.name} (${s.course || "—"} ${L("курс", "kurs")}, ${s.group || "—"})`, { after: 80 });
+    pXml += stage1DocxParagraph(`${L("Телефон студента:", "Talaba telefoni:")} ${s.phone || "—"}`, { after: 80 });
+    pXml += stage1DocxParagraph(`${L("Тип проживания:", "Turar joy turi:")} ${hTypeStr}`, { after: 80 });
+    if (s.address) pXml += stage1DocxParagraph(`${L("Адрес:", "Manzil:")} ${s.address}`, { after: 80 });
+    if (s.landlord) pXml += stage1DocxParagraph(`${L("Владелец жилья:", "Uy egasi:")} ${s.landlord}`, { after: 80 });
+    if (s.relativeHost) pXml += stage1DocxParagraph(`${L("Родственник:", "Qarindoşi:")} ${s.relativeHost}`, { after: 80 });
+    pXml += stage1DocxParagraph(
+      L(
+        "В ходе обследования проверены санитарно-гигиеническое состояние, соблюдение правил пожарной безопасности, наличие условий для самостоятельной подготовки к занятиям и соблюдение правил проживания.",
+        "Örganiş davomida sanitariya-gigiyena holati, yonğin xavfsizligi qoidalariga rioya etilişi, darslarga mustaqil tayyorlaniş şaroitlari hamda yaşaş tartib-qoidalari tekşirildi."
+      ),
+      { align: "both", firstLine: 708, before: 120 }
+    );
+    pXml += stage1DocxParagraph(
+      `${L("Заключение / замечания:", "Xulosa va izohlar:")} ${extraNote || L("Условия проживания соответствуют установленным требованиям.", "Yaşaş şaroitlari belgilangan talablarga javob beradi.")}`,
+      { align: "both", firstLine: 708 }
+    );
+    pXml += stage1DocxParagraph("", { after: 200 });
+    pXml += stage1DocxParagraph(`${L("Тютор:", "Tyutor:")} ___________________  ${tutorName}`, { after: 100 });
+    pXml += stage1DocxParagraph(`${L("Студент:", "Talaba:")} ___________________  ${s.name}`, { after: 60 });
+  } else {
+    filePrefix = isOz ? "Ota_onalarga_xat" : "Uvedomlenie_roditelyam";
+    const activeMons = (appState.monitoring || []).filter(m => m.studentId === s.id && m.status === "active");
+    const monSummary = activeMons.length
+      ? activeMons.map(m => `${getLabelFromDict(MONITORING_CATEGORIES, m.category)}${m.debtAmount ? ` (${formatSalaryUZS(m.debtAmount)})` : ""}`).join(", ")
+      : L("учебная дисциплина и посещаемость занятий", "öquv intizomi va darslarga qatnaşiş");
+
+    pXml += stage1DocxParagraph(univHeader, { align: "center", bold: true, size: 11, after: 180 });
+    pXml += stage1DocxParagraph(L("ОФИЦИАЛЬНОЕ УВЕДОМЛЕНИЕ РОДИТЕЛЯМ", "OTA-ONALARGA RASMIY OGOHLANTIRIŞ XATI"), { align: "center", bold: true, size: 13, after: 140 });
+    pXml += stage1DocxParagraph(`${L("Кому:", "Kimga:")} ${parentLine}`, { align: "right", italic: true, after: 160 });
+    pXml += stage1DocxParagraph(
+      L(
+        `Уважаемые родители! Администрация и тюторская служба университета доводят до вашего сведения, что у вашего ребёнка — студента(ки) ${s.course || "—"} курса группы ${s.group || "—"} ${s.name} — зафиксированы вопросы, требующие внимания: ${extraNote || monSummary}.`,
+        `Hurmatli ota-onalar! Universitet ma’muriyati va tyutorlik xizmati farzandingiz — ${s.course || "—"}-kurs ${s.group || "—"} guruhi talabasi ${s.name} böyiça e’tibor talab qiladigan holatlar qayd etilganini ma’lum qiladi: ${extraNote || monSummary}.`
+      ),
+      { align: "both", firstLine: 708 }
+    );
+    pXml += stage1DocxParagraph(
+      L(
+        "Просим Вас в ближайшее время связаться с закреплённым тютором для обсуждения ситуации и совместного устранения выявленных замечаний.",
+        "Vaziyatni muhokama qiliş va mavjud kamçiliklarni birgalikda bartaraf etiş uçun yaqin kunlarda guruh tyutori bilan boğlanişingizni söraymiz."
+      ),
+      { align: "both", firstLine: 708 }
+    );
+    pXml += stage1DocxParagraph("", { after: 180 });
+    pXml += stage1DocxParagraph(`${L("Закреплённый тютор:", "Biriktirilgan tyutor:")} ${tutorName}${tutorPhone ? ` (тел.: ${tutorPhone})` : ""}`, { after: 100 });
+    pXml += stage1DocxParagraph(`${L("Дата:", "Sana:")} ${todayStr}`, { after: 60 });
+  }
+
+  const blob = buildSimpleTemplateDocxBlob(pXml);
+  const safeName = (s.name || "student").replace(/[\\/:*?"<>|]/g, "_").trim();
+  const url = URL.createObjectURL(blob);
+  triggerDownload(url, `${filePrefix}_${safeName}_${todayStr}.docx`);
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  closeModal("studentDocTemplatesModal");
+  showToast(L("Документ (DOCX) успешно сформирован", "Hujjat (DOCX) muvaffaqiyatli yaratildi"));
+}
+
+function ensureStudentModalTemplatesBtn(studentId) {
+  const modal = document.getElementById("studentModal");
+  if (!modal) return;
+  const foot = modal.querySelector(".modal-foot");
+  if (!foot) return;
+  let btn = document.getElementById("stModalDocTemplatesBtn");
+  if (!btn) {
+    btn = document.createElement("button");
+    btn.type = "button";
+    btn.id = "stModalDocTemplatesBtn";
+    btn.className = "btn-export";
+    btn.style.marginRight = "auto";
+    foot.insertBefore(btn, foot.firstChild);
+  }
+  if (!studentId) {
+    btn.classList.add("hidden");
+    return;
+  }
+  btn.classList.remove("hidden");
+  btn.innerHTML = `${getBrandIconSvg("word", 15, 15)} <span>${t("Шаблоны DOCX", "DOCX şablonlar")}</span>`;
+  btn.onclick = () => openStudentDocTemplatesModal(studentId);
+}
+
+// --- 2. Еженедельная / периодическая сводка для руководства ---
+let _mgmtSummaryRowsCache = [];
+let _mgmtSummaryPeriod = { from: "", to: "" };
+
+function ensureManagementSummaryModal() {
+  let modal = document.getElementById("managementSummaryModal");
+  if (modal) return modal;
+  modal = document.createElement("div");
+  modal.id = "managementSummaryModal";
+  modal.className = "modal-backdrop hidden";
+  modal.style.zIndex = "1355";
+  modal.innerHTML = `
+    <div class="modal-box" style="max-width:860px;">
+      <div class="modal-head">
+        <div>
+          <h3 class="modal-title" id="mgmtSumTitle"></h3>
+          <div class="st-meta" id="mgmtSumSub"></div>
+        </div>
+        <button type="button" class="icon-circle-btn sm" onclick="closeModal('managementSummaryModal')">
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <input type="date" id="mgmtSumFrom" class="form-input" style="width:155px;" onchange="renderManagementSummaryReport()" />
+            <span class="st-meta">—</span>
+            <input type="date" id="mgmtSumTo" class="form-input" style="width:155px;" onchange="renderManagementSummaryReport()" />
+          </div>
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="btn-export sm" onclick="setMgmtSummaryPreset(7)" id="mgmtPreset7"></button>
+            <button type="button" class="btn-export sm" onclick="setMgmtSummaryPreset(30)" id="mgmtPreset30"></button>
+            <button type="button" class="btn-export sm" onclick="setMgmtSummaryPreset('month')" id="mgmtPresetMonth"></button>
+          </div>
+        </div>
+        <div id="mgmtSumTotalsBar" style="display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:14px;"></div>
+        <div id="mgmtSumTableWrap" class="table-responsive"></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn-export" onclick="exportManagementSummaryCsv()" id="mgmtSumExportBtn"></button>
+        <button type="button" class="btn-ghost" onclick="closeModal('managementSummaryModal')" id="mgmtSumCloseBtn"></button>
+      </div>
+    </div>
+  `;
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) closeModal("managementSummaryModal");
+  });
+  document.body.appendChild(modal);
+  return modal;
+}
+
+function setMgmtSummaryPreset(preset) {
+  const now = new Date();
+  const toStr = now.toISOString().slice(0, 10);
+  let fromDate = new Date(now);
+  if (preset === "month") {
+    fromDate = new Date(now.getFullYear(), now.getMonth(), 1);
+  } else {
+    fromDate.setDate(now.getDate() - Number(preset || 7));
+  }
+  const fromStr = fromDate.toISOString().slice(0, 10);
+  const fEl = document.getElementById("mgmtSumFrom");
+  const tEl = document.getElementById("mgmtSumTo");
+  if (fEl) fEl.value = fromStr;
+  if (tEl) tEl.value = toStr;
+  renderManagementSummaryReport();
+}
+
+function openManagementSummaryModal() {
+  const modal = ensureManagementSummaryModal();
+  document.getElementById("mgmtSumTitle").textContent = t("Сводка работы тюторов за период", "Tyutorlar faoliyati böyiça davr hisoboti");
+  document.getElementById("mgmtSumSub").textContent = t("Проверки жилья, беседы с родителями и студентами, публикации Telegram и снятие с мониторинга", "Turar joy tekşiruvlari, suhbatlar, Telegram postlari va monitoringdan çiqarilganlar");
+  document.getElementById("mgmtPreset7").textContent = t("7 дней", "7 kun");
+  document.getElementById("mgmtPreset30").textContent = t("30 дней", "30 kun");
+  document.getElementById("mgmtPresetMonth").textContent = t("Этот месяц", "Joriy oy");
+  document.getElementById("mgmtSumExportBtn").innerHTML = `${getBrandIconSvg("excel", 16, 16)} <span>${t("Скачать Excel / CSV", "Excel / CSV yuklab oliş")}</span>`;
+  document.getElementById("mgmtSumCloseBtn").textContent = t("Закрыть", "Yopiş");
+  setMgmtSummaryPreset(7);
+  modal.classList.remove("hidden");
+}
+
+function renderManagementSummaryReport() {
+  const from = document.getElementById("mgmtSumFrom")?.value || "";
+  const to = document.getElementById("mgmtSumTo")?.value || "";
+  _mgmtSummaryPeriod = { from, to };
+
+  const inRange = (dStr) => {
+    const d = String(dStr || "").slice(0, 10);
+    if (!d) return false;
+    if (from && d < from) return false;
+    if (to && d > to) return false;
+    return true;
+  };
+
+  const tutors = (appState.users || []).filter(u => u.role === "tutor");
+  const rows = tutors.map(tr => {
+    const postsCount = (appState.tgPosts || []).filter(p =>
+      (p.authorId === tr.id || (p.collaborators || []).some(c => c && c.type === "user" && c.id === tr.id)) &&
+      inRange(p.date)
+    ).length;
+
+    let housingChecks = 0;
+    (appState.dormLogs || []).filter(d => d.tutorId === tr.id).forEach(d => {
+      housingChecks += getDormLogEntries(d).filter(e => inRange(e.date)).length;
+    });
+    (appState.rentLogs || []).filter(r => r.tutorId === tr.id).forEach(r => {
+      housingChecks += getRentLogEntries(r).filter(e => inRange(e.date)).length;
+    });
+
+    let talksCount = 0;
+    let resolvedMonCount = 0;
+    (appState.monitoring || []).filter(m => m.tutorId === tr.id).forEach(m => {
+      (m.entries || []).forEach(e => {
+        if (inRange(e.date)) {
+          talksCount++;
+          if (e.type === "positive") resolvedMonCount++;
+        }
+      });
+    });
+    (appState.parentMeetings || []).filter(pm => pm.tutorId === tr.id).forEach(pm => {
+      getParentMeetingEntries(pm).forEach(e => {
+        if (inRange(e.date)) talksCount++;
+      });
+    });
+
+    const totalActivity = postsCount + housingChecks + talksCount + resolvedMonCount;
+    return {
+      tutorName: tr.name,
+      groups: tr.groups || "—",
+      postsCount,
+      housingChecks,
+      talksCount,
+      resolvedMonCount,
+      totalActivity
+    };
+  }).sort((a, b) => b.totalActivity - a.totalActivity);
+
+  _mgmtSummaryRowsCache = rows;
+
+  const sumPosts = rows.reduce((s, r) => s + r.postsCount, 0);
+  const sumHousing = rows.reduce((s, r) => s + r.housingChecks, 0);
+  const sumTalks = rows.reduce((s, r) => s + r.talksCount, 0);
+  const sumResolved = rows.reduce((s, r) => s + r.resolvedMonCount, 0);
+
+  document.getElementById("mgmtSumTotalsBar").innerHTML = `
+    <div class="kpi-crit-box"><div class="st-meta">${t("Посты Telegram", "Telegram postlari")}</div><div style="font-size:20px; font-weight:800; color:var(--accent);">${sumPosts}</div></div>
+    <div class="kpi-crit-box"><div class="st-meta">${t("Проверки жилья", "Turar joy tekşiruvi")}</div><div style="font-size:20px; font-weight:800; color:var(--blue);">${sumHousing}</div></div>
+    <div class="kpi-crit-box"><div class="st-meta">${t("Беседы / дневники", "Suhbat va kundalik")}</div><div style="font-size:20px; font-weight:800; color:var(--text);">${sumTalks}</div></div>
+    <div class="kpi-crit-box"><div class="st-meta">${t("Снято с мониторинга", "Monitoringdan çiqdi")}</div><div style="font-size:20px; font-weight:800; color:var(--emerald);">${sumResolved}</div></div>
+  `;
+
+  document.getElementById("mgmtSumTableWrap").innerHTML = rows.length ? `
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>${t("Тютор", "Tyutor")}</th>
+          <th>${t("Telegram", "Telegram")}</th>
+          <th>${t("Проверки жилья", "Turar joy")}</th>
+          <th>${t("Беседы", "Suhbatlar")}</th>
+          <th>${t("Снято с учёта", "Hisobdan çiqdi")}</th>
+          <th>${t("Всего", "Jami")}</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rows.map(r => `
+          <tr>
+            <td><strong>${r.tutorName}</strong><div class="st-meta">${r.groups}</div></td>
+            <td>${r.postsCount}</td>
+            <td>${r.housingChecks}</td>
+            <td>${r.talksCount}</td>
+            <td><span class="badge-pill work">${r.resolvedMonCount}</span></td>
+            <td><strong>${r.totalActivity}</strong></td>
+          </tr>
+        `).join("")}
+      </tbody>
+    </table>
+  ` : `<div class="empty-state">${t("Тюторы не найдены", "Tyutorlar topilmadi")}</div>`;
+}
+
+function exportManagementSummaryCsv() {
+  if (!_mgmtSummaryRowsCache.length) return;
+  const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const headers = [
+    t("Тютор", "Tyutor"),
+    t("Группы", "Guruhlar"),
+    t("Посты Telegram", "Telegram postlari"),
+    t("Проверки жилья", "Turar joy tekşiruvlari"),
+    t("Беседы (мониторинг и родители)", "Suhbatlar"),
+    t("Снято с мониторинга", "Monitoringdan çiqarildi"),
+    t("Итого действий", "Jami faollik")
+  ];
+  const lines = _mgmtSummaryRowsCache.map(r => [
+    r.tutorName, r.groups, r.postsCount, r.housingChecks, r.talksCount, r.resolvedMonCount, r.totalActivity
+  ].map(esc).join(";"));
+  const csv = "\uFEFF" + [headers.map(esc).join(";"), ...lines].join("\r\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  triggerDownload(URL.createObjectURL(blob), `mytutors_summary_${_mgmtSummaryPeriod.from || "start"}_${_mgmtSummaryPeriod.to || "end"}.csv`);
+  showToast(t("Сводка выгружена в CSV", "Davr hisoboti CSV ga yuklandi"));
+}
+
+// --- 3. Дни рождения студентов (поле в карточке + календарь + колокольчик) ---
+function ensureStudentBirthDateField() {
+  if (document.getElementById("stBirthDate")) return;
+  const phoneInput = document.getElementById("stPhone");
+  if (!phoneInput) return;
+  const phoneGroup = phoneInput.closest(".form-group");
+  if (!phoneGroup || !phoneGroup.parentElement) return;
+
+  const wrap = document.createElement("div");
+  wrap.className = "form-group";
+  wrap.innerHTML = `
+    <label class="form-label" id="stBirthDateLabel">${t("Дата рождения", "Tuğilgan sana")}</label>
+    <input type="date" id="stBirthDate" class="form-input" />
+  `;
+  phoneGroup.insertAdjacentElement("afterend", wrap);
+}
+
+function getCalendarBirthdays(year, monthIndex) {
+  const mm = String(monthIndex + 1).padStart(2, "0");
+  const students = getRoleScopedStudents();
+  const res = [];
+
+  students.forEach(s => {
+    if (!s.birthDate || String(s.birthDate).length < 10) return;
+    const parts = String(s.birthDate).split("-");
+    if (parts.length !== 3) return;
+    const bYear = Number(parts[0]);
+    const bMonth = parts[1];
+    const bDay = parts[2];
+    if (bMonth !== mm) return;
+
+    const age = bYear > 1950 ? (year - bYear) : null;
+    res.push({
+      id: `bday_${s.id}_${year}`,
+      isBirthday: true,
+      studentId: s.id,
+      date: `${year}-${bMonth}-${bDay}`,
+      time: "09:00",
+      color: "#ec4899",
+      title: `${s.name} (${s.group})`,
+      desc: age !== null && age > 0
+        ? `${t("Исполняется", "Yoşga töldi")}: ${age} ${t("лет", "yoş")} • ${s.phone || ""}`
+        : `${s.course} ${t("курс", "kurs")} • ${s.phone || ""}`
+    });
+  });
+
+  return res;
+}
+
+function checkTodayBirthdayNotifications() {
+  if (!currentUser) return;
+  const now = new Date();
+  const todayKey = now.toISOString().slice(0, 10);
+  const mmdd = todayKey.slice(5, 10);
+  const storageFlag = `mytutors_bday_notified_${currentUser.id}_${todayKey}`;
+  if (localStorage.getItem(storageFlag)) return;
+
+  const myStudents = getRoleScopedStudents();
+  const todayBdays = myStudents.filter(s => s.birthDate && String(s.birthDate).slice(5, 10) === mmdd);
+  if (!todayBdays.length) return;
+
+  localStorage.setItem(storageFlag, "1");
+  const names = todayBdays.map(s => `${s.name} (${s.group})`).join(", ");
+  addSystemNotification(
+    [currentUser.id],
+    `${t("Сегодня день рождения у студента(ов)", "Bugun talaba(lar)ning tuğilgan kuni")}: ${names}`,
+    "birthday",
+    todayBdays[0].id
+  );
+  if (typeof updateChatIndicators === "function") updateChatIndicators();
 }
