@@ -4824,3 +4824,23 @@ body.dark .hemis-dropzone {
   .attention-grid { grid-template-columns: 1fr; }
   .kpi-personal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+
+/* ==================== МЕРЦАЮЩАЯ ОРАНЖЕВАЯ ТОЧКА НЕПОЛНОЙ КАРТОЧКИ СТУДЕНТА ==================== */
+.st-incomplete-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff6b3d;
+  box-shadow: 0 0 0 0 rgba(255, 107, 61, 0.72);
+  animation: stIncompletePulse 1.5s infinite;
+  flex-shrink: 0;
+  cursor: help;
+}
+
+@keyframes stIncompletePulse {
+  0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255, 107, 61, 0.72); }
+  70% { transform: scale(1.12); box-shadow: 0 0 0 6px rgba(255, 107, 61, 0); }
+  100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255, 107, 61, 0); }
+}
