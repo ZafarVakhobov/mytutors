@@ -1066,9 +1066,12 @@ let activeStudentSubtab = "all";
 let activeHousingFilter = "all";
 let activeHousingTutorFilter = "all";
 let activeEmploymentFilter = "all";
+let activeEmploymentTutorFilter = "all";
 let activeSocialFilter = "all";
+let activeSocialTutorFilter = "all";
 let socialFilterSearchQuery = "";
 let activeVolunteerFilter = "all";
+let activeVolunteerTutorFilter = "all";
 let volFilterSearchQuery = "";
 let activeDiarySubtab = "monitoring";
 let activeMonitoringFilter = "active";
@@ -2416,6 +2419,9 @@ function renderStudentsSection() {
     if (activeSocialFilter !== "all") {
       list = socList.filter(s => (s.social || []).includes(activeSocialFilter));
     }
+    if (!isTutorOnly() && activeSocialTutorFilter !== "all") {
+      list = list.filter(s => s.tutorId === activeSocialTutorFilter);
+    }
 
     const filterButtons = `
       <div class="subtabs-pills mb-16">
@@ -2460,14 +2466,19 @@ function renderStudentsSection() {
       return;
     }
 
+    const socialTutorBanner = renderSubtabTutorBanner("social", activeSocialTutorFilter);
     area.innerHTML = `
       ${filterButtons}
+      ${socialTutorBanner}
       <div class="cards-grid-3">
-        ${list.map(s => `
+        ${list.map(s => {
+          const tutorPillHtml = renderCardTutorPill("social", s, activeSocialTutorFilter);
+          return `
           <div class="student-card">
             <div>
               <div class="st-name">${s.name}</div>
-              <div class="st-meta mb-12">${s.group} • ${s.course} ${t("курс", "kurs")}</div>
+              <div class="st-meta">${s.group} • ${s.course} ${t("курс", "kurs")}</div>
+              ${tutorPillHtml ? `<div style="margin-top:6px; margin-bottom:10px;">${tutorPillHtml}</div>` : `<div class="mb-12"></div>`}
               <div class="checkbox-chips">
                 ${s.social.map(c => `<span class="badge-pill rent">${getLabelFromDict(SOCIAL_CATEGORIES, c)}</span>`).join("")}
               </div>
@@ -2477,7 +2488,8 @@ function renderStudentsSection() {
               <button type="button" class="btn-link-orange" onclick="openStudentModal('${s.id}')">${t("Открыть", "Oçiş")}</button>
             </div>
           </div>
-        `).join("")}
+        `;
+        }).join("")}
       </div>
     `;
     return;
@@ -2495,6 +2507,9 @@ function renderStudentsSection() {
     let list = vols;
     if (activeVolunteerFilter !== "all") {
       list = vols.filter(s => getStudentVolunteers(s).includes(activeVolunteerFilter));
+    }
+    if (!isTutorOnly() && activeVolunteerTutorFilter !== "all") {
+      list = list.filter(s => s.tutorId === activeVolunteerTutorFilter);
     }
 
     const filterButtons = `
@@ -2540,16 +2555,20 @@ function renderStudentsSection() {
       return;
     }
 
+    const volTutorBanner = renderSubtabTutorBanner("volunteers", activeVolunteerTutorFilter);
     area.innerHTML = `
       ${filterButtons}
+      ${volTutorBanner}
       <div class="cards-grid-3">
         ${list.map(s => {
           const dirs = getStudentVolunteers(s);
+          const tutorPillHtml = renderCardTutorPill("volunteers", s, activeVolunteerTutorFilter);
           return `
             <div class="student-card">
               <div>
                 <div class="st-name">${s.name}</div>
-                <div class="st-meta mb-12">${s.group} • ${s.course} ${t("курс", "kurs")}</div>
+                <div class="st-meta">${s.group} • ${s.course} ${t("курс", "kurs")}</div>
+                ${tutorPillHtml ? `<div style="margin-top:6px; margin-bottom:10px;">${tutorPillHtml}</div>` : `<div class="mb-12"></div>`}
                 <div class="checkbox-chips">
                   ${dirs.map(v => `<span class="badge-pill rel">${getLabelFromDict(VOLUNTEER_DIRECTIONS, v)}</span>`).join("")}
                 </div>
@@ -2573,6 +2592,9 @@ function renderStudentsSection() {
     let list = students;
     if (activeEmploymentFilter === "employed") list = employedList;
     if (activeEmploymentFilter === "unemployed") list = unemployedList;
+    if (!isTutorOnly() && activeEmploymentTutorFilter !== "all") {
+      list = list.filter(s => s.tutorId === activeEmploymentTutorFilter);
+    }
 
     const filterButtons = `
       <div class="subtabs-pills mb-16">
@@ -2594,8 +2616,10 @@ function renderStudentsSection() {
       return;
     }
 
+    const empTutorBanner = renderSubtabTutorBanner("employment", activeEmploymentTutorFilter);
     area.innerHTML = `
       ${filterButtons}
+      ${empTutorBanner}
       <div class="cards-grid-3">
         ${list.map(s => {
           const workDetails = s.employed ? `
@@ -2613,6 +2637,7 @@ function renderStudentsSection() {
             </div>
           `;
 
+          const tutorPillHtml = renderCardTutorPill("employment", s, activeEmploymentTutorFilter);
           return `
             <div class="student-card">
               <div>
@@ -2620,6 +2645,7 @@ function renderStudentsSection() {
                   <div>
                     <div class="st-name">${s.name}</div>
                     <div class="st-meta">${s.group} • ${s.course} ${t("курс", "kurs")}</div>
+                    ${tutorPillHtml ? `<div style="margin-top:6px;">${tutorPillHtml}</div>` : ""}
                   </div>
                   ${s.employed
                     ? `<span class="badge-pill work">${t("Трудоустроен", "Işlaydi")}</span>`
@@ -2957,11 +2983,17 @@ function exportSubtabStudentsToCsv(subtab) {
     list = activeSocialFilter === "all"
       ? socList
       : socList.filter(s => (s.social || []).includes(activeSocialFilter));
+    if (!isTutorOnly() && activeSocialTutorFilter !== "all") {
+      list = list.filter(s => s.tutorId === activeSocialTutorFilter);
+    }
   } else if (subtab === "volunteers") {
     const vols = students.filter(s => getStudentVolunteers(s).length > 0);
     list = activeVolunteerFilter === "all"
       ? vols
       : vols.filter(s => getStudentVolunteers(s).includes(activeVolunteerFilter));
+    if (!isTutorOnly() && activeVolunteerTutorFilter !== "all") {
+      list = list.filter(s => s.tutorId === activeVolunteerTutorFilter);
+    }
   } else if (subtab === "employment") {
     if (activeEmploymentFilter === "employed") {
       list = students.filter(s => s.employed === true);
@@ -2969,6 +3001,9 @@ function exportSubtabStudentsToCsv(subtab) {
       list = students.filter(s => !s.employed);
     } else {
       list = students;
+    }
+    if (!isTutorOnly() && activeEmploymentTutorFilter !== "all") {
+      list = list.filter(s => s.tutorId === activeEmploymentTutorFilter);
     }
   }
   exportStudentsListToCsv(list, subtab);
@@ -3314,6 +3349,41 @@ function toggleHousingTutorFilter(tutorId) {
     activeHousingTutorFilter = tutorId;
   }
   renderStudentsSection();
+}
+
+function toggleSubtabTutorFilter(subtab, tutorId) {
+  if (subtab === "social") {
+    activeSocialTutorFilter = (tutorId === "all" || activeSocialTutorFilter === tutorId) ? "all" : tutorId;
+  } else if (subtab === "volunteers") {
+    activeVolunteerTutorFilter = (tutorId === "all" || activeVolunteerTutorFilter === tutorId) ? "all" : tutorId;
+  } else if (subtab === "employment") {
+    activeEmploymentTutorFilter = (tutorId === "all" || activeEmploymentTutorFilter === tutorId) ? "all" : tutorId;
+  }
+  renderStudentsSection();
+}
+
+function renderCardTutorPill(subtab, s, activeTutorId) {
+  const tutor = appState.users.find(u => u.id === s.tutorId);
+  if (!tutor) return "";
+  if (isTutorOnly()) return renderUserBadgeHtml(tutor);
+  return renderUserBadgeHtml(tutor, {
+    clickable: true,
+    active: activeTutorId === s.tutorId,
+    onclick: `toggleSubtabTutorFilter('${subtab}', '${tutor.id}')`,
+    title: t("Фильтровать по этому тютору", "Uşbu tyutor böyiça filtrlaş")
+  });
+}
+
+function renderSubtabTutorBanner(subtab, activeTutorId) {
+  if (isTutorOnly() || activeTutorId === "all") return "";
+  const tutorObj = appState.users.find(u => u.id === activeTutorId);
+  if (!tutorObj) return "";
+  return `
+    <div class="tg-author-filter-banner mb-12">
+      <span>${t("Фильтр по тютору", "Tyutor böyiça filtr")}: <strong>${tutorObj.name}</strong></span>
+      <button type="button" class="btn-export sm" onclick="toggleSubtabTutorFilter('${subtab}', 'all')">${t("Сбросить фильтр", "Filtrni tozalaş")}</button>
+    </div>
+  `;
 }
 
 function formatHousingBadge(s) {
