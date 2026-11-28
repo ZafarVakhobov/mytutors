@@ -229,6 +229,7 @@ const I18N = {
     ph_task_todo: "Добавить пункт...",
     ph_poll_q: "Задайте вопрос...",
     ttl_theme: "Сменить тему",
+    ttl_sync_drive: "Обновить базу из Google Drive",
     ttl_new_chat: "Новый чат / Группа",
     ttl_notifs: "Уведомления",
     ttl_close: "Закрыть",
@@ -465,6 +466,7 @@ const I18N = {
     ph_task_todo: "Band qöşiş...",
     ph_poll_q: "Savol kiriting...",
     ttl_theme: "Mavzuni özgartiriş",
+    ttl_sync_drive: "Bazani Google Drive dan yangilaş",
     ttl_new_chat: "Yangi çat / Guruh",
     ttl_notifs: "Bildirişnomalar",
     ttl_close: "Yopiş",
@@ -1062,6 +1064,7 @@ let currentLang = "ru";
 let activeTab = "dashboard";
 let activeStudentSubtab = "all";
 let activeHousingFilter = "all";
+let activeHousingTutorFilter = "all";
 let activeEmploymentFilter = "all";
 let activeSocialFilter = "all";
 let socialFilterSearchQuery = "";
@@ -1426,6 +1429,24 @@ function handleSessionExpired() {
   showToast(t("Сессия истекла. Войдите снова.", "Sessiya muddati tugadi. Qayta kiring."));
 }
 
+
+let _isManualSyncing = false;
+async function manualRefreshFromDrive() {
+  if (_isManualSyncing || !currentUser) return;
+  _isManualSyncing = true;
+  const btns = [
+    document.getElementById("syncDriveHeaderBtn"),
+    document.getElementById("mobileSyncDriveBtn")
+  ].filter(Boolean);
+  btns.forEach(b => b.classList.add("syncing"));
+  try {
+    await loadFromGoogleDrive();
+  } finally {
+    btns.forEach(b => b.classList.remove("syncing"));
+    _isManualSyncing = false;
+  }
+}
+
 async function loadFromGoogleDrive() {
   if (!currentUser || !sessionToken || typeof APPS_SCRIPT_URL === "undefined" || !APPS_SCRIPT_URL.includes("/exec")) return;
   showToast(t("Загрузка базы из Google Drive...", "Google Drive dan ma’lumotlar yuklanmoqda..."));
@@ -1444,6 +1465,9 @@ async function loadFromGoogleDrive() {
         chatEncryptionSecret = nextKey;
         localStorage.setItem(CHAT_KEY_STORAGE, chatEncryptionSecret);
         _cachedChatCryptoKey = null;
+        if (typeof startChatHubPolling === "function") {
+          startChatHubPolling();
+        }
       }
     }
     if (json.status === "ok" && json.data) {
@@ -2260,6 +2284,10 @@ function renderStudentsSection() {
     if (activeHousingFilter === "relatives") list = rels;
     if (activeHousingFilter === "own") list = owns;
 
+    if (!isTutorOnly() && activeHousingTutorFilter !== "all") {
+      list = list.filter(s => s.tutorId === activeHousingTutorFilter);
+    }
+
     const roomQuery = (document.getElementById("dormRoomSearchInput").value || "").trim();
     if (activeHousingFilter === "dorm" && roomQuery) {
       list = list.filter(s => String(s.room || "").toLowerCase().includes(roomQuery.toLowerCase()));
@@ -2287,8 +2315,19 @@ function renderStudentsSection() {
       return;
     }
 
+    const activeHousingTutorObj = (!isTutorOnly() && activeHousingTutorFilter !== "all")
+      ? appState.users.find(u => u.id === activeHousingTutorFilter)
+      : null;
+    const housingTutorBanner = activeHousingTutorObj ? `
+      <div class="tg-author-filter-banner mb-12">
+        <span>${t("Фильтр по тютору", "Tyutor böyiça filtr")}: <strong>${activeHousingTutorObj.name}</strong></span>
+        <button type="button" class="btn-export sm" onclick="toggleHousingTutorFilter('all')">${t("Сбросить фильтр", "Filtrni tozalaş")}</button>
+      </div>
+    ` : "";
+
     area.innerHTML = `
       ${filterButtons}
+      ${housingTutorBanner}
       <div class="cards-grid-3">
         ${list.map(s => {
           let roommatesHtml = "";
@@ -2324,6 +2363,19 @@ function renderStudentsSection() {
             `;
           }
 
+          const tutor = appState.users.find(u => u.id === s.tutorId);
+          const isTutorActive = activeHousingTutorFilter === s.tutorId;
+          const tutorPillHtml = tutor
+            ? (isTutorOnly()
+                ? renderUserBadgeHtml(tutor)
+                : renderUserBadgeHtml(tutor, {
+                    clickable: true,
+                    active: isTutorActive,
+                    onclick: `toggleHousingTutorFilter('${tutor.id}')`,
+                    title: t("Фильтровать по этому тютору", "Uşbu tyutor böyiça filtrlaş")
+                  }))
+            : "";
+
           return `
             <div class="student-card">
               <div>
@@ -2331,6 +2383,7 @@ function renderStudentsSection() {
                   <div>
                     <div class="st-name">${s.name}</div>
                     <div class="st-meta">${s.group} • ${s.course} ${t("курс", "kurs")}</div>
+                    ${tutorPillHtml ? `<div style="margin-top:6px;">${tutorPillHtml}</div>` : ""}
                   </div>
                   ${formatHousingBadge(s)}
                 </div>
@@ -2891,6 +2944,9 @@ function exportSubtabStudentsToCsv(subtab) {
     if (activeHousingFilter !== "all") {
       list = students.filter(s => s.housingType === activeHousingFilter);
     }
+    if (!isTutorOnly() && activeHousingTutorFilter !== "all") {
+      list = list.filter(s => s.tutorId === activeHousingTutorFilter);
+    }
     const roomInput = document.getElementById("dormRoomSearchInput");
     const roomQuery = (roomInput ? roomInput.value : "").trim().toLowerCase();
     if (activeHousingFilter === "dorm" && roomQuery) {
@@ -3248,6 +3304,15 @@ function renderVolFilterSearchList() {
 function setHousingFilter(filter) {
   activeHousingFilter = filter;
   updateRoomSearchVisibility();
+  renderStudentsSection();
+}
+
+function toggleHousingTutorFilter(tutorId) {
+  if (tutorId === "all" || activeHousingTutorFilter === tutorId) {
+    activeHousingTutorFilter = "all";
+  } else {
+    activeHousingTutorFilter = tutorId;
+  }
   renderStudentsSection();
 }
 
@@ -11394,24 +11459,60 @@ function sendChatMessage(pollObj = null) {
 }
 
 // --- Колокольчик уведомлений ---
+function renderChatNotificationsDropdown() {
+  const dd = document.getElementById("chatNotifDropdown");
+  if (!dd || !currentUser) return;
+  const myNotifs = (appState.notifications || []).filter(n => n.userId === currentUser.id);
+  if (!myNotifs.length) {
+    dd.innerHTML = `<div class="st-meta" style="padding:12px; text-align:center;">${t("Уведомлений пока нет", "Bildirişnomalar hozirça yöq")}</div>`;
+    return;
+  }
+  dd.innerHTML = `
+    <div style="display:flex; align-items:center; justify-content:space-between; padding:4px 6px 8px; border-bottom:1px solid var(--border); margin-bottom:4px;">
+      <span style="font-size:12px; font-weight:700;">${t("Уведомления", "Bildirişnomalar")} (${myNotifs.length})</span>
+      <button type="button" class="btn-ghost-sm" style="color:var(--danger); border-color:rgba(239,68,68,0.28); padding:3px 9px; font-size:11px;" onclick="clearAllChatNotifications(event)">${t("Очистить все", "Barçasini öçiriş")}</button>
+    </div>
+    ${myNotifs.slice(0, 30).map(n => `
+      <div class="chat-notif-item ${n.read ? '' : 'unread'}" style="display:flex; align-items:flex-start; justify-content:space-between; gap:8px;" onclick="openNotificationTarget('${n.id}')">
+        <div style="flex:1; min-width:0;">
+          <div>${n.text}</div>
+          <div class="st-meta">${n.time}</div>
+        </div>
+        <button type="button" class="chat-msg-act-btn danger" style="width:22px; height:22px; flex-shrink:0;" onclick="deleteSingleChatNotification('${n.id}', event)" title="${t("Удалить уведомление", "Bildirişnomani öçiriş")}">×</button>
+      </div>
+    `).join("")}
+  `;
+}
+
 function toggleChatNotifications(e) {
   if (e) e.stopPropagation();
   const dd = document.getElementById("chatNotifDropdown");
   if (!dd) return;
   const willOpen = dd.classList.contains("hidden");
   dd.classList.toggle("hidden", !willOpen);
-
   if (willOpen) {
-    const myNotifs = (appState.notifications || []).filter(n => n.userId === currentUser.id);
-    dd.innerHTML = myNotifs.length
-      ? myNotifs.slice(0, 20).map(n => `
-          <div class="chat-notif-item ${n.read ? '' : 'unread'}" onclick="openNotificationTarget('${n.id}')">
-            <div>${n.text}</div>
-            <div class="st-meta">${n.time}</div>
-          </div>
-        `).join("")
-      : `<div class="st-meta" style="padding:10px; text-align:center;">${t("Уведомлений пока нет", "Bildirişnomalar hozirça yöq")}</div>`;
+    renderChatNotificationsDropdown();
   }
+}
+
+function deleteSingleChatNotification(notifId, e) {
+  if (e) e.stopPropagation();
+  appState.notifications = (appState.notifications || []).filter(n => n.id !== notifId);
+  saveState(true);
+  syncChatHubToCloud();
+  updateChatIndicators();
+  renderChatNotificationsDropdown();
+}
+
+function clearAllChatNotifications(e) {
+  if (e) e.stopPropagation();
+  if (!currentUser) return;
+  appState.notifications = (appState.notifications || []).filter(n => n.userId !== currentUser.id);
+  saveState(true);
+  syncChatHubToCloud();
+  updateChatIndicators();
+  renderChatNotificationsDropdown();
+  showToast(t("Все уведомления удалены", "Barça bildirişnomalar öçirildi"));
 }
 
 function openNotificationTarget(notifId) {
@@ -11627,8 +11728,22 @@ async function syncChatHubToCloud() {
     const payloadToStore = await encryptChatPayload(hubPayload);
     await db.ref("chatHub").set(payloadToStore);
   } catch (err) {
-    console.warn("Firebase save error:", err);
-    showToast(t("Ошибка отправки в Firebase. Проверьте правила доступа.", "Firebase ga yuborişda xatolik."));
+    console.warn("Firebase save error, fallback to Apps Script:", err);
+    if (typeof APPS_SCRIPT_URL !== "undefined" && APPS_SCRIPT_URL.includes("/exec") && sessionToken) {
+      try {
+        await fetch(APPS_SCRIPT_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            action: "saveChatHub",
+            token: sessionToken,
+            hub: hubPayload
+          })
+        });
+      } catch (_) {
+        showToast(t("Ошибка синхронизации чата.", "Çatni sinxronlaşda xatolik."));
+      }
+    }
   }
 }
 
