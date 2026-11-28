@@ -193,6 +193,8 @@ const I18N = {
     btn_create_cabinet: "Создать кабинет",
     lbl_partial_admin: "Частичные права администратора",
     desc_partial_admin: "Полный доступ к управлению и удалению данных",
+    lbl_show_kpi_bonus: "Показывать графу надбавок в KPI",
+    desc_show_kpi_bonus: "Отображать столбец «Надбавка» в рейтинге тюторов (ПКМ №656)",
     chat_btn_label: "Чат и Задания",
     chat_att_photo: "Фото / Изображение",
     chat_att_file: "Документ / Файл",
@@ -435,6 +437,8 @@ const I18N = {
     btn_create_cabinet: "Kabinet oçiş",
     lbl_partial_admin: "Qisman administrator huquqlari",
     desc_partial_admin: "Ma’lumotlarni boşqariş va öçirişga töliq ruxsat",
+    lbl_show_kpi_bonus: "KPI da ustama ustunini körsatiş",
+    desc_show_kpi_bonus: "Tyutorlar reytingida «Ustama» ustunini körsatiş (VM 656-son qarori)",
     chat_btn_label: "Çat va Vazifalar",
     chat_att_photo: "Rasm / Foto",
     chat_att_file: "Hujjat / Fayl",
@@ -3190,6 +3194,7 @@ function renderStudentsAllTable() {
                   <td>
                     <div class="st-name-with-thumb">
                       ${renderStudentThumbHtml(s)}
+                      ${renderStudentIncompleteDotHtml(s)}
                       <strong class="st-name-clickable" onclick="openStudentModal('${s.id}')">${s.name}</strong>
                       ${s.isLeader ? `<span class="st-leader-badge-icon" title="${t(`Староста группы ${s.group}`, `${s.group} guruhi sardori`)}">${LEADER_BADGE_SVG}</span>` : ""}
                     </div>
@@ -9418,6 +9423,16 @@ function ensureEditUserModal() {
               </div>
             </label>
           </div>
+
+          <div class="form-group mt-6" id="euShowKpiBonusWrap">
+            <label class="perm-checkbox-card">
+              <input type="checkbox" id="euShowKpiBonus" />
+              <div>
+                <div class="perm-title">${t("Показывать графу надбавок в KPI", "KPI da ustama ustunini körsatiş")}</div>
+                <div class="perm-desc">${t("Отображать столбец «Надбавка» в рейтинге тюторов (ПКМ №656)", "Tyutorlar reytingida «Ustama» ustunini körsatiş (VM 656-son qarori)")}</div>
+              </div>
+            </label>
+          </div>
         </div>
 
         <div class="modal-foot">
@@ -9451,6 +9466,8 @@ function openEditUserModal(userId) {
   document.getElementById("euLogin").value = u.login || "";
   document.getElementById("euPass").value = u.pass || "";
   document.getElementById("euPartialAdmin").checked = !!u.partialAdmin;
+  const euKpiCheck = document.getElementById("euShowKpiBonus");
+  if (euKpiCheck) euKpiCheck.checked = !!u.showKpiBonus;
 
   const roleOpts = getUserRoleOptions();
   const onEditRoleChange = (v) => {
@@ -9522,6 +9539,7 @@ function saveEditedUser() {
   u.login = login;
   u.pass = pass;
   u.partialAdmin = partialAdmin;
+  u.showKpiBonus = !!document.getElementById("euShowKpiBonus")?.checked;
 
   if (currentUser && currentUser.id === u.id) {
     currentUser = u;
@@ -9864,6 +9882,8 @@ function openNewUserModal() {
   renderUserGroupsEditor("new", false);
   const paCheck = document.getElementById("nuPartialAdmin");
   if (paCheck) paCheck.checked = false;
+  const kpiCheck = document.getElementById("nuShowKpiBonus");
+  if (kpiCheck) kpiCheck.checked = false;
 
   const roleOpts = getUserRoleOptions();
   const onRoleChange = (v) => {
@@ -9918,6 +9938,7 @@ function createNewUser() {
     roleTitle: foundRole ? foundRole.ru : "Тютор",
     course: newUserRole === "tutor" ? newUserCourse : "",
     partialAdmin,
+    showKpiBonus: !!document.getElementById("nuShowKpiBonus")?.checked,
     dept: "Университет туризма",
     groups,
     driveFolder: `MyTutors_Private_${login}`,
@@ -12825,13 +12846,8 @@ function renderAttentionAlerts() {
     return (nowMs - new Date(lastDate).getTime()) / dayMs > 14;
   });
 
-  // 3. Незаполненные критичные поля (нет ПИНФЛ, адреса/комнаты или контактов родителей)
-  const incompleteSt = students.filter(s => {
-    const noPinfl = !String(s.pinfl || "").trim();
-    const noAddr = s.housingType === "dorm" ? !String(s.room || "").trim() : !String(s.address || "").trim();
-    const noParentPhone = !(Array.isArray(s.family) && s.family.some(f => String(f.phone || "").trim()));
-    return noPinfl || noAddr || noParentPhone;
-  });
+  // 3. Незаполненные текстовые поля в карточке студента
+  const incompleteSt = students.filter(s => getMissingStudentTextFields(s).length > 0);
 
   container.innerHTML = `
     <div class="bento-card">
@@ -12960,7 +12976,7 @@ function renderTutorKpiRating() {
           </div>
           <div style="display:flex; align-items:center; gap:10px;">
             <span style="font-size:22px; font-weight:800; color:${barColor};">${m.total} / 100</span>
-            <span class="kpi-bonus-pill ${m.bonusClass}">${t("Надбавка", "Ustama")}: ${m.bonus}</span>
+            ${currentUser && currentUser.showKpiBonus ? `<span class="kpi-bonus-pill ${m.bonusClass}">${t("Надбавка", "Ustama")}: ${m.bonus}</span>` : ""}
           </div>
         </div>
         <div class="kpi-personal-grid">
@@ -13017,7 +13033,7 @@ function renderTutorKpiRating() {
               <th>${t("Жильё", "Turar joy")}</th>
               <th>${t("Дневники", "Kundalik")}</th>
               <th>${t("Итоговый KPI", "Yakuniy KPI")}</th>
-              <th>${t("Надбавка", "Ustama")}</th>
+              ${currentUser && currentUser.showKpiBonus ? `<th>${t("Надбавка", "Ustama")}</th>` : ""}
             </tr>
           </thead>
           <tbody>
@@ -13035,7 +13051,7 @@ function renderTutorKpiRating() {
                     <div class="kpi-bar-track"><div class="kpi-bar-fill" style="width:${r.total}%; background:${barColor};"></div></div>
                     <strong>${r.total}</strong>
                   </td>
-                  <td><span class="kpi-bonus-pill ${r.bonusClass}">${r.bonus}</span></td>
+                  ${currentUser && currentUser.showKpiBonus ? `<td><span class="kpi-bonus-pill ${r.bonusClass}">${r.bonus}</span></td>` : ""}
                 </tr>
               `;
             }).join("")}
@@ -13108,11 +13124,14 @@ function exportSummaryExcelReport() {
   // Лист 3: KPI-рейтинг тюторов (ПКМ №656)
   const tutors = isTutorOnly() ? [currentUser] : (appState.users || []).filter(u => u.role === "tutor");
   const kpiRows = tutors.map(computeTutorKpiMetrics).sort((a, b) => b.total - a.total);
-  const sheet3Data = [
-    ["№", t("Тютор", "Tyutor"), t("Студенты", "Talabalar"), t("Полнота (20)", "Töliqlik (20)"), t("Telegram (20)", "Telegram (20)"), t("Жильё (20)", "Turar joy (20)"), t("Дневники (20)", "Kundalik (20)"), t("Задания (20)", "Vazifalar (20)"), t("Итого KPI", "Jami KPI"), t("Надбавка", "Ustama")]
-  ];
+  const showBonusCol = Boolean(currentUser && currentUser.showKpiBonus);
+  const kpiHead = ["№", t("Тютор", "Tyutor"), t("Студенты", "Talabalar"), t("Полнота (20)", "Töliqlik (20)"), t("Telegram (20)", "Telegram (20)"), t("Жильё (20)", "Turar joy (20)"), t("Дневники (20)", "Kundalik (20)"), t("Задания (20)", "Vazifalar (20)"), t("Итого KPI", "Jami KPI")];
+  if (showBonusCol) kpiHead.push(t("Надбавка", "Ustama"));
+  const sheet3Data = [kpiHead];
   kpiRows.forEach((r, i) => {
-    sheet3Data.push([i + 1, r.tutor.name, r.stCount, r.filledScore, r.postsScore, r.housingScore, r.indivScore, r.tasksScore, r.total, r.bonus]);
+    const rowArr = [i + 1, r.tutor.name, r.stCount, r.filledScore, r.postsScore, r.housingScore, r.indivScore, r.tasksScore, r.total];
+    if (showBonusCol) rowArr.push(r.bonus);
+    sheet3Data.push(rowArr);
   });
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sheet3Data), "KPI_Rating_656");
 
@@ -13226,4 +13245,60 @@ function handleHemisExcelFile(file) {
     }
   };
   reader.readAsArrayBuffer(file);
+}
+
+
+// ==================== ИНДИКАТОР НЕПОЛНОЙ ЗАПОЛНЕННОСТИ ТЕКСТОВЫХ ПОЛЕЙ СТУДЕНТА ====================
+function getMissingStudentTextFields(s) {
+  if (!s) return [];
+  const missing = [];
+  const isEmpty = (v) => !String(v === undefined || v === null ? "" : v).trim();
+
+  if (isEmpty(s.name)) missing.push(t("Ф.И.О.", "F.I.Ş."));
+  if (isEmpty(s.phone)) missing.push(t("Телефон", "Telefon"));
+  if (isEmpty(s.passport)) missing.push(t("Паспорт", "Pasport"));
+  if (isEmpty(s.pinfl)) missing.push(t("ПИНФЛ", "JŞŞIR"));
+  if (isEmpty(s.hemisId)) missing.push("HEMIS ID");
+
+  // Текстовые поля проживания в зависимости от выбранного типа жилья
+  if (s.housingType === "dorm") {
+    if (isEmpty(s.room)) missing.push(t("Комната общежития", "Yotoqxona xonasi"));
+  } else if (s.housingType === "rent") {
+    if (isEmpty(s.address)) missing.push(t("Адрес квартиры", "Ijara manzili"));
+    if (isEmpty(s.landlord)) missing.push(t("Владелец квартиры", "Uy egasi"));
+  } else if (s.housingType === "relatives") {
+    if (isEmpty(s.address)) missing.push(t("Адрес", "Manzil"));
+    if (isEmpty(s.relativeHost)) missing.push(t("Данные родственника", "Qarindoşi ma’lumoti"));
+  } else {
+    if (isEmpty(s.address)) missing.push(t("Адрес дома", "Uy manzili"));
+  }
+
+  // Текстовые поля работы (только если студент трудоустроен)
+  if (s.employed === true) {
+    if (isEmpty(s.empOrg)) missing.push(t("Организация", "Taşkilot"));
+    if (isEmpty(s.empPosition)) missing.push(t("Должность", "Lavozim"));
+    if (isEmpty(s.empAddress)) missing.push(t("Адрес работы", "Iş joyi manzili"));
+    if (isEmpty(s.empBossName)) missing.push(t("Руководитель", "Rahbar F.I.Ş."));
+    if (isEmpty(s.empBossPhone)) missing.push(t("Тел. руководителя", "Rahbar telefoni"));
+  }
+
+  // Текстовое поле супруга(и) (только если в браке)
+  if (s.maritalStatus === "married" && isEmpty(s.spouseName)) {
+    missing.push(t("Ф.И.О. супруга(и)", "Turmuş örtoğining F.I.Ş."));
+  }
+
+  // Данные родителей/родственников (должен быть заполнен хотя бы один родственник: Ф.И.О. и телефон)
+  const hasParentFilled = Array.isArray(s.family) && s.family.some(f => !isEmpty(f.name) && !isEmpty(f.phone));
+  if (!hasParentFilled) {
+    missing.push(t("Контакты родителей", "Ota-ona ma’lumotlari"));
+  }
+
+  return missing;
+}
+
+function renderStudentIncompleteDotHtml(s) {
+  const missing = getMissingStudentTextFields(s);
+  if (!missing.length) return "";
+  const tip = `${t("Не заполнены поля", "Töldirilmagan maydonlar")}: ${missing.join(", ")}`;
+  return `<span class="st-incomplete-dot" title="${tip.replace(/"/g, '&quot;')}"></span>`;
 }
