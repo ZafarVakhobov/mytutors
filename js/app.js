@@ -230,6 +230,7 @@ const I18N = {
     ph_mon_custom: "Например: Систематические опоздания...",
     ph_mon_debt: "Например: 3500000",
     ph_mon_note: "Опишите ситуацию и проведенную беседу...",
+    ph_session_notes: "Опишите содержание беседы, наблюдения и рекомендации...",
     ph_auto_student: "Автоматически из карточки студента...",
     ph_hemis_bulk: "Азизбек Тошпулатов | TR-101 | 1 | М | +998 90 411 22 01\nНилуфар Бобоева | MH-202 | 2 | Ж | +998 90 911 77 07",
     ph_ev_title: "Кураторский час в группе TR-101",
@@ -479,6 +480,7 @@ const I18N = {
     ph_mon_custom: "Masalan: Muntazam keçikişlar...",
     ph_mon_debt: "Masalan: 3500000",
     ph_mon_note: "Vaziyat va ötkazilgan suhbatni yozing...",
+    ph_session_notes: "Suhbat mazmuni, kuzatuvlar va tavsiyalarni yozing...",
     ph_auto_student: "Talaba kartasidan avtomatik olinadi...",
     ph_hemis_bulk: "Azizbek Toşpölatov | TR-101 | 1 | E | +998 90 411 22 01\nNilufar Boboyeva | MH-202 | 2 | A | +998 90 911 77 07",
     ph_ev_title: "TR-101 guruhida tyutorlik soati",
@@ -1158,7 +1160,8 @@ function renderUserBadgeHtml(userOrId, opts = {}) {
     opts.extraClass || ""
   ].filter(Boolean).join(" ");
   const label = opts.prefix ? `${opts.prefix}${user.name}` : user.name;
-  const titleAttr = opts.title ? ` title="${String(opts.title).replace(/"/g, '&quot;')}"` : "";
+  const resolvedTitle = opts.title || localizeRoleTitle(role, user.roleTitle);
+  const titleAttr = resolvedTitle ? ` title="${String(resolvedTitle).replace(/"/g, '&quot;')}"` : "";
   if (opts.onclick) {
     return `<button type="button" class="${extraCls}" onclick="${opts.onclick}"${titleAttr}>${dot}<span>${label}</span></button>`;
   }
@@ -2028,9 +2031,14 @@ function renderDashboard() {
   const dormCount = filtered.filter(s => s.housingType === "dorm").length;
   const employedCount = filtered.filter(s => s.employed === true).length;
 
-  const posts = isTutorOnly()
-    ? appState.tgPosts.filter(p => p.authorId === currentUser.id)
-    : (dashFilters.tutor !== "all" ? appState.tgPosts.filter(p => p.authorId === dashFilters.tutor) : appState.tgPosts);
+  const posts = !isLeadershipRole()
+    ? appState.tgPosts.filter(p =>
+        p.authorId === currentUser.id ||
+        (p.collaborators || []).some(c => c.type === "user" && c.id === currentUser.id)
+      )
+    : (dashFilters.tutor !== "all"
+        ? appState.tgPosts.filter(p => p.authorId === dashFilters.tutor || (p.collaborators || []).some(c => c.type === "user" && c.id === dashFilters.tutor))
+        : appState.tgPosts);
 
   const volunteers = filtered.filter(s => getStudentVolunteers(s).length > 0);
   const volDirsSet = new Set();
@@ -5579,9 +5587,12 @@ function deleteTgPost(id, btnEl) {
 function getFilteredReportPosts() {
   const from = document.getElementById("reportDateFrom").value;
   const to = document.getElementById("reportDateTo").value;
-  let posts = isTutorOnly()
-    ? appState.tgPosts.filter(p => p.authorId === currentUser.id)
-    : appState.tgPosts;
+  let posts = isLeadershipRole()
+    ? appState.tgPosts
+    : appState.tgPosts.filter(p =>
+        p.authorId === currentUser.id ||
+        (p.collaborators || []).some(c => c.type === "user" && c.id === currentUser.id)
+      );
 
   return posts.filter(p => {
     if (from && p.date < from) return false;
@@ -8678,7 +8689,11 @@ function openSessionDiaryModal(kind) {
   document.getElementById("sessionCollabLabel").textContent = t("Совместно с (партнеры)", "Hamkorlikda (iştirokçilar)");
   document.getElementById("sessionNotesLabel").textContent = t("Запись беседы *", "Suhbat qaydi *");
   document.getElementById("sessionDateInput").value = new Date().toISOString().slice(0, 10);
-  document.getElementById("sessionNotesInput").value = "";
+  const snEl = document.getElementById("sessionNotesInput");
+  if (snEl) {
+    snEl.value = "";
+    snEl.placeholder = t("Опишите содержание беседы, наблюдения и рекомендации...", "Suhbat mazmuni, kuzatuvlar va tavsiyalarni yozing...");
+  }
   const sInp = document.getElementById("sessionStudentSearchInput");
   if (sInp) sInp.value = "";
 
