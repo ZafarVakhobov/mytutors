@@ -5048,3 +5048,10 @@ body.dark .login-cyrillic-warn {
 #chatTaskModal .modal-body {
   min-height: 400px;
 }
+
+/* Неактивные пункты в кастомных выпадающих списках */
+.cs-option.disabled {
+  opacity: 0.42;
+  pointer-events: none;
+  cursor: not-allowed;
+}
