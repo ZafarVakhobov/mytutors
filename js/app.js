@@ -75,6 +75,7 @@ const I18N = {
     period_to: "ПЕРИОД ПО",
     report_tag_filter: "КАТЕГОРИЯ ТЕГОВ",
     btn_send_gdoc: "Перенести в Google Doc",
+    btn_open_gdoc: "Открыть мой отчет",
     diaries_title: "Дневники мониторинга и работы с родителями",
     diaries_sub: "Индивидуальная воспитательная работа, фиксация результатов и архив наблюдений",
     tab_monitoring: "Мониторинг студентов",
@@ -310,6 +311,7 @@ const I18N = {
     period_to: "DAVR (GAÇA)",
     report_tag_filter: "TEGLAR TOIFASI",
     btn_send_gdoc: "Google Doc ga ötkaziş",
+    btn_open_gdoc: "Hisobotimni oçiş",
     diaries_title: "Monitoring va ota-onalar bilan işlaş kundaliklari",
     diaries_sub: "Individual tarbiyaviy işlar, natijalarni qayd etiş va kuzatuvlar arxivi",
     tab_monitoring: "Talabalar monitoringi",
@@ -5272,6 +5274,10 @@ async function exportToGoogleDoc() {
     const json = JSON.parse(text);
 
     if (json.status === "ok") {
+      if (json.docUrl && currentUser) {
+        currentUser.reportDocUrl = json.docUrl;
+        saveState(true);
+      }
       showToast(t("Отчет добавлен в Google Doc тютора", "Hisobot Google Doc ga qöşildi"));
     } else {
       showToast(`${t("Ошибка Google Doc", "Google Doc xatosi")}: ` + (json.message || t("неизвестная ошибка", "noma’lum xato")));
@@ -5279,6 +5285,55 @@ async function exportToGoogleDoc() {
   } catch (err) {
     console.error("Ошибка экспорта в Google Doc:", err);
     showToast(t("Не удалось отправить отчет в Google Doc", "Hisobotni Google Doc ga yuborib bölmadi"));
+  }
+}
+
+
+async function openMyGoogleDocReport() {
+  if (!currentUser) return;
+  if (currentUser.reportDocUrl) {
+    window.open(currentUser.reportDocUrl, "_blank", "noopener,noreferrer");
+    return;
+  }
+
+  if (typeof APPS_SCRIPT_URL === "undefined" || !APPS_SCRIPT_URL.includes("/exec")) {
+    showToast(t("Не задан APPS_SCRIPT_URL в js/app.js", "js/app.js faylida APPS_SCRIPT_URL kiritilmagan"));
+    return;
+  }
+
+  const popup = window.open("", "_blank");
+  showToast(t("Открытие вашего Google Doc...", "Google Doc hisobotingiz oçilmoqda..."));
+
+  try {
+    const res = await fetch(APPS_SCRIPT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        action: "getOrCreateReportDoc",
+        token: sessionToken,
+        userId: currentUser.id,
+        tutorName: currentUser.name
+      })
+    });
+    const text = await res.text();
+    const json = JSON.parse(text);
+
+    if (json.status === "ok" && json.docUrl) {
+      currentUser.reportDocUrl = json.docUrl;
+      saveState(true);
+      if (popup) {
+        popup.location.href = json.docUrl;
+      } else {
+        window.open(json.docUrl, "_blank", "noopener,noreferrer");
+      }
+    } else {
+      if (popup) popup.close();
+      showToast(`${t("Ошибка Google Doc", "Google Doc xatosi")}: ` + (json.message || t("не удалось получить ссылку", "havolani olib bölmadi")));
+    }
+  } catch (err) {
+    if (popup) popup.close();
+    console.error("Ошибка получения ссылки на Google Doc:", err);
+    showToast(t("Не удалось открыть Google Doc", "Google Doc ni oçib bölmadi"));
   }
 }
 
