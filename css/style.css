@@ -4882,3 +4882,144 @@ svg.telegram-btn-icon {
   height: 17px !important;
   min-width: 17px !important;
 }
+
+
+/* ==================== ГЛАЗИК ПАРОЛЯ И ПРЕДУПРЕЖДЕНИЕ О КИРИЛЛИЦЕ НА ФОРМЕ ВХОДА ==================== */
+.login-pass-wrap {
+  position: relative;
+}
+
+.login-pass-eye-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 3;
+  transition: color 0.16s ease, background 0.16s ease;
+}
+
+.login-pass-eye-btn:hover {
+  color: var(--accent);
+  background: var(--surface);
+}
+
+.login-pass-eye-btn svg {
+  position: static !important;
+  pointer-events: none;
+}
+
+.login-cyrillic-warn {
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: #b45309;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 9px 12px;
+  border-radius: 10px;
+  margin-bottom: 14px;
+  line-height: 1.35;
+}
+
+body.dark .login-cyrillic-warn {
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.14);
+}
+
+/* ==================== РЕЖИМ ТОЛЬКО ЧТЕНИЕ ДЛЯ КАРТОЧКИ СТУДЕНТА ==================== */
+#studentModal.readonly-mode .modal-body input,
+#studentModal.readonly-mode .modal-body textarea,
+#studentModal.readonly-mode .modal-body select,
+#studentModal.readonly-mode .modal-body .custom-select,
+#studentModal.readonly-mode .modal-body .st-leader-toggle-btn,
+#studentModal.readonly-mode .modal-body .st-photo-upload-bar label,
+#studentModal.readonly-mode .modal-body .st-photo-upload-bar button,
+#studentModal.readonly-mode .modal-body .btn-export,
+#studentModal.readonly-mode .modal-body .btn-del-icon,
+#studentModal.readonly-mode .modal-body .tag-chip {
+  pointer-events: none;
+  opacity: 0.78;
+}
+
+/* ==================== ОБЩЕНИЕ С РОДИТЕЛЯМИ: МУЛЬТИВЫБОР И РЕЖИМ (ОЧНО / ТЕЛЕФОН) ==================== */
+.pm-entry-grid-4 {
+  display: grid;
+  grid-template-columns: 1.1fr 145px 1.25fr 145px;
+  gap: 10px;
+  align-items: center;
+}
+
+.pm-entry-grid-4 .custom-select {
+  min-width: 0;
+}
+
+.pm-entry-grid-4 .form-input,
+.pm-entry-grid-4 .cs-trigger {
+  height: 42px;
+}
+
+.pm-mode-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.pm-mode-badge.in_person {
+  background: rgba(16, 185, 129, 0.12);
+  color: #059669;
+}
+
+.pm-mode-badge.phone {
+  background: rgba(37, 99, 235, 0.12);
+  color: #2563eb;
+}
+
+.pm-inline-controls {
+  display: grid;
+  grid-template-columns: 1.35fr 0.65fr;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.pm-inline-controls .custom-select {
+  min-width: 0;
+}
+
+.pm-inline-controls .cs-trigger {
+  height: 36px;
+  font-size: 12px;
+  padding: 0 10px;
+}
+
+.pm-inline-controls .cs-menu {
+  max-height: none;
+  overflow: visible;
+  width: 100%;
+  min-width: 220px;
+  padding: 8px;
+}
+
+@media (max-width: 900px) {
+  .pm-entry-grid-4,
+  .pm-inline-controls {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==================== ДИНАМИЧЕСКАЯ СЕТКА «ТРЕБУЕТ ВНИМАНИЯ» ==================== */
+.attention-grid {
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
