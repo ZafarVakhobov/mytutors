@@ -1224,6 +1224,7 @@ let currentLang = "ru";
 let activeTab = "dashboard";
 let activeStudentSubtab = "all";
 let activeHousingFilter = "all";
+let activeDormViewMode = "cards";
 let activeHousingTutorFilter = "all";
 let activeEmploymentFilter = "all";
 let activeEmploymentTutorFilter = "all";
@@ -1294,7 +1295,8 @@ function sanitizeAppState(rawObj) {
     customSocialCategories: Array.isArray(base.customSocialCategories) ? [...new Set(base.customSocialCategories.filter(Boolean))] : [],
     chats: deduplicateById(base.chats || []),
     tasks: deduplicateById(base.tasks || []),
-    notifications: deduplicateById(base.notifications || [])
+    notifications: deduplicateById(base.notifications || []),
+    auditLog: deduplicateById(base.auditLog || []).slice(0, 300)
   };
 }
 
@@ -1326,6 +1328,7 @@ function buildPayloadForCurrentUser() {
       calendarEvents: appState.calendarEvents.filter(ev => ev.userId === currentUser.id),
       blogPosts: appState.blogPosts.filter(b => b.userId === currentUser.id),
       todos: appState.todos.filter(td => td.userId === currentUser.id),
+    auditLog: (appState.auditLog || []).slice(0, 150),
       customTags: appState.customTags || [],
       recentTags: appState.recentTags || [],
       customVolunteers: appState.customVolunteers || [],
@@ -1347,6 +1350,7 @@ function buildPayloadForCurrentUser() {
     calendarEvents: appState.calendarEvents.filter(ev => ev.userId === currentUser.id),
     blogPosts: appState.blogPosts.filter(b => b.userId === currentUser.id),
     todos: appState.todos.filter(td => td.userId === currentUser.id),
+    auditLog: (appState.auditLog || []).slice(0, 150),
     customTags: appState.customTags || [],
     recentTags: appState.recentTags || [],
     customVolunteers: appState.customVolunteers || [],
@@ -1670,7 +1674,8 @@ async function loadFromGoogleDrive() {
           customSocialCategories: [...new Set([...(incoming.customSocialCategories || []), ...((json.sharedDicts && json.sharedDicts.customSocialCategories) || []), ...(appState.customSocialCategories || [])])],
           chats: appState.chats || [],
           tasks: appState.tasks || [],
-          notifications: appState.notifications || []
+          notifications: appState.notifications || [],
+          auditLog: deduplicateById([...(incoming.auditLog || []), ...(appState.auditLog || [])]).sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 300)
         });
       } else {
         // Админ/руководство получает объединенный и дедуплицированный реестр по всем папкам
@@ -1695,7 +1700,8 @@ async function loadFromGoogleDrive() {
           customSocialCategories: [...new Set([...(incoming.customSocialCategories || []), ...((json.sharedDicts && json.sharedDicts.customSocialCategories) || []), ...(appState.customSocialCategories || [])])],
           chats: appState.chats || [],
           tasks: appState.tasks || [],
-          notifications: appState.notifications || []
+          notifications: appState.notifications || [],
+          auditLog: deduplicateById([...(incoming.auditLog || []), ...(appState.auditLog || [])]).sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 300)
         });
       }
 
@@ -1711,6 +1717,7 @@ async function loadFromGoogleDrive() {
       renderAllViews();
       showToast(t("База синхронизирована с Google Drive", "Baza Google Drive dan sinxronlandi"));
       if (typeof checkTodayBirthdayNotifications === "function") checkTodayBirthdayNotifications();
+      if (typeof checkForgottenCasesBellNotifications === "function") checkForgottenCasesBellNotifications();
     }
   } catch (err) {
     showToast(t("Работаем с локальной копией данных", "Lokal keşdan foydalanilmoqda"));
@@ -2585,6 +2592,12 @@ function renderStudentsSection() {
         <button type="button" class="subtab-btn ${activeHousingFilter === 'rent' ? 'active' : ''}" onclick="setHousingFilter('rent')">${t("Съемная квартира", "Ijara xonadon")} (${rents.length})</button>
         <button type="button" class="subtab-btn ${activeHousingFilter === 'relatives' ? 'active' : ''}" onclick="setHousingFilter('relatives')">${t("У родственников", "Qarindoşinikida")} (${rels.length})</button>
         <button type="button" class="subtab-btn ${activeHousingFilter === 'own' ? 'active' : ''}" onclick="setHousingFilter('own')">${t("Свой дом", "Öz uyi")} (${owns.length})</button>
+        ${activeHousingFilter === 'dorm' ? `
+          <div style="display:inline-flex; align-items:center; gap:4px; margin-left:6px; padding:3px; background:var(--surface-alt); border:1px solid var(--border); border-radius:999px;">
+            <button type="button" class="pill-sm ${activeDormViewMode === 'cards' ? 'active' : ''}" onclick="setDormViewMode('cards')">${t("Карточки", "Kartalar")}</button>
+            <button type="button" class="pill-sm ${activeDormViewMode === 'grid' ? 'active' : ''}" onclick="setDormViewMode('grid')">${t("Шахматка", "Şaxmatka")}</button>
+          </div>
+        ` : ""}
         <button type="button" class="btn-export" style="height:38px; margin-left:auto;" onclick="exportSubtabStudentsToCsv('housing')" title="${t("Скачать текущий список в CSV для Excel", "Joriy röyxatni Excel uçun CSV formatida yuklab oliş")}">
           ${getBrandIconSvg("excel", 18, 18)}
           <span>${t("Excel / CSV", "Excel / CSV")}</span>
@@ -2609,6 +2622,15 @@ function renderStudentsSection() {
         <button type="button" class="btn-export sm" onclick="toggleHousingTutorFilter('all')">${t("Сбросить фильтр", "Filtrni tozalaş")}</button>
       </div>
     ` : "";
+
+    if (activeHousingFilter === "dorm" && activeDormViewMode === "grid") {
+      area.innerHTML = `
+        ${filterButtons}
+        ${housingTutorBanner}
+        ${renderDormChessboardHtml(list)}
+      `;
+      return;
+    }
 
     area.innerHTML = `
       ${filterButtons}
@@ -4592,6 +4614,16 @@ function saveStudent() {
     syncSpecificTutorFolder(oldStudent.tutorId);
   }
 
+  if (editId) {
+    const tutorChanged = oldStudent && oldStudent.tutorId !== record.tutorId;
+    logAuditAction(
+      tutorChanged ? "tutor_change" : "student_edit",
+      `${record.name} (${record.group})`,
+      tutorChanged ? `${t("Смена тютора", "Tyutor almashtirildi")}` : t("Редактирование карточки студента", "Talaba kartasi tahrirlandi")
+    );
+  } else {
+    logAuditAction("student_create", `${record.name} (${record.group})`, t("Добавлен новый студент", "Yangi talaba qöşildi"));
+  }
   closeModal("studentModal");
   renderAllViews();
   showToast(t("Карточка студента сохранена", "Talaba kartasi saqlandi"));
@@ -4606,6 +4638,9 @@ function deleteStudent(id, btnEl, onDeleted = null) {
   askConfirmDelete(btnEl, () => {
     const target = appState.students.find(s => s.id === id);
     const ownerTutorId = target ? target.tutorId : null;
+    if (target) {
+      logAuditAction("delete", `${target.name} (${target.group || ""})`, t("Удалена карточка студента", "Talaba kartasi öçirildi"));
+    }
     appState.students = appState.students.filter(s => s.id !== id);
     saveState();
     if (ownerTutorId) syncSpecificTutorFolder(ownerTutorId);
@@ -5931,6 +5966,9 @@ function deleteTgPost(id, btnEl) {
   askConfirmDelete(btnEl, () => {
     const target = appState.tgPosts.find(p => p.id === id);
     const ownerAuthorId = target ? target.authorId : null;
+    if (target) {
+      logAuditAction("delete", target.url || target.id, t("Удалён пост Telegram", "Telegram posti öçirildi"));
+    }
     appState.tgPosts = appState.tgPosts.filter(p => p.id !== id);
     saveState();
     if (ownerAuthorId) syncSpecificTutorFolder(ownerAuthorId);
@@ -7262,6 +7300,7 @@ function addMonitoringEntry(recId) {
 
   if (isPositive) {
     rec.status = "archived";
+    logAuditAction("monitoring_archive", `${rec.studentName || ""}`, `${t("Снят с учёта мониторинга", "Monitoring hisobidan çiqarildi")} (${rec.category || ""})`);
     showToast(t("Положительный результат зафиксирован. Студент перенесен в архив.", "Ijobiy natija qayd etildi. Talaba arxivga ötkazildi."));
   } else {
     showToast(t("Запись добавлена в дневник", "Qayd kundalikka qöşildi"));
@@ -7300,6 +7339,9 @@ function deleteMonitoringRecord(id, btnEl) {
   askConfirmDelete(btnEl, () => {
     const target = appState.monitoring.find(m => m.id === id);
     const ownerTutorId = target ? target.tutorId : null;
+    if (target) {
+      logAuditAction("delete", `${target.studentName || ""}`, `${t("Удалена карточка мониторинга", "Monitoring kartasi öçirildi")} (${target.category || ""})`);
+    }
     appState.monitoring = appState.monitoring.filter(m => m.id !== id);
     saveState();
     if (ownerTutorId) syncSpecificTutorFolder(ownerTutorId);
@@ -7507,7 +7549,7 @@ function getDormRoomResidentsSplit(roomNum) {
   return { mine: all, others: [], all };
 }
 
-function openDormLogModal() {
+function openDormLogModal(preselectRoom = "") {
   const rooms = getAvailableDormRoomsForCurrentUser();
   if (!rooms.length) {
     showToast(t("Нет студентов, проживающих в общежитии с указанным номером комнаты", "Yotoqxona xonasi kiritilgan talabalar topilmadi"));
@@ -7515,7 +7557,7 @@ function openDormLogModal() {
   }
 
   dormModalState = {
-    room: "",
+    room: preselectRoom ? String(preselectRoom).trim() : "",
     roomSearch: "",
     roomTutorFilter: "all",
     category: DORM_CHECK_CATEGORIES[0].value,
@@ -10304,6 +10346,10 @@ function ensureUsersAdminToolbar() {
       <div class="custom-select" id="usersFilterRoleWrap"></div>
       <div class="custom-select ${isTutorFilter ? '' : 'hidden'}" id="usersFilterCourseWrap"></div>
       <div class="custom-select ${isTutorFilter ? '' : 'hidden'}" id="usersFilterGroupWrap"></div>
+      <button type="button" class="btn-export" style="height:40px;" onclick="openAuditLogModal()" title="${t("Журнал действий пользователей", "Foydalanuvçilar harakatlari jurnali")}">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8l0 4l2 2"/><path d="M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5"/></svg>
+        <span>${t("Журнал действий", "Harakatlar jurnali")}</span>
+      </button>
       <button type="button" id="usersFilterResetBtn" class="btn-export sm hidden" onclick="resetUsersAdminFilters()">${t("Сбросить", "Tozalaş")}</button>
     </div>
   `;
@@ -12311,6 +12357,7 @@ function markTaskCompleted(taskId) {
   const task = (appState.tasks || []).find(tk => tk.id === taskId);
   if (!task || task.authorId !== currentUser.id) return;
   task.status = "completed";
+  logAuditAction("task", `«${task.title}»`, t("Задание отмечено выполненным", "Vazifa bajarildi deb belgilandi"));
   addSystemNotification(task.assignees, `${currentUser.name} ${t("отметил(а) задание выполненным", "vazifani bajarildi deb belgiladi")}: «${task.title}»`, "task", task.id);
   saveState(true);
   syncChatHubToCloud();
@@ -12470,6 +12517,7 @@ function confirmReopenTaskToActive() {
     ? `${currentUser.name} ${t("вернул(а) задание в активные", "vazifani qayta faol holatga qaytardi")}: «${task.title}» — ${t("Причина", "Sababi")}: ${reason}`
     : `${currentUser.name} ${t("вернул(а) задание в активные", "vazifani qayta faol holatga qaytardi")}: «${task.title}»`) + dlSuffix;
 
+  logAuditAction("task", `«${task.title}»`, reason ? `${t("Возврат в активные", "Faolga qaytarildi")}: ${reason}` : t("Возврат задания в активные", "Vazifa faolga qaytarildi"));
   addSystemNotification(task.assignees, notifText, "task", task.id);
 
   _pendingReopenTaskId = null;
@@ -14171,7 +14219,7 @@ function renderAttentionAlerts() {
           </div>
         </div>
 
-        <div class="attention-card ${overdueDorm.length ? 'warn' : 'ok'}" onclick="activeDiarySubtab='dorm'; switchTab('diaries')">
+        <div class="attention-card ${overdueDorm.length ? 'warn' : 'ok'}" onclick="openOverdueDormChessboard()">
           <div class="attention-icon">
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21l18 0"/><path d="M5 21v-14l8 -4v18"/><path d="M19 21v-10l-6 -4"/><path d="M9 9l0 .01"/><path d="M9 12l0 .01"/><path d="M9 15l0 .01"/><path d="M9 18l0 .01"/></svg>
           </div>
@@ -14181,7 +14229,7 @@ function renderAttentionAlerts() {
           </div>
         </div>
 
-        <div class="attention-card ${staleMon.length ? 'danger' : 'ok'}" onclick="activeDiarySubtab='monitoring'; switchTab('diaries')">
+        <div class="attention-card ${staleMon.length ? 'danger' : 'ok'}" onclick="openForgottenCasesModal()">
           <div class="attention-icon">
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4"/><path d="M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0z"/><path d="M12 16h.01"/></svg>
           </div>
@@ -15503,4 +15551,511 @@ function checkTodayBirthdayNotifications() {
     todayBdays[0].id
   );
   if (typeof updateChatIndicators === "function") updateChatIndicators();
+}
+
+
+// ==================== ЭТАП 2: ШАХМАТКА ОБЩЕЖИТИЯ, ЗАБЫТЫЕ КЕЙСЫ И AUDIT LOG ====================
+function ensureStage2Styles() {
+  if (document.getElementById("stage2DynamicStyles")) return;
+  const st = document.createElement("style");
+  st.id = "stage2DynamicStyles";
+  st.textContent = `
+    .dorm-chess-floor { margin-bottom: 18px; }
+    .dorm-chess-floor-head {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 10px; padding: 6px 12px; border-radius: 12px;
+      background: var(--surface-alt); border: 1px solid var(--border);
+      font-size: 13px; font-weight: 800; color: var(--text);
+    }
+    .dorm-chess-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(195px, 1fr)); gap: 12px;
+    }
+    .dorm-room-tile {
+      background: var(--surface); border: 1px solid var(--border);
+      border-top: 4px solid #10b981; border-radius: 16px; padding: 13px;
+      cursor: pointer; transition: transform 0.16s ease, box-shadow 0.16s ease;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
+    }
+    .dorm-room-tile:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+    .dorm-room-tile.status-warn { border-top-color: #f59e0b; }
+    .dorm-room-tile.status-danger { border-top-color: #ef4444; background: rgba(239, 68, 68, 0.03); }
+    .dorm-room-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .dorm-room-num { font-size: 16px; font-weight: 800; color: var(--text); }
+    .dorm-room-cap {
+      font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+      background: var(--surface-alt); border: 1px solid var(--border); color: var(--text-muted);
+    }
+    .dorm-room-res-list { font-size: 12px; color: var(--text); display: flex; flex-direction: column; gap: 2px; }
+    .dorm-room-res-list div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dorm-room-foot {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding-top: 8px; border-top: 1px solid var(--border); font-size: 11px; color: var(--text-muted);
+    }
+    .dorm-status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+    .audit-row-item {
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+      padding: 10px 12px; border-radius: 12px; background: var(--surface-alt); border: 1px solid var(--border);
+    }
+  `;
+  document.head.appendChild(st);
+}
+
+function setDormViewMode(mode) {
+  activeDormViewMode = mode === "grid" ? "grid" : "cards";
+  renderStudentsSection();
+}
+
+function openOverdueDormChessboard() {
+  activeHousingFilter = "dorm";
+  activeDormViewMode = "grid";
+  switchTab("students", "housing");
+}
+
+function getDormRoomMeta(roomNum, roomStudents) {
+  const rStr = String(roomNum || "").trim();
+  const logs = (appState.dormLogs || []).filter(d => String(d.room || "").trim() === rStr);
+  const allEntries = [];
+  logs.forEach(d => {
+    getDormLogEntries(d).forEach(e => allEntries.push(e));
+  });
+  allEntries.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+  const lastEntry = allEntries[0] || null;
+  const lastDate = lastEntry ? lastEntry.date : "";
+
+  const nowMs = Date.now();
+  const dayMs = 86400000;
+  const daysSince = lastDate ? Math.floor((nowMs - new Date(lastDate).getTime()) / dayMs) : null;
+  const isOverdue = daysSince === null || daysSince > 30;
+
+  const problemCategories = new Set([
+    "Коммунальные проблемы",
+    "Проблема с конкретными жильцами",
+    "Неуплата за жильё",
+    "Конфликт с...",
+    "Запрос о переселении"
+  ]);
+  const hasOpenProblem = Boolean(lastEntry && problemCategories.has(lastEntry.category));
+
+  let status = "ok";
+  if (hasOpenProblem) status = "danger";
+  else if (isOverdue) status = "warn";
+
+  return {
+    room: rStr,
+    students: roomStudents,
+    allEntries,
+    lastEntry,
+    lastDate,
+    daysSince,
+    isOverdue,
+    hasOpenProblem,
+    status
+  };
+}
+
+function renderDormChessboardHtml(list) {
+  ensureStage2Styles();
+  const roomMap = new Map();
+  list.forEach(s => {
+    const r = String(s.room || "").trim() || t("Без комнаты", "Xonasiz");
+    if (!roomMap.has(r)) roomMap.set(r, []);
+    roomMap.get(r).push(s);
+  });
+
+  // Группировка по этажам (первая цифра 3-значного номера, напр. 204 -> 2 этаж)
+  const floorMap = new Map();
+  [...roomMap.entries()].forEach(([roomNum, stArr]) => {
+    let floorKey = t("Прочие комнаты", "Boşqa xonalar");
+    const digits = roomNum.replace(/\D/g, "");
+    if (digits.length >= 3) {
+      floorKey = `${digits[0]} ${t("этаж", "qavat")}`;
+    } else if (digits.length === 2) {
+      floorKey = `1 ${t("этаж", "qavat")}`;
+    }
+    if (!floorMap.has(floorKey)) floorMap.set(floorKey, []);
+    floorMap.get(floorKey).push(getDormRoomMeta(roomNum, stArr));
+  });
+
+  const sortedFloors = [...floorMap.entries()].sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }));
+
+  const legendHtml = `
+    <div style="display:flex; align-items:center; flex-wrap:wrap; gap:14px; margin-bottom:14px; font-size:12px; color:var(--text-muted);">
+      <span style="display:inline-flex; align-items:center; gap:6px;"><span class="dorm-status-dot" style="background:#10b981;"></span> ${t("Проверено (< 30 дн.)", "Tekşirilgan (< 30 kun)")}</span>
+      <span style="display:inline-flex; align-items:center; gap:6px;"><span class="dorm-status-dot" style="background:#f59e0b;"></span> ${t("Давно без обхода (> 30 дн.)", "Tekşirilmagan (> 30 kun)")}</span>
+      <span style="display:inline-flex; align-items:center; gap:6px;"><span class="dorm-status-dot" style="background:#ef4444;"></span> ${t("Есть открытая проблема", "Oçiq muammo bor")}</span>
+    </div>
+  `;
+
+  return legendHtml + sortedFloors.map(([floorLabel, rooms]) => {
+    rooms.sort((a, b) => a.room.localeCompare(b.room, undefined, { numeric: true }));
+    const totalRes = rooms.reduce((sum, r) => sum + r.students.length, 0);
+    return `
+      <div class="dorm-chess-floor">
+        <div class="dorm-chess-floor-head">
+          <span>${floorLabel}</span>
+          <span class="st-meta">${t("Комнат", "Xonalar")}: ${rooms.length} • ${t("Студентов", "Talabalar")}: ${totalRes}</span>
+        </div>
+        <div class="dorm-chess-grid">
+          ${rooms.map(r => {
+            const stClass = r.status === "danger" ? "status-danger" : (r.status === "warn" ? "status-warn" : "");
+            const statusText = r.hasOpenProblem
+              ? getLabelFromDict(DORM_CHECK_CATEGORIES, r.lastEntry.category)
+              : (r.lastDate ? `${t("Обход", "Tekşiruv")}: ${r.lastDate}` : t("Обхода не было", "Tekşirilmagan"));
+            const safeRoomArg = r.room.replace(/'/g, "\\'");
+            return `
+              <div class="dorm-room-tile ${stClass}" onclick="openDormRoomDetailModal('${safeRoomArg}')">
+                <div>
+                  <div class="dorm-room-top">
+                    <span class="dorm-room-num">№ ${r.room}</span>
+                    <span class="dorm-room-cap">${r.students.length} ${t("чел.", "k.")}</span>
+                  </div>
+                  <div class="dorm-room-res-list mt-6">
+                    ${r.students.slice(0, 4).map(st => `<div>• ${st.name}</div>`).join("")}
+                    ${r.students.length > 4 ? `<div class="st-meta">+${r.students.length - 4} ${t("ещё", "yana")}</div>` : ""}
+                  </div>
+                </div>
+                <div class="dorm-room-foot">
+                  <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; ${r.hasOpenProblem ? 'color:#ef4444; font-weight:700;' : ''}">${statusText}</span>
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function ensureDormRoomDetailModal() {
+  let modal = document.getElementById("dormRoomDetailModal");
+  if (modal) return modal;
+  modal = document.createElement("div");
+  modal.id = "dormRoomDetailModal";
+  modal.className = "modal-backdrop hidden";
+  modal.style.zIndex = "1355";
+  modal.innerHTML = `
+    <div class="modal-box" style="max-width:600px;">
+      <div class="modal-head">
+        <h3 class="modal-title" id="dormRoomDetailTitle"></h3>
+        <button type="button" class="icon-circle-btn sm" onclick="closeModal('dormRoomDetailModal')">
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body" id="dormRoomDetailBody"></div>
+      <div class="modal-foot">
+        <button type="button" class="btn-ghost" onclick="closeModal('dormRoomDetailModal')" id="dormRoomDetailCloseBtn"></button>
+        <button type="button" class="btn-orange" id="dormRoomDetailCheckBtn"></button>
+      </div>
+    </div>
+  `;
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) closeModal("dormRoomDetailModal");
+  });
+  document.body.appendChild(modal);
+  return modal;
+}
+
+function openDormRoomDetailModal(roomNum) {
+  const modal = ensureDormRoomDetailModal();
+  const rStr = String(roomNum || "").trim();
+  const residents = (appState.students || []).filter(s => s.housingType === "dorm" && String(s.room || "").trim() === rStr);
+  const meta = getDormRoomMeta(rStr, residents);
+
+  document.getElementById("dormRoomDetailTitle").textContent = `${t("Комната общежития №", "Yotoqxona xonasi №")} ${rStr}`;
+  document.getElementById("dormRoomDetailCloseBtn").textContent = t("Закрыть", "Yopiş");
+  const checkBtn = document.getElementById("dormRoomDetailCheckBtn");
+  checkBtn.textContent = `+ ${t("Зафиксировать проверку", "Tekşiruvni qayd etiş")}`;
+  checkBtn.onclick = () => {
+    closeModal("dormRoomDetailModal");
+    openDormLogModal(rStr);
+  };
+
+  const resHtml = residents.length
+    ? residents.map(s => {
+        const tr = appState.users.find(u => u.id === s.tutorId);
+        return `
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 10px; border-radius:10px; background:var(--surface-alt); border:1px solid var(--border); margin-bottom:6px;">
+            <div>
+              <strong style="cursor:pointer;" onclick="closeModal('dormRoomDetailModal'); openStudentModal('${s.id}')">${s.name}</strong>
+              <div class="st-meta">${s.group} • ${s.course} ${t("курс", "kurs")} • ${t("Тютор", "Tyutor")}: ${tr ? tr.name : "—"}</div>
+            </div>
+            <button type="button" class="btn-link-orange" onclick="closeModal('dormRoomDetailModal'); openStudentModal('${s.id}')">${t("Карточка", "Karta")}</button>
+          </div>
+        `;
+      }).join("")
+    : `<div class="st-meta">${t("Жильцов не найдено", "Talabalar topilmadi")}</div>`;
+
+  const logsHtml = meta.allEntries.length
+    ? meta.allEntries.slice(0, 6).map(e => `
+        <div class="diary-entry-item">
+          <div class="diary-entry-date">${e.date || "—"} • <strong>${getLabelFromDict(DORM_CHECK_CATEGORIES, e.category || "")}</strong></div>
+          <div>${e.notes || ""}</div>
+        </div>
+      `).join("")
+    : `<div class="st-meta">${t("Проверок этой комнаты ещё не проводилось.", "Bu xonada hali tekşiruv ötkazilmagan.")}</div>`;
+
+  document.getElementById("dormRoomDetailBody").innerHTML = `
+    <div class="form-label mb-8">${t("ПРОЖИВАЮЩИЕ СТУДЕНТЫ", "YAŞOVÇI TALABALAR")} (${residents.length})</div>
+    <div class="mb-16">${resHtml}</div>
+    <div class="form-label mb-8">${t("ИСТОРИЯ ПРОВЕРОК КОМНАТЫ", "XONA TEKŞIRUVLARI TARIXI")} (${meta.allEntries.length})</div>
+    <div class="diary-entries">${logsHtml}</div>
+  `;
+
+  modal.classList.remove("hidden");
+}
+
+// --- Сигналы о «забытых» кейсах (Модалка + Уведомление в колокольчик) ---
+function getStaleMonitoringCases() {
+  const nowMs = Date.now();
+  const dayMs = 86400000;
+  const scopedMon = (appState.monitoring || []).filter(m => {
+    if (m.status !== "active") return false;
+    if (isTutorOnly() && m.tutorId !== currentUser.id) return false;
+    if (!isTutorOnly() && dashFilters.tutor !== "all" && m.tutorId !== dashFilters.tutor) return false;
+    return true;
+  });
+  return scopedMon.map(m => {
+    const entries = Array.isArray(m.entries) ? m.entries : [];
+    const lastDate = entries.length ? entries[entries.length - 1].date : "";
+    const days = lastDate ? Math.floor((nowMs - new Date(lastDate).getTime()) / dayMs) : 999;
+    return { rec: m, lastDate, days };
+  }).filter(x => x.days > 14).sort((a, b) => b.days - a.days);
+}
+
+function openForgottenCasesModal() {
+  let modal = document.getElementById("forgottenCasesModal");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "forgottenCasesModal";
+    modal.className = "modal-backdrop hidden";
+    modal.style.zIndex = "1355";
+    modal.innerHTML = `
+      <div class="modal-box" style="max-width:640px;">
+        <div class="modal-head">
+          <h3 class="modal-title" id="forgottenCasesTitle"></h3>
+          <button type="button" class="icon-circle-btn sm" onclick="closeModal('forgottenCasesModal')">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div class="modal-body" id="forgottenCasesBody"></div>
+        <div class="modal-foot">
+          <button type="button" class="btn-ghost" onclick="closeModal('forgottenCasesModal')" id="forgottenCasesCloseBtn"></button>
+        </div>
+      </div>
+    `;
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) closeModal("forgottenCasesModal");
+    });
+    document.body.appendChild(modal);
+  }
+
+  const staleList = getStaleMonitoringCases();
+  document.getElementById("forgottenCasesTitle").textContent = t("Забытые кейсы мониторинга (> 14 дней без записей)", "14 kundan ortiq yangilanmagan monitoring qaydlari");
+  document.getElementById("forgottenCasesCloseBtn").textContent = t("Закрыть", "Yopiş");
+
+  document.getElementById("forgottenCasesBody").innerHTML = staleList.length
+    ? staleList.map(({ rec, lastDate, days }) => {
+        const st = (appState.students || []).find(s => s.id === rec.studentId);
+        const tr = (appState.users || []).find(u => u.id === rec.tutorId);
+        return `
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; border-radius:12px; background:var(--surface-alt); border:1px solid var(--border); border-left:4px solid #ef4444; margin-bottom:8px;">
+            <div>
+              <strong>${st ? st.name : rec.studentName}</strong> <span class="st-meta">(${st ? st.group : ""})</span>
+              <div class="st-meta">${getLabelFromDict(MONITORING_CATEGORIES, rec.category)} • ${t("Тютор", "Tyutor")}: ${tr ? tr.name : "—"}</div>
+              <div class="st-meta" style="color:#ef4444; font-weight:600;">${lastDate ? `${t("Последняя запись", "Oxirgi qayd")}: ${lastDate} (${days} ${t("дн.", "kun")})` : t("Записей ещё не было", "Hali qayd kiritilmagan")}</div>
+            </div>
+            <button type="button" class="btn-orange sm" onclick="closeModal('forgottenCasesModal'); jumpToDiaryRecord('monitoring', '${rec.id}')">${t("Открыть", "Oçiş")}</button>
+          </div>
+        `;
+      }).join("")
+    : `<div class="empty-state">${t("Все активные кейсы мониторинга обновлялись в последние 14 дней!", "Barça faol monitoring qaydlari oxirgi 14 kun içida yangilangan!")}</div>`;
+
+  modal.classList.remove("hidden");
+}
+
+function checkForgottenCasesBellNotifications() {
+  if (!currentUser || (currentUser.role !== "tutor" && !hasAdminPrivileges())) return;
+  const todayKey = new Date().toISOString().slice(0, 10);
+  const flagKey = `mytutors_stale_notified_${currentUser.id}_${todayKey}`;
+  if (localStorage.getItem(flagKey)) return;
+
+  const staleMon = getStaleMonitoringCases();
+  const students = getRoleScopedStudents();
+  const nowMs = Date.now();
+  const dayMs = 86400000;
+  const dormRooms = [...new Set(students.filter(s => s.housingType === "dorm" && String(s.room || "").trim()).map(s => String(s.room).trim()))];
+  const overdueDormCount = dormRooms.filter(roomNum => {
+    const log = (appState.dormLogs || []).find(d => String(d.room || "").trim() === roomNum);
+    if (!log || !log.date) return true;
+    return (nowMs - new Date(log.date).getTime()) / dayMs > 30;
+  }).length;
+
+  if (!staleMon.length && !overdueDormCount) return;
+  localStorage.setItem(flagKey, "1");
+
+  const parts = [];
+  if (staleMon.length) parts.push(`${t("мониторинг без обновлений > 14 дн.", "14 kundan ortiq yangilanmagan monitoring")}: ${staleMon.length}`);
+  if (overdueDormCount) parts.push(`${t("комнат без обхода > 30 дн.", "30 kundan ortiq tekşirilmagan xonalar")}: ${overdueDormCount}`);
+
+  addSystemNotification(
+    [currentUser.id],
+    `${t("Напоминание о забытых кейсах", "Unutilgan holatlar eslatmasi")} — ${parts.join("; ")}`,
+    "monitoring",
+    staleMon[0] ? staleMon[0].rec.id : ""
+  );
+  if (typeof updateChatIndicators === "function") updateChatIndicators();
+}
+
+// --- Журнал действий (Audit Log) для администратора ---
+function logAuditAction(type, target, details = "") {
+  if (!currentUser) return;
+  if (!Array.isArray(appState.auditLog)) appState.auditLog = [];
+  const now = new Date();
+  const dateStr = `${now.toISOString().slice(0, 10)} ${now.toTimeString().slice(0, 5)}`;
+  appState.auditLog.unshift({
+    id: `aud_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+    ts: Date.now(),
+    date: dateStr,
+    actorId: currentUser.id,
+    actorName: currentUser.name,
+    actorRole: currentUser.role,
+    type,
+    target: String(target || ""),
+    details: String(details || "")
+  });
+  appState.auditLog = appState.auditLog.slice(0, 300);
+}
+
+let _auditFilterType = "all";
+let _auditSearchQuery = "";
+
+function openAuditLogModal() {
+  if (!hasAdminPrivileges()) return;
+  ensureStage2Styles();
+  let modal = document.getElementById("auditLogModal");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "auditLogModal";
+    modal.className = "modal-backdrop hidden";
+    modal.style.zIndex = "1360";
+    modal.innerHTML = `
+      <div class="modal-box" style="max-width:780px;">
+        <div class="modal-head">
+          <div>
+            <h3 class="modal-title" id="auditModalTitle"></h3>
+            <div class="st-meta" id="auditModalSub"></div>
+          </div>
+          <button type="button" class="icon-circle-btn sm" onclick="closeModal('auditLogModal')">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+            <input type="text" id="auditSearchInput" class="form-input" style="flex:1; min-width:200px;" oninput="_auditSearchQuery=this.value; renderAuditLogList()" />
+            <select id="auditTypeFilter" class="form-input" style="width:auto; min-width:170px;" onchange="_auditFilterType=this.value; renderAuditLogList()"></select>
+          </div>
+          <div id="auditLogListContainer" style="display:flex; flex-direction:column; gap:8px; max-height:54vh; overflow-y:auto;"></div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn-export" onclick="exportAuditLogCsv()" id="auditExportBtn"></button>
+          <button type="button" class="btn-ghost" onclick="closeModal('auditLogModal')" id="auditCloseBtn"></button>
+        </div>
+      </div>
+    `;
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) closeModal("auditLogModal");
+    });
+    document.body.appendChild(modal);
+  }
+
+  _auditFilterType = "all";
+  _auditSearchQuery = "";
+  document.getElementById("auditModalTitle").textContent = t("Журнал действий (Audit Log)", "Harakatlar jurnali (Audit Log)");
+  document.getElementById("auditModalSub").textContent = t("История изменений карточек студентов, смен тюторов, снятий с учёта и удалений", "Talaba kartalari özgarişlari, tyutor almaşişi, hisobdan çiqariş va öçirişlar tarixi");
+  const sInp = document.getElementById("auditSearchInput");
+  sInp.value = "";
+  sInp.placeholder = t("Поиск по сотруднику, студенту, описанию...", "Xodim, talaba, tavsif böyiça qidiriş...");
+  document.getElementById("auditExportBtn").innerHTML = `${getBrandIconSvg("excel", 16, 16)} <span>${t("Экспорт CSV", "CSV eksport")}</span>`;
+  document.getElementById("auditCloseBtn").textContent = t("Закрыть", "Yopiş");
+
+  const sel = document.getElementById("auditTypeFilter");
+  sel.innerHTML = `
+    <option value="all">${t("Все действия", "Barça harakatlar")}</option>
+    <option value="student_create">${t("Добавление студентов", "Talaba qöşiş")}</option>
+    <option value="student_edit">${t("Правки карточек", "Karta tahrirlari")}</option>
+    <option value="tutor_change">${t("Смена тютора", "Tyutor almaşişi")}</option>
+    <option value="monitoring_archive">${t("Снятие с мониторинга", "Monitoringdan çiqariş")}</option>
+    <option value="task">${t("Задания", "Vazifalar")}</option>
+    <option value="delete">${t("Удаления", "Öçirişlar")}</option>
+  `;
+
+  renderAuditLogList();
+  modal.classList.remove("hidden");
+}
+
+function getAuditTypeBadge(type) {
+  const map = {
+    student_create: { lbl: t("Новый студент", "Yangi talaba"), cls: "work" },
+    student_edit: { lbl: t("Правка карты", "Karta tahriri"), cls: "" },
+    tutor_change: { lbl: t("Смена тютора", "Tyutor almaşdi"), cls: "rel" },
+    monitoring_archive: { lbl: t("Снят с учёта", "Hisobdan çiqdi"), cls: "work" },
+    task: { lbl: t("Задание", "Vazifa"), cls: "rent" },
+    delete: { lbl: t("Удаление", "Öçiriş"), cls: "rent" }
+  };
+  const item = map[type] || { lbl: type || "—", cls: "" };
+  const extraStyle = type === "delete" ? 'style="background:rgba(239,68,68,0.12); color:#ef4444;"' : "";
+  return `<span class="badge-pill ${item.cls}" ${extraStyle}>${item.lbl}</span>`;
+}
+
+function renderAuditLogList() {
+  const wrap = document.getElementById("auditLogListContainer");
+  if (!wrap) return;
+  const q = (_auditSearchQuery || "").trim().toLowerCase();
+  let list = [...(appState.auditLog || [])];
+  if (_auditFilterType !== "all") {
+    list = list.filter(x => x.type === _auditFilterType);
+  }
+  if (q) {
+    list = list.filter(x =>
+      (x.actorName || "").toLowerCase().includes(q) ||
+      (x.target || "").toLowerCase().includes(q) ||
+      (x.details || "").toLowerCase().includes(q)
+    );
+  }
+
+  if (!list.length) {
+    wrap.innerHTML = `<div class="empty-state" style="padding:26px;">${t("Записей в журнале пока нет.", "Jurnalda hozirça yozuvlar yöq.")}</div>`;
+    return;
+  }
+
+  wrap.innerHTML = list.map(item => `
+    <div class="audit-row-item">
+      <div style="min-width:0; flex:1;">
+        <div style="display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:3px;">
+          ${getAuditTypeBadge(item.type)}
+          <strong>${item.target || "—"}</strong>
+        </div>
+        <div class="st-meta">${item.details}</div>
+      </div>
+      <div style="text-align:right; flex-shrink:0;">
+        <div style="font-size:12px; font-weight:700;">${item.actorName || "—"}</div>
+        <div class="st-meta">${item.date || ""}</div>
+      </div>
+    </div>
+  `).join("");
+}
+
+function exportAuditLogCsv() {
+  const list = appState.auditLog || [];
+  if (!list.length) {
+    showToast(t("Журнал пуст", "Jurnal böş"));
+    return;
+  }
+  const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const headers = [t("Дата и время", "Sana va vaqt"), t("Сотрудник", "Xodim"), t("Тип", "Turi"), t("Объект", "Obyekt"), t("Описание", "Tavsif")];
+  const rows = list.map(i => [i.date, i.actorName, i.type, i.target, i.details].map(esc).join(";"));
+  const csv = "\uFEFF" + [headers.map(esc).join(";"), ...rows].join("\r\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  triggerDownload(URL.createObjectURL(blob), `mytutors_audit_log_${new Date().toISOString().slice(0, 10)}.csv`);
+  showToast(t("Журнал действий выгружен в CSV", "Harakatlar jurnali CSV ga yuklandi"));
 }
