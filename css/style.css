@@ -4857,3 +4857,28 @@ svg.excel-btn-icon {
   opacity: 1 !important;
   visibility: visible !important;
 }
+
+
+/* Гарантированное отображение фирменных SVG-иконок (Excel, Word, Google Drive, Telegram) */
+svg.brand-svg-icon {
+  display: inline-block !important;
+  flex-shrink: 0 !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+svg.excel-btn-icon,
+svg.gdrive-btn-icon {
+  width: 18px !important;
+  height: 18px !important;
+  min-width: 18px !important;
+}
+svg.word-btn-icon {
+  width: 16px !important;
+  height: 16px !important;
+  min-width: 16px !important;
+}
+svg.telegram-btn-icon {
+  width: 17px !important;
+  height: 17px !important;
+  min-width: 17px !important;
+}
