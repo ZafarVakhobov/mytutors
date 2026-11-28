@@ -2940,13 +2940,36 @@ function resetStudentListFilters() {
   renderStudentsAllTable();
 }
 
+function getStFilterUserGroups(u) {
+  const invalid = new Set(["Все группы", "Не назначены", "Biriktirilmagan", "—", ""]);
+  if (!u || !u.groups) return [];
+  return String(u.groups).split(",").map(g => g.trim()).filter(g => g && !invalid.has(g));
+}
+
+function getStFilterTutorCourse(u) {
+  if (!u) return "";
+  if (u.course) return String(u.course);
+  const stCourses = [...new Set((appState.students || []).filter(s => s.tutorId === u.id && s.course).map(s => String(s.course)))];
+  return stCourses.length === 1 ? stCourses[0] : "";
+}
+
 function filterStudentsByTutorClick(tutorId) {
   if (!tutorId || isTutorOnly()) return;
   if (studentListFilters.tutors.length === 1 && studentListFilters.tutors[0] === tutorId) {
     studentListFilters.tutors = [];
+    studentListFilters.course = "all";
+    studentListFilters.group = "all";
   } else {
     studentListFilters.tutors = [tutorId];
+    const trObj = appState.users.find(u => u.id === tutorId);
+    const tc = getStFilterTutorCourse(trObj);
+    if (tc) studentListFilters.course = tc;
+    const trGroups = getStFilterUserGroups(trObj);
+    if (studentListFilters.group !== "all" && !trGroups.includes(studentListFilters.group)) {
+      studentListFilters.group = "all";
+    }
   }
+  paginationState.students = 1;
   renderStudentListFilterControls();
   renderStudentsAllTable();
 }
@@ -2955,9 +2978,14 @@ function toggleStFilterTutor(tutorId) {
   const arr = studentListFilters.tutors || [];
   if (arr.includes(tutorId)) {
     studentListFilters.tutors = arr.filter(id => id !== tutorId);
+    if (studentListFilters.tutors.length === 0) {
+      studentListFilters.course = "all";
+      studentListFilters.group = "all";
+    }
   } else {
     studentListFilters.tutors = [...arr, tutorId];
   }
+  paginationState.students = 1;
   renderStudentListFilterControls(true);
   renderStudentsAllTable();
 }
@@ -2972,6 +3000,16 @@ function formatStFilterTutorTrigger() {
   return `${t("Тюторы", "Tyutorlar")}: ${selected.length}`;
 }
 
+function getStFilterTutorsForCourse() {
+  const allTutors = appState.users.filter(u => u.role === "tutor");
+  if (studentListFilters.course === "all") return allTutors;
+  return allTutors.filter(tr => {
+    const tc = getStFilterTutorCourse(tr);
+    if (tc) return tc === String(studentListFilters.course);
+    return (appState.students || []).some(s => s.tutorId === tr.id && String(s.course) === String(studentListFilters.course));
+  });
+}
+
 function renderStFilterTutorOptions() {
   const listEl = document.getElementById("stFilterTutorOptions");
   const inp = document.getElementById("stFilterTutorSearchInput");
@@ -2979,7 +3017,7 @@ function renderStFilterTutorOptions() {
 
   stFilterTutorSearch = inp ? inp.value : "";
   const q = stFilterTutorSearch.trim().toLowerCase();
-  const tutors = appState.users.filter(u => u.role === "tutor");
+  const tutors = getStFilterTutorsForCourse();
   const matched = q
     ? tutors.filter(tr => (tr.name || "").toLowerCase().includes(q) || (tr.login || "").toLowerCase().includes(q))
     : tutors;
@@ -3001,13 +3039,81 @@ function renderStFilterTutorOptions() {
 }
 
 function renderStudentListFilterControls(keepTutorOpen = false) {
-  const invalidGroupLabels = new Set(["Все группы", "Не назначены", "Biriktirilmagan", "—", ""]);
-  const parseGroups = (u) => {
-    if (!u || !u.groups) return [];
-    return String(u.groups).split(",").map(g => g.trim()).filter(g => g && !invalidGroupLabels.has(g));
-  };
+  const allTutors = appState.users.filter(u => u.role === "tutor");
+  const allCoursesList = ["1", "2", "3", "4"];
 
-  // 1. Мультивыбор тюторов (для админов / руководства)
+  // Если выбрана конкретная группа — автоматически подтягиваем её тютора и курс
+  if (studentListFilters.group !== "all") {
+    const ownerTutor = allTutors.find(tr => getStFilterUserGroups(tr).includes(studentListFilters.group));
+    if (ownerTutor) {
+      if (!isTutorOnly()) studentListFilters.tutors = [ownerTutor.id];
+      const tc = getStFilterTutorCourse(ownerTutor);
+      if (tc) studentListFilters.course = tc;
+    } else {
+      const stMatch = (appState.students || []).find(s => s.group === studentListFilters.group);
+      if (stMatch) {
+        if (!isTutorOnly() && stMatch.tutorId) studentListFilters.tutors = [stMatch.tutorId];
+        if (stMatch.course) studentListFilters.course = String(stMatch.course);
+      }
+    }
+  }
+
+  // Если выбран курс (и не выбраны конкретные тюторы другого курса), отфильтровываем список тюторов
+  const tutorsForCourse = getStFilterTutorsForCourse();
+  if (!isTutorOnly() && studentListFilters.tutors.length > 0 && studentListFilters.course !== "all") {
+    const allowedIds = new Set(tutorsForCourse.map(tr => tr.id));
+    studentListFilters.tutors = studentListFilters.tutors.filter(id => allowedIds.has(id));
+  }
+
+  // Определяем целевых тюторов для зависимых списков курсов и групп
+  let targetTutors = [];
+  if (isTutorOnly()) {
+    targetTutors = [currentUser];
+  } else if (studentListFilters.tutors.length > 0) {
+    targetTutors = appState.users.filter(u => studentListFilters.tutors.includes(u.id));
+  } else {
+    targetTutors = tutorsForCourse;
+  }
+
+  // 2. Фильтр курсов: при выбранных тюторах неактуальные курсы помечаются неактивными
+  let availableCourses = [];
+  if (isTutorOnly() || studentListFilters.tutors.length > 0) {
+    const cSet = new Set();
+    targetTutors.forEach(tr => {
+      const tc = getStFilterTutorCourse(tr);
+      if (tc) {
+        cSet.add(tc);
+      } else {
+        (appState.students || []).filter(s => s.tutorId === tr.id && s.course).forEach(s => cSet.add(String(s.course)));
+      }
+    });
+    availableCourses = [...cSet].sort();
+  }
+
+  let courseOpts = [];
+  if ((isTutorOnly() || studentListFilters.tutors.length > 0) && availableCourses.length === 1) {
+    studentListFilters.course = availableCourses[0];
+    courseOpts = allCoursesList.map(c => ({
+      value: c,
+      label: `${c} ${t("курс", "kurs")}`,
+      disabled: c !== availableCourses[0]
+    }));
+  } else if ((isTutorOnly() || studentListFilters.tutors.length > 0) && availableCourses.length > 1) {
+    if (studentListFilters.course !== "all" && !availableCourses.includes(String(studentListFilters.course))) {
+      studentListFilters.course = "all";
+    }
+    courseOpts = [{ value: "all", label: t("Все курсы", "Barça kurslar") }]
+      .concat(allCoursesList.map(c => ({
+        value: c,
+        label: `${c} ${t("курс", "kurs")}`,
+        disabled: !availableCourses.includes(c)
+      })));
+  } else {
+    courseOpts = [{ value: "all", label: t("Все курсы", "Barça kurslar") }]
+      .concat(allCoursesList.map(c => ({ value: c, label: `${c} ${t("курс", "kurs")}` })));
+  }
+
+  // 1. Мультивыбор тюторов (рендерим после синхронизации курса, чтобы список тюторов сразу соответствовал курсу)
   const tutorWrap = document.getElementById("stFilterTutorWrap");
   if (tutorWrap && !isTutorOnly()) {
     const wasOpen = keepTutorOpen || tutorWrap.classList.contains("open");
@@ -3025,51 +3131,34 @@ function renderStudentListFilterControls(keepTutorOpen = false) {
     renderStFilterTutorOptions();
   }
 
-  // Определяем активных тюторов для зависимых списков курсов и групп
-  let targetTutors = [];
-  if (isTutorOnly()) {
-    targetTutors = [currentUser];
-  } else if (studentListFilters.tutors.length > 0) {
-    targetTutors = appState.users.filter(u => studentListFilters.tutors.includes(u.id));
-  } else {
-    targetTutors = appState.users.filter(u => u.role === "tutor");
-  }
-
-  // 2. Фильтр курсов (соответственно выбранным тюторам)
-  let availableCourses = [];
-  if (isTutorOnly() || studentListFilters.tutors.length > 0) {
-    const cSet = new Set();
-    targetTutors.forEach(tr => { if (tr && tr.course) cSet.add(String(tr.course)); });
-    if (cSet.size === 0) {
-      const targetIds = new Set(targetTutors.map(tr => tr.id));
-      appState.students.filter(s => targetIds.has(s.tutorId)).forEach(s => {
-        if (s.course) cSet.add(String(s.course));
-      });
-    }
-    availableCourses = [...cSet].sort();
-  }
-  if (!availableCourses.length) availableCourses = ["1", "2", "3", "4"];
-
-  let courseOpts = [];
-  if (availableCourses.length === 1 && (isTutorOnly() || studentListFilters.tutors.length > 0)) {
-    studentListFilters.course = availableCourses[0];
-    courseOpts = [{ value: availableCourses[0], label: `${availableCourses[0]} ${t("курс", "kurs")}` }];
-  } else {
-    if (studentListFilters.course !== "all" && !availableCourses.includes(String(studentListFilters.course))) {
-      studentListFilters.course = "all";
-    }
-    courseOpts = [{ value: "all", label: t("Все курсы", "Barça kurslar") }]
-      .concat(availableCourses.map(c => ({ value: c, label: `${c} ${t("курс", "kurs")}` })));
-  }
   renderCustomSelect("stFilterCourseWrap", courseOpts, studentListFilters.course, (val) => {
     studentListFilters.course = val;
+    if (!isTutorOnly() && val !== "all") {
+      studentListFilters.tutors = (studentListFilters.tutors || []).filter(id => {
+        const tr = appState.users.find(u => u.id === id);
+        const tc = getStFilterTutorCourse(tr);
+        return tc ? tc === String(val) : (appState.students || []).some(s => s.tutorId === id && String(s.course) === String(val));
+      });
+      if (studentListFilters.group !== "all") {
+        const ownerTr = allTutors.find(tr => getStFilterUserGroups(tr).includes(studentListFilters.group));
+        if (!ownerTr || getStFilterTutorCourse(ownerTr) !== String(val)) {
+          studentListFilters.group = "all";
+        }
+      }
+    } else if (val === "all") {
+      studentListFilters.group = "all";
+    }
+    paginationState.students = 1;
     renderStudentListFilterControls();
     renderStudentsAllTable();
   });
 
-  // 3. Фильтр групп (соответственно выбранным тюторам)
+  // 3. Фильтр групп (синхронизирован и с тюторами, и с курсом)
   const gSet = new Set();
-  targetTutors.forEach(tr => parseGroups(tr).forEach(g => gSet.add(g)));
+  const groupSourceTutors = isTutorOnly()
+    ? [currentUser]
+    : (studentListFilters.tutors.length > 0 ? targetTutors : getStFilterTutorsForCourse());
+  groupSourceTutors.forEach(tr => getStFilterUserGroups(tr).forEach(g => gSet.add(g)));
   const availableGroups = [...gSet].sort((a, b) => a.localeCompare(b));
   if (studentListFilters.group !== "all" && !availableGroups.includes(studentListFilters.group)) {
     studentListFilters.group = "all";
@@ -3078,6 +3167,15 @@ function renderStudentListFilterControls(keepTutorOpen = false) {
     .concat(availableGroups.map(g => ({ value: g, label: g })));
   renderCustomSelect("stFilterGroupWrap", groupOpts, studentListFilters.group, (val) => {
     studentListFilters.group = val;
+    if (val !== "all") {
+      const ownerTutor = allTutors.find(tr => getStFilterUserGroups(tr).includes(val));
+      if (ownerTutor) {
+        if (!isTutorOnly()) studentListFilters.tutors = [ownerTutor.id];
+        const tc = getStFilterTutorCourse(ownerTutor);
+        if (tc) studentListFilters.course = tc;
+      }
+    }
+    paginationState.students = 1;
     renderStudentListFilterControls();
     renderStudentsAllTable();
   });
@@ -3090,6 +3188,7 @@ function renderStudentListFilterControls(keepTutorOpen = false) {
   ];
   renderCustomSelect("stFilterGenderWrap", genderOpts, studentListFilters.gender, (val) => {
     studentListFilters.gender = val;
+    paginationState.students = 1;
     renderStudentListFilterControls();
     renderStudentsAllTable();
   });
