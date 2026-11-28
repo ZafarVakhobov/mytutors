@@ -676,7 +676,8 @@
           <div class="bento-card">
             <div class="cal-header">
               <h3 class="card-title" id="calMonthTitle">Ноябрь 2026</h3>
-              <div class="cal-nav-btns">
+              <div class="cal-nav-btns" style="display:flex; align-items:center; gap:6px;">
+                <button type="button" class="btn-export sm" onclick="goToCalToday()" data-i18n="btn_today">Сегодня</button>
                 <button type="button" class="icon-circle-btn sm" onclick="changeCalMonth(-1)">
                   <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6l6 6"/></svg>
                 </button>
