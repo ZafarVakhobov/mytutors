@@ -118,6 +118,7 @@ const I18N = {
     cal_title: "Календарь событий и Личный дневник",
     cal_sub: "Планирование мероприятий, напоминания и свободные заметки тютора",
     btn_add_event: "Добавить событие",
+    btn_today: "Сегодня",
     blog_title: "Личный мини-блог и To-Do",
     mode_note: "Заметка / Блог",
     mode_todo: "Список дел (To-Do)",
@@ -368,6 +369,7 @@ const I18N = {
     cal_title: "Tadbirlar taqvimi va Şaxsiy kundalik",
     cal_sub: "Tadbirlarni rejalaştiriş, eslatmalar va tyutorning erkin qaydlari",
     btn_add_event: "Tadbir qöşiş",
+    btn_today: "Bugun",
     blog_title: "Şaxsiy mini-blog va To-Do",
     mode_note: "Qayd / Blog",
     mode_todo: "Işlar röyxati (To-Do)",
@@ -1195,9 +1197,10 @@ let blogActiveMode = "note";
 let dashFilters = { tutor: "all", course: "all", group: "all", gender: "all" };
 let studentListFilters = { search: "", leadersOnly: false, tutors: [], course: "all", group: "all", gender: "all" };
 let stFilterTutorSearch = "";
-let calYear = 2026;
-let calMonth = 10;
-let selectedCalDate = "2026-11-26";
+const _initToday = new Date();
+let calYear = _initToday.getFullYear();
+let calMonth = _initToday.getMonth();
+let selectedCalDate = `${_initToday.getFullYear()}-${String(_initToday.getMonth() + 1).padStart(2, "0")}-${String(_initToday.getDate()).padStart(2, "0")}`;
 
 let activityChartInstance = null;
 let distChartInstance = null;
@@ -9380,6 +9383,14 @@ function renderCalendarAndBlog() {
         </div>
       `).join("")
     : `<div class="st-meta">${t("Личный дневник пока пуст.", "Şaxsiy kundalik hozirça böş.")}</div>`;
+}
+
+function goToCalToday() {
+  const now = new Date();
+  calYear = now.getFullYear();
+  calMonth = now.getMonth();
+  selectedCalDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  renderCalendarAndBlog();
 }
 
 function changeCalMonth(delta) {
