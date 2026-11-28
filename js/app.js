@@ -9698,6 +9698,11 @@ function renderCalendarAndBlog() {
   document.getElementById("selectedDayLabel").textContent = `${selectedCalDate} • ${t("ЗАПЛАНИРОВАННЫЕ СОБЫТИЯ", "REJALAŞTIRILGAN TADBIRLAR")} (${selectedEvents.length})`;
 
   const listEl = document.getElementById("selectedDayEventsList");
+  if (listEl) {
+    listEl.style.display = "flex";
+    listEl.style.flexDirection = "column";
+    listEl.style.gap = "10px";
+  }
   listEl.innerHTML = selectedEvents.length
     ? selectedEvents.map(ev => {
         if (ev.isBirthday) {
@@ -16004,7 +16009,7 @@ function openAuditLogModal() {
         <div class="modal-body">
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
             <input type="text" id="auditSearchInput" class="form-input" style="flex:1; min-width:200px;" oninput="_auditSearchQuery=this.value; renderAuditLogList()" />
-            <select id="auditTypeFilter" class="form-input" style="width:auto; min-width:170px;" onchange="_auditFilterType=this.value; renderAuditLogList()"></select>
+            <div class="custom-select" id="auditTypeFilterWrap" style="min-width:200px;"></div>
           </div>
           <div id="auditLogListContainer" style="display:flex; flex-direction:column; gap:8px; max-height:54vh; overflow-y:auto;"></div>
         </div>
@@ -16030,19 +16035,27 @@ function openAuditLogModal() {
   document.getElementById("auditExportBtn").innerHTML = `${getBrandIconSvg("excel", 16, 16)} <span>${t("Экспорт CSV", "CSV eksport")}</span>`;
   document.getElementById("auditCloseBtn").textContent = t("Закрыть", "Yopiş");
 
-  const sel = document.getElementById("auditTypeFilter");
-  sel.innerHTML = `
-    <option value="all">${t("Все действия", "Barça harakatlar")}</option>
-    <option value="student_create">${t("Добавление студентов", "Talaba qöşiş")}</option>
-    <option value="student_edit">${t("Правки карточек", "Karta tahrirlari")}</option>
-    <option value="tutor_change">${t("Смена тютора", "Tyutor almaşişi")}</option>
-    <option value="monitoring_archive">${t("Снятие с мониторинга", "Monitoringdan çiqariş")}</option>
-    <option value="task">${t("Задания", "Vazifalar")}</option>
-    <option value="delete">${t("Удаления", "Öçirişlar")}</option>
-  `;
+  renderAuditTypeFilterSelect();
 
   renderAuditLogList();
   modal.classList.remove("hidden");
+}
+
+function renderAuditTypeFilterSelect() {
+  const opts = [
+    { value: "all", label: t("Все действия", "Barça harakatlar") },
+    { value: "student_create", label: t("Добавление студентов", "Talaba qöşiş") },
+    { value: "student_edit", label: t("Правки карточек", "Karta tahrirlari") },
+    { value: "tutor_change", label: t("Смена тютора", "Tyutor almaşişi") },
+    { value: "monitoring_archive", label: t("Снятие с мониторинга", "Monitoringdan çiqariş") },
+    { value: "task", label: t("Задания", "Vazifalar") },
+    { value: "delete", label: t("Удаления", "Öçirişlar") }
+  ];
+  renderCustomSelect("auditTypeFilterWrap", opts, _auditFilterType, (val) => {
+    _auditFilterType = val;
+    renderAuditTypeFilterSelect();
+    renderAuditLogList();
+  });
 }
 
 function getAuditTypeBadge(type) {
