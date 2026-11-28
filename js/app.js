@@ -2102,24 +2102,46 @@ function renderCharts() {
     ? ["Iyun", "Iyul", "Avg", "Sen", "Okt", "Noy"]
     : ["Июн", "Июл", "Авг", "Сен", "Окт", "Ноя"];
 
-  const visiblePosts = isTutorOnly()
-    ? appState.tgPosts.filter(p => p.authorId === currentUser.id)
-    : (dashFilters.tutor !== "all" ? appState.tgPosts.filter(p => p.authorId === dashFilters.tutor) : appState.tgPosts);
+  const visiblePosts = !isLeadershipRole()
+    ? (appState.tgPosts || []).filter(p =>
+        p.authorId === currentUser.id ||
+        (p.collaborators || []).some(c => c && c.type === "user" && c.id === currentUser.id)
+      )
+    : (dashFilters.tutor !== "all"
+        ? (appState.tgPosts || []).filter(p =>
+            p.authorId === dashFilters.tutor ||
+            (p.collaborators || []).some(c => c && c.type === "user" && c.id === dashFilters.tutor)
+          )
+        : (appState.tgPosts || []));
 
   const postsPerMonth = months.map(m => visiblePosts.filter(p => (p.date || "").startsWith(m)).length);
 
-  const visibleMon = isTutorOnly()
-    ? appState.monitoring.filter(m => m.tutorId === currentUser.id)
-    : (dashFilters.tutor !== "all" ? appState.monitoring.filter(m => m.tutorId === dashFilters.tutor) : appState.monitoring);
-
-  const visibleParents = isTutorOnly()
-    ? appState.parentMeetings.filter(m => m.tutorId === currentUser.id)
-    : (dashFilters.tutor !== "all" ? appState.parentMeetings.filter(m => m.tutorId === dashFilters.tutor) : appState.parentMeetings);
-
   const talksPerMonth = months.map(m => {
     let count = 0;
+    if (currentUser && currentUser.role === "psychologist") {
+      (appState.psychLogs || []).filter(x => isUserInvolvedInSession(x, currentUser.id)).forEach(rec => {
+        (rec.entries || []).forEach(ent => { if ((ent.date || "").startsWith(m)) count++; });
+      });
+      return count;
+    }
+    if (currentUser && currentUser.role === "inspector") {
+      (appState.preventiveLogs || []).filter(x => isUserInvolvedInSession(x, currentUser.id)).forEach(rec => {
+        (rec.entries || []).forEach(ent => { if ((ent.date || "").startsWith(m)) count++; });
+      });
+      return count;
+    }
+    const visibleMon = !isLeadershipRole()
+      ? (appState.monitoring || []).filter(rec => isUserInvolvedInLog(rec, currentUser.id))
+      : (dashFilters.tutor !== "all" ? (appState.monitoring || []).filter(rec => rec.tutorId === dashFilters.tutor) : (appState.monitoring || []));
+
+    const visibleParents = !isLeadershipRole()
+      ? (appState.parentMeetings || []).filter(pm => isUserInvolvedInLog(pm, currentUser.id))
+      : (dashFilters.tutor !== "all" ? (appState.parentMeetings || []).filter(pm => pm.tutorId === dashFilters.tutor) : (appState.parentMeetings || []));
+
     visibleMon.forEach(rec => (rec.entries || []).forEach(ent => { if ((ent.date || "").startsWith(m)) count++; }));
-    visibleParents.forEach(pm => { if ((pm.date || "").startsWith(m)) count++; });
+    visibleParents.forEach(pm => {
+      getParentMeetingEntries(pm).forEach(ent => { if ((ent.date || "").startsWith(m)) count++; });
+    });
     return count;
   });
 
