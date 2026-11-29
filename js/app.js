@@ -255,7 +255,13 @@ const I18N = {
     ttl_close: "Закрыть",
     ttl_attach: "Прикрепить",
     ttl_emoji: "Эмодзи",
-    ttl_send: "Отправить"
+    ttl_send: "Отправить",
+    ttl_global_search: "Глобальный поиск (Ctrl+K)",
+    ttl_monthly_docx: "Скачать ежемесячный отчёт тютора (DOCX)",
+    ph_global_search: "Поиск по студентам, комнатам, постам Telegram, дневникам, задачам...",
+    desc_qalqon_member: "Членство в группе Qalqon",
+    btn_attach_photos_10: "Фото (до 10)",
+    btn_attach_files: "Файлы / Протокол"
   },
   oz: {
     auth_title: "Kabinetga kiriş",
@@ -512,7 +518,13 @@ const I18N = {
     ttl_close: "Yopiş",
     ttl_attach: "Fayl biriktiriş",
     ttl_emoji: "Emozi",
-    ttl_send: "Yuboriş"
+    ttl_send: "Yuboriş",
+    ttl_global_search: "Global qidiriş (Ctrl+K)",
+    ttl_monthly_docx: "Tyutorning oylik hisobotini yuklab oliş (DOCX)",
+    ph_global_search: "Talabalar, xonalar, Telegram postlar, kundaliklar, vazifalar böyiça qidiriş...",
+    desc_qalqon_member: "Qalqon guruhiga a’zolik",
+    btn_attach_photos_10: "Rasmlar (10 taça)",
+    btn_attach_files: "Fayllar / Bayonnoma"
   }
 };
 
@@ -1319,7 +1331,7 @@ let distSelectedGroup = "all";
 let blogActiveMode = "note";
 
 let dashFilters = { tutor: "all", course: "all", group: "all", gender: "all" };
-let studentListFilters = { search: "", leadersOnly: false, tutors: [], course: "all", group: "all", gender: "all", risk: "all" };
+let studentListFilters = { search: "", leadersOnly: false, qalqonOnly: false, tutors: [], course: "all", group: "all", gender: "all", risk: "all" };
 let stFilterTutorSearch = "";
 const _initToday = new Date();
 let calYear = _initToday.getFullYear();
@@ -1372,6 +1384,9 @@ function sanitizeAppState(rawObj) {
     rentLogs: deduplicateById(base.rentLogs || []),
     psychLogs: deduplicateById(base.psychLogs || []),
     preventiveLogs: deduplicateById(base.preventiveLogs || []),
+    sportLogs: deduplicateById(base.sportLogs || []),
+    dormPedagogueLogs: deduplicateById(base.dormPedagogueLogs || []),
+    womensCouncilLogs: deduplicateById(base.womensCouncilLogs || []),
     schedule: deduplicateById(base.schedule || []),
     calendarEvents: deduplicateById(base.calendarEvents || []),
     blogPosts: deduplicateById(base.blogPosts || []),
@@ -1413,8 +1428,14 @@ function buildPayloadForCurrentUser() {
       parentMeetings: appState.parentMeetings.filter(m => m.tutorId === currentUser.id),
       dormLogs: appState.dormLogs.filter(d => d.tutorId === currentUser.id),
       rentLogs: appState.rentLogs.filter(r => r.tutorId === currentUser.id),
+    sportLogs: appState.sportLogs || [],
+    dormPedagogueLogs: appState.dormPedagogueLogs || [],
+    womensCouncilLogs: appState.womensCouncilLogs || [],
       psychLogs: appState.psychLogs.filter(x => x.tutorId === currentUser.id || x.authorId === currentUser.id),
       preventiveLogs: appState.preventiveLogs.filter(x => x.tutorId === currentUser.id || x.authorId === currentUser.id),
+      sportLogs: (appState.sportLogs || []).filter(x => isUserInvolvedInLog(x, currentUser.id)),
+      dormPedagogueLogs: (appState.dormPedagogueLogs || []).filter(x => isUserInvolvedInLog(x, currentUser.id)),
+      womensCouncilLogs: (appState.womensCouncilLogs || []).filter(x => isUserInvolvedInLog(x, currentUser.id)),
       schedule: appState.schedule.filter(sc => !sc.tutorId || sc.tutorId === currentUser.id),
       calendarEvents: appState.calendarEvents.filter(ev => ev.userId === currentUser.id),
       blogPosts: appState.blogPosts.filter(b => b.userId === currentUser.id),
@@ -1510,6 +1531,9 @@ function syncSpecificTutorFolder(tutorId) {
     rentLogs: appState.rentLogs.filter(r => r.tutorId === tutorId),
     psychLogs: appState.psychLogs.filter(x => x.tutorId === tutorId || x.authorId === tutorId),
     preventiveLogs: appState.preventiveLogs.filter(x => x.tutorId === tutorId || x.authorId === tutorId),
+    sportLogs: (appState.sportLogs || []).filter(x => isUserInvolvedInLog(x, tutorId)),
+    dormPedagogueLogs: (appState.dormPedagogueLogs || []).filter(x => isUserInvolvedInLog(x, tutorId)),
+    womensCouncilLogs: (appState.womensCouncilLogs || []).filter(x => isUserInvolvedInLog(x, tutorId)),
     schedule: appState.schedule.filter(sc => !sc.tutorId || sc.tutorId === tutorId),
     calendarEvents: appState.calendarEvents.filter(ev => ev.userId === tutorId),
     blogPosts: appState.blogPosts.filter(b => b.userId === tutorId),
@@ -1773,6 +1797,9 @@ async function loadFromGoogleDrive() {
           rentLogs: (incoming.rentLogs || []).filter(r => r.tutorId === currentUser.id),
           psychLogs: (incoming.psychLogs || []).filter(x => x.tutorId === currentUser.id || x.authorId === currentUser.id),
           preventiveLogs: (incoming.preventiveLogs || []).filter(x => x.tutorId === currentUser.id || x.authorId === currentUser.id),
+          sportLogs: (incoming.sportLogs || []).filter(x => isUserInvolvedInLog(x, currentUser.id)),
+          dormPedagogueLogs: (incoming.dormPedagogueLogs || []).filter(x => isUserInvolvedInLog(x, currentUser.id)),
+          womensCouncilLogs: (incoming.womensCouncilLogs || []).filter(x => isUserInvolvedInLog(x, currentUser.id)),
           schedule: incoming.schedule || [],
           calendarEvents: (incoming.calendarEvents || []).filter(ev => ev.userId === currentUser.id),
           blogPosts: (incoming.blogPosts || []).filter(b => b.userId === currentUser.id),
@@ -1802,6 +1829,9 @@ async function loadFromGoogleDrive() {
           rentLogs: incoming.rentLogs || [],
           psychLogs: incoming.psychLogs || [],
           preventiveLogs: incoming.preventiveLogs || [],
+          sportLogs: incoming.sportLogs || [],
+          dormPedagogueLogs: incoming.dormPedagogueLogs || [],
+          womensCouncilLogs: incoming.womensCouncilLogs || [],
           schedule: incoming.schedule || [],
           calendarEvents: (incoming.calendarEvents || []).filter(ev => ev.userId === currentUser.id),
           blogPosts: (incoming.blogPosts || []).filter(b => b.userId === currentUser.id),
@@ -2664,6 +2694,10 @@ function renderStudentsSection() {
             ${LEADER_BADGE_SVG}
             <span>${t("Только старосты", "Faqat sardorlar")}</span>
           </button>
+          <button type="button" id="stQalqonOnlyBtn" class="st-qalqon-filter-btn ${studentListFilters.qalqonOnly ? 'active' : ''}" onclick="toggleStudentQalqonFilter()">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="#10b981" stroke="#10b981" stroke-width="1.5"><path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3"/></svg>
+            <span>${t("Только Qalqon", "Faqat Qalqon")}</span>
+          </button>
         </div>
         <div class="st-all-filters">
           <div class="custom-select ${isTutorOnly() ? 'hidden' : ''}" id="stFilterTutorWrap"></div>
@@ -3181,7 +3215,8 @@ function toggleStudentLeadersFilter() {
 }
 
 function resetStudentListFilters() {
-  studentListFilters = { search: "", leadersOnly: false, tutors: [], course: "all", group: "all", gender: "all", risk: "all" };
+  studentListFilters = { search: "", leadersOnly: false, qalqonOnly: false, tutors: [], course: "all", group: "all", gender: "all", risk: "all" };
+  const qBtn = document.getElementById("stQalqonOnlyBtn"); if (qBtn) qBtn.classList.remove("active");
   selectedStudentIds.clear();
   stFilterTutorSearch = "";
   const inp = document.getElementById("stAllSearchInput");
@@ -3460,6 +3495,18 @@ function renderStudentMonitoringBadgesHtml(studentId) {
   if (activePrev) {
     badges.push(`<button type="button" class="user-role-pill role-inspector clickable" onclick="jumpToDiaryRecord('preventive', '${activePrev.id}')" title="${t("Перейти к профилактическим беседам", "Profilaktik suhbatlarga ötiş")}">${t("Учет у инспектора", "Inspektor nazoratida")}</button>`);
   }
+  const activeSport = (appState.sportLogs || []).find(x => (x.studentIds || []).includes(studentId) || x.studentId === studentId);
+  if (activeSport) {
+    badges.push(`<button type="button" class="user-role-pill role-tutor clickable" style="--rc:#0284c7; --rc-bg:rgba(2,132,199,0.1); --rc-bd:rgba(2,132,199,0.28);" onclick="jumpToDiaryRecord('sport', '${activeSport.id}')">${t("Спорт-клуб", "Sport klubi")}</button>`);
+  }
+  const activeDp = (appState.dormPedagogueLogs || []).find(x => (x.studentIds || []).includes(studentId) || x.studentId === studentId);
+  if (activeDp) {
+    badges.push(`<button type="button" class="user-role-pill role-management clickable" onclick="jumpToDiaryRecord('dorm_pedagogue', '${activeDp.id}')">${t("Педагог ТТЖ", "TTJ pedagogi")}</button>`);
+  }
+  const activeWc = (appState.womensCouncilLogs || []).find(x => (x.studentIds || []).includes(studentId) || x.studentId === studentId);
+  if (activeWc) {
+    badges.push(`<button type="button" class="user-role-pill role-womens_council clickable" onclick="jumpToDiaryRecord('womens_council', '${activeWc.id}')">${t("Женсовет", "Xotin-qizlar kengaşi")}</button>`);
+  }
   if (!badges.length) return '<span class="st-meta">—</span>';
   return `<div class="st-mon-badges-stack">${badges.join("")}</div>`;
 }
@@ -3491,6 +3538,8 @@ function jumpToDiaryRecord(tabKey, recId) {
     dormListFilters = { search: "", tutors: [], rooms: [], categories: [], dateFrom: "", dateTo: "" };
   } else if (tabKey === "rent") {
     rentListFilters = { search: "", tutors: [], categories: [], dateFrom: "", dateTo: "" };
+  } else if (["sport", "dorm_pedagogue", "womens_council"].includes(tabKey)) {
+    specialDiaryFilters[tabKey] = { search: "", author: "all", category: "all", dateFrom: "", dateTo: "" };
   }
 
   switchTab("diaries");
@@ -3522,6 +3571,9 @@ function getFilteredStudentsForTable() {
   }
   if (studentListFilters.leadersOnly) {
     list = list.filter(s => s.isLeader === true);
+  }
+  if (studentListFilters.qalqonOnly) {
+    list = list.filter(s => s.isQalqon === true);
   }
   if (studentListFilters.gender !== "all") {
     list = list.filter(s => s.gender === studentListFilters.gender);
@@ -3708,6 +3760,7 @@ function renderStudentsAllTable() {
   const hasActiveFilter = Boolean(
     q ||
     studentListFilters.leadersOnly ||
+    studentListFilters.qalqonOnly ||
     studentListFilters.tutors.length > 0 ||
     (studentListFilters.course !== "all" && !(isTutorOnly() && currentUser && currentUser.course)) ||
     studentListFilters.group !== "all" ||
@@ -3798,6 +3851,7 @@ function renderStudentsAllTable() {
                       ${renderStudentIncompleteDotHtml(s)}
                       <strong class="st-name-clickable" onclick="openStudentModal('${s.id}')">${s.name}</strong>
                       ${s.isLeader ? `<span class="st-leader-badge-icon" title="${t(`Староста группы ${s.group}`, `${s.group} guruhi sardori`)}">${LEADER_BADGE_SVG}</span>` : ""}
+                      ${s.isQalqon ? `<span class="st-qalqon-badge-icon" title="Qalqon"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="#10b981" stroke="#10b981" stroke-width="1.5"><path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3"/></svg></span>` : ""}
                     </div>
                   </td>
                   <td>${s.group} • ${s.course} ${t("курс", "kurs")}</td>
@@ -4239,6 +4293,8 @@ function openStudentModal(studentId = null, prefillName = "") {
   if (pinflEl) pinflEl.value = st && st.pinfl ? st.pinfl : "";
   const hemisEl = document.getElementById("stHemisId");
   if (hemisEl) hemisEl.value = st && st.hemisId ? st.hemisId : "";
+  const qalEl = document.getElementById("stQalqonCheck");
+  if (qalEl) qalEl.checked = Boolean(st && st.isQalqon);
 
   const defaultTutorId = st ? st.tutorId : (isTutorOnly() ? currentUser.id : "tutor1");
   const defaultTutorObj = appState.users.find(u => u.id === defaultTutorId);
@@ -4767,6 +4823,7 @@ function saveStudent() {
     name,
     group,
     isLeader: Boolean(modalStudentState.isLeader),
+    isQalqon: Boolean(document.getElementById("stQalqonCheck")?.checked),
     course: modalStudentState.course,
     gender: modalStudentState.gender,
     studyForm: modalStudentState.studyForm || "contract",
@@ -6495,7 +6552,10 @@ function renderDiarySectionSelect() {
     { value: "dorm", label: t("Записи по общежитию", "Yotoqxona qaydlari") },
     { value: "rent", label: t("Заметки по съемным квартирам", "Ijara xonadon qaydlari") },
     { value: "psych", label: t("Психологические беседы", "Psixologik suhbatlar") },
-    { value: "preventive", label: t("Профилактические беседы", "Profilaktik suhbatlar") }
+    { value: "preventive", label: t("Профилактические беседы", "Profilaktik suhbatlar") },
+    { value: "sport", label: t("Записи спорт-клуба", "Sport klubi qaydlari") },
+    { value: "dorm_pedagogue", label: t("Записи педагога-воспитателя общежития", "TTJ tarbiyaçi-pedagogning qaydlari") },
+    { value: "womens_council", label: t("Записи женсовета", "Xotin-qizlar kengaşi qaydlari") }
   ];
   renderCustomSelect("diarySectionSelectWrap", opts, activeDiarySubtab, (val) => {
     setDiarySubtab(val);
@@ -6651,6 +6711,10 @@ function renderDiariesSection() {
   const area = document.getElementById("diariesContentArea");
   if (activeDiarySubtab === "psych" || activeDiarySubtab === "preventive") {
     renderSessionDiaryTab(activeDiarySubtab);
+    return;
+  }
+  if (["sport", "dorm_pedagogue", "womens_council"].includes(activeDiarySubtab)) {
+    renderSpecialDiaryTab(activeDiarySubtab);
     return;
   }
   if (activeDiarySubtab === "monitoring") {
@@ -6933,12 +6997,14 @@ function renderMonitoringCardsList() {
                 <div class="diary-entry-item ${ent.type || ''}">
                   <div class="diary-entry-date">${ent.date} ${ent.type === 'positive' ? `• ${t("Положительный результат (снят с учета)", "Ijobiy natija (hisobdan çiqarildi)")}` : ''} ${ent.type === 'reopened' ? `• ${t("Повторная постановка на учет", "Qayta hisobga olindi")}` : ''}</div>
                   <div>${ent.text}</div>
+                  ${renderDiaryEntryMediaHtml(ent)}
                 </div>
               `).join("")}
             </div>
 
             ${rec.status === "active" ? `
               <textarea id="noteInput_${rec.id}" class="form-textarea mt-10" rows="2" placeholder="${t("Запись о проведенной беседе...", "Ötkazilgan suhbat haqida qayd...")}"></textarea>
+              ${renderQuickMediaBarHtml("mon_q_" + rec.id)}
               <div class="st-card-actions">
                 <label style="display:flex; align-items:center; gap:6px; font-size:12px; color:var(--emerald); font-weight:600; cursor:pointer;">
                   <input type="checkbox" id="posCheck_${rec.id}" /> ${t("Положительный результат (снять с учета)", "Ijobiy natija (hisobdan çiqariş)")}
@@ -7123,12 +7189,15 @@ function addParentMeetingQuickEntry(meetingId) {
   const today = new Date().toISOString().slice(0, 10);
 
   if (!Array.isArray(m.entries)) m.entries = getParentMeetingEntries(m);
+  const qMedia = consumeDiaryMediaDraft(`pm_q_${meetingId}`);
   m.entries.push({
     date: today,
     who: whoStr,
     mode,
     notes: text,
-    authorId: currentUser.id
+    authorId: currentUser.id,
+    photos: qMedia.photos,
+    files: qMedia.files
   });
   m.date = today;
   m.who = whoStr;
@@ -7211,6 +7280,7 @@ function renderParentMeetingsCardsList() {
                     <span class="st-meta" style="font-weight:600;">${ent.who}</span>
                   </div>
                   <div style="white-space:pre-line;">${ent.notes}</div>
+                  ${renderDiaryEntryMediaHtml(ent)}
                 </div>
               `).join("")}
             </div>
@@ -7222,6 +7292,7 @@ function renderParentMeetingsCardsList() {
               </div>
               <input type="text" id="pmQuickCustom_${m.id}" class="form-input mb-8 hidden" style="padding:7px 10px; font-size:12px;" placeholder="${t("Укажите родственника вручную...", "Qarindoşini qölda kiriting...")}" />
               <textarea id="pmQuickNote_${m.id}" class="form-textarea" rows="2" style="min-height:66px;" placeholder="${t("Продолжить дневник общения с родителями...", "Ota-onalar bilan suhbat kundaligini davom ettiriş...")}"></textarea>
+              ${renderQuickMediaBarHtml("pm_q_" + m.id)}
               <div style="display:flex; justify-content:flex-end; margin-top:8px;">
                 <button type="button" class="btn-dark" onclick="addParentMeetingQuickEntry('${m.id}')">${t("Добавить запись", "Qayd qöşiş")}</button>
               </div>
@@ -7483,6 +7554,7 @@ function openMonitoringModal() {
   if (pCard) { pCard.innerHTML = ""; pCard.classList.add("hidden"); }
 
   document.getElementById("monInitialNote").value = "";
+  clearDiaryMediaDraft("mon");
   document.getElementById("monitoringModal").classList.remove("hidden");
 }
 
@@ -7591,7 +7663,7 @@ function saveMonitoringRecord() {
       category: finalCat,
       ...partnerPayload,
       status: "active",
-      entries: [{ date: new Date().toISOString().slice(0, 10), type: "normal", text: note }]
+      entries: [{ date: new Date().toISOString().slice(0, 10), type: "normal", text: note, photos: [...(_diaryMediaDraft.mon.photos || [])], files: [...(_diaryMediaDraft.mon.files || [])] }]
     });
   }
 
@@ -7628,10 +7700,13 @@ function addMonitoringEntry(recId) {
   const autoPositive = /сбрил|сняла|бросил|устранен|oldirdi|yeçdi|taşladi/i.test(text);
   const isPositive = check.checked || autoPositive;
 
+  const qMedia = consumeDiaryMediaDraft(`mon_q_${recId}`);
   rec.entries.push({
     date: new Date().toISOString().slice(0, 10),
     type: isPositive ? "positive" : "normal",
-    text
+    text,
+    photos: qMedia.photos,
+    files: qMedia.files
   });
 
   if (isPositive) {
@@ -7898,7 +7973,7 @@ function openDormLogModal(preselectRoom = "") {
     roomTutorFilter: "all",
     category: DORM_CHECK_CATEGORIES[0].value,
     problemResidents: [],
-    collaborators: [],
+    collaborators: getAutoPartnersForDiaryKind(kind),
     collabSearch: "",
     conflictStudentId: ""
   };
@@ -8269,12 +8344,16 @@ function addDormQuickEntry(logId) {
   const nowTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
   if (!Array.isArray(rec.entries)) rec.entries = getDormLogEntries(rec);
+  const qMedia = consumeDiaryMediaDraft(`dorm_q_${logId}`);
   rec.entries.push({
     date: nowDate,
     time: nowTime,
     authorId: currentUser.id,
     category: cat,
-    notes: text
+    notes: text,
+    photo: qMedia.photos[0] || "",
+    photos: qMedia.photos,
+    files: qMedia.files
   });
   rec.date = nowDate;
   rec.category = cat;
@@ -8441,6 +8520,7 @@ function renderDormLogsList() {
                     ` : ""}
                     <div style="white-space:pre-line;">${ent.notes}</div>
                     ${ent.photo ? `<img src="${ent.photo}" alt="Visit" class="visit-photo-thumb" loading="lazy" onclick="openVisitPhotoLightbox('dorm', '${d.id}', ${entIdx})" title="${t("Открыть фото обхода", "Tekşiruv rasmini oçiş")}" />` : ""}
+                    ${renderDiaryEntryMediaHtml(ent, ent.photo || "")}
                   </div>
                 `;
               }).join("")}
@@ -8451,6 +8531,7 @@ function renderDormLogsList() {
                 ${availCats.map(c => `<option value="${c.value}">${currentLang === "oz" ? c.oz : c.ru}</option>`).join("")}
               </select>
               <textarea id="dormQuickNote_${d.id}" class="form-textarea" rows="2" style="min-height:66px;" placeholder="${t("Продолжить дневник проверки комнаты...", "Xona tekşiruvi kundaligini davom ettiriş...")}"></textarea>
+              ${renderQuickMediaBarHtml("dorm_q_" + d.id)}
               <div style="display:flex; justify-content:flex-end; margin-top:8px;">
                 <button type="button" class="btn-dark" onclick="addDormQuickEntry('${d.id}')">${t("Добавить запись", "Qayd qöşiş")}</button>
               </div>
@@ -8819,12 +8900,16 @@ function addRentQuickEntry(logId) {
   const nowTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
   if (!Array.isArray(rec.entries)) rec.entries = getRentLogEntries(rec);
+  const qMedia = consumeDiaryMediaDraft(`rent_q_${logId}`);
   rec.entries.push({
     date: nowDate,
     time: nowTime,
     authorId: currentUser.id,
     category: cat,
-    notes: text
+    notes: text,
+    photo: qMedia.photos[0] || "",
+    photos: qMedia.photos,
+    files: qMedia.files
   });
   rec.date = nowDate;
   rec.category = cat;
@@ -8979,6 +9064,7 @@ function renderRentLogsList() {
                     ${ent.conflictText ? `<div class="mon-debt-badge mb-8"><span>${t("Конфликт с", "Nizo")}:</span> <strong>${ent.conflictText}</strong></div>` : ""}
                     <div style="white-space:pre-line;">${ent.notes}</div>
                     ${ent.photo ? `<img src="${ent.photo}" alt="Visit" class="visit-photo-thumb" loading="lazy" onclick="openVisitPhotoLightbox('rent', '${r.id}', ${entIdx})" title="${t("Открыть фото обхода", "Tekşiruv rasmini oçiş")}" />` : ""}
+                    ${renderDiaryEntryMediaHtml(ent, ent.photo || "")}
                   </div>
                 `;
               }).join("")}
@@ -8989,6 +9075,7 @@ function renderRentLogsList() {
                 ${catOpts.map(c => `<option value="${c.value}">${c.label}</option>`).join("")}
               </select>
               <textarea id="rentQuickNote_${r.id}" class="form-textarea" rows="2" style="min-height:66px;" placeholder="${t("Продолжить дневник проверки квартиры...", "Xonadon tekşiruvi kundaligini davom ettiriş...")}"></textarea>
+              ${renderQuickMediaBarHtml("rent_q_" + r.id)}
               <div style="display:flex; justify-content:flex-end; margin-top:8px;">
                 <button type="button" class="btn-dark" onclick="addRentQuickEntry('${r.id}')">${t("Добавить запись", "Qayd qöşiş")}</button>
               </div>
@@ -9283,6 +9370,7 @@ function renderSessionLogsList(kind) {
                     ${ent.outcome === 'reopened' ? `<span style="color:var(--accent);">• ${t("Возвращено в активные", "Faol kuzatuvga qaytarildi")}</span>` : ""}
                   </div>
                   <div style="white-space:pre-line;">${ent.text}</div>
+                  ${renderDiaryEntryMediaHtml(ent)}
                 </div>
               `).join("")}
             </div>
@@ -9296,6 +9384,7 @@ function renderSessionLogsList(kind) {
                   <div class="custom-select" id="sessionInlineCollabWrap_${rec.id}"></div>
                 </div>
                 <textarea id="sessionInlineNote_${rec.id}" class="form-textarea" rows="2" style="min-height:72px;" placeholder="${t("Продолжить запись беседы...", "Suhbat qaydini davom ettiriş...")}"></textarea>
+                ${renderQuickMediaBarHtml("sess_q_" + rec.id)}
                 <div class="st-card-actions">
                   <label style="display:flex; align-items:center; gap:6px; font-size:12px; color:var(--emerald); font-weight:600; cursor:pointer;">
                     <input type="checkbox" id="sessionInlinePos_${rec.id}" /> ${t("Положительный исход (в архив)", "Ijobiy natija (arxivga)")}
@@ -9647,6 +9736,7 @@ function saveSessionDiaryRecord() {
 
   const entryDate = document.getElementById("sessionDateInput").value || new Date().toISOString().slice(0, 10);
   const nowTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const mMedia = consumeDiaryMediaDraft("session");
   const newEntry = {
     date: entryDate,
     time: nowTime,
@@ -9654,7 +9744,9 @@ function saveSessionDiaryRecord() {
     type: sessionModalState.type || cfg.dict[0].value,
     collaborators: [...(sessionModalState.collaborators || [])],
     outcome: "normal",
-    text
+    text,
+    photos: mMedia.photos,
+    files: mMedia.files
   };
 
   const list = appState[cfg.stateKey];
@@ -9717,6 +9809,7 @@ function addSessionInlineEntry(kind, recId) {
   const nowTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
   if (!Array.isArray(rec.entries)) rec.entries = [];
+  const qMedia = consumeDiaryMediaDraft(`sess_q_${recId}`);
   rec.entries.push({
     date: nowDate,
     time: nowTime,
@@ -9724,7 +9817,9 @@ function addSessionInlineEntry(kind, recId) {
     type: typeEl ? typeEl.value : cfg.dict[0].value,
     collaborators: [...(sessionInlineCollabDraft[recId] || [])],
     outcome: isPositive ? "positive" : "normal",
-    text
+    text,
+    photos: qMedia.photos,
+    files: qMedia.files
   });
 
   sessionInlineCollabDraft[recId] = [];
@@ -15094,7 +15189,7 @@ function renderTutorKpiRating() {
       <div class="bento-card">
         <div class="card-head">
           <div>
-            <h3 class="card-title">${t("Мой KPI-рейтинг (ПКМ №656)", "Mening KPI reytingim (VM 656-son qarori)")}</h3>
+            <h3 class="card-title">${t("Мой KPI-рейтинг", "Mening KPI reytingim")}</h3>
             <p class="card-sub">${t("Автоматический расчёт эффективности тюторской деятельности по 100-балльной шкале", "Tyutorlik faoliyati samaradorligining 100 ballik şkala böyiça avtomatik hisobi")}</p>
           </div>
           <div style="display:flex; align-items:center; gap:10px;">
@@ -15209,7 +15304,7 @@ function renderTutorKpiRating() {
       <div class="bento-card mb-16">
         <div class="card-head">
           <div>
-            <h3 class="card-title">${t("KPI-рейтинг тюторов (ПКМ №656)", "Tyutorlar KPI reytingi (VM 656-son qarori)")}</h3>
+            <h3 class="card-title">${t("KPI-рейтинг тюторов", "Tyutorlar KPI reytingi")}</h3>
             <p class="card-sub">${t("100-балльная оценка: полнота базы, Telegram, проверки жилья, дневники и задания", "100 ballik baholaş: baza töliqligi, Telegram, turar joy tekşiruvi, kundaliklar va vazifalar")}</p>
           </div>
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -18020,7 +18115,7 @@ function renderRiskTrafficLight() {
   container.innerHTML = `
     <div class="bento-card risk-strip-card">
       <div>
-        <h3 class="card-title">${t("Индекс риска студентов («Светофор»)", "Talabalar xavf indeksi («Svetofor»)")}</h3>
+        <h3 class="card-title">${t("Индекс риска студентов", "Talabalar xavf indeksi")}</h3>
         <p class="card-sub">${t("Автоматическая оценка по мониторингу, долгам, психологу/инспектору и проверкам съёмного жилья", "Monitoring, qarzlar, psixolog/inspektor va ijara tekşiruvlari böyiça avtomatik baholaş")}</p>
       </div>
       <div class="risk-pills-row">
@@ -19128,6 +19223,57 @@ function openVisitPhotoLightbox(kind, recId, entryIdx) {
   openLightbox(ent.photo, caption);
 }
 
+
+// ==================== УЛУЧШЕННАЯ ЛЕНТА ФОТО ОБХОДОВ (ВКЛАДКИ + ГОРИЗОНТАЛЬНЫЙ СКРОЛЛ + DRAG + ЦВЕТА) ====================
+let visitFeedFilter = "all"; // all | dorm | rent
+
+function setVisitFeedFilter(f) {
+  visitFeedFilter = f;
+  renderVisitPhotosFeed();
+}
+
+function scrollVisitPhotosStrip(dir) {
+  const strip = document.getElementById("visitPhotosStrip");
+  if (!strip) return;
+  strip.scrollBy({ left: dir * 320, behavior: "smooth" });
+}
+
+function initVisitStripDragScroll() {
+  const strip = document.getElementById("visitPhotosStrip");
+  if (!strip || strip.dataset.dragInit) return;
+  strip.dataset.dragInit = "1";
+  let isDown = false, startX = 0, scrollLeft = 0, moved = false;
+
+  strip.addEventListener("mousedown", (e) => {
+    if (e.button !== 0) return;
+    isDown = true;
+    moved = false;
+    strip.classList.add("dragging");
+    startX = e.pageX - strip.offsetLeft;
+    scrollLeft = strip.scrollLeft;
+  });
+  window.addEventListener("mouseup", () => {
+    if (!isDown) return;
+    isDown = false;
+    strip.classList.remove("dragging");
+  });
+  strip.addEventListener("mousemove", (e) => {
+    if (!isDown) return;
+    e.preventDefault();
+    const x = e.pageX - strip.offsetLeft;
+    const walk = (x - startX) * 1.25;
+    if (Math.abs(walk) > 5) moved = true;
+    strip.scrollLeft = scrollLeft - walk;
+  });
+  strip.addEventListener("click", (e) => {
+    if (moved) {
+      e.preventDefault();
+      e.stopPropagation();
+      moved = false;
+    }
+  }, true);
+}
+
 function renderVisitPhotosFeed() {
   const container = document.getElementById("visitPhotosFeedContainer");
   if (!container || !currentUser) return;
@@ -19171,7 +19317,7 @@ function renderVisitPhotosFeed() {
           date: ent.date || "",
           time: ent.time || "",
           title: `${r.studentName}${r.studentGroup ? ` (${r.studentGroup})` : ""}`,
-          badge: t("Аренда", "Ijara"),
+          badge: t("Съемная квартира", "Ijara xonadon"),
           cat: getLabelFromDict(DORM_CHECK_CATEGORIES, ent.category)
         });
       }
@@ -19184,28 +19330,736 @@ function renderVisitPhotosFeed() {
     return;
   }
 
-  const shown = items.slice(0, 12);
+  const dormCount = items.filter(i => i.kind === "dorm").length;
+  const rentCount = items.filter(i => i.kind === "rent").length;
+  const filtered = visitFeedFilter === "all" ? items : items.filter(i => i.kind === visitFeedFilter);
+
   container.innerHTML = `
     <div class="bento-card">
-      <div class="card-head" style="margin-bottom:4px;">
+      <div class="card-head" style="margin-bottom:8px; align-items:center;">
         <div>
-          <h3 class="card-title">${t("Лента фотографий обходов (общежитие и аренда)", "Tekşiruv fotolari lentasi (yotoqxona va ijara)")}</h3>
+          <h3 class="card-title">${t("Лента фотографий обходов", "Tekşiruv fotolari lentasi")}</h3>
           <p class="card-sub">${t("Нажмите на фото для просмотра подробностей и перехода к карточке проверки", "Batafsil ma’lumot va tekşiruv kartasiga ötiş uçun rasm ustiga bosing")}</p>
         </div>
-        <span class="badge-pill">${items.length} ${t("фото", "ta rasm")}</span>
-      </div>
-      <div class="visit-photos-feed-grid">
-        ${shown.map(it => `
-          <div class="visit-feed-item" onclick="openVisitPhotoLightbox('${it.kind}', '${it.recId}', ${it.entryIdx})">
-            <img src="${it.photo}" alt="${it.title.replace(/"/g, '&quot;')}" loading="lazy" />
-            <span class="visit-feed-badge">${it.badge}</span>
-            <div class="visit-feed-overlay">
-              <div class="visit-feed-title">${it.title}</div>
-              <div class="visit-feed-meta">${it.date} • ${it.cat}</div>
-            </div>
+        <div class="visit-feed-controls">
+          <div class="pill-tabs-sm" style="margin-top:0;">
+            <button type="button" class="pill-sm ${visitFeedFilter === 'all' ? 'active' : ''}" onclick="setVisitFeedFilter('all')">${t("Все фото", "Barça rasmlar")} (${items.length})</button>
+            <button type="button" class="pill-sm ${visitFeedFilter === 'dorm' ? 'active' : ''}" onclick="setVisitFeedFilter('dorm')">${t("Общежитие", "Yotoqxona")} (${dormCount})</button>
+            <button type="button" class="pill-sm ${visitFeedFilter === 'rent' ? 'active' : ''}" onclick="setVisitFeedFilter('rent')">${t("Съемные квартиры", "Ijara xonadonlar")} (${rentCount})</button>
           </div>
-        `).join("")}
+          <button type="button" class="visit-strip-nav-btn" onclick="scrollVisitPhotosStrip(-1)" title="${t("Влево", "Çapga")}">‹</button>
+          <button type="button" class="visit-strip-nav-btn" onclick="scrollVisitPhotosStrip(1)" title="${t("Вправо", "Öngga")}">›</button>
+        </div>
+      </div>
+      <div class="visit-feed-carousel-wrap">
+        ${filtered.length ? `
+          <div class="visit-photos-strip" id="visitPhotosStrip">
+            ${filtered.map(it => `
+              <div class="visit-feed-item" onclick="openVisitPhotoLightbox('${it.kind}', '${it.recId}', ${it.entryIdx})">
+                <img src="${it.photo}" alt="${it.title.replace(/"/g, '&quot;')}" loading="lazy" draggable="false" />
+                <span class="visit-feed-badge ${it.kind}">${it.badge}</span>
+                <div class="visit-feed-overlay">
+                  <div class="visit-feed-title">${it.title}</div>
+                  <div class="visit-feed-meta">${it.date} • ${it.cat}</div>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        ` : `<div class="st-meta" style="padding:16px 0; text-align:center;">${t("В этой категории фотографий пока нет.", "Bu toifada rasmlar hozirça yöq.")}</div>`}
       </div>
     </div>
   `;
+  initVisitStripDragScroll();
+}
+
+// ==================== QALQON ФИЛЬТР ====================
+function toggleStudentQalqonFilter() {
+  studentListFilters.qalqonOnly = !studentListFilters.qalqonOnly;
+  const btn = document.getElementById("stQalqonOnlyBtn");
+  if (btn) btn.classList.toggle("active", studentListFilters.qalqonOnly);
+  paginationState.students = 1;
+  renderStudentsAllTable();
+}
+
+// ==================== АВТОПОДБОР ПАРТНЁРОВ ПО РОЛИ + МЕДИА (ФОТО ДО 10 / ФАЙЛЫ) ====================
+function findUsersByRoleMatcher(kind) {
+  const users = appState.users || [];
+  const roleMatches = (u) => {
+    const r = String(u.role || "").toLowerCase();
+    const rt = String(localizeRoleTitle(u.role, u.roleTitle) || "").toLowerCase();
+    if (kind === "psych") return r === "psychologist" || rt.includes("психолог") || rt.includes("psixolog");
+    if (kind === "preventive") return r === "inspector" || rt.includes("инспектор") || rt.includes("inspektor");
+    if (kind === "sport") return r.includes("sport") || rt.includes("спорт") || rt.includes("sport");
+    if (kind === "dorm_pedagogue") return r.includes("dorm") || r.includes("yotoq") || rt.includes("общежити") || rt.includes("yotoqxona");
+    if (kind === "womens_council") return r === "womens_council" || rt.includes("жен") || rt.includes("xotin");
+    return false;
+  };
+  return users.filter(roleMatches);
+}
+
+function getAutoPartnersForDiaryKind(kind) {
+  if (!currentUser) return [];
+  const matchedUsers = findUsersByRoleMatcher(kind);
+  // Если создатель сам имеет эту роль — форма партнёров остаётся свободной
+  if (matchedUsers.some(u => u.id === currentUser.id)) return [];
+  return matchedUsers.map(u => ({ type: "user", id: u.id, name: u.name }));
+}
+
+const _diaryMediaDraft = {
+  mon: { photos: [], files: [] },
+  session: { photos: [], files: [] },
+  special: { photos: [], files: [] }
+};
+
+function handleDiaryMediaUpload(e, scope, mediaType) {
+  const files = Array.from(e.target.files || []);
+  e.target.value = "";
+  if (!files.length) return;
+  if (!_diaryMediaDraft[scope]) _diaryMediaDraft[scope] = { photos: [], files: [] };
+
+  if (mediaType === "photos") {
+    const remain = Math.max(0, 10 - _diaryMediaDraft[scope].photos.length);
+    const slice = files.slice(0, remain);
+    if (!slice.length) {
+      showToast(t("Максимум 10 фото на запись", "Har bir qaydga maksimal 10 ta rasm"));
+      return;
+    }
+    slice.forEach(file => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const maxW = 900;
+          const scale = Math.min(1, maxW / img.width);
+          const c = document.createElement("canvas");
+          c.width = Math.round(img.width * scale);
+          c.height = Math.round(img.height * scale);
+          c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+          _diaryMediaDraft[scope].photos.push(c.toDataURL("image/jpeg", 0.72));
+          updateDiaryMediaStatusLabel(scope);
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  } else {
+    files.slice(0, 5).forEach(file => {
+      if (file.size > 4 * 1024 * 1024) {
+        showToast(`${file.name}: ${t("файл больше 4 МБ", "fayl 4 MB dan katta")}`);
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        _diaryMediaDraft[scope].files.push({ name: file.name, dataUrl: reader.result });
+        updateDiaryMediaStatusLabel(scope);
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+}
+
+function clearDiaryMediaDraft(scope) {
+  _diaryMediaDraft[scope] = { photos: [], files: [] };
+  updateDiaryMediaStatusLabel(scope);
+}
+
+function consumeDiaryMediaDraft(scope) {
+  const d = _diaryMediaDraft[scope] || { photos: [], files: [] };
+  const result = {
+    photos: [...(d.photos || [])],
+    files: [...(d.files || [])]
+  };
+  _diaryMediaDraft[scope] = { photos: [], files: [] };
+  updateDiaryMediaStatusLabel(scope);
+  return result;
+}
+
+function renderQuickMediaBarHtml(scope) {
+  const safeScope = String(scope).replace(/'/g, "\'");
+  return `
+    <div class="field-visit-bar" style="margin-top:8px;">
+      <label class="btn-export sm cursor-pointer">
+        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 8h.01"/><path d="M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12z"/><path d="M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5"/></svg>
+        <span>${t("Фото (до 10)", "Rasmlar (10 taça)")}</span>
+        <input type="file" accept="image/*" multiple class="hidden" onchange="handleDiaryMediaUpload(event, '${safeScope}', 'photos')" />
+      </label>
+      <label class="btn-export sm cursor-pointer">
+        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 7l-6.5 6.5a1.5 1.5 0 0 0 3 3l6.5 -6.5a3 3 0 0 0 -6 -6l-6.5 6.5a4.5 4.5 0 0 0 9 9l6.5 -6.5"/></svg>
+        <span>${t("Файлы / Протокол", "Fayllar / Bayonnoma")}</span>
+        <input type="file" multiple class="hidden" onchange="handleDiaryMediaUpload(event, '${safeScope}', 'files')" />
+      </label>
+      <span id="${scope}MediaStatus" class="st-meta"></span>
+    </div>
+  `;
+}
+
+function updateDiaryMediaStatusLabel(scope) {
+  const el = document.getElementById(`${scope}MediaStatus`);
+  if (!el) return;
+  const d = _diaryMediaDraft[scope] || { photos: [], files: [] };
+  const parts = [];
+  if (d.photos.length) parts.push(`${t("Фото", "Rasmlar")}: ${d.photos.length}/10`);
+  if (d.files.length) parts.push(`${t("Файлы", "Fayllar")}: ${d.files.length}`);
+  if (!parts.length) {
+    el.innerHTML = "";
+    return;
+  }
+  const safeScope = String(scope).replace(/'/g, "\'");
+  el.innerHTML = `${parts.join(" • ")} <button type="button" class="btn-ghost-sm" style="margin-left:4px; padding:1px 6px; font-size:11px;" onclick="clearDiaryMediaDraft('${safeScope}')" title="${t("Очистить вложения", "Ilovalarni tozalaş")}">×</button>`;
+}
+
+function renderDiaryEntryMediaHtml(ent, skipPhoto = "") {
+  if (!ent) return "";
+  const photos = (Array.isArray(ent.photos) ? ent.photos.filter(Boolean) : []).filter(src => !skipPhoto || src !== skipPhoto);
+  const files = Array.isArray(ent.files) ? ent.files.filter(f => f && f.dataUrl) : [];
+  let html = "";
+  if (photos.length) {
+    html += `<div class="diary-media-gallery">${photos.map(src => `<img src="${src}" loading="lazy" onclick="openLightbox('${src}')" />`).join("")}</div>`;
+  }
+  if (files.length) {
+    html += `<div class="diary-files-list">${files.map(f => `<a href="${f.dataUrl}" download="${(f.name || "file").replace(/"/g, '&quot;')}" class="diary-file-pill">📎 ${f.name || "Файл"}</a>`).join("")}</div>`;
+  }
+  return html;
+}
+
+// ==================== 3 НОВЫХ РАЗДЕЛА МОНИТОРИНГА: СПОРТ-КЛУБ / ПЕДАГОГ ТТЖ / ЖЕНСОВЕТ ====================
+const SPORT_CATEGORIES = [
+  { value: "Физ. зарядка", ru: "Физическая зарядка", oz: "Ertalabki badantarbiya" },
+  { value: "Тренировка", ru: "Тренировка", oz: "Maşğulot / Trenirovka" },
+  { value: "Соревнования", ru: "Проведённые соревнования", oz: "Ötkazilgan musobaqalar" },
+  { value: "Травма", ru: "Фиксирование травмы", oz: "Jarohatni qayd etiş" },
+  { value: "Освобождение от спорта", ru: "Неспособность участвовать в занятиях спортом", oz: "Sport maşğulotlariga qatnaşa olmaslik" },
+  { value: "Другое...", ru: "Другое...", oz: "Boşqa..." }
+];
+
+const SPORT_VENUES = [
+  { value: "Спортзал", ru: "Спортзал", oz: "Sport zal" },
+  { value: "Бассейн", ru: "Бассейн", oz: "Basseyn" },
+  { value: "Общежитие", ru: "Общежитие", oz: "Yotoqxona" },
+  { value: "Другое...", ru: "Другое...", oz: "Boşqa..." }
+];
+
+const DORM_PED_CATEGORIES = [
+  { value: "Просветительские работы", ru: "Просветительские работы", oz: "Ma’rifiy işlar" },
+  { value: "Творческие кружки", ru: "Творческие кружки", oz: "Ijodiy tögaraklar" },
+  { value: "Обход комнат", ru: "Обход комнат", oz: "Xonalarni aylanib çiqiş" },
+  { value: "Выдворение с комнаты", ru: "Выдворение с комнаты", oz: "Xonadan çiqariş" },
+  { value: "Перевод в другую комнату", ru: "Перевод студента из одной комнаты в другую", oz: "Talabani boşqa xonaga köçiriş" },
+  { value: "Общение с родителями", ru: "Общение с родителями", oz: "Ota-onalar bilan muloqot" },
+  { value: "Деятельность команды Qalqon", ru: "Деятельность команды Qalqon", oz: "Qalqon jamoasi faoliyati" }
+];
+
+const WOMENS_COUNCIL_CATEGORIES = [
+  { value: "Адаптация и бытовые условия", ru: "Адаптация и бытовые условия", oz: "Moslaşuv va maişiy şaroitlar" },
+  { value: "Психоэмоциональная поддержка", ru: "Психоэмоциональная поддержка", oz: "Psixo-emotsional qöllab-quvvatlaş" },
+  { value: "Семейные и личные вопросы", ru: "Семейные и личные вопросы", oz: "Oilaviy va şaxsiy masalalar" },
+  { value: "Культура поведения и внешний вид", ru: "Культура поведения и внешний вид", oz: "Odob-axloq va taşqi köriniş madaniyati" },
+  { value: "Профилактика конфликтов", ru: "Профилактика конфликтов и защита прав", oz: "Nizolar profilaktikasi va huquqlarni himoya qiliş" },
+  { value: "Поддержка соц. реестра", ru: "Поддержка студенток из соц. реестра", oz: "Ijtimoiy reestrdagi talaba-qizlarni qöllab-quvvatlaş" },
+  { value: "Свободная тема...", ru: "Свободная тема...", oz: "Erkin mavzu..." }
+];
+
+const specialDiaryFilters = {
+  sport: { search: "", author: "all", category: "all", dateFrom: "", dateTo: "" },
+  dorm_pedagogue: { search: "", author: "all", category: "all", dateFrom: "", dateTo: "" },
+  womens_council: { search: "", author: "all", category: "all", dateFrom: "", dateTo: "" }
+};
+
+let specialModalState = {
+  kind: "sport",
+  category: "",
+  venue: "Спортзал",
+  studentIds: [],
+  groups: [],
+  courses: [],
+  room: "",
+  roomTo: "",
+  parentWho: [],
+  parentMode: "in_person",
+  collaborators: []
+};
+
+function getSpecialDiaryConfig(kind) {
+  if (kind === "sport") {
+    return {
+      storeKey: "sportLogs",
+      title: t("Записи спорт-клуба", "Sport klubi qaydlari"),
+      sub: t("Физ. зарядки, тренировки, соревнования, травмы и освобождения", "Badantarbiya, maşğulotlar, musobaqalar, jarohatlar va ozod qilişlar"),
+      categories: SPORT_CATEGORIES
+    };
+  }
+  if (kind === "dorm_pedagogue") {
+    return {
+      storeKey: "dormPedagogueLogs",
+      title: t("Записи педагога-воспитателя общежития", "TTJ tarbiyaçi-pedagogning qaydlari"),
+      sub: t("Просветительские работы, кружки, обходы, переселения, родители и команда Qalqon", "Ma’rifiy işlar, tögaraklar, tekşiruvlar, köçirişlar, ota-onalar va Qalqon jamoasi"),
+      categories: DORM_PED_CATEGORIES
+    };
+  }
+  return {
+    storeKey: "womensCouncilLogs",
+    title: t("Записи женсовета", "Xotin-qizlar kengaşi qaydlari"),
+    sub: t("Индивидуальная и групповая работа со студентками университета", "Universitet talaba-qizlari bilan individual va guruhli işlaş"),
+    categories: WOMENS_COUNCIL_CATEGORIES
+  };
+}
+
+function renderSpecialDiaryTab(kind) {
+  const area = document.getElementById("diariesContentArea");
+  if (!area) return;
+  const cfg = getSpecialDiaryConfig(kind);
+  const f = specialDiaryFilters[kind];
+
+  area.innerHTML = `
+    <div class="subtabs-row">
+      <div>
+        <h3 class="card-title">${cfg.title}</h3>
+        <p class="card-sub">${cfg.sub}</p>
+      </div>
+      <button type="button" class="btn-orange" onclick="openSpecialDiaryModal('${kind}')">+ ${t("Новая запись", "Yangi qayd")}</button>
+    </div>
+
+    <div class="diary-list-toolbar">
+      <div class="st-search-box diary-list-search">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></svg>
+        <input type="text" id="spSearch_${kind}" placeholder="${t("Умный поиск по студентам, теме, тексту, месту...", "Talaba, mavzu, matn, joy böyiça aqlli qidiriş...")}" value="${(f.search || "").replace(/"/g, '&quot;')}" oninput="specialDiaryFilters['${kind}'].search=this.value; renderSpecialDiaryCards('${kind}')" />
+      </div>
+      <div class="diary-list-filters">
+        <select class="form-input" style="width:auto; height:38px; padding:0 10px;" onchange="specialDiaryFilters['${kind}'].category=this.value; renderSpecialDiaryCards('${kind}')">
+          <option value="all">${t("Все категории", "Barça toifalar")}</option>
+          ${cfg.categories.map(c => `<option value="${c.value}" ${f.category === c.value ? "selected" : ""}>${currentLang === "oz" ? c.oz : c.ru}</option>`).join("")}
+        </select>
+        <input type="date" class="form-input diary-date-input" value="${f.dateFrom || ""}" onchange="specialDiaryFilters['${kind}'].dateFrom=this.value; renderSpecialDiaryCards('${kind}')" />
+        <input type="date" class="form-input diary-date-input" value="${f.dateTo || ""}" onchange="specialDiaryFilters['${kind}'].dateTo=this.value; renderSpecialDiaryCards('${kind}')" />
+        <button type="button" class="btn-export sm" onclick="specialDiaryFilters['${kind}']={search:'',author:'all',category:'all',dateFrom:'',dateTo:''}; renderSpecialDiaryTab('${kind}')">${t("Сбросить", "Tozalaş")}</button>
+      </div>
+    </div>
+
+    <div id="specialDiaryCards_${kind}"></div>
+  `;
+  renderSpecialDiaryCards(kind);
+}
+
+function renderSpecialDiaryCards(kind) {
+  const container = document.getElementById(`specialDiaryCards_${kind}`);
+  if (!container) return;
+  const cfg = getSpecialDiaryConfig(kind);
+  const f = specialDiaryFilters[kind];
+
+  let list = isLeadershipRole()
+    ? (appState[cfg.storeKey] || [])
+    : (appState[cfg.storeKey] || []).filter(rec => isUserInvolvedInLog(rec, currentUser.id));
+
+  if (f.category && f.category !== "all") {
+    list = list.filter(r => r.category === f.category);
+  }
+  if (f.dateFrom || f.dateTo) {
+    list = list.filter(r => (r.entries || []).some(e => {
+      const d = e.date || "";
+      if (f.dateFrom && d < f.dateFrom) return false;
+      if (f.dateTo && d > f.dateTo) return false;
+      return true;
+    }));
+  }
+  const q = (f.search || "").trim().toLowerCase();
+  if (q) {
+    list = list.filter(r => {
+      const hay = [
+        r.title || "",
+        r.category || "",
+        r.venue || "",
+        r.room || "",
+        r.roomTo || "",
+        (r.studentNames || []).join(" "),
+        (r.groups || []).join(" "),
+        (r.courses || []).join(" "),
+        (r.entries || []).map(e => e.notes || "").join(" ")
+      ].join(" ").toLowerCase();
+      return hay.includes(q);
+    });
+  }
+
+  if (!list.length) {
+    container.innerHTML = `<div class="empty-state">${t("Записей пока нет.", "Qaydlar hozirça yöq.")}</div>`;
+    return;
+  }
+
+  container.innerHTML = `
+    <div class="diary-grid">
+      ${list.map(rec => {
+        const author = (appState.users || []).find(u => u.id === rec.authorId);
+        const targets = [
+          (rec.studentNames || []).length ? `${t("Студенты", "Talabalar")}: ${(rec.studentNames || []).join(", ")}` : "",
+          (rec.groups || []).length ? `${t("Группы", "Guruhlar")}: ${(rec.groups || []).join(", ")}` : "",
+          (rec.courses || []).length ? `${t("Курсы", "Kurslar")}: ${(rec.courses || []).join(", ")}` : "",
+          rec.room ? `${t("Комната", "Xona")}: №${rec.room}${rec.roomTo ? ` → №${rec.roomTo}` : ""}` : "",
+          rec.venue ? `${t("Место", "Joy")}: ${rec.venue}` : ""
+        ].filter(Boolean).join(" • ");
+
+        return `
+          <div class="diary-card" data-diary-rec-id="${rec.id}">
+            <div class="st-card-top">
+              <div>
+                <div class="st-name">${getLabelFromDict(cfg.categories, rec.category)}</div>
+                <div class="st-meta">${t("Автор", "Muallif")}: ${author ? renderUserBadgeHtml(author) : "—"} • ${t("Записей", "Qaydlar")}: ${(rec.entries || []).length}</div>
+              </div>
+              ${canDeleteData(rec.authorId) ? `<button type="button" class="btn-del-icon" data-del-trigger="1" onclick="deleteSpecialDiaryRecord('${kind}', '${rec.id}', this)" title="${t("Удалить", "Öçiriş")}">×</button>` : ""}
+            </div>
+            ${targets ? `<div class="roommates-panel mb-8">${targets}</div>` : ""}
+            ${(rec.collaborators || []).length ? `<div class="st-meta mb-8"><strong>${t("Партнёры", "Hamkorlar")}:</strong> ${rec.collaborators.map(c => c.name).join(", ")}</div>` : ""}
+            <div class="diary-entries">
+              ${(rec.entries || []).map(ent => `
+                <div class="diary-entry-item">
+                  <div class="diary-entry-date">${ent.date || ""}${ent.parentWho ? ` • ${ent.parentWho} (${ent.parentMode === "phone" ? t("По телефону", "Telefon orqali") : t("Очно", "Yuzma-yuz")})` : ""}</div>
+                  <div style="white-space:pre-line;">${ent.notes || ""}</div>
+                  ${renderDiaryEntryMediaHtml(ent)}
+                </div>
+              `).join("")}
+            </div>
+            <div class="mt-10" style="padding-top:10px; border-top:1px solid var(--border);">
+              <textarea id="spQuickNote_${rec.id}" class="form-textarea" rows="2" style="min-height:60px;" placeholder="${t("Продолжить запись...", "Qaydni davom ettiriş...")}"></textarea>
+              ${renderQuickMediaBarHtml("sp_q_" + rec.id)}
+              <div style="display:flex; justify-content:flex-end; margin-top:6px;">
+                <button type="button" class="btn-dark" onclick="addSpecialDiaryQuickEntry('${kind}', '${rec.id}')">${t("Добавить запись", "Qayd qöşiş")}</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("")}
+    </div>
+  `;
+}
+
+function openSpecialDiaryModal(kind) {
+  const cfg = getSpecialDiaryConfig(kind);
+  _diaryMediaDraft.special = { photos: [], files: [] };
+  specialModalState = {
+    kind,
+    category: cfg.categories[0].value,
+    venue: "Спортзал",
+    studentIds: [],
+    groups: [],
+    courses: [],
+    room: "",
+    roomTo: "",
+    parentWho: [],
+    parentMode: "in_person",
+    collaborators: getAutoPartnersForDiaryKind(kind)
+  };
+  document.getElementById("specialDiaryModalTitle").textContent = `${t("Новая запись", "Yangi qayd")}: ${cfg.title}`;
+  renderSpecialDiaryModalBody();
+  document.getElementById("specialDiaryModal").classList.remove("hidden");
+}
+
+function renderSpecialDiaryModalBody() {
+  const body = document.getElementById("specialDiaryModalBody");
+  if (!body) return;
+  const kind = specialModalState.kind;
+  const cfg = getSpecialDiaryConfig(kind);
+  const allStudents = getRoleScopedStudents();
+  const scopedStudents = kind === "womens_council"
+    ? allStudents.filter(s => s.gender === "Ж")
+    : (kind === "dorm_pedagogue" && specialModalState.category === "Деятельность команды Qalqon"
+        ? allStudents.filter(s => s.isQalqon === true)
+        : allStudents);
+
+  const allGroups = [...new Set(allStudents.map(s => s.group).filter(Boolean))].sort();
+  const dormRooms = getAvailableDormRoomsForCurrentUser("all");
+  const allUsers = (appState.users || []).filter(u => u.id !== (currentUser ? currentUser.id : ""));
+
+  let extraFieldsHtml = "";
+
+  if (kind === "sport") {
+    extraFieldsHtml = `
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label class="form-label">${t("Место проведения", "Ötkaziliş joyi")}</label>
+          <select id="spVenueSelect" class="form-input" onchange="specialModalState.venue=this.value; document.getElementById('spVenueCustomWrap').classList.toggle('hidden', this.value!=='Другое...');">
+            ${SPORT_VENUES.map(v => `<option value="${v.value}" ${specialModalState.venue === v.value ? "selected" : ""}>${currentLang === "oz" ? v.oz : v.ru}</option>`).join("")}
+          </select>
+        </div>
+        <div class="form-group hidden" id="spVenueCustomWrap">
+          <label class="form-label">${t("Укажите место вручную", "Joyni qölda kiriting")}</label>
+          <input type="text" id="spVenueCustomInput" class="form-input" placeholder="${t("Стадион, парк...", "Stadion, boğ...")}" />
+        </div>
+      </div>
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label class="form-label">${t("Группы (мультивыбор)", "Guruhlar (bir neçta)")}</label>
+          <div class="att-students-list" style="max-height:110px;">
+            ${allGroups.map(g => `<label class="social-check-option"><input type="checkbox" ${specialModalState.groups.includes(g) ? "checked" : ""} onchange="toggleArrItem(specialModalState.groups, '${g.replace(/'/g, "\\'")}')" /><span>${g}</span></label>`).join("")}
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">${t("Курсы (мультивыбор)", "Kurslar (bir neçta)")}</label>
+          <div class="att-students-list" style="max-height:110px;">
+            ${["1", "2", "3", "4"].map(c => `<label class="social-check-option"><input type="checkbox" ${specialModalState.courses.includes(c) ? "checked" : ""} onchange="toggleArrItem(specialModalState.courses, '${c}')" /><span>${c} ${t("курс", "kurs")}</span></label>`).join("")}
+          </div>
+        </div>
+      </div>
+    `;
+  } else if (kind === "dorm_pedagogue") {
+    const cat = specialModalState.category;
+    const showRoomPick = ["Обход комнат", "Выдворение с комнаты", "Перевод в другую комнату", "Просветительские работы", "Творческие кружки"].includes(cat);
+    extraFieldsHtml = `
+      ${showRoomPick ? `
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label class="form-label">${cat === "Выдворение с комнаты" ? t("С какой комнаты выдворяется", "Qaysi xonadan çiqariladi") : t("Выбрать комнату (подтянет жильцов)", "Xonani tanlang (xonadoşlarni tanlaydi)")}</label>
+            <select id="spDormRoomSelect" class="form-input" onchange="onSpecialDormRoomChange(this.value)">
+              <option value="">— ${t("Не выбрана", "Tanlanmagan")} —</option>
+              ${dormRooms.map(r => `<option value="${r}" ${specialModalState.room === r ? "selected" : ""}>${t("Комната №", "Xona №")} ${r}</option>`).join("")}
+            </select>
+          </div>
+          ${cat === "Перевод в другую комнату" ? `
+            <div class="form-group">
+              <label class="form-label">${t("В какую комнату переводится", "Qaysi xonaga köçiriladi")}</label>
+              <input type="text" id="spDormRoomToInput" class="form-input" value="${specialModalState.roomTo || ""}" placeholder="305" oninput="specialModalState.roomTo=this.value" />
+            </div>
+          ` : ""}
+        </div>
+      ` : ""}
+      ${cat === "Общение с родителями" ? `
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label class="form-label">${t("Формат общения", "Muloqot şakli")}</label>
+            <select id="spParentModeSelect" class="form-input" onchange="specialModalState.parentMode=this.value">
+              <option value="in_person" ${specialModalState.parentMode === "in_person" ? "selected" : ""}>${t("Очно", "Yuzma-yuz")}</option>
+              <option value="phone" ${specialModalState.parentMode === "phone" ? "selected" : ""}>${t("По телефону", "Telefon orqali")}</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">${t("Родители выбранного студента", "Tanlangan talaba ota-onasi")}</label>
+            <div id="spParentsListBox" class="att-students-list" style="max-height:95px;"></div>
+          </div>
+        </div>
+      ` : ""}
+    `;
+  }
+
+  body.innerHTML = `
+    <div class="form-grid-2">
+      <div class="form-group">
+        <label class="form-label">${t("Категория / Тема", "Toifa / Mavzu")} *</label>
+        <select id="spCategorySelect" class="form-input" onchange="specialModalState.category=this.value; renderSpecialDiaryModalBody();">
+          ${cfg.categories.map(c => `<option value="${c.value}" ${specialModalState.category === c.value ? "selected" : ""}>${currentLang === "oz" ? c.oz : c.ru}</option>`).join("")}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">${t("Дата", "Sana")}</label>
+        <input type="date" id="spDateInput" class="form-input" value="${new Date().toISOString().slice(0, 10)}" />
+      </div>
+    </div>
+
+    ${(specialModalState.category === "Другое..." || specialModalState.category === "Свободная тема...") ? `
+      <div class="form-group">
+        <label class="form-label">${t("Укажите тему вручную", "Mavzuni qölda kiriting")}</label>
+        <input type="text" id="spCustomCategoryInput" class="form-input" placeholder="${t("Введите тему...", "Mavzuni kiriting...")}" />
+      </div>
+    ` : ""}
+
+    ${extraFieldsHtml}
+
+    <div class="form-group">
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
+        <label class="form-label" style="margin:0;">${kind === "womens_council" ? t("Студентки (мультивыбор)", "Talaba-qizlar (bir neçta)") : (specialModalState.category === "Деятельность команды Qalqon" ? t("Члены команды Qalqon", "Qalqon jamoasi a’zolari") : t("Студенты (мультивыбор)", "Talabalar (bir neçta)"))} (${specialModalState.studentIds.length})</label>
+        <button type="button" class="btn-export sm" onclick="selectAllSpecialStudents('${kind}')">${t("Выбрать всех", "Barçasini tanlaş")}</button>
+      </div>
+      <div class="att-students-list" style="max-height:135px;">
+        ${scopedStudents.length
+          ? scopedStudents.map(s => `
+              <label class="social-check-option">
+                <input type="checkbox" ${specialModalState.studentIds.includes(s.id) ? "checked" : ""} onchange="toggleSpecialStudent('${s.id}')" />
+                <span><strong>${s.name}</strong> <span class="st-meta">(${s.group}${s.room ? `, комн. ${s.room}` : ""})</span></span>
+              </label>
+            `).join("")
+          : `<div class="st-meta" style="padding:8px;">${t("Нет подходящих студентов", "Mos talabalar topilmadi")}</div>`}
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">${t("Партнёры (мультивыбор)", "Hamkorlar (bir neçta)")}</label>
+      <div class="att-students-list" style="max-height:105px;">
+        ${allUsers.map(u => {
+          const checked = specialModalState.collaborators.some(c => c.id === u.id);
+          return `
+            <label class="social-check-option">
+              <input type="checkbox" ${checked ? "checked" : ""} onchange="toggleSpecialPartner('${u.id}')" />
+              <span>${u.name} <span class="st-meta">(${localizeRoleTitle(u.role, u.roleTitle)})</span></span>
+            </label>
+          `;
+        }).join("")}
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">${t("Текст записи", "Qayd matni")} *</label>
+      <textarea id="spNotesInput" class="form-textarea" rows="3" style="min-height:90px;" placeholder="${t("Опишите проведённую работу, результаты и рекомендации...", "Ötkazilgan işlar, natijalar va tavsiyalarni yozing...")}"></textarea>
+    </div>
+
+    <div class="field-visit-bar">
+      <label class="btn-export sm cursor-pointer">
+        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 8h.01"/><path d="M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12z"/><path d="M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5"/></svg>
+        <span>${t("Фото (до 10)", "Rasmlar (10 taça)")}</span>
+        <input type="file" accept="image/*" multiple class="hidden" onchange="handleDiaryMediaUpload(event, 'special', 'photos')" />
+      </label>
+      <label class="btn-export sm cursor-pointer">
+        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 7l-6.5 6.5a1.5 1.5 0 0 0 3 3l6.5 -6.5a3 3 0 0 0 -6 -6l-6.5 6.5a4.5 4.5 0 0 0 9 9l6.5 -6.5"/></svg>
+        <span>${t("Файлы / Протокол", "Fayllar / Bayonnoma")}</span>
+        <input type="file" multiple class="hidden" onchange="handleDiaryMediaUpload(event, 'special', 'files')" />
+      </label>
+      <span id="specialMediaStatus" class="st-meta"></span>
+    </div>
+  `;
+
+  if (kind === "dorm_pedagogue" && specialModalState.category === "Общение с родителями") {
+    renderSpecialParentsBox();
+  }
+}
+
+function toggleArrItem(arr, val) {
+  const idx = arr.indexOf(val);
+  if (idx === -1) arr.push(val);
+  else arr.splice(idx, 1);
+}
+
+function toggleSpecialStudent(sid) {
+  toggleArrItem(specialModalState.studentIds, sid);
+  if (specialModalState.kind === "dorm_pedagogue" && specialModalState.category === "Общение с родителями") {
+    renderSpecialParentsBox();
+  }
+}
+
+function selectAllSpecialStudents(kind) {
+  const allStudents = getRoleScopedStudents();
+  const list = kind === "womens_council"
+    ? allStudents.filter(s => s.gender === "Ж")
+    : (kind === "dorm_pedagogue" && specialModalState.category === "Деятельность команды Qalqon"
+        ? allStudents.filter(s => s.isQalqon === true)
+        : allStudents);
+  specialModalState.studentIds = list.map(s => s.id);
+  renderSpecialDiaryModalBody();
+}
+
+function onSpecialDormRoomChange(roomVal) {
+  specialModalState.room = roomVal;
+  if (roomVal) {
+    const residents = getRoleScopedStudents().filter(s => s.housingType === "dorm" && String(s.room) === String(roomVal));
+    specialModalState.studentIds = residents.map(s => s.id);
+  }
+  renderSpecialDiaryModalBody();
+}
+
+function renderSpecialParentsBox() {
+  const box = document.getElementById("spParentsListBox");
+  if (!box) return;
+  const firstSid = specialModalState.studentIds[0];
+  if (!firstSid) {
+    box.innerHTML = `<div class="st-meta" style="padding:6px;">${t("Выберите студента выше", "Yuqoridan talabani tanlang")}</div>`;
+    return;
+  }
+  const opts = getStudentParentOptionsList(firstSid).filter(o => o.value !== "__custom__");
+  box.innerHTML = opts.length
+    ? opts.map(o => `<label class="social-check-option"><input type="checkbox" ${specialModalState.parentWho.includes(o.value) ? "checked" : ""} onchange="toggleArrItem(specialModalState.parentWho, '${o.value.replace(/'/g, "\\'")}')" /><span>${o.label}</span></label>`).join("")
+    : `<div class="st-meta" style="padding:6px;">${t("Родители не указаны в карточке", "Kartada ota-onalar kiritilmagan")}</div>`;
+}
+
+function toggleSpecialPartner(uid) {
+  const u = (appState.users || []).find(x => x.id === uid);
+  if (!u) return;
+  const exists = specialModalState.collaborators.some(c => c.id === uid);
+  if (exists) {
+    specialModalState.collaborators = specialModalState.collaborators.filter(c => c.id !== uid);
+  } else {
+    specialModalState.collaborators.push({ type: "user", id: u.id, name: u.name });
+  }
+}
+
+function saveSpecialDiaryRecord() {
+  const kind = specialModalState.kind;
+  const cfg = getSpecialDiaryConfig(kind);
+  const notes = document.getElementById("spNotesInput")?.value.trim() || "";
+  if (!notes) {
+    showToast(t("Введите текст записи", "Qayd matnini kiriting"));
+    return;
+  }
+  const customCat = document.getElementById("spCustomCategoryInput")?.value.trim();
+  const category = (specialModalState.category === "Другое..." || specialModalState.category === "Свободная тема...") && customCat
+    ? customCat
+    : specialModalState.category;
+  const customVenue = document.getElementById("spVenueCustomInput")?.value.trim();
+  const venue = kind === "sport"
+    ? (specialModalState.venue === "Другое..." && customVenue ? customVenue : specialModalState.venue)
+    : "";
+  const date = document.getElementById("spDateInput")?.value || new Date().toISOString().slice(0, 10);
+  const studentNames = specialModalState.studentIds.map(id => {
+    const s = (appState.students || []).find(x => x.id === id);
+    return s ? `${s.name} (${s.group})` : id;
+  });
+
+  const rec = {
+    id: `${kind}_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+    authorId: currentUser.id,
+    tutorId: currentUser.id,
+    category,
+    venue,
+    room: specialModalState.room || "",
+    roomTo: specialModalState.roomTo || "",
+    studentIds: [...specialModalState.studentIds],
+    studentNames,
+    groups: [...specialModalState.groups],
+    courses: [...specialModalState.courses],
+    collaborators: [...specialModalState.collaborators],
+    entries: [{
+      date,
+      authorId: currentUser.id,
+      parentWho: (specialModalState.parentWho || []).join(", "),
+      parentMode: specialModalState.parentMode || "in_person",
+      notes,
+      photos: [...(_diaryMediaDraft.special.photos || [])],
+      files: [...(_diaryMediaDraft.special.files || [])]
+    }]
+  };
+
+  if (!Array.isArray(appState[cfg.storeKey])) appState[cfg.storeKey] = [];
+  appState[cfg.storeKey].unshift(rec);
+  _diaryMediaDraft.special = { photos: [], files: [] };
+  saveState();
+  closeModal("specialDiaryModal");
+  renderSpecialDiaryTab(kind);
+  showToast(t("Запись сохранена", "Qayd saqlandi"));
+}
+
+function addSpecialDiaryQuickEntry(kind, recId) {
+  const cfg = getSpecialDiaryConfig(kind);
+  const rec = (appState[cfg.storeKey] || []).find(x => x.id === recId);
+  const inp = document.getElementById(`spQuickNote_${recId}`);
+  const notes = inp ? inp.value.trim() : "";
+  if (!rec || !notes) {
+    showToast(t("Введите текст продолжения", "Davomiy qayd matnini kiriting"));
+    return;
+  }
+  const qMedia = consumeDiaryMediaDraft(`sp_q_${recId}`);
+  rec.entries.push({
+    date: new Date().toISOString().slice(0, 10),
+    authorId: currentUser.id,
+    notes,
+    photos: qMedia.photos,
+    files: qMedia.files
+  });
+  saveState();
+  renderSpecialDiaryCards(kind);
+  showToast(t("Запись добавлена", "Qayd qöşildi"));
+}
+
+function deleteSpecialDiaryRecord(kind, recId, btnEl) {
+  const cfg = getSpecialDiaryConfig(kind);
+  const rec = (appState[cfg.storeKey] || []).find(x => x.id === recId);
+  if (!rec || !canDeleteData(rec.authorId)) return;
+  askConfirmDelete(btnEl, () => {
+    appState[cfg.storeKey] = (appState[cfg.storeKey] || []).filter(x => x.id !== recId);
+    saveState();
+    renderSpecialDiaryCards(kind);
+    showToast(t("Запись удалена", "Qayd öçirildi"));
+  });
 }
