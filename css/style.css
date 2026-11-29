@@ -5077,3 +5077,26 @@ body.dark .login-cyrillic-warn {
 body.dark .badge-pill.lang-pill {
   color: #34d399;
 }
+
+
+/* ==================== ПРАВКИ UI: КУРСОР HELP, ВЫСОТА AUDIT LOG, ФИЛЬТР ТЮТОРОВ В ОТЧЕТЕ ==================== */
+.user-role-pill:not(.clickable):not(button) {
+  cursor: help;
+}
+
+#auditLogModal .modal-box {
+  min-height: 540px;
+}
+
+#auditLogModal .modal-body {
+  min-height: 380px;
+}
+
+#reportTutorSelectWrap .cs-menu {
+  max-height: none;
+  overflow: visible;
+  min-width: 100%;
+  width: 100%;
+  max-width: none;
+  padding: 8px;
+}
