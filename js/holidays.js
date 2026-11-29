@@ -1,6 +1,16 @@
-// ==================== УМНЫЕ ПРАЗДНИЧНЫЕ БАННЕРЫ УЗБЕКИСТАНА (UTC+5, ТАШКЕНТ) ====================
+// ==================== УМНЫЕ ПРАЗДНИЧНЫЕ БАННЕРЫ И ПОДСВЕТКА ДАТ В КАЛЕНДАРЕ (UTC+5, ТАШКЕНТ) ====================
 (function () {
   const HOLIDAY_BANNERS = [
+    {
+      id: "newyear",
+      file: "holidays/banner-newyear.png",
+      start: [12, 26],
+      end: [1, 7],
+      target: [1, 1],
+      crossYear: true,
+      ru: "Новый год (1 января)",
+      oz: "Yangi yil bayrami (1-yanvar)"
+    },
     {
       id: "14jan",
       file: "holidays/banner-14jan.png",
@@ -63,18 +73,22 @@
       target: [12, 8],
       ru: "День Конституции Республики Узбекистан (8 декабря)",
       oz: "Özbekiston Respublikasi Konstitutsiyasi kuni (8-dekabr)"
-    },
-    {
-      id: "newyear",
-      file: "holidays/banner-newyear.png",
-      start: [12, 26],
-      end: [1, 7],
-      target: [1, 1],
-      crossYear: true,
-      ru: "Новый год (1 января)",
-      oz: "Yangi yil bayrami (1-yanvar)"
     }
   ];
+
+  const HOLIDAY_SPARKLE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.35 6.65L21 11l-6.65 2.35L12 20l-2.35-6.65L3 11l6.65-2.35L12 2z"/></svg>`;
+
+  function getLang() {
+    return (typeof currentLang !== "undefined" && currentLang === "oz") ? "oz" : "ru";
+  }
+
+  function getHolidayLabel(h) {
+    return getLang() === "oz" ? h.oz : h.ru;
+  }
+
+  function getHolidayByMonthDay(month, day) {
+    return HOLIDAY_BANNERS.find(h => h.target[0] === month && h.target[1] === day) || null;
+  }
 
   // Строго ташкентское время (UTC+5)
   function getTashkentNowParts() {
@@ -131,6 +145,69 @@
     }
   }
 
+  function decorateHolidayCellsInGrid() {
+    const grid = document.getElementById("calDaysGrid");
+    if (!grid) return;
+
+    const cells = grid.querySelectorAll(".cal-day-cell");
+    cells.forEach(cell => {
+      const onclickAttr = cell.getAttribute("onclick") || "";
+      const m = onclickAttr.match(/selectCalDate\('(\d{4})-(\d{2})-(\d{2})'\)/);
+      if (!m) return;
+
+      const monthNum = parseInt(m[2], 10);
+      const dayNum = parseInt(m[3], 10);
+      const holiday = getHolidayByMonthDay(monthNum, dayNum);
+      if (!holiday) return;
+
+      const label = getHolidayLabel(holiday);
+      const safeLabel = label.replace(/"/g, "&quot;");
+
+      cell.classList.add("is-holiday");
+      if (!cell.querySelector(".cal-holiday-badge")) {
+        const badge = document.createElement("span");
+        badge.className = "cal-holiday-badge";
+        badge.setAttribute("title", label);
+        badge.innerHTML = HOLIDAY_SPARKLE_SVG;
+        cell.appendChild(badge);
+      }
+      cell.setAttribute("title", safeLabel);
+    });
+  }
+
+  function decorateSelectedDayHolidayCard() {
+    const listEl = document.getElementById("selectedDayEventsList");
+    if (!listEl || typeof selectedCalDate !== "string") return;
+
+    const parts = selectedCalDate.split("-");
+    if (parts.length !== 3) return;
+    const monthNum = parseInt(parts[1], 10);
+    const dayNum = parseInt(parts[2], 10);
+    const holiday = getHolidayByMonthDay(monthNum, dayNum);
+    if (!holiday) return;
+
+    const label = getHolidayLabel(holiday);
+    const pillText = getLang() === "oz" ? "Davlat bayrami" : "Государственный праздник";
+
+    const card = document.createElement("div");
+    card.className = "day-event-row cal-holiday-event-row";
+    card.innerHTML = `
+      <div style="min-width:0; flex:1;">
+        <div class="cal-holiday-event-title">
+          <span class="cal-holiday-inline-icon">${HOLIDAY_SPARKLE_SVG}</span>
+          <span>${label}</span>
+        </div>
+      </div>
+      <span class="badge-pill cal-holiday-event-pill">${pillText}</span>
+    `;
+
+    // Если список был пуст («На выбранную дату событий нет»), заменяем заглушку; иначе ставим первой строкой
+    if (listEl.children.length === 1 && listEl.firstElementChild.classList.contains("st-meta")) {
+      listEl.innerHTML = "";
+    }
+    listEl.insertBefore(card, listEl.firstChild);
+  }
+
   function renderCalendarHolidayBanner() {
     const wrap = document.getElementById("calHolidayBannerWrap");
     if (!wrap) return;
@@ -142,8 +219,7 @@
       return;
     }
 
-    const lang = (typeof currentLang !== "undefined" && currentLang === "oz") ? "oz" : "ru";
-    const titleText = lang === "oz" ? active.oz : active.ru;
+    const titleText = getHolidayLabel(active);
     const safeTitle = titleText.replace(/"/g, "&quot;");
 
     wrap.classList.remove("hidden");
@@ -158,6 +234,12 @@
     `;
   }
 
+  function applyAllHolidayDecorations() {
+    renderCalendarHolidayBanner();
+    decorateHolidayCellsInGrid();
+    decorateSelectedDayHolidayCard();
+  }
+
   window.openHolidayDateInCalendar = openHolidayDateInCalendar;
   window.renderCalendarHolidayBanner = renderCalendarHolidayBanner;
 
@@ -166,12 +248,12 @@
     const _origRenderCal = window.renderCalendarAndBlog;
     window.renderCalendarAndBlog = function (...args) {
       const res = _origRenderCal.apply(this, args);
-      renderCalendarHolidayBanner();
+      applyAllHolidayDecorations();
       return res;
     };
   }
 
   document.addEventListener("DOMContentLoaded", () => {
-    renderCalendarHolidayBanner();
+    applyAllHolidayDecorations();
   });
 })();
