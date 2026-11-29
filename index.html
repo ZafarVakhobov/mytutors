@@ -1366,18 +1366,30 @@
 
   <!-- МОДАЛЬНОЕ ОКНО: СОБЫТИЕ КАЛЕНДАРЯ -->
   <div class="modal-backdrop hidden" id="eventModal">
-    <div class="modal-box">
+    <div class="modal-box lg">
       <div class="modal-head">
-        <h3 class="modal-title" data-i18n="ev_modal_title">Новое событие календаря</h3>
+        <h3 class="modal-title" id="evModalTitle" data-i18n="ev_modal_title">Новое событие календаря</h3>
         <button type="button" class="icon-circle-btn sm" onclick="closeModal('eventModal')">
           <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>
         </button>
       </div>
       <div class="modal-body">
-        <div class="form-group">
-          <label class="form-label" data-i18n="lbl_ev_title">Название события</label>
-          <input type="text" id="evTitle" class="form-input" data-i18n-placeholder="ph_ev_title" placeholder="Кураторский час в группе TR-101" />
+        <input type="hidden" id="editEventId" />
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label class="form-label" id="evTypeLabel">Тип события</label>
+            <div class="custom-select" id="evTypeSelectWrap"></div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" data-i18n="lbl_ev_title">Название события</label>
+            <input type="text" id="evTitle" class="form-input" data-i18n-placeholder="ph_ev_title" placeholder="Кураторский час в группе TR-101" />
+          </div>
         </div>
+        <div class="form-group hidden" id="evCustomTypeWrap">
+          <label class="form-label" id="evCustomTypeLabel">Свой тип события</label>
+          <input type="text" id="evCustomTypeInput" class="form-input" placeholder="Например: Индивидуальная встреча, Собрание актива..." />
+        </div>
+        <div id="evTargetSectionWrap" class="sub-panel mb-14 hidden"></div>
         <div class="form-grid-2">
           <div class="form-group">
             <label class="form-label" data-i18n="lbl_ev_time">Время</label>
@@ -1390,7 +1402,16 @@
         </div>
         <div class="form-group">
           <label class="form-label" data-i18n="lbl_ev_desc">Описание / Место проведения</label>
-          <textarea id="evDesc" class="form-textarea" rows="2" data-i18n-placeholder="ph_ev_desc" placeholder="Аудитория 204, главный корпус..."></textarea>
+          <textarea id="evDesc" class="form-textarea" rows="2" style="min-height:84px;" data-i18n-placeholder="ph_ev_desc" placeholder="Аудитория 204, главный корпус..."></textarea>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="perm-checkbox-card" style="padding:10px 12px;">
+            <input type="checkbox" id="evTrackAttendanceCheck" />
+            <div>
+              <div class="perm-title" id="evTrackAttendanceTitle">Проверка посещаемости студентов</div>
+              <div class="perm-desc" id="evTrackAttendanceDesc">Добавить кнопку «Посещаемость» к этому событию в календаре</div>
+            </div>
+          </label>
         </div>
       </div>
       <div class="modal-foot">
