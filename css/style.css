@@ -5952,3 +5952,166 @@ body.dark .drive-stat-val.emerald {
   justify-content: center;
   gap: 8px;
 }
+
+
+/* ==================== ГОРИЗОНТАЛЬНАЯ ЛЕНТА ФОТО ОБХОДОВ (DRAG + СТРЕЛКИ + ЦВЕТА ПЛАШЕК) ==================== */
+.visit-feed-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.visit-feed-carousel-wrap {
+  position: relative;
+  margin-top: 12px;
+}
+
+.visit-photos-strip {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  gap: 12px;
+  overflow-x: auto;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  cursor: grab;
+  user-select: none;
+  padding: 2px 2px 4px;
+}
+
+.visit-photos-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.visit-photos-strip.dragging {
+  cursor: grabbing;
+  scroll-behavior: auto;
+}
+
+.visit-photos-strip .visit-feed-item {
+  flex: 0 0 215px;
+  width: 215px;
+  height: 158px;
+  aspect-ratio: auto;
+}
+
+.visit-feed-badge.dorm {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.visit-feed-badge.rent {
+  background: #10b981;
+  color: #ffffff;
+}
+
+.visit-strip-nav-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.visit-strip-nav-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--surface-alt);
+}
+
+/* ==================== QALQON ЩИТ И ФИЛЬТР ==================== */
+.st-qalqon-badge-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #10b981;
+  vertical-align: middle;
+  flex-shrink: 0;
+  cursor: help;
+}
+
+.st-qalqon-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 13px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.16s ease;
+}
+
+.st-qalqon-filter-btn:hover {
+  border-color: #10b981;
+  color: #059669;
+  background: rgba(16, 185, 129, 0.08);
+}
+
+.st-qalqon-filter-btn.active {
+  background: #10b981;
+  border-color: #10b981;
+  color: #ffffff;
+}
+
+.st-qalqon-filter-btn.active svg {
+  fill: #ffffff;
+  stroke: #ffffff;
+}
+
+/* ==================== ГАЛЕРЕЯ ФОТО (ДО 10) И ФАЙЛОВ В ЗАПИСЯХ МОНИТОРИНГА ==================== */
+.diary-media-gallery {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.diary-media-gallery img {
+  width: 68px;
+  height: 52px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  cursor: zoom-in;
+}
+
+.diary-files-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.diary-file-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(37, 99, 235, 0.09);
+  border: 1px solid rgba(37, 99, 235, 0.22);
+  color: var(--blue);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.diary-file-pill:hover {
+  background: var(--blue);
+  color: #ffffff;
+}
