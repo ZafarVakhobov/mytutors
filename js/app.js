@@ -19625,10 +19625,7 @@ function renderSpecialDiaryTab(kind) {
         <input type="text" id="spSearch_${kind}" placeholder="${t("Умный поиск по студентам, теме, тексту, месту...", "Talaba, mavzu, matn, joy böyiça aqlli qidiriş...")}" value="${(f.search || "").replace(/"/g, '&quot;')}" oninput="specialDiaryFilters['${kind}'].search=this.value; renderSpecialDiaryCards('${kind}')" />
       </div>
       <div class="diary-list-filters">
-        <select class="form-input" style="width:auto; height:38px; padding:0 10px;" onchange="specialDiaryFilters['${kind}'].category=this.value; renderSpecialDiaryCards('${kind}')">
-          <option value="all">${t("Все категории", "Barça toifalar")}</option>
-          ${cfg.categories.map(c => `<option value="${c.value}" ${f.category === c.value ? "selected" : ""}>${currentLang === "oz" ? c.oz : c.ru}</option>`).join("")}
-        </select>
+        <div class="custom-select" id="spFilterCatWrap_${kind}" style="min-width:190px;"></div>
         <input type="date" class="form-input diary-date-input" value="${f.dateFrom || ""}" onchange="specialDiaryFilters['${kind}'].dateFrom=this.value; renderSpecialDiaryCards('${kind}')" />
         <input type="date" class="form-input diary-date-input" value="${f.dateTo || ""}" onchange="specialDiaryFilters['${kind}'].dateTo=this.value; renderSpecialDiaryCards('${kind}')" />
         <button type="button" class="btn-export sm" onclick="specialDiaryFilters['${kind}']={search:'',author:'all',category:'all',dateFrom:'',dateTo:''}; renderSpecialDiaryTab('${kind}')">${t("Сбросить", "Tozalaş")}</button>
@@ -19637,6 +19634,12 @@ function renderSpecialDiaryTab(kind) {
 
     <div id="specialDiaryCards_${kind}"></div>
   `;
+  const catFilterOpts = [{ value: "all", label: t("Все категории", "Barça toifalar") }]
+    .concat(cfg.categories.map(c => ({ value: c.value, label: currentLang === "oz" ? c.oz : c.ru })));
+  renderCustomSelect(`spFilterCatWrap_${kind}`, catFilterOpts, f.category || "all", (val) => {
+    specialDiaryFilters[kind].category = val;
+    renderSpecialDiaryTab(kind);
+  });
   renderSpecialDiaryCards(kind);
 }
 
@@ -19730,6 +19733,25 @@ function renderSpecialDiaryCards(kind) {
   `;
 }
 
+function getScopedStudentsForSpecialModal(kind, category) {
+  let list = getRoleScopedStudents();
+  if (kind === "womens_council") {
+    list = list.filter(s => s.gender === "Ж");
+  } else if (kind === "dorm_pedagogue") {
+    list = list.filter(s => s.housingType === "dorm");
+    if (category === "Деятельность команды Qalqon") {
+      list = list.filter(s => s.isQalqon === true);
+    }
+  }
+  if (!isTutorOnly() && specialModalState.tutorFilter && specialModalState.tutorFilter !== "all") {
+    list = list.filter(s => s.tutorId === specialModalState.tutorFilter);
+  }
+  if (specialModalState.groupFilter && specialModalState.groupFilter !== "all") {
+    list = list.filter(s => s.group === specialModalState.groupFilter);
+  }
+  return list;
+}
+
 function openSpecialDiaryModal(kind) {
   const cfg = getSpecialDiaryConfig(kind);
   _diaryMediaDraft.special = { photos: [], files: [] };
@@ -19737,6 +19759,11 @@ function openSpecialDiaryModal(kind) {
     kind,
     category: cfg.categories[0].value,
     venue: "Спортзал",
+    tutorFilter: "all",
+    groupFilter: "all",
+    studentSearch: "",
+    partnerSearch: "",
+    groupSearch: "",
     studentIds: [],
     groups: [],
     courses: [],
@@ -19756,65 +19783,50 @@ function renderSpecialDiaryModalBody() {
   if (!body) return;
   const kind = specialModalState.kind;
   const cfg = getSpecialDiaryConfig(kind);
-  const allStudents = getRoleScopedStudents();
-  const scopedStudents = kind === "womens_council"
-    ? allStudents.filter(s => s.gender === "Ж")
-    : (kind === "dorm_pedagogue" && specialModalState.category === "Деятельность команды Qalqon"
-        ? allStudents.filter(s => s.isQalqon === true)
-        : allStudents);
+  const cat = specialModalState.category;
+  const showRoomPick = kind === "dorm_pedagogue" && ["Обход комнат", "Выдворение с комнаты", "Перевод в другую комнату", "Просветительские работы", "Творческие кружки"].includes(cat);
 
-  const allGroups = [...new Set(allStudents.map(s => s.group).filter(Boolean))].sort();
-  const dormRooms = getAvailableDormRoomsForCurrentUser("all");
-  const allUsers = (appState.users || []).filter(u => u.id !== (currentUser ? currentUser.id : ""));
+  const prevDate = document.getElementById("spDateInput")?.value || new Date().toISOString().slice(0, 10);
+  const prevNotes = document.getElementById("spNotesInput")?.value || "";
+  const prevCustomCat = document.getElementById("spCustomCategoryInput")?.value || "";
+  const prevCustomVenue = document.getElementById("spVenueCustomInput")?.value || "";
 
   let extraFieldsHtml = "";
-
   if (kind === "sport") {
     extraFieldsHtml = `
       <div class="form-grid-2">
         <div class="form-group">
           <label class="form-label">${t("Место проведения", "Ötkaziliş joyi")}</label>
-          <select id="spVenueSelect" class="form-input" onchange="specialModalState.venue=this.value; document.getElementById('spVenueCustomWrap').classList.toggle('hidden', this.value!=='Другое...');">
-            ${SPORT_VENUES.map(v => `<option value="${v.value}" ${specialModalState.venue === v.value ? "selected" : ""}>${currentLang === "oz" ? v.oz : v.ru}</option>`).join("")}
-          </select>
+          <div class="custom-select" id="spVenueSelectWrap"></div>
         </div>
-        <div class="form-group hidden" id="spVenueCustomWrap">
+        <div class="form-group ${specialModalState.venue === 'Другое...' ? '' : 'hidden'}" id="spVenueCustomWrap">
           <label class="form-label">${t("Укажите место вручную", "Joyni qölda kiriting")}</label>
-          <input type="text" id="spVenueCustomInput" class="form-input" placeholder="${t("Стадион, парк...", "Stadion, boğ...")}" />
+          <input type="text" id="spVenueCustomInput" class="form-input" value="${prevCustomVenue.replace(/"/g, '&quot;')}" placeholder="${t("Стадион, парк...", "Stadion, boğ...")}" />
         </div>
       </div>
       <div class="form-grid-2">
         <div class="form-group">
           <label class="form-label">${t("Группы (мультивыбор)", "Guruhlar (bir neçta)")}</label>
-          <div class="att-students-list" style="max-height:110px;">
-            ${allGroups.map(g => `<label class="social-check-option"><input type="checkbox" ${specialModalState.groups.includes(g) ? "checked" : ""} onchange="toggleArrItem(specialModalState.groups, '${g.replace(/'/g, "\\'")}')" /><span>${g}</span></label>`).join("")}
-          </div>
+          <div class="custom-select" id="spGroupsMultiWrap"></div>
         </div>
         <div class="form-group">
           <label class="form-label">${t("Курсы (мультивыбор)", "Kurslar (bir neçta)")}</label>
-          <div class="att-students-list" style="max-height:110px;">
-            ${["1", "2", "3", "4"].map(c => `<label class="social-check-option"><input type="checkbox" ${specialModalState.courses.includes(c) ? "checked" : ""} onchange="toggleArrItem(specialModalState.courses, '${c}')" /><span>${c} ${t("курс", "kurs")}</span></label>`).join("")}
-          </div>
+          <div class="custom-select" id="spCoursesMultiWrap"></div>
         </div>
       </div>
     `;
   } else if (kind === "dorm_pedagogue") {
-    const cat = specialModalState.category;
-    const showRoomPick = ["Обход комнат", "Выдворение с комнаты", "Перевод в другую комнату", "Просветительские работы", "Творческие кружки"].includes(cat);
     extraFieldsHtml = `
       ${showRoomPick ? `
         <div class="form-grid-2">
           <div class="form-group">
             <label class="form-label">${cat === "Выдворение с комнаты" ? t("С какой комнаты выдворяется", "Qaysi xonadan çiqariladi") : t("Выбрать комнату (подтянет жильцов)", "Xonani tanlang (xonadoşlarni tanlaydi)")}</label>
-            <select id="spDormRoomSelect" class="form-input" onchange="onSpecialDormRoomChange(this.value)">
-              <option value="">— ${t("Не выбрана", "Tanlanmagan")} —</option>
-              ${dormRooms.map(r => `<option value="${r}" ${specialModalState.room === r ? "selected" : ""}>${t("Комната №", "Xona №")} ${r}</option>`).join("")}
-            </select>
+            <div class="custom-select" id="spDormRoomSelectWrap"></div>
           </div>
           ${cat === "Перевод в другую комнату" ? `
             <div class="form-group">
               <label class="form-label">${t("В какую комнату переводится", "Qaysi xonaga köçiriladi")}</label>
-              <input type="text" id="spDormRoomToInput" class="form-input" value="${specialModalState.roomTo || ""}" placeholder="305" oninput="specialModalState.roomTo=this.value" />
+              <input type="text" id="spDormRoomToInput" class="form-input" value="${(specialModalState.roomTo || "").replace(/"/g, '&quot;')}" placeholder="305" oninput="specialModalState.roomTo=this.value" />
             </div>
           ` : ""}
         </div>
@@ -19823,78 +19835,76 @@ function renderSpecialDiaryModalBody() {
         <div class="form-grid-2">
           <div class="form-group">
             <label class="form-label">${t("Формат общения", "Muloqot şakli")}</label>
-            <select id="spParentModeSelect" class="form-input" onchange="specialModalState.parentMode=this.value">
-              <option value="in_person" ${specialModalState.parentMode === "in_person" ? "selected" : ""}>${t("Очно", "Yuzma-yuz")}</option>
-              <option value="phone" ${specialModalState.parentMode === "phone" ? "selected" : ""}>${t("По телефону", "Telefon orqali")}</option>
-            </select>
+            <div class="custom-select" id="spParentModeSelectWrap"></div>
           </div>
           <div class="form-group">
             <label class="form-label">${t("Родители выбранного студента", "Tanlangan talaba ota-onasi")}</label>
-            <div id="spParentsListBox" class="att-students-list" style="max-height:95px;"></div>
+            <div class="custom-select" id="spParentsMultiWrap"></div>
           </div>
         </div>
       ` : ""}
     `;
   }
 
+  const studentLabel = kind === "womens_council"
+    ? t("Студентки", "Talaba-qizlar")
+    : (kind === "dorm_pedagogue" && cat === "Деятельность команды Qalqon"
+        ? t("Члены команды Qalqon (общежитие)", "Qalqon jamoasi a’zolari (yotoqxona)")
+        : (kind === "dorm_pedagogue"
+            ? t("Студенты (общежитие)", "Talabalar (yotoqxona)")
+            : t("Студенты", "Talabalar")));
+
   body.innerHTML = `
     <div class="form-grid-2">
       <div class="form-group">
         <label class="form-label">${t("Категория / Тема", "Toifa / Mavzu")} *</label>
-        <select id="spCategorySelect" class="form-input" onchange="specialModalState.category=this.value; renderSpecialDiaryModalBody();">
-          ${cfg.categories.map(c => `<option value="${c.value}" ${specialModalState.category === c.value ? "selected" : ""}>${currentLang === "oz" ? c.oz : c.ru}</option>`).join("")}
-        </select>
+        <div class="custom-select" id="spCategorySelectWrap"></div>
       </div>
       <div class="form-group">
         <label class="form-label">${t("Дата", "Sana")}</label>
-        <input type="date" id="spDateInput" class="form-input" value="${new Date().toISOString().slice(0, 10)}" />
+        <input type="date" id="spDateInput" class="form-input" value="${prevDate}" />
       </div>
     </div>
 
-    ${(specialModalState.category === "Другое..." || specialModalState.category === "Свободная тема...") ? `
+    ${(cat === "Другое..." || cat === "Свободная тема...") ? `
       <div class="form-group">
         <label class="form-label">${t("Укажите тему вручную", "Mavzuni qölda kiriting")}</label>
-        <input type="text" id="spCustomCategoryInput" class="form-input" placeholder="${t("Введите тему...", "Mavzuni kiriting...")}" />
+        <input type="text" id="spCustomCategoryInput" class="form-input" value="${prevCustomCat.replace(/"/g, '&quot;')}" placeholder="${t("Введите тему...", "Mavzuni kiriting...")}" />
       </div>
     ` : ""}
 
     ${extraFieldsHtml}
 
+    <div class="form-grid-2 mb-8">
+      <div class="form-group ${isTutorOnly() ? 'hidden' : ''}" style="margin-bottom:0;">
+        <label class="form-label">${t("Фильтр по тютору", "Tyutor böyiça filtr")}</label>
+        <div class="custom-select" id="spStudentTutorFilterWrap"></div>
+      </div>
+      <div class="form-group" style="margin-bottom:0;">
+        <label class="form-label">${t("Фильтр по группе", "Guruh böyiça filtr")}</label>
+        <div class="custom-select" id="spStudentGroupFilterWrap"></div>
+      </div>
+    </div>
+
     <div class="form-group">
       <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
-        <label class="form-label" style="margin:0;">${kind === "womens_council" ? t("Студентки (мультивыбор)", "Talaba-qizlar (bir neçta)") : (specialModalState.category === "Деятельность команды Qalqon" ? t("Члены команды Qalqon", "Qalqon jamoasi a’zolari") : t("Студенты (мультивыбор)", "Talabalar (bir neçta)"))} (${specialModalState.studentIds.length})</label>
-        <button type="button" class="btn-export sm" onclick="selectAllSpecialStudents('${kind}')">${t("Выбрать всех", "Barçasini tanlaş")}</button>
+        <label class="form-label" style="margin:0;">${studentLabel} (${specialModalState.studentIds.length})</label>
+        <div style="display:flex; gap:6px;">
+          <button type="button" class="btn-export sm" onclick="selectAllSpecialStudents('${kind}')">${t("Выбрать всех", "Barçasini tanlaş")}</button>
+          ${specialModalState.studentIds.length ? `<button type="button" class="btn-export sm" onclick="specialModalState.studentIds=[]; renderSpecialStudentsSelect(false);">${t("Очистить", "Tozalaş")}</button>` : ""}
+        </div>
       </div>
-      <div class="att-students-list" style="max-height:135px;">
-        ${scopedStudents.length
-          ? scopedStudents.map(s => `
-              <label class="social-check-option">
-                <input type="checkbox" ${specialModalState.studentIds.includes(s.id) ? "checked" : ""} onchange="toggleSpecialStudent('${s.id}')" />
-                <span><strong>${s.name}</strong> <span class="st-meta">(${s.group}${s.room ? `, комн. ${s.room}` : ""})</span></span>
-              </label>
-            `).join("")
-          : `<div class="st-meta" style="padding:8px;">${t("Нет подходящих студентов", "Mos talabalar topilmadi")}</div>`}
-      </div>
+      <div class="custom-select" id="spStudentsMultiWrap"></div>
     </div>
 
     <div class="form-group">
       <label class="form-label">${t("Партнёры (мультивыбор)", "Hamkorlar (bir neçta)")}</label>
-      <div class="att-students-list" style="max-height:105px;">
-        ${allUsers.map(u => {
-          const checked = specialModalState.collaborators.some(c => c.id === u.id);
-          return `
-            <label class="social-check-option">
-              <input type="checkbox" ${checked ? "checked" : ""} onchange="toggleSpecialPartner('${u.id}')" />
-              <span>${u.name} <span class="st-meta">(${localizeRoleTitle(u.role, u.roleTitle)})</span></span>
-            </label>
-          `;
-        }).join("")}
-      </div>
+      <div class="custom-select" id="spPartnersMultiWrap"></div>
     </div>
 
     <div class="form-group">
       <label class="form-label">${t("Текст записи", "Qayd matni")} *</label>
-      <textarea id="spNotesInput" class="form-textarea" rows="3" style="min-height:90px;" placeholder="${t("Опишите проведённую работу, результаты и рекомендации...", "Ötkazilgan işlar, natijalar va tavsiyalarni yozing...")}"></textarea>
+      <textarea id="spNotesInput" class="form-textarea" rows="3" style="min-height:90px;" placeholder="${t("Опишите проведённую работу, результаты и рекомендации...", "Ötkazilgan işlar, natijalar va tavsiyalarni yozing...")}">${prevNotes}</textarea>
     </div>
 
     <div class="field-visit-bar">
@@ -19912,9 +19922,263 @@ function renderSpecialDiaryModalBody() {
     </div>
   `;
 
-  if (kind === "dorm_pedagogue" && specialModalState.category === "Общение с родителями") {
-    renderSpecialParentsBox();
+  // 1. Категория / Тема
+  const catOpts = cfg.categories.map(c => ({ value: c.value, label: currentLang === "oz" ? c.oz : c.ru }));
+  renderCustomSelect("spCategorySelectWrap", catOpts, specialModalState.category, (val) => {
+    specialModalState.category = val;
+    renderSpecialDiaryModalBody();
+  });
+
+  // 2. Спец-поля для Спорт-клуба
+  if (kind === "sport") {
+    const venueOpts = SPORT_VENUES.map(v => ({ value: v.value, label: currentLang === "oz" ? v.oz : v.ru }));
+    renderCustomSelect("spVenueSelectWrap", venueOpts, specialModalState.venue, (val) => {
+      specialModalState.venue = val;
+      const cw = document.getElementById("spVenueCustomWrap");
+      if (cw) cw.classList.toggle("hidden", val !== "Другое...");
+      renderCustomSelect("spVenueSelectWrap", venueOpts, val, () => {});
+      renderSpecialDiaryModalBody();
+    });
+    renderSpecialGroupsSelect(false);
+    renderSpecialCoursesSelect(false);
   }
+
+  // 3. Спец-поля для Педагога-воспитателя общежития
+  if (kind === "dorm_pedagogue") {
+    if (showRoomPick) {
+      const dormRooms = getAvailableDormRoomsForCurrentUser("all");
+      const roomOpts = [{ value: "", label: `— ${t("Не выбрана", "Tanlanmagan")} —` }]
+        .concat(dormRooms.map(r => ({ value: r, label: `${t("Комната №", "Xona №")} ${r}` })));
+      renderCustomSelect("spDormRoomSelectWrap", roomOpts, specialModalState.room || "", (val) => {
+        onSpecialDormRoomChange(val);
+      });
+    }
+    if (cat === "Общение с родителями") {
+      const pmOpts = [
+        { value: "in_person", label: t("Очно", "Yuzma-yuz") },
+        { value: "phone", label: t("По телефону", "Telefon orqali") }
+      ];
+      renderCustomSelect("spParentModeSelectWrap", pmOpts, specialModalState.parentMode || "in_person", (val) => {
+        specialModalState.parentMode = val;
+        renderSpecialDiaryModalBody();
+      });
+      renderSpecialParentsSelect(false);
+    }
+  }
+
+  // 4. Фильтры студентов (Тютор / Группа)
+  if (!isTutorOnly()) {
+    const tutors = (appState.users || []).filter(u => u.role === "tutor");
+    const tutorOpts = [{ value: "all", label: t("Все тюторы", "Barça tyutorlar") }]
+      .concat(tutors.map(tr => ({ value: tr.id, label: tr.name })));
+    renderCustomSelect("spStudentTutorFilterWrap", tutorOpts, specialModalState.tutorFilter || "all", (val) => {
+      specialModalState.tutorFilter = val;
+      specialModalState.groupFilter = "all";
+      renderSpecialDiaryModalBody();
+    });
+  }
+
+  const baseForGroups = getRoleScopedStudents().filter(s => {
+    if (kind === "womens_council" && s.gender !== "Ж") return false;
+    if (kind === "dorm_pedagogue" && s.housingType !== "dorm") return false;
+    if (!isTutorOnly() && specialModalState.tutorFilter !== "all" && s.tutorId !== specialModalState.tutorFilter) return false;
+    return true;
+  });
+  const availGroups = [...new Set(baseForGroups.map(s => s.group).filter(Boolean))].sort();
+  if (specialModalState.groupFilter !== "all" && !availGroups.includes(specialModalState.groupFilter)) {
+    specialModalState.groupFilter = "all";
+  }
+  const grpFilterOpts = [{ value: "all", label: t("Все группы", "Barça guruhlar") }]
+    .concat(availGroups.map(g => ({ value: g, label: g })));
+  renderCustomSelect("spStudentGroupFilterWrap", grpFilterOpts, specialModalState.groupFilter || "all", (val) => {
+    specialModalState.groupFilter = val;
+    renderSpecialDiaryModalBody();
+  });
+
+  // 5. Выпадающие списки студентов и партнёров с умным поиском (в дизайнерском стиле)
+  renderSpecialStudentsSelect(false);
+  renderSpecialPartnersSelect(false);
+  updateDiaryMediaStatusLabel("special");
+}
+
+function renderSpecialStudentsSelect(keepOpen = false) {
+  const wrap = document.getElementById("spStudentsMultiWrap");
+  if (!wrap) return;
+  const wasOpen = keepOpen || wrap.classList.contains("open");
+  const selectedIds = specialModalState.studentIds || [];
+  let triggerText = t("Выберите студента(ов)...", "Talaba(lar)ni tanlang...");
+  if (selectedIds.length === 1) {
+    const st = (appState.students || []).find(s => s.id === selectedIds[0]);
+    triggerText = st ? `${st.name} (${st.group}${st.room ? `, ${t("комн.", "xona")} ${st.room}` : ""})` : triggerText;
+  } else if (selectedIds.length > 1) {
+    const first = (appState.students || []).find(s => s.id === selectedIds[0]);
+    triggerText = first
+      ? `${first.name} (+${selectedIds.length - 1})`
+      : `${t("Выбрано студентов", "Tanlangan talabalar")}: ${selectedIds.length}`;
+  }
+
+  wrap.innerHTML = `
+    <div class="cs-trigger" onclick="toggleCustomSelect('spStudentsMultiWrap'); setTimeout(() => { const i = document.getElementById('spStudentSearchInput'); if(i) i.focus(); }, 30);">
+      <span>${triggerText}</span>
+      <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6l6 -6"/></svg>
+    </div>
+    <div class="cs-menu" style="width:100%; max-width:none; max-height:none; overflow:visible; padding:8px;" onclick="event.stopPropagation()">
+      <input type="text" id="spStudentSearchInput" class="tg-tag-search-input" placeholder="${t("Умный поиск по Ф.И.О., группе, комнате...", "F.I.Ş., guruh, xona böyiça aqlli qidiriş...")}" value="${(specialModalState.studentSearch || "").replace(/"/g, '&quot;')}" oninput="specialModalState.studentSearch=this.value; renderSpecialStudentsOptionsList()" />
+      <div id="spStudentsOptionsList" class="tg-tag-search-list" style="max-height:210px;"></div>
+    </div>
+  `;
+  if (wasOpen) wrap.classList.add("open");
+  renderSpecialStudentsOptionsList();
+}
+
+function renderSpecialStudentsOptionsList() {
+  const listEl = document.getElementById("spStudentsOptionsList");
+  if (!listEl) return;
+  const students = getScopedStudentsForSpecialModal(specialModalState.kind, specialModalState.category);
+  const q = (specialModalState.studentSearch || "").trim().toLowerCase();
+  const words = q ? q.split(/\s+/).filter(Boolean) : [];
+  const matched = words.length
+    ? students.filter(s => {
+        const hay = `${s.name || ""} ${s.group || ""} ${s.room || ""} ${s.phone || ""}`.toLowerCase();
+        return words.every(w => hay.includes(w));
+      })
+    : students;
+
+  const checkSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="flex-shrink:0;"><path d="M5 12l5 5l10 -10"/></svg>';
+  if (!matched.length) {
+    listEl.innerHTML = `<div class="st-meta" style="padding:8px 10px;">${t("Подходящие студенты не найдены", "Mos talabalar topilmadi")}</div>`;
+    return;
+  }
+  listEl.innerHTML = matched.map(s => {
+    const isSel = (specialModalState.studentIds || []).includes(s.id);
+    const meta = s.room ? `${s.group}, ${t("комн.", "xona")} ${s.room}` : s.group;
+    return `
+      <div class="cs-option ${isSel ? 'selected' : ''}" onclick="toggleSpecialStudent('${s.id}')">
+        <span>${s.name} (${meta})</span>
+        ${isSel ? checkSvg : ''}
+      </div>
+    `;
+  }).join("");
+}
+
+function renderSpecialPartnersSelect(keepOpen = false) {
+  const wrap = document.getElementById("spPartnersMultiWrap");
+  if (!wrap) return;
+  const wasOpen = keepOpen || wrap.classList.contains("open");
+  const collabs = specialModalState.collaborators || [];
+  let triggerText = t("Без партнёров (выберите из списка)...", "Hamkorlarsiz (röyxatdan tanlang)...");
+  if (collabs.length === 1) triggerText = collabs[0].name;
+  else if (collabs.length > 1) triggerText = `${collabs[0].name} (+${collabs.length - 1})`;
+
+  wrap.innerHTML = `
+    <div class="cs-trigger" onclick="toggleCustomSelect('spPartnersMultiWrap'); setTimeout(() => { const i = document.getElementById('spPartnerSearchInput'); if(i) i.focus(); }, 30);">
+      <span>${triggerText}</span>
+      <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6l6 -6"/></svg>
+    </div>
+    <div class="cs-menu" style="width:100%; max-width:none; max-height:none; overflow:visible; padding:8px;" onclick="event.stopPropagation()">
+      <input type="text" id="spPartnerSearchInput" class="tg-tag-search-input" placeholder="${t("Поиск сотрудника...", "Xodimni qidiriş...")}" value="${(specialModalState.partnerSearch || "").replace(/"/g, '&quot;')}" oninput="specialModalState.partnerSearch=this.value; renderSpecialPartnersOptionsList()" />
+      <div id="spPartnersOptionsList" class="tg-tag-search-list" style="max-height:190px;"></div>
+    </div>
+  `;
+  if (wasOpen) wrap.classList.add("open");
+  renderSpecialPartnersOptionsList();
+}
+
+function renderSpecialPartnersOptionsList() {
+  const listEl = document.getElementById("spPartnersOptionsList");
+  if (!listEl) return;
+  const allUsers = (appState.users || []).filter(u => u.id !== (currentUser ? currentUser.id : ""));
+  const q = (specialModalState.partnerSearch || "").trim().toLowerCase();
+  const matched = q ? allUsers.filter(u => `${u.name || ""} ${localizeRoleTitle(u.role, u.roleTitle)}`.toLowerCase().includes(q)) : allUsers;
+  const checkSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="flex-shrink:0;"><path d="M5 12l5 5l10 -10"/></svg>';
+
+  listEl.innerHTML = matched.length
+    ? matched.map(u => {
+        const isSel = (specialModalState.collaborators || []).some(c => c.id === u.id);
+        return `
+          <div class="cs-option ${isSel ? 'selected' : ''}" onclick="toggleSpecialPartner('${u.id}')">
+            <span>${u.name} <span class="st-meta">(${localizeRoleTitle(u.role, u.roleTitle)})</span></span>
+            ${isSel ? checkSvg : ''}
+          </div>
+        `;
+      }).join("")
+    : `<div class="st-meta" style="padding:8px 10px;">${t("Ничего не найдено", "Heç narsa topilmadi")}</div>`;
+}
+
+function renderSpecialGroupsSelect(keepOpen = false) {
+  const wrap = document.getElementById("spGroupsMultiWrap");
+  if (!wrap) return;
+  const wasOpen = keepOpen || wrap.classList.contains("open");
+  const allGroups = [...new Set(getRoleScopedStudents().map(s => s.group).filter(Boolean))].sort();
+  const sel = specialModalState.groups || [];
+  const triggerText = !sel.length ? t("Выберите группы...", "Guruhlarni tanlang...") : (sel.length <= 2 ? sel.join(", ") : `${sel[0]}, ${sel[1]} (+${sel.length - 2})`);
+  const checkSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12l5 5l10 -10"/></svg>';
+
+  wrap.innerHTML = `
+    <div class="cs-trigger" onclick="toggleCustomSelect('spGroupsMultiWrap')">
+      <span>${triggerText}</span>
+      <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6l6 -6"/></svg>
+    </div>
+    <div class="cs-menu" style="width:100%; max-width:none;" onclick="event.stopPropagation()">
+      ${allGroups.map(g => {
+        const isSel = sel.includes(g);
+        return `<div class="cs-option ${isSel ? 'selected' : ''}" onclick="toggleArrItem(specialModalState.groups, '${g.replace(/'/g, "\\'")}'); renderSpecialGroupsSelect(true);"><span>${g}</span>${isSel ? checkSvg : ''}</div>`;
+      }).join("")}
+    </div>
+  `;
+  if (wasOpen) wrap.classList.add("open");
+}
+
+function renderSpecialCoursesSelect(keepOpen = false) {
+  const wrap = document.getElementById("spCoursesMultiWrap");
+  if (!wrap) return;
+  const wasOpen = keepOpen || wrap.classList.contains("open");
+  const sel = specialModalState.courses || [];
+  const triggerText = !sel.length ? t("Выберите курсы...", "Kurslarni tanlang...") : sel.map(c => `${c} ${t("курс", "kurs")}`).join(", ");
+  const checkSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12l5 5l10 -10"/></svg>';
+
+  wrap.innerHTML = `
+    <div class="cs-trigger" onclick="toggleCustomSelect('spCoursesMultiWrap')">
+      <span>${triggerText}</span>
+      <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6l6 -6"/></svg>
+    </div>
+    <div class="cs-menu" style="width:100%; max-width:none;" onclick="event.stopPropagation()">
+      ${["1", "2", "3", "4"].map(c => {
+        const isSel = sel.includes(c);
+        return `<div class="cs-option ${isSel ? 'selected' : ''}" onclick="toggleArrItem(specialModalState.courses, '${c}'); renderSpecialCoursesSelect(true);"><span>${c} ${t("курс", "kurs")}</span>${isSel ? checkSvg : ''}</div>`;
+      }).join("")}
+    </div>
+  `;
+  if (wasOpen) wrap.classList.add("open");
+}
+
+function renderSpecialParentsSelect(keepOpen = false) {
+  const wrap = document.getElementById("spParentsMultiWrap");
+  if (!wrap) return;
+  const wasOpen = keepOpen || wrap.classList.contains("open");
+  const firstSid = (specialModalState.studentIds || [])[0];
+  const opts = firstSid ? getStudentParentOptionsList(firstSid).filter(o => o.value !== "__custom__") : [];
+  const sel = specialModalState.parentWho || [];
+  const triggerText = !firstSid
+    ? t("Сначала выберите студента", "Avval talabani tanlang")
+    : (!sel.length ? t("Выберите родителя(ей)...", "Ota-onani tanlang...") : (sel.length === 1 ? sel[0] : `${t("Выбрано", "Tanlangan")}: ${sel.length}`));
+  const checkSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12l5 5l10 -10"/></svg>';
+
+  wrap.innerHTML = `
+    <div class="cs-trigger" onclick="toggleCustomSelect('spParentsMultiWrap')">
+      <span>${triggerText}</span>
+      <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6l6 -6"/></svg>
+    </div>
+    <div class="cs-menu" style="width:100%; max-width:none;" onclick="event.stopPropagation()">
+      ${opts.length
+        ? opts.map(o => {
+            const isSel = sel.includes(o.value);
+            return `<div class="cs-option ${isSel ? 'selected' : ''}" onclick="toggleArrItem(specialModalState.parentWho, '${o.value.replace(/'/g, "\\'")}'); renderSpecialParentsSelect(true);"><span>${o.label}</span>${isSel ? checkSvg : ''}</div>`;
+          }).join("")
+        : `<div class="st-meta" style="padding:8px 10px;">${t("Родители не указаны в карточке", "Kartada ota-onalar kiritilmagan")}</div>`}
+    </div>
+  `;
+  if (wasOpen) wrap.classList.add("open");
 }
 
 function toggleArrItem(arr, val) {
@@ -19925,18 +20189,18 @@ function toggleArrItem(arr, val) {
 
 function toggleSpecialStudent(sid) {
   toggleArrItem(specialModalState.studentIds, sid);
+  renderSpecialStudentsSelect(true);
+  const lbl = document.querySelector("#specialDiaryModalBody label[style*='margin:0']");
+  if (lbl) {
+    lbl.textContent = lbl.textContent.replace(/\(\d+\)$/, `(${specialModalState.studentIds.length})`);
+  }
   if (specialModalState.kind === "dorm_pedagogue" && specialModalState.category === "Общение с родителями") {
-    renderSpecialParentsBox();
+    renderSpecialParentsSelect(false);
   }
 }
 
 function selectAllSpecialStudents(kind) {
-  const allStudents = getRoleScopedStudents();
-  const list = kind === "womens_council"
-    ? allStudents.filter(s => s.gender === "Ж")
-    : (kind === "dorm_pedagogue" && specialModalState.category === "Деятельность команды Qalqon"
-        ? allStudents.filter(s => s.isQalqon === true)
-        : allStudents);
+  const list = getScopedStudentsForSpecialModal(kind, specialModalState.category);
   specialModalState.studentIds = list.map(s => s.id);
   renderSpecialDiaryModalBody();
 }
@@ -19950,20 +20214,6 @@ function onSpecialDormRoomChange(roomVal) {
   renderSpecialDiaryModalBody();
 }
 
-function renderSpecialParentsBox() {
-  const box = document.getElementById("spParentsListBox");
-  if (!box) return;
-  const firstSid = specialModalState.studentIds[0];
-  if (!firstSid) {
-    box.innerHTML = `<div class="st-meta" style="padding:6px;">${t("Выберите студента выше", "Yuqoridan talabani tanlang")}</div>`;
-    return;
-  }
-  const opts = getStudentParentOptionsList(firstSid).filter(o => o.value !== "__custom__");
-  box.innerHTML = opts.length
-    ? opts.map(o => `<label class="social-check-option"><input type="checkbox" ${specialModalState.parentWho.includes(o.value) ? "checked" : ""} onchange="toggleArrItem(specialModalState.parentWho, '${o.value.replace(/'/g, "\\'")}')" /><span>${o.label}</span></label>`).join("")
-    : `<div class="st-meta" style="padding:6px;">${t("Родители не указаны в карточке", "Kartada ota-onalar kiritilmagan")}</div>`;
-}
-
 function toggleSpecialPartner(uid) {
   const u = (appState.users || []).find(x => x.id === uid);
   if (!u) return;
@@ -19973,6 +20223,7 @@ function toggleSpecialPartner(uid) {
   } else {
     specialModalState.collaborators.push({ type: "user", id: u.id, name: u.name });
   }
+  renderSpecialPartnersSelect(true);
 }
 
 function saveSpecialDiaryRecord() {
