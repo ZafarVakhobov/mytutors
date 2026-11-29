@@ -5294,7 +5294,18 @@ function selectReportTag(val) {
 }
 
 function renderReportTutorSelect(keepOpen = false) {
-  const groupEl = document.getElementById("reportTutorFilterGroup");
+  let groupEl = document.getElementById("reportTutorFilterGroup");
+  if (!groupEl) {
+    const tagWrap = document.getElementById("reportTagSelectWrap");
+    const tagGroup = tagWrap ? tagWrap.closest(".form-group") : null;
+    if (tagGroup && tagGroup.parentNode) {
+      groupEl = document.createElement("div");
+      groupEl.className = "form-group hidden";
+      groupEl.id = "reportTutorFilterGroup";
+      groupEl.innerHTML = `<label class="form-label" id="reportTutorFilterLabel">ТЮТОРЫ</label><div class="custom-select" id="reportTutorSelectWrap"></div>`;
+      tagGroup.parentNode.insertBefore(groupEl, tagGroup);
+    }
+  }
   const labelEl = document.getElementById("reportTutorFilterLabel");
   const wrap = document.getElementById("reportTutorSelectWrap");
   if (!groupEl || !wrap) return;
@@ -5397,6 +5408,7 @@ function renderTelegramSection() {
     </div>
   `;
 
+  renderReportTutorSelect();
   renderReportTagSelect();
 
   let posts = isLeadershipRole()
@@ -13908,7 +13920,7 @@ async function exportStudentCardDocx(studentId) {
   const studyFormValue = getLabelFromDict(STUDY_FORMS, s.studyForm || "contract");
   const phoneValue = s.phone || "—";
 
-  const birthDateValue = s.birthDate ? formatDateDDMMYYYY(s.birthDate) : "—";
+  const birthDateValue = s.birthDate ? formatIsoToDDMMYYYY(s.birthDate) : "—";
   const infoRows = [
     [L("Ф.И.О.:", "F.I.Ş.:"), fioValue],
     [L("Дата рождения:", "Tuğilgan sana:"), birthDateValue],
