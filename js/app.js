@@ -2326,6 +2326,7 @@ function renderDashboard() {
   renderCharts();
   renderAttentionAlerts();
   renderBirthdaysWidget();
+  renderVisitPhotosFeed();
   renderRiskTrafficLight();
   renderTutorKpiRating();
   renderKpiHistoryChart();
@@ -3486,6 +3487,10 @@ function jumpToDiaryRecord(tabKey, recId) {
   } else if (tabKey === "preventive") {
     activePreventiveStatusFilter = "active";
     preventiveListFilters = { search: "", tutors: [], groups: [], types: [], dateFrom: "", dateTo: "" };
+  } else if (tabKey === "dorm") {
+    dormListFilters = { search: "", tutors: [], rooms: [], categories: [], dateFrom: "", dateTo: "" };
+  } else if (tabKey === "rent") {
+    rentListFilters = { search: "", tutors: [], categories: [], dateFrom: "", dateTo: "" };
   }
 
   switchTab("diaries");
@@ -8400,7 +8405,7 @@ function renderDormLogsList() {
         const entries = getDormLogEntries(d);
         const resNames = (d.residents || []).map(r => `${r.name} (${r.group})`).join(", ");
         return `
-          <div class="diary-card">
+          <div class="diary-card" data-diary-rec-id="${d.id}">
             <div class="st-card-top">
               <div>
                 <div class="st-name">${t("Комната №", "Xona №")} ${d.room}</div>
@@ -8416,7 +8421,7 @@ function renderDormLogsList() {
             ${resNames ? `<div class="st-meta mb-8"><strong>${t("Жильцы", "Xonadoşlar")}:</strong> ${resNames}</div>` : ""}
 
             <div class="diary-entries">
-              ${entries.map(ent => {
+              ${entries.map((ent, entIdx) => {
                 const entAuthor = appState.users.find(u => u.id === ent.authorId);
                 return `
                   <div class="diary-entry-item">
@@ -8435,6 +8440,7 @@ function renderDormLogsList() {
                       </div>
                     ` : ""}
                     <div style="white-space:pre-line;">${ent.notes}</div>
+                    ${ent.photo ? `<img src="${ent.photo}" alt="Visit" class="visit-photo-thumb" loading="lazy" onclick="openVisitPhotoLightbox('dorm', '${d.id}', ${entIdx})" title="${t("Открыть фото обхода", "Tekşiruv rasmini oçiş")}" />` : ""}
                   </div>
                 `;
               }).join("")}
@@ -8932,7 +8938,7 @@ function renderRentLogsList() {
         const entries = getRentLogEntries(r);
         const tutor = appState.users.find(u => u.id === r.tutorId);
         return `
-          <div class="diary-card">
+          <div class="diary-card" data-diary-rec-id="${r.id}">
             <div class="st-card-top">
               <div>
                 <div class="st-name">${r.studentName} <span class="st-meta" style="font-weight:500;">(${r.studentGroup || ""})</span></div>
@@ -8959,7 +8965,7 @@ function renderRentLogsList() {
             </div>
 
             <div class="diary-entries">
-              ${entries.map(ent => {
+              ${entries.map((ent, entIdx) => {
                 const entAuthor = appState.users.find(u => u.id === ent.authorId);
                 return `
                   <div class="diary-entry-item">
@@ -8972,6 +8978,7 @@ function renderRentLogsList() {
                     ${(ent.collaborators || []).length ? `<div class="st-meta mb-8"><strong>${t("Совместно с", "Hamkorlikda")}:</strong> ${ent.collaborators.map(c => c.name).join(", ")}</div>` : ""}
                     ${ent.conflictText ? `<div class="mon-debt-badge mb-8"><span>${t("Конфликт с", "Nizo")}:</span> <strong>${ent.conflictText}</strong></div>` : ""}
                     <div style="white-space:pre-line;">${ent.notes}</div>
+                    ${ent.photo ? `<img src="${ent.photo}" alt="Visit" class="visit-photo-thumb" loading="lazy" onclick="openVisitPhotoLightbox('rent', '${r.id}', ${entIdx})" title="${t("Открыть фото обхода", "Tekşiruv rasmini oçiş")}" />` : ""}
                   </div>
                 `;
               }).join("")}
@@ -10509,10 +10516,14 @@ function ensureEditUserModal() {
         </div>
 
         <div class="modal-body">
+          <div class="form-group">
+            <label class="form-label">${t("Ф.И.О. сотрудника", "Xodimning F.I.Ş.")}</label>
+            <input type="text" id="euName" class="form-input" />
+          </div>
           <div class="form-grid-2">
             <div class="form-group">
-              <label class="form-label">${t("Ф.И.О. сотрудника", "Xodimning F.I.Ş.")}</label>
-              <input type="text" id="euName" class="form-input" />
+              <label class="form-label">${t("Телефон (Telegram)", "Telefon (Telegram)")}</label>
+              <input type="text" id="euPhone" class="form-input" placeholder="+998 90 000 00 00" />
             </div>
             <div class="form-group">
               <label class="form-label">${t("Дата рождения", "Tuğilgan sana")}</label>
@@ -10593,6 +10604,7 @@ function openEditUserModal(userId) {
   editingUserCourse = u.course ? String(u.course) : "1";
 
   document.getElementById("euName").value = u.name || "";
+  const eph = document.getElementById("euPhone"); if (eph) eph.value = u.phone || "";
   const ebd = document.getElementById("euBirthDate"); if (ebd) ebd.value = u.birthDate || "";
   editingUserGroupsList = u.role === "tutor" ? parseTutorGroupsArray(u.groups) : [];
   renderUserGroupsEditor("edit", false);
@@ -10665,6 +10677,7 @@ function saveEditedUser() {
 
   const foundRole = USER_ROLES.find(r => r.value === role);
   u.name = name;
+  const ephSave = document.getElementById("euPhone"); if (ephSave) u.phone = ephSave.value.trim();
   const ebdSave = document.getElementById("euBirthDate"); if (ebdSave) u.birthDate = ebdSave.value || "";
   u.role = role;
   u.roleTitle = foundRole ? foundRole.ru : (u.roleTitle || "Тютор");
@@ -11114,6 +11127,7 @@ function createNewUser() {
     login,
     pass,
     name,
+    phone: document.getElementById("nuPhone")?.value.trim() || "",
     birthDate: document.getElementById("nuBirthDate")?.value || "",
     role: newUserRole,
     roleTitle: foundRole ? foundRole.ru : "Тютор",
@@ -19080,4 +19094,118 @@ function computeDbPhotoStats() {
   });
 
   return { count, bytes };
+}
+
+
+// ==================== ЛЕНТА ФОТО ОБХОДОВ НА ДАШБОРДЕ И ЛАЙТБОКС С КНОПКОЙ «ПОДРОБНЕЕ» ====================
+function openVisitPhotoLightbox(kind, recId, entryIdx) {
+  const list = kind === "dorm" ? (appState.dormLogs || []) : (appState.rentLogs || []);
+  const rec = list.find(x => x.id === recId);
+  if (!rec) return;
+  const entries = kind === "dorm" ? getDormLogEntries(rec) : getRentLogEntries(rec);
+  const ent = entries[entryIdx] || entries.find(e => e && e.photo);
+  if (!ent || !ent.photo) return;
+
+  const author = (appState.users || []).find(u => u.id === (ent.authorId || rec.tutorId));
+  const titleStr = kind === "dorm"
+    ? `${t("Общежитие — Комната №", "Yotoqxona — Xona №")} ${rec.room}`
+    : `${rec.studentName}${rec.studentGroup ? ` (${rec.studentGroup})` : ""}`;
+  const catLabel = getLabelFromDict(DORM_CHECK_CATEGORIES, ent.category);
+  const subDetail = kind === "dorm"
+    ? (rec.residents && rec.residents.length ? `${t("Жильцы", "Xonadoşlar")}: ${rec.residents.map(r => r.name).slice(0, 3).join(", ")}` : "")
+    : (rec.address ? `${t("Адрес", "Manzil")}: ${rec.address}` : "");
+  const notesSnippet = ent.notes ? String(ent.notes).slice(0, 110) + (String(ent.notes).length > 110 ? "…" : "") : "";
+
+  const caption = `
+    <div class="lb-cap-name">${titleStr}</div>
+    <div class="lb-cap-meta">${ent.date || ""}${ent.time ? ` ${ent.time}` : ""} • ${catLabel}${author ? ` • ${author.name}` : ""}</div>
+    ${subDetail ? `<div class="lb-cap-meta">${subDetail}</div>` : ""}
+    ${notesSnippet ? `<div class="lb-cap-meta" style="opacity:0.92; margin-top:4px;">${notesSnippet}</div>` : ""}
+    <div class="lb-cap-actions">
+      <button type="button" class="btn-orange sm" onclick="closeModal('lightboxModal'); jumpToDiaryRecord('${kind}', '${rec.id}');">${t("Подробнее", "Batafsil")}</button>
+    </div>
+  `;
+  openLightbox(ent.photo, caption);
+}
+
+function renderVisitPhotosFeed() {
+  const container = document.getElementById("visitPhotosFeedContainer");
+  if (!container || !currentUser) return;
+
+  const items = [];
+  const dorms = isLeadershipRole()
+    ? (appState.dormLogs || [])
+    : (appState.dormLogs || []).filter(d => isUserInvolvedInLog(d, currentUser.id));
+  const rents = isLeadershipRole()
+    ? (appState.rentLogs || [])
+    : (appState.rentLogs || []).filter(r => isUserInvolvedInLog(r, currentUser.id));
+
+  dorms.forEach(d => {
+    if (!isTutorOnly() && dashFilters.tutor !== "all" && d.tutorId !== dashFilters.tutor) return;
+    getDormLogEntries(d).forEach((ent, idx) => {
+      if (ent && ent.photo) {
+        items.push({
+          kind: "dorm",
+          recId: d.id,
+          entryIdx: idx,
+          photo: ent.photo,
+          date: ent.date || "",
+          time: ent.time || "",
+          title: `${t("Комната №", "Xona №")} ${d.room}`,
+          badge: t("Общежитие", "Yotoqxona"),
+          cat: getLabelFromDict(DORM_CHECK_CATEGORIES, ent.category)
+        });
+      }
+    });
+  });
+
+  rents.forEach(r => {
+    if (!isTutorOnly() && dashFilters.tutor !== "all" && r.tutorId !== dashFilters.tutor) return;
+    getRentLogEntries(r).forEach((ent, idx) => {
+      if (ent && ent.photo) {
+        items.push({
+          kind: "rent",
+          recId: r.id,
+          entryIdx: idx,
+          photo: ent.photo,
+          date: ent.date || "",
+          time: ent.time || "",
+          title: `${r.studentName}${r.studentGroup ? ` (${r.studentGroup})` : ""}`,
+          badge: t("Аренда", "Ijara"),
+          cat: getLabelFromDict(DORM_CHECK_CATEGORIES, ent.category)
+        });
+      }
+    });
+  });
+
+  items.sort((a, b) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`));
+  if (!items.length) {
+    container.innerHTML = "";
+    return;
+  }
+
+  const shown = items.slice(0, 12);
+  container.innerHTML = `
+    <div class="bento-card">
+      <div class="card-head" style="margin-bottom:4px;">
+        <div>
+          <h3 class="card-title">${t("Лента фотографий обходов (общежитие и аренда)", "Tekşiruv fotolari lentasi (yotoqxona va ijara)")}</h3>
+          <p class="card-sub">${t("Нажмите на фото для просмотра подробностей и перехода к карточке проверки", "Batafsil ma’lumot va tekşiruv kartasiga ötiş uçun rasm ustiga bosing")}</p>
+        </div>
+        <span class="badge-pill">${items.length} ${t("фото", "ta rasm")}</span>
+      </div>
+      <div class="visit-photos-feed-grid">
+        ${shown.map(it => `
+          <div class="visit-feed-item" onclick="openVisitPhotoLightbox('${it.kind}', '${it.recId}', ${it.entryIdx})">
+            <img src="${it.photo}" alt="${it.title.replace(/"/g, '&quot;')}" loading="lazy" />
+            <span class="visit-feed-badge">${it.badge}</span>
+            <div class="visit-feed-overlay">
+              <div class="visit-feed-title">${it.title}</div>
+              <div class="visit-feed-meta">${it.date} • ${it.cat}</div>
+            </div>
+          </div>
+        `).join("")}
+      </div>
+    </div>
+  `;
 }
