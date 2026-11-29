@@ -2727,7 +2727,7 @@ function renderStudentsSection() {
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6v12a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2z"/><path d="M10 16h6"/><path d="M13 11m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M4 8h3"/><path d="M4 12h3"/><path d="M4 16h3"/></svg>
             <span>${t("Контакты .vcf", "Kontaktlar .vcf")}</span>
           </button>
-          <button type="button" id="stExportCsvBtn" class="btn-export" style="height:40px;" onclick="exportFilteredStudentsToCsv()" title="${t("Скачать текущий отфильтрованный список в CSV для Excel", "Filtrlangan röyxatni Excel uçun CSV formatida yuklab oliş")}">
+          <button type="button" id="stExportCsvBtn" class="btn-export btn-export-excel" style="height:40px;" onclick="exportFilteredStudentsToCsv()" title="${t("Скачать текущий отфильтрованный список в CSV для Excel", "Filtrlangan röyxatni Excel uçun CSV formatida yuklab oliş")}">
             ${getBrandIconSvg("excel", 18, 18)}
             <span>${t("Excel / CSV", "Excel / CSV")}</span>
           </button>
@@ -2780,7 +2780,7 @@ function renderStudentsSection() {
             <button type="button" class="pill-sm ${activeRentViewMode === 'map' ? 'active' : ''}" onclick="activeRentViewMode='map'; renderStudentsSection()">${t("Карта", "Xarita")}</button>
           </div>
         ` : ""}
-        <button type="button" class="btn-export" style="height:38px; margin-left:auto;" onclick="exportSubtabStudentsToCsv('housing')" title="${t("Скачать текущий список в CSV для Excel", "Joriy röyxatni Excel uçun CSV formatida yuklab oliş")}">
+        <button type="button" class="btn-export btn-export-excel" style="height:38px; margin-left:auto;" onclick="exportSubtabStudentsToCsv('housing')" title="${t("Скачать текущий список в CSV для Excel", "Joriy röyxatni Excel uçun CSV formatida yuklab oliş")}">
           ${getBrandIconSvg("excel", 18, 18)}
           <span>${t("Excel / CSV", "Excel / CSV")}</span>
         </button>
@@ -2948,7 +2948,7 @@ function renderStudentsSection() {
             </div>
           </div>
         ` : ""}
-        <button type="button" class="btn-export" style="height:38px; margin-left:auto;" onclick="exportSubtabStudentsToCsv('social')" title="${t("Скачать текущий список в CSV для Excel", "Joriy röyxatni Excel uçun CSV formatida yuklab oliş")}">
+        <button type="button" class="btn-export btn-export-excel" style="height:38px; margin-left:auto;" onclick="exportSubtabStudentsToCsv('social')" title="${t("Скачать текущий список в CSV для Excel", "Joriy röyxatni Excel uçun CSV formatida yuklab oliş")}">
           ${getBrandIconSvg("excel", 18, 18)}
           <span>${t("Excel / CSV", "Excel / CSV")}</span>
         </button>
@@ -3058,7 +3058,7 @@ function renderStudentsSection() {
             <div id="volLangFilterSearchList" class="tg-tag-search-list"></div>
           </div>
         </div>
-        <button type="button" class="btn-export" style="height:38px; margin-left:auto;" onclick="exportSubtabStudentsToCsv('volunteers')" title="${t("Скачать текущий список в CSV для Excel", "Joriy röyxatni Excel uçun CSV formatida yuklab oliş")}">
+        <button type="button" class="btn-export btn-export-excel" style="height:38px; margin-left:auto;" onclick="exportSubtabStudentsToCsv('volunteers')" title="${t("Скачать текущий список в CSV для Excel", "Joriy röyxatni Excel uçun CSV formatida yuklab oliş")}">
           ${getBrandIconSvg("excel", 18, 18)}
           <span>${t("Excel / CSV", "Excel / CSV")}</span>
         </button>
@@ -3133,7 +3133,7 @@ function renderStudentsSection() {
         <button type="button" class="subtab-btn ${activeEmploymentFilter === 'all' ? 'active' : ''}" onclick="activeEmploymentFilter='all'; renderStudentsSection()">${t("Все", "Barçasi")} (${students.length})</button>
         <button type="button" class="subtab-btn ${activeEmploymentFilter === 'employed' ? 'active' : ''}" onclick="activeEmploymentFilter='employed'; renderStudentsSection()">${t("Трудоустроенные", "Iş bilan bandlar")} (${employedList.length})</button>
         <button type="button" class="subtab-btn ${activeEmploymentFilter === 'unemployed' ? 'active' : ''}" onclick="activeEmploymentFilter='unemployed'; renderStudentsSection()">${t("Не трудоустроенные", "Işlamaydiganlar")} (${unemployedList.length})</button>
-        <button type="button" class="btn-export" style="height:38px; margin-left:auto;" onclick="exportSubtabStudentsToCsv('employment')" title="${t("Скачать текущий список в CSV для Excel", "Joriy röyxatni Excel uçun CSV formatida yuklab oliş")}">
+        <button type="button" class="btn-export btn-export-excel" style="height:38px; margin-left:auto;" onclick="exportSubtabStudentsToCsv('employment')" title="${t("Скачать текущий список в CSV для Excel", "Joriy röyxatni Excel uçun CSV formatida yuklab oliş")}">
           ${getBrandIconSvg("excel", 18, 18)}
           <span>${t("Excel / CSV", "Excel / CSV")}</span>
         </button>
@@ -15876,7 +15876,7 @@ function renderTutorKpiRating() {
               <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2h-2"/><path d="M9 3m0 2a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v0a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2z"/><path d="M9 12l.01 0"/><path d="M13 12l2 0"/><path d="M9 16l.01 0"/><path d="M13 16l2 0"/></svg>
               <span>${t("Сводка за период", "Davr hisoboti")}</span>
             </button>
-            <button type="button" class="btn-export" style="height:40px;" onclick="exportTutorKpiRatingExcel()" title="${t("Скачать таблицу KPI в Excel", "KPI jadvalini Excel formatida yuklab oliş")}">
+            <button type="button" class="btn-export btn-export-excel" style="height:40px;" onclick="exportTutorKpiRatingExcel()" title="${t("Скачать таблицу KPI в Excel", "KPI jadvalini Excel formatida yuklab oliş")}">
             ${getBrandIconSvg("excel", 18, 18)}
             <span>${t("Excel / CSV", "Excel / CSV")}</span>
           </button>
@@ -15934,7 +15934,7 @@ function renderTutorKpiRating() {
             <h3 class="card-title">${t("KPI-рейтинг психологов", "Psixologlar KPI reytingi")}</h3>
             <p class="card-sub">${t("Оценка по психологическим беседам (включая партнерство), постам Telegram и заданиям", "Psixologik suhbatlar (hamkorlik bilan), Telegram postlari va vazifalar böyiça baholaş")}</p>
           </div>
-          <button type="button" class="btn-export" style="height:40px;" onclick="exportRoleKpiExcel('psychologist')" title="${t("Скачать таблицу KPI в Excel", "KPI jadvalini Excel formatida yuklab oliş")}">
+          <button type="button" class="btn-export btn-export-excel" style="height:40px;" onclick="exportRoleKpiExcel('psychologist')" title="${t("Скачать таблицу KPI в Excel", "KPI jadvalini Excel formatida yuklab oliş")}">
             ${getBrandIconSvg("excel", 18, 18)}
             <span>${t("Excel / CSV", "Excel / CSV")}</span>
           </button>
@@ -15987,7 +15987,7 @@ function renderTutorKpiRating() {
             <h3 class="card-title">${t("KPI-рейтинг инспекторов", "Inspektorlar KPI reytingi")}</h3>
             <p class="card-sub">${t("Оценка по профилактическим беседам (включая партнерство), постам Telegram и заданиям", "Profilaktik suhbatlar (hamkorlik bilan), Telegram postlari va vazifalar böyiça baholaş")}</p>
           </div>
-          <button type="button" class="btn-export" style="height:40px;" onclick="exportRoleKpiExcel('inspector')" title="${t("Скачать таблицу KPI в Excel", "KPI jadvalini Excel formatida yuklab oliş")}">
+          <button type="button" class="btn-export btn-export-excel" style="height:40px;" onclick="exportRoleKpiExcel('inspector')" title="${t("Скачать таблицу KPI в Excel", "KPI jadvalini Excel formatida yuklab oliş")}">
             ${getBrandIconSvg("excel", 18, 18)}
             <span>${t("Excel / CSV", "Excel / CSV")}</span>
           </button>
@@ -16045,7 +16045,7 @@ function renderTutorKpiRating() {
             <h3 class="card-title">${t("KPI-рейтинг", "KPI reytingi")}: ${roleObj.label}</h3>
             <p class="card-sub">${t("Оценка по постам Telegram, участию в дневниках/беседах и выполнению заданий", "Telegram postlari, kundalik/suhbatlarda iştirok va vazifalar ijrosi böyiça baholaş")}</p>
           </div>
-          <button type="button" class="btn-export" style="height:40px;" onclick="exportRoleKpiExcel('${safeRoleVal}')" title="${t("Скачать таблицу KPI в Excel", "KPI jadvalini Excel formatida yuklab oliş")}">
+          <button type="button" class="btn-export btn-export-excel" style="height:40px;" onclick="exportRoleKpiExcel('${safeRoleVal}')" title="${t("Скачать таблицу KPI в Excel", "KPI jadvalini Excel formatida yuklab oliş")}">
             ${getBrandIconSvg("excel", 18, 18)}
             <span>${t("Excel / CSV", "Excel / CSV")}</span>
           </button>
@@ -16652,7 +16652,7 @@ function openStudentDocTemplatesModal(studentId) {
         <div style="font-weight:700; font-size:13.5px; color:var(--text);">${tpl.title}</div>
         <div class="st-meta" style="margin-top:2px;">${tpl.desc}</div>
       </div>
-      <button type="button" class="btn-export sm" style="flex-shrink:0;" onclick="generateStudentTemplateDocx('${tpl.key}')">
+      <button type="button" class="btn-export btn-export-word sm" style="flex-shrink:0;" onclick="generateStudentTemplateDocx('${tpl.key}')">
         ${getBrandIconSvg("word", 15, 15)}
         <span>DOCX</span>
       </button>
@@ -16858,7 +16858,7 @@ function ensureStudentModalTemplatesBtn(studentId) {
     btn = document.createElement("button");
     btn.type = "button";
     btn.id = "stModalDocTemplatesBtn";
-    btn.className = "btn-export";
+    btn.className = "btn-export btn-export-word";
     btn.style.marginRight = "auto";
     foot.insertBefore(btn, foot.firstChild);
   }
@@ -16910,7 +16910,7 @@ function ensureManagementSummaryModal() {
         <div id="mgmtSumTableWrap" class="table-responsive"></div>
       </div>
       <div class="modal-foot">
-        <button type="button" class="btn-export" onclick="exportManagementSummaryCsv()" id="mgmtSumExportBtn"></button>
+        <button type="button" class="btn-export btn-export-excel" onclick="exportManagementSummaryCsv()" id="mgmtSumExportBtn"></button>
         <button type="button" class="btn-ghost" onclick="closeModal('managementSummaryModal')" id="mgmtSumCloseBtn"></button>
       </div>
     </div>
@@ -17547,7 +17547,7 @@ function openAuditLogModal() {
           <div id="auditLogListContainer" style="display:flex; flex-direction:column; gap:8px; max-height:54vh; overflow-y:auto;"></div>
         </div>
         <div class="modal-foot">
-          <button type="button" class="btn-export" onclick="exportAuditLogCsv()" id="auditExportBtn"></button>
+          <button type="button" class="btn-export btn-export-excel" onclick="exportAuditLogCsv()" id="auditExportBtn"></button>
           <button type="button" class="btn-ghost" onclick="closeModal('auditLogModal')" id="auditCloseBtn"></button>
         </div>
       </div>
