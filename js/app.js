@@ -54,6 +54,8 @@ const I18N = {
     sub_volunteers: "Волонтеры",
     sub_employment: "Трудоустройство",
     sub_schedule: "Расписание (HEMIS)",
+    sub_debtors: "Должники",
+    sub_alumni: "Выпускники",
     ph_room_search: "Поиск комнаты № (напр. 401)",
     ph_st_search_short: "Поиск студента...",
     tg_title: "Telegram-архив и Генератор отчетов",
@@ -319,6 +321,8 @@ const I18N = {
     sub_volunteers: "Volontyorlar",
     sub_employment: "Bandlik / Iş",
     sub_schedule: "Dars jadvali (HEMIS)",
+    sub_debtors: "Qarzdorlar",
+    sub_alumni: "Bitiruvçilar",
     ph_room_search: "Xona № qidiriş (masalan, 401)",
     ph_st_search_short: "Talabani qidiriş...",
     tg_title: "Telegram arxivi va Hisobotlar konstruktori",
@@ -1383,6 +1387,7 @@ function sanitizeAppState(rawObj) {
   return {
     users: deduplicateById(base.users || JSON.parse(JSON.stringify(DEFAULT_USERS))),
     students: deduplicateById(base.students || []),
+    alumni: deduplicateById(base.alumni || []),
     tgPosts: deduplicateById(base.tgPosts || []),
     monitoring: deduplicateById(base.monitoring || []),
     parentMeetings: deduplicateById(base.parentMeetings || []),
@@ -1431,6 +1436,8 @@ function buildPayloadForCurrentUser() {
   if (isTutorOnly()) {
     return {
       students: appState.students.filter(s => s.tutorId === currentUser.id),
+    alumni: (appState.alumni || []).filter(s => s.tutorId === currentUser.id),
+      alumni: (appState.alumni || []).filter(s => s.tutorId === currentUser.id),
       tgPosts: appState.tgPosts.filter(p => p.authorId === currentUser.id),
       monitoring: appState.monitoring.filter(m => m.tutorId === currentUser.id),
       parentMeetings: appState.parentMeetings.filter(m => m.tutorId === currentUser.id),
@@ -1534,6 +1541,7 @@ function syncSpecificTutorFolder(tutorId) {
 
   const tutorPayload = {
     students: appState.students.filter(s => s.tutorId === tutorId),
+    alumni: (appState.alumni || []).filter(s => s.tutorId === tutorId),
     tgPosts: appState.tgPosts.filter(p => p.authorId === tutorId),
     monitoring: appState.monitoring.filter(m => m.tutorId === tutorId),
     parentMeetings: appState.parentMeetings.filter(m => m.tutorId === tutorId),
@@ -1800,6 +1808,7 @@ async function loadFromGoogleDrive() {
         appState = sanitizeAppState({
           users: savedUsers,
           students: (incoming.students || []).filter(s => s.tutorId === currentUser.id),
+          alumni: (incoming.alumni || []).filter(s => s.tutorId === currentUser.id),
           tgPosts: (incoming.tgPosts || []).filter(p => p.authorId === currentUser.id),
           monitoring: (incoming.monitoring || []).filter(m => m.tutorId === currentUser.id),
           parentMeetings: (incoming.parentMeetings || []).filter(m => m.tutorId === currentUser.id),
@@ -1834,6 +1843,7 @@ async function loadFromGoogleDrive() {
         appState = sanitizeAppState({
           users: (Array.isArray(incoming.users) && incoming.users.length) ? incoming.users : savedUsers,
           students: incoming.students || [],
+          alumni: incoming.alumni || [],
           tgPosts: incoming.tgPosts || [],
           monitoring: incoming.monitoring || [],
           parentMeetings: incoming.parentMeetings || [],
@@ -3217,6 +3227,17 @@ function renderStudentsSection() {
         ` : `<div class="empty-state">${t("Расписание еще не загружено из HEMIS.", "Dars jadvali hali HEMIS dan yuklanmagan.")}</div>`}
       </div>
     `;
+    return;
+  }
+
+  if (activeStudentSubtab === "debtors") {
+    renderDebtorsSubtab(area);
+    return;
+  }
+
+  if (activeStudentSubtab === "alumni") {
+    renderAlumniSubtab(area);
+    return;
   }
 }
 
@@ -21845,4 +21866,517 @@ function applyLeadershipCollapsibleWidgets() {
   });
 
   updateToggleAllWidgetsBtnUI();
+}
+
+
+// ==================== СВОДНЫЙ КОНТРОЛЬ ДОЛЖНИКОВ (КОНТРАКТ И ОБЩЕЖИТИЕ) ====================
+let debtorsFilterState = { type: "all", search: "", tutor: "all" };
+
+function collectDebtorsRecords() {
+  const scopedStudents = getRoleScopedStudents();
+  const studentMap = new Map(scopedStudents.map(s => [s.id, s]));
+  const rows = [];
+
+  // 1. Должники по контракту из активного мониторинга
+  (appState.monitoring || []).forEach(m => {
+    if (m.status !== "active" || m.category !== "Долг по контракту") return;
+    if (isTutorOnly() && m.tutorId !== currentUser.id) return;
+    const st = studentMap.get(m.studentId) || (appState.students || []).find(s => s.id === m.studentId);
+    if (isTutorOnly() && st && !studentMap.has(st.id)) return;
+    const entries = Array.isArray(m.entries) ? m.entries : [];
+    const lastEntry = entries.length ? entries[entries.length - 1] : null;
+    const amountNum = Number(String(m.debtAmount || "").replace(/\D/g, "")) || 0;
+    rows.push({
+      key: `mon_${m.id}`,
+      debtType: "contract",
+      studentId: st ? st.id : m.studentId,
+      studentName: st ? st.name : (m.studentName || "—"),
+      group: st ? st.group : "—",
+      course: st ? st.course : "—",
+      phone: st ? (st.phone || "") : "",
+      tutorId: st ? st.tutorId : m.tutorId,
+      room: st && st.housingType === "dorm" ? (st.room || "") : "",
+      amount: amountNum,
+      date: lastEntry ? (lastEntry.date || "") : "",
+      note: lastEntry ? (lastEntry.text || "") : "",
+      sourceTab: "monitoring",
+      sourceId: m.id
+    });
+  });
+
+  // 2. Должники по общежитию из дневника общежития («Неуплата за жильё»)
+  const seenDormRoomStudent = new Set();
+  (appState.dormLogs || []).forEach(log => {
+    const entries = Array.isArray(log.entries) && log.entries.length
+      ? log.entries
+      : [{ date: log.date || "", category: log.category || "", notes: log.notes || "" }];
+    const unpaidEntries = entries.filter(e => e && e.category === "Неуплата за жильё");
+    if (!unpaidEntries.length) return;
+    const lastUnpaid = unpaidEntries[unpaidEntries.length - 1];
+    const roomStr = String(log.room || "").trim();
+    if (!roomStr) return;
+
+    const residents = scopedStudents.filter(s => s.housingType === "dorm" && String(s.room || "").trim() === roomStr);
+    if (residents.length) {
+      residents.forEach(st => {
+        const dedupKey = `${roomStr}_${st.id}`;
+        if (seenDormRoomStudent.has(dedupKey)) return;
+        seenDormRoomStudent.add(dedupKey);
+        const amtMatch = String(lastUnpaid.notes || "").replace(/\s+/g, "").match(/(\d{5,9})/);
+        rows.push({
+          key: `dorm_${log.id}_${st.id}`,
+          debtType: "dorm",
+          studentId: st.id,
+          studentName: st.name,
+          group: st.group || "—",
+          course: st.course || "—",
+          phone: st.phone || "",
+          tutorId: st.tutorId || log.tutorId,
+          room: roomStr,
+          amount: amtMatch ? Number(amtMatch[1]) : 0,
+          date: lastUnpaid.date || log.date || "",
+          note: lastUnpaid.notes || "",
+          sourceTab: "dorm",
+          sourceId: log.id
+        });
+      });
+    } else if (!isTutorOnly() || log.tutorId === currentUser.id) {
+      rows.push({
+        key: `dorm_${log.id}_room`,
+        debtType: "dorm",
+        studentId: "",
+        studentName: `${t("Комната №", "Xona №")} ${roomStr}`,
+        group: "—",
+        course: "—",
+        phone: "",
+        tutorId: log.tutorId || "",
+        room: roomStr,
+        amount: 0,
+        date: lastUnpaid.date || log.date || "",
+        note: lastUnpaid.notes || "",
+        sourceTab: "dorm",
+        sourceId: log.id
+      });
+    }
+  });
+
+  return rows.sort((a, b) => (b.amount || 0) - (a.amount || 0) || String(b.date || "").localeCompare(String(a.date || "")));
+}
+
+function getFilteredDebtorsList() {
+  let list = collectDebtorsRecords();
+  if (debtorsFilterState.type !== "all") {
+    list = list.filter(r => r.debtType === debtorsFilterState.type);
+  }
+  if (!isTutorOnly() && debtorsFilterState.tutor !== "all") {
+    list = list.filter(r => r.tutorId === debtorsFilterState.tutor);
+  }
+  const q = (debtorsFilterState.search || "").trim().toLowerCase();
+  if (q) {
+    list = list.filter(r =>
+      (r.studentName || "").toLowerCase().includes(q) ||
+      (r.group || "").toLowerCase().includes(q) ||
+      (r.room || "").toLowerCase().includes(q) ||
+      (r.note || "").toLowerCase().includes(q)
+    );
+  }
+  return list;
+}
+
+function renderDebtorsSubtab(area) {
+  const allDebtors = collectDebtorsRecords();
+  const contractDebtors = allDebtors.filter(r => r.debtType === "contract");
+  const dormDebtors = allDebtors.filter(r => r.debtType === "dorm");
+  const totalSum = allDebtors.reduce((acc, r) => acc + (Number(r.amount) || 0), 0);
+  const filtered = getFilteredDebtorsList();
+
+  const tutorFilterHtml = !isTutorOnly()
+    ? `<div class="custom-select" id="debtorsTutorFilterWrap" style="min-width:170px;"></div>`
+    : "";
+
+  area.innerHTML = `
+    <div class="subtabs-pills mb-14" style="padding-bottom:0;">
+      <button type="button" class="subtab-btn ${debtorsFilterState.type === 'all' ? 'active' : ''}" onclick="debtorsFilterState.type='all'; renderStudentsSection()">${t("Все должники", "Barça qarzdorlar")} (${allDebtors.length})</button>
+      <button type="button" class="subtab-btn ${debtorsFilterState.type === 'contract' ? 'active' : ''}" onclick="debtorsFilterState.type='contract'; renderStudentsSection()">${t("Контракт", "Kontrakt")} (${contractDebtors.length})</button>
+      <button type="button" class="subtab-btn ${debtorsFilterState.type === 'dorm' ? 'active' : ''}" onclick="debtorsFilterState.type='dorm'; renderStudentsSection()">${t("Общежитие", "Yotoqxona")} (${dormDebtors.length})</button>
+      <div style="margin-left:auto; display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <span class="mon-debt-badge" style="margin:0;">
+          <span>${t("Общая сумма долга", "Umumiy qarz summasi")}:</span>
+          <strong>${totalSum ? formatSalaryUZS(totalSum) : "0 UZS"}</strong>
+        </span>
+        <button type="button" class="btn-export btn-export-excel" style="height:38px;" onclick="exportDebtorsToCsv()" title="${t("Скачать список должников в Excel для бухгалтерии / деканата", "Buxgalteriya / dekanat uçun qarzdorlar röyxatini Excel ga yuklab oliş")}">
+          ${getBrandIconSvg("excel", 18, 18)}
+          <span>${t("Excel / CSV", "Excel / CSV")}</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="st-all-toolbar mt-12">
+      <div class="st-search-group">
+        <div class="st-search-box">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></svg>
+          <input type="text" id="debtorsSearchInput" placeholder="${t("Поиск по Ф.И.О., группе, комнате, примечанию...", "F.I.Ş., guruh, xona, izoh böyiça qidiriş...")}" value="${debtorsFilterState.search.replace(/"/g, '&quot;')}" oninput="debtorsFilterState.search=this.value; renderStudentsSection()" />
+        </div>
+      </div>
+      <div class="st-all-filters">
+        ${tutorFilterHtml}
+      </div>
+    </div>
+
+    ${!filtered.length ? `
+      <div class="empty-state">${t(
+        "Задолженностей по контракту и общежитию не найдено. Список собирается автоматически из мониторинга («Долг по контракту») и дневника общежития («Неуплата за жильё»).",
+        "Kontrakt va yotoqxona böyiça qarzdorlar topilmadi. Röyxat monitoring («Kontrakt qarzi») va yotoqxona kundaligidan («Turar joy tölovi qarzi») avtomatik yiğiladi."
+      )}</div>
+    ` : `
+      <div class="bento-card">
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>${t("Студент", "Talaba")}</th>
+                <th>${t("Группа / Курс", "Guruh / Kurs")}</th>
+                <th>${t("Тип долга", "Qarz turi")}</th>
+                <th>${t("Сумма долга", "Qarz summasi")}</th>
+                <th>${t("Дата / Примечание", "Sana / Izoh")}</th>
+                <th>${t("Тютор", "Tyutor")}</th>
+                <th>${t("Телефон", "Telefon")}</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              ${filtered.map(r => {
+                const tutor = (appState.users || []).find(u => u.id === r.tutorId);
+                const typeBadge = r.debtType === "contract"
+                  ? `<span class="badge-pill rent">${t("Контракт", "Kontrakt")}</span>`
+                  : `<span class="badge-pill">${t("Общежитие", "Yotoqxona")}${r.room ? `, №${r.room}` : ""}</span>`;
+                return `
+                  <tr>
+                    <td>
+                      ${r.studentId
+                        ? `<strong class="st-name-clickable" onclick="openStudentModal('${r.studentId}')">${r.studentName}</strong>`
+                        : `<strong>${r.studentName}</strong>`}
+                    </td>
+                    <td>${r.group}${r.course !== "—" ? ` • ${r.course} ${t("курс", "kurs")}` : ""}</td>
+                    <td>${typeBadge}</td>
+                    <td><strong style="color:var(--danger);">${r.amount ? formatSalaryUZS(r.amount) : "—"}</strong></td>
+                    <td>
+                      <div style="font-size:12px; font-weight:600;">${r.date || "—"}</div>
+                      <div class="st-meta" style="max-width:240px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${String(r.note || "").replace(/"/g, '&quot;')}">${r.note || ""}</div>
+                    </td>
+                    <td>${tutor ? renderUserBadgeHtml(tutor) : "—"}</td>
+                    <td>${formatPhoneTgLink(r.phone)}</td>
+                    <td style="text-align:right; white-space:nowrap;">
+                      <button type="button" class="btn-export sm" onclick="jumpToDiaryRecord('${r.sourceTab}', '${r.sourceId}')">${t("Дневник", "Kundalik")}</button>
+                    </td>
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `}
+  `;
+
+  if (!isTutorOnly()) {
+    const tutors = (appState.users || []).filter(u => u.role === "tutor");
+    const opts = [{ value: "all", label: t("Все тюторы", "Barça tyutorlar") }]
+      .concat(tutors.map(tr => ({ value: tr.id, label: tr.name })));
+    renderCustomSelect("debtorsTutorFilterWrap", opts, debtorsFilterState.tutor, (val) => {
+      debtorsFilterState.tutor = val;
+      renderStudentsSection();
+    });
+  }
+}
+
+function exportDebtorsToCsv() {
+  const list = getFilteredDebtorsList();
+  if (!list.length) {
+    showToast(t("Нет должников для выгрузки", "Yuklab oliş uçun qarzdorlar topilmadi"));
+    return;
+  }
+  const esc = (v) => `"${String(v === undefined || v === null ? "" : v).replace(/\r?\n/g, " ").replace(/"/g, '""')}"`;
+  const headers = [
+    "№",
+    t("Ф.И.О. студента", "Talaba F.I.Ş."),
+    t("Группа", "Guruh"),
+    t("Курс", "Kurs"),
+    t("Тип задолженности", "Qarz turi"),
+    t("Комната", "Xona"),
+    t("Сумма долга (UZS)", "Qarz summasi (UZS)"),
+    t("Дата фиксации", "Qayd sanasi"),
+    t("Примечание", "Izoh"),
+    t("Телефон", "Telefon"),
+    t("Тютор", "Tyutor")
+  ];
+  const rows = list.map((r, i) => {
+    const tr = (appState.users || []).find(u => u.id === r.tutorId);
+    return [
+      i + 1,
+      r.studentName,
+      r.group,
+      r.course,
+      r.debtType === "contract" ? t("Контракт", "Kontrakt") : t("Общежитие", "Yotoqxona"),
+      r.room || "",
+      r.amount || "",
+      r.date || "",
+      r.note || "",
+      r.phone || "",
+      tr ? tr.name : ""
+    ].map(esc).join(";");
+  });
+  const csv = "\uFEFF" + [headers.map(esc).join(";"), ...rows].join("\r\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  triggerDownload(URL.createObjectURL(blob), `mytutors_debtors_${new Date().toISOString().slice(0, 10)}.csv`);
+  showToast(`${t("Выгружено записей о должниках", "Yuklab olingan qarzdorlar")}: ${list.length}`);
+}
+
+// ==================== РЕЖИМ «ВЫПУСКНИКИ» (ЗАКРЫТИЕ УЧЕБНОГО ГОДА) ====================
+let alumniFilterState = { search: "", year: "all", employment: "all" };
+
+function getRoleScopedAlumni() {
+  const list = Array.isArray(appState.alumni) ? appState.alumni : [];
+  if (isTutorOnly()) {
+    const effIds = getEffectiveTutorIdsForUser(currentUser.id);
+    return list.filter(a => effIds.includes(a.tutorId));
+  }
+  return list;
+}
+
+function getFilteredAlumniList() {
+  let list = getRoleScopedAlumni();
+  if (alumniFilterState.year !== "all") {
+    list = list.filter(a => String(a.graduationYear || "") === String(alumniFilterState.year));
+  }
+  if (alumniFilterState.employment === "employed") {
+    list = list.filter(a => a.employed === true);
+  } else if (alumniFilterState.employment === "unemployed") {
+    list = list.filter(a => !a.employed);
+  }
+  const q = (alumniFilterState.search || "").trim().toLowerCase();
+  if (q) {
+    list = list.filter(a =>
+      (a.name || "").toLowerCase().includes(q) ||
+      (a.group || "").toLowerCase().includes(q) ||
+      (a.phone || "").toLowerCase().includes(q) ||
+      (a.empOrg || "").toLowerCase().includes(q) ||
+      (a.empPosition || "").toLowerCase().includes(q)
+    );
+  }
+  return list;
+}
+
+function renderAlumniSubtab(area) {
+  const scopedAlumni = getRoleScopedAlumni();
+  const filtered = getFilteredAlumniList();
+  const fourthYearStudents = getRoleScopedStudents().filter(s => String(s.course) === "4");
+  const canGraduate = canEditStudent(null);
+
+  const years = [...new Set(scopedAlumni.map(a => String(a.graduationYear || "")).filter(Boolean))].sort((a, b) => b.localeCompare(a));
+  const empCount = scopedAlumni.filter(a => a.employed === true).length;
+
+  area.innerHTML = `
+    <div class="subtabs-pills mb-14" style="padding-bottom:0; align-items:center;">
+      <button type="button" class="subtab-btn ${alumniFilterState.employment === 'all' ? 'active' : ''}" onclick="alumniFilterState.employment='all'; renderStudentsSection()">${t("Все выпускники", "Barça bitiruvçilar")} (${scopedAlumni.length})</button>
+      <button type="button" class="subtab-btn ${alumniFilterState.employment === 'employed' ? 'active' : ''}" onclick="alumniFilterState.employment='employed'; renderStudentsSection()">${t("Трудоустроенные", "Iş bilan bandlar")} (${empCount})</button>
+      <button type="button" class="subtab-btn ${alumniFilterState.employment === 'unemployed' ? 'active' : ''}" onclick="alumniFilterState.employment='unemployed'; renderStudentsSection()">${t("Без данных о работе", "Iş joyi kiritilmagan")} (${scopedAlumni.length - empCount})</button>
+      <div style="margin-left:auto; display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        ${canGraduate ? `
+          <button type="button" class="btn-orange sm" data-del-trigger="1" onclick="graduateFourthYearStudents(this)" ${fourthYearStudents.length === 0 ? 'disabled style="opacity:0.5; cursor:not-allowed;"' : ''}>
+            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 9l-10 -4l-10 4l10 4l10 -4v6"/><path d="M6 10.6v5.4a6 3 0 0 0 12 0v-5.4"/></svg>
+            <span>${t("Закрыть год: перевести 4-й курс", "Yilni yopiş: 4-kursni ötkaziş")} (${fourthYearStudents.length})</span>
+          </button>
+        ` : ""}
+        <button type="button" class="btn-export btn-export-excel" style="height:38px;" onclick="exportAlumniToCsv()">
+          ${getBrandIconSvg("excel", 18, 18)}
+          <span>${t("Excel / CSV", "Excel / CSV")}</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="st-all-toolbar mt-12">
+      <div class="st-search-group">
+        <div class="st-search-box">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></svg>
+          <input type="text" id="alumniSearchInput" placeholder="${t("Поиск выпускника по Ф.И.О., группе, месту работы, телефону...", "Bitiruvçini F.I.Ş., guruh, iş joyi, telefon böyiça qidiriş...")}" value="${alumniFilterState.search.replace(/"/g, '&quot;')}" oninput="alumniFilterState.search=this.value; renderStudentsSection()" />
+        </div>
+      </div>
+      <div class="st-all-filters">
+        <div class="custom-select" id="alumniYearFilterWrap" style="min-width:155px;"></div>
+      </div>
+    </div>
+
+    ${!filtered.length ? `
+      <div class="empty-state">${t(
+        "Архив выпускников пуст. Нажмите «Закрыть год: перевести 4-й курс», чтобы перенести выпускников из активной базы с сохранением контактов и трудоустройства.",
+        "Bitiruvçilar arxivi böş. 4-kurs talabalarini kontaktlari va bandlik ma’lumotlari bilan arxivga ötkaziş uçun «Yilni yopiş: 4-kursni ötkaziş» tugmasini bosing."
+      )}</div>
+    ` : `
+      <div class="bento-card">
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>${t("Ф.И.О. выпускника", "Bitiruvçi F.I.Ş.")}</th>
+                <th>${t("Группа / Выпуск", "Guruh / Bitiruv")}</th>
+                <th>${t("Трудоустройство", "Bandlik / Iş joyi")}</th>
+                <th>${t("Тютор", "Tyutor")}</th>
+                <th>${t("Телефон", "Telefon")}</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              ${filtered.map(a => {
+                const tutor = (appState.users || []).find(u => u.id === a.tutorId);
+                const empHtml = a.employed
+                  ? `<span class="badge-pill work">${a.empOrg || t("Трудоустроен", "Işlaydi")}</span>${a.empPosition ? `<div class="st-meta mt-6">${a.empPosition}${a.empSalary ? ` • ${formatSalaryUZS(a.empSalary)}` : ""}</div>` : ""}`
+                  : `<span class="badge-pill unemployed">${t("Нет данных", "Ma’lumot yöq")}</span>`;
+                return `
+                  <tr>
+                    <td><strong>${a.name}</strong></td>
+                    <td>${a.group || "—"} • <strong>${a.graduationYear || "—"}</strong></td>
+                    <td>${empHtml}</td>
+                    <td>${tutor ? renderUserBadgeHtml(tutor) : "—"}</td>
+                    <td>${formatPhoneTgLink(a.phone)}</td>
+                    <td style="text-align:right; white-space:nowrap;">
+                      <div class="st-row-actions">
+                        ${canEditStudent(a) ? `<button type="button" class="btn-export sm" onclick="restoreAlumnusToActive('${a.id}')" title="${t("Вернуть в активную базу студентов", "Faol talabalar bazasiga qaytariş")}">${t("Вернуть", "Qaytariş")}</button>` : ""}
+                        ${canDeleteData(a.tutorId) ? `<button type="button" class="btn-del-icon" data-del-trigger="1" onclick="deleteAlumnus('${a.id}', this)" title="${t("Удалить из архива", "Arxivdan öçiriş")}">
+                          <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg>
+                        </button>` : ""}
+                      </div>
+                    </td>
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `}
+  `;
+
+  const yearOpts = [{ value: "all", label: t("Все годы выпуска", "Barça bitiruv yillari") }]
+    .concat(years.map(y => ({ value: y, label: `${y} ${t("год", "yil")}` })));
+  renderCustomSelect("alumniYearFilterWrap", yearOpts, alumniFilterState.year, (val) => {
+    alumniFilterState.year = val;
+    renderStudentsSection();
+  });
+}
+
+function graduateFourthYearStudents(btnEl) {
+  const fourthYear = getRoleScopedStudents().filter(s => String(s.course) === "4");
+  if (!fourthYear.length) {
+    showToast(t("В активной базе нет студентов 4-го курса", "Faol bazada 4-kurs talabalari yöq"));
+    return;
+  }
+  const gradYear = new Date().getFullYear();
+  const msg = t(
+    `Перевести ${fourthYear.length} студ. 4-го курса в архив выпускников (${gradYear})?`,
+    `${fourthYear.length} nafar 4-kurs talabasini bitiruvçilar arxiviga (${gradYear}) ötkazasizmi?`
+  );
+  askConfirmDelete(btnEl, () => {
+    const idsToMove = new Set(fourthYear.map(s => s.id));
+    const affectedTutors = new Set();
+    const nowIso = new Date().toISOString().slice(0, 10);
+
+    if (!Array.isArray(appState.alumni)) appState.alumni = [];
+    fourthYear.forEach(s => {
+      if (s.tutorId) affectedTutors.add(s.tutorId);
+      appState.alumni.unshift({
+        ...s,
+        graduationYear: gradYear,
+        graduatedAt: nowIso
+      });
+    });
+
+    appState.students = (appState.students || []).filter(s => !idsToMove.has(s.id));
+    saveState();
+    affectedTutors.forEach(tid => syncSpecificTutorFolder(tid));
+    logAuditAction(
+      "graduation",
+      `${t("Выпуск", "Bitiruv")} ${gradYear}`,
+      `${t("Переведено в выпускники", "Bitiruvçilarga ötkazildi")}: ${fourthYear.length}`
+    );
+    renderAllViews();
+    showToast(`${t("Переведено в архив выпускников", "Bitiruvçilar arxiviga ötkazildi")}: ${fourthYear.length}`);
+  }, msg);
+}
+
+function restoreAlumnusToActive(alumnusId) {
+  const idx = (appState.alumni || []).findIndex(a => a.id === alumnusId);
+  if (idx === -1) return;
+  const item = appState.alumni[idx];
+  if (!canEditStudent(item)) {
+    showToast(t("Недостаточно прав", "Ruxsat yetarli emas"));
+    return;
+  }
+  appState.alumni.splice(idx, 1);
+  const restored = { ...item };
+  delete restored.graduationYear;
+  delete restored.graduatedAt;
+  appState.students.unshift(restored);
+  saveState();
+  if (restored.tutorId) syncSpecificTutorFolder(restored.tutorId);
+  renderAllViews();
+  showToast(t("Выпускник возвращён в активную базу студентов", "Bitiruvçi faol talabalar bazasiga qaytarildi"));
+}
+
+function deleteAlumnus(alumnusId, btnEl) {
+  const target = (appState.alumni || []).find(a => a.id === alumnusId);
+  if (!target || !canDeleteData(target.tutorId)) {
+    showToast(t("Недостаточно прав для удаления", "Öçiriş uçun ruxsat yetarli emas"));
+    return;
+  }
+  askConfirmDelete(btnEl, () => {
+    const ownerId = target.tutorId;
+    appState.alumni = (appState.alumni || []).filter(a => a.id !== alumnusId);
+    saveState();
+    if (ownerId) syncSpecificTutorFolder(ownerId);
+    renderStudentsSection();
+    showToast(t("Запись удалена из архива выпускников", "Yozuv bitiruvçilar arxividan öçirildi"));
+  });
+}
+
+function exportAlumniToCsv() {
+  const list = getFilteredAlumniList();
+  if (!list.length) {
+    showToast(t("Нет выпускников для выгрузки", "Yuklab oliş uçun bitiruvçilar topilmadi"));
+    return;
+  }
+  const esc = (v) => `"${String(v === undefined || v === null ? "" : v).replace(/\r?\n/g, " ").replace(/"/g, '""')}"`;
+  const headers = [
+    "№",
+    t("Ф.И.О.", "F.I.Ş."),
+    t("Группа", "Guruh"),
+    t("Год выпуска", "Bitiruv yili"),
+    t("Телефон", "Telefon"),
+    t("Трудоустроен", "Bandlik"),
+    t("Организация", "Taşkilot"),
+    t("Должность", "Lavozim"),
+    t("Зарплата (UZS)", "Maoş (UZS)"),
+    t("Руководитель", "Rahbar"),
+    t("Тютор", "Tyutor")
+  ];
+  const rows = list.map((a, i) => {
+    const tr = (appState.users || []).find(u => u.id === a.tutorId);
+    return [
+      i + 1,
+      a.name || "",
+      a.group || "",
+      a.graduationYear || "",
+      a.phone || "",
+      a.employed ? t("Да", "Ha") : t("Нет", "Yöq"),
+      a.empOrg || "",
+      a.empPosition || "",
+      a.empSalary || "",
+      a.empBossName ? `${a.empBossName}${a.empBossPhone ? ` (${a.empBossPhone})` : ""}` : "",
+      tr ? tr.name : ""
+    ].map(esc).join(";");
+  });
+  const csv = "\uFEFF" + [headers.map(esc).join(";"), ...rows].join("\r\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  triggerDownload(URL.createObjectURL(blob), `mytutors_alumni_${new Date().toISOString().slice(0, 10)}.csv`);
+  showToast(`${t("Выгружено выпускников", "Yuklab olingan bitiruvçilar")}: ${list.length}`);
 }
