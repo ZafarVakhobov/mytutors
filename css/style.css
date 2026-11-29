@@ -5100,3 +5100,45 @@ body.dark .badge-pill.lang-pill {
   max-width: none;
   padding: 8px;
 }
+
+
+/* ==================== КАСТОМНЫЕ ЦВЕТА РОЛЕЙ И ПАЛИТРА В МОДАЛКЕ ==================== */
+.user-role-pill.role-custom-colored {
+  color: var(--rc, #2563eb);
+  background: var(--rc-bg, rgba(37, 99, 235, 0.1));
+  border-color: var(--rc-bd, rgba(37, 99, 235, 0.28));
+}
+
+.user-role-pill.role-custom-colored.clickable:hover,
+.user-role-pill.role-custom-colored.active {
+  background: var(--rc, #2563eb);
+  border-color: var(--rc, #2563eb);
+  color: #ffffff;
+}
+
+.role-color-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 10px;
+}
+
+.role-color-swatch {
+  width: 100%;
+  height: 36px;
+  border-radius: 10px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.role-color-swatch:hover {
+  transform: scale(1.06);
+}
+
+.role-color-swatch.active {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--text);
+  transform: scale(1.05);
+}
