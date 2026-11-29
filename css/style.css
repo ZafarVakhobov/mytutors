@@ -5807,3 +5807,66 @@ body.dark .kpi-user-popover {
   flex-direction: column;
   gap: 4px;
 }
+
+
+/* ==================== ПЛАШКИ СТАТИСТИКИ ХРАНИЛИЩА БД (GOOGLE DRIVE) ==================== */
+.drive-stats-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.drive-stat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px 5px 12px;
+  border-radius: 999px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.drive-stat-lbl {
+  white-space: nowrap;
+}
+
+.drive-stat-val {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.drive-stat-val.accent {
+  background: rgba(255, 107, 61, 0.12);
+  border-color: rgba(255, 107, 61, 0.28);
+  color: var(--accent);
+}
+
+.drive-stat-val.blue {
+  background: rgba(37, 99, 235, 0.1);
+  border-color: rgba(37, 99, 235, 0.26);
+  color: var(--blue);
+}
+
+.drive-stat-val.emerald {
+  background: rgba(16, 185, 129, 0.11);
+  border-color: rgba(16, 185, 129, 0.28);
+  color: #059669;
+}
+
+body.dark .drive-stat-val.emerald {
+  color: #34d399;
+}
