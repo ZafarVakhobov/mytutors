@@ -7075,16 +7075,32 @@ function renderMonitoringCardsList() {
                 <div class="st-meta">${t("Курс", "Kurs")}: <strong>${rec.partnerCourse || "—"}</strong> • ${t("Группа", "Guruh")}: <strong>${rec.partnerGroup || "—"}</strong> • ${t("Тютор", "Tyutor")}: <strong>${rec.partnerTutorName || "—"}</strong></div>
               </div>
             ` : ""}
-            ${rec.debtAmount ? `
-              <div class="mon-debt-badge mt-10">
-                <span>${t("Сумма долга по контракту", "Kontrakt qarzi")}:</span>
-                <strong>${formatSalaryUZS(rec.debtAmount)}</strong>
-              </div>
-            ` : ""}
+            ${(() => {
+              const ds = getMonitoringEffectiveDebtState(rec);
+              if (!ds.hasDebtRecord) return "";
+              if (ds.amount <= 0) {
+                return `
+                  <div class="mon-debt-badge mt-10" style="background:rgba(16,185,129,0.1); border-color:rgba(16,185,129,0.28); color:var(--emerald);">
+                    <strong>${t("Долга по контракту нет", "Kontrakt qarzi yöq")}</strong>
+                  </div>
+                `;
+              }
+              return `
+                <div class="mon-debt-badge mt-10">
+                  <span>${t("Сумма долга по контракту", "Kontrakt qarzi")}:</span>
+                  <strong>${formatSalaryUZS(ds.amount)}</strong>
+                </div>
+              `;
+            })()}
 
             <div class="diary-entries">
               ${(rec.entries || []).map(ent => {
                 const entCatBadge = ent.category ? `<span class="badge-pill" style="font-size:10.5px; padding:1px 8px;">${getLabelFromDict(MONITORING_CATEGORIES, ent.category)}</span>` : "";
+                const entDebtBadge = (ent.debtAmount !== undefined && ent.debtAmount !== "")
+                  ? (Number(ent.debtAmount) <= 0
+                      ? `<span class="badge-pill work" style="font-size:10.5px; padding:1px 8px;">${t("Долга нет", "Qarz yöq")}</span>`
+                      : `<span class="badge-pill rent" style="font-size:10.5px; padding:1px 8px;">${formatSalaryUZS(ent.debtAmount)}</span>`)
+                  : "";
                 const entAuthorObj = ent.authorId ? (appState.users || []).find(u => u.id === ent.authorId) : null;
                 const entAuthorBadge = entAuthorObj ? renderUserBadgeHtml(entAuthorObj) : "";
                 const entCollabsHtml = (Array.isArray(ent.collaborators) && ent.collaborators.length)
@@ -7095,6 +7111,7 @@ function renderMonitoringCardsList() {
                     <div class="diary-entry-date" style="display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:4px;">
                       <span>${ent.date}</span>
                       ${entCatBadge}
+                      ${entDebtBadge}
                       ${entAuthorBadge}
                       ${entCollabsHtml}
                       ${ent.type === 'positive' ? `<span style="color:var(--emerald);">• ${t("Положительный результат (снят с учета)", "Ijobiy natija (hisobdan çiqarildi)")}</span>` : ''}
@@ -7114,6 +7131,7 @@ function renderMonitoringCardsList() {
                   <div class="custom-select" id="monQuickCollabWrap_${rec.id}"></div>
                 </div>
                 <input type="text" id="monQuickCustomCat_${rec.id}" class="form-input mb-8 hidden" style="padding:7px 10px; font-size:12px;" placeholder="${t("Укажите тему мониторинга вручную...", "Monitoring mavzusini qölda kiriting...")}" />
+                <input type="number" id="monQuickDebtInput_${rec.id}" class="form-input mb-8 hidden" style="padding:7px 10px; font-size:12px;" min="0" step="50000" placeholder="${t("Сумма долга по контракту (UZS), 0 — если долга нет", "Kontrakt qarzi summasi (UZS), 0 — agar qarz yöq bölsa")}" />
                 <textarea id="noteInput_${rec.id}" class="form-textarea" rows="2" style="min-height:74px;" placeholder="${t("Запись о проведенной беседе...", "Ötkazilgan suhbat haqida qayd...")}"></textarea>
                 ${renderQuickMediaBarHtml("mon_q_" + rec.id)}
                 <div class="st-card-actions">
@@ -7821,8 +7839,17 @@ function addMonitoringEntry(recId) {
     ? ((document.getElementById(`monQuickCustomCat_${recId}`)?.value || "").trim() || rec.category || t("Другое", "Boşqa"))
     : pickedCat;
   const pickedCollabs = Array.isArray(monQuickCollabDraft[recId]) ? [...monQuickCollabDraft[recId]] : [];
+  let entryDebtVal;
+  if (pickedCat === "Долг по контракту") {
+    const rawDebt = (document.getElementById(`monQuickDebtInput_${recId}`)?.value || "").trim();
+    if (rawDebt !== "") {
+      const parsedDebt = Math.max(0, Number(rawDebt) || 0);
+      entryDebtVal = String(parsedDebt);
+      rec.debtAmount = String(parsedDebt);
+    }
+  }
 
-  rec.entries.push({
+  const newEntryObj = {
     date: new Date().toISOString().slice(0, 10),
     type: isPositive ? "positive" : "normal",
     category: finalEntryCat,
@@ -7831,7 +7858,9 @@ function addMonitoringEntry(recId) {
     text,
     photos: qMedia.photos,
     files: qMedia.files
-  });
+  };
+  if (entryDebtVal !== undefined) newEntryObj.debtAmount = entryDebtVal;
+  rec.entries.push(newEntryObj);
   delete monQuickCollabDraft[recId];
 
   if (isPositive) {
@@ -21914,13 +21943,16 @@ function collectDebtorsRecords() {
 
   // 1. Должники по контракту из активного мониторинга
   (appState.monitoring || []).forEach(m => {
-    if (m.status !== "active" || m.category !== "Долг по контракту") return;
+    if (m.status !== "active") return;
+    const ds = getMonitoringEffectiveDebtState(m);
+    if (m.category !== "Долг по контракту" && !ds.hasDebtRecord) return;
+    if (ds.hasDebtRecord && ds.amount <= 0) return;
     if (isTutorOnly() && m.tutorId !== currentUser.id) return;
     const st = studentMap.get(m.studentId) || (appState.students || []).find(s => s.id === m.studentId);
     if (isTutorOnly() && st && !studentMap.has(st.id)) return;
     const entries = Array.isArray(m.entries) ? m.entries : [];
     const lastEntry = entries.length ? entries[entries.length - 1] : null;
-    const amountNum = Number(String(m.debtAmount || "").replace(/\D/g, "")) || 0;
+    const amountNum = ds.hasDebtRecord ? ds.amount : 0;
     rows.push({
       key: `mon_${m.id}`,
       debtType: "contract",
@@ -22441,6 +22473,10 @@ function renderMonQuickControls(rec, keepCollabOpen = false) {
   if (customInp) {
     customInp.classList.toggle("hidden", monQuickCatDraft[rec.id] !== "Другое...");
   }
+  const debtInp = document.getElementById(`monQuickDebtInput_${rec.id}`);
+  if (debtInp) {
+    debtInp.classList.toggle("hidden", monQuickCatDraft[rec.id] !== "Долг по контракту");
+  }
 
   if (!Array.isArray(monQuickCollabDraft[rec.id])) monQuickCollabDraft[rec.id] = [];
   const selected = monQuickCollabDraft[rec.id];
@@ -22486,4 +22522,20 @@ function toggleMonQuickCollab(recId, userId) {
     monQuickCollabDraft[recId].push({ type: "user", id: u.id, name: u.name });
   }
   renderMonQuickControls(rec, true);
+}
+
+
+function getMonitoringEffectiveDebtState(rec) {
+  if (!rec) return { hasDebtRecord: false, amount: 0 };
+  const entries = Array.isArray(rec.entries) ? rec.entries : [];
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const ent = entries[i];
+    if (ent && ent.debtAmount !== undefined && ent.debtAmount !== "") {
+      return { hasDebtRecord: true, amount: Math.max(0, Number(ent.debtAmount) || 0) };
+    }
+  }
+  if (rec.debtAmount !== undefined && rec.debtAmount !== "") {
+    return { hasDebtRecord: true, amount: Math.max(0, Number(rec.debtAmount) || 0) };
+  }
+  return { hasDebtRecord: false, amount: 0 };
 }
