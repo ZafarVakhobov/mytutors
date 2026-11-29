@@ -1420,7 +1420,9 @@ function syncSpecificTutorFolder(tutorId) {
     schedule: appState.schedule.filter(sc => !sc.tutorId || sc.tutorId === tutorId),
     calendarEvents: appState.calendarEvents.filter(ev => ev.userId === tutorId),
     blogPosts: appState.blogPosts.filter(b => b.userId === tutorId),
-    todos: appState.todos.filter(td => td.userId === tutorId)
+    todos: appState.todos.filter(td => td.userId === tutorId),
+    auditLog: (appState.auditLog || []).slice(0, 150),
+    taskTemplates: appState.taskTemplates || []
   };
 
   fetch(APPS_SCRIPT_URL, {
@@ -4712,6 +4714,8 @@ function runHemisImport() {
 // ==================== 3. TELEGRAM И ОТЧЕТЫ GOOGLE DOCS ====================
 const TELEGRAM_WORKER_URL = "https://mytutors-parser.lanigirodesigner.workers.dev";
 let reportSelectedTag = "all";
+let reportSelectedTutors = [];
+let reportTutorSearchQuery = "";
 let isCustomTagInputOpen = false;
 let tgAllTagsSearchQuery = "";
 let reportTagSearchQuery = "";
@@ -5284,7 +5288,81 @@ function selectReportTag(val) {
   reportTagSearchQuery = "";
   const wrap = document.getElementById("reportTagSelectWrap");
   if (wrap) wrap.classList.remove("open");
+  renderReportTutorSelect();
   renderReportTagSelect();
+  updateReportPreview();
+}
+
+function renderReportTutorSelect(keepOpen = false) {
+  const groupEl = document.getElementById("reportTutorFilterGroup");
+  const labelEl = document.getElementById("reportTutorFilterLabel");
+  const wrap = document.getElementById("reportTutorSelectWrap");
+  if (!groupEl || !wrap) return;
+
+  if (!isLeadershipRole()) {
+    groupEl.classList.add("hidden");
+    return;
+  }
+  groupEl.classList.remove("hidden");
+  if (labelEl) labelEl.textContent = t("ТЮТОРЫ", "TYUTORLAR");
+
+  const wasOpen = keepOpen || wrap.classList.contains("open");
+  let triggerText = t("Все тюторы", "Barça tyutorlar");
+  if (reportSelectedTutors.length === 1) {
+    const u = (appState.users || []).find(x => x.id === reportSelectedTutors[0]);
+    triggerText = u ? u.name : triggerText;
+  } else if (reportSelectedTutors.length > 1) {
+    triggerText = `${t("Выбрано тюторов", "Tanlangan tyutorlar")}: ${reportSelectedTutors.length}`;
+  }
+
+  wrap.innerHTML = `
+    <div class="cs-trigger" onclick="toggleCustomSelect('reportTutorSelectWrap'); setTimeout(() => { const i = document.getElementById('reportTutorSearchInput'); if(i) i.focus(); }, 30);">
+      <span>${triggerText}</span>
+      <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6l6 -6"/></svg>
+    </div>
+    <div class="cs-menu" onclick="event.stopPropagation()">
+      <input type="text" id="reportTutorSearchInput" class="tg-tag-search-input" placeholder="${t("Поиск тютора...", "Tyutor qidiriş...")}" value="${reportTutorSearchQuery.replace(/"/g, '&quot;')}" oninput="renderReportTutorOptionsList()" />
+      <div id="reportTutorOptionsList" class="tg-tag-search-list"></div>
+    </div>
+  `;
+  if (wasOpen) wrap.classList.add("open");
+  renderReportTutorOptionsList();
+}
+
+function renderReportTutorOptionsList() {
+  const listEl = document.getElementById("reportTutorOptionsList");
+  const inp = document.getElementById("reportTutorSearchInput");
+  if (!listEl) return;
+
+  reportTutorSearchQuery = inp ? inp.value : "";
+  const q = reportTutorSearchQuery.trim().toLowerCase();
+  const tutors = (appState.users || []).filter(u => u.role === "tutor");
+  const matched = q ? tutors.filter(u => (u.name || "").toLowerCase().includes(q)) : tutors;
+
+  let html = "";
+  if (reportSelectedTutors.length > 0 && !q) {
+    html += `<div class="cs-option" style="color:var(--accent); font-weight:700;" onclick="reportSelectedTutors=[]; renderReportTutorSelect(true); updateReportPreview();"><span>${t("Сбросить выбор (Все)", "Tanlovni tozalaş (Barçasi)")}</span></div>`;
+  }
+  html += matched.map(u => {
+    const checked = reportSelectedTutors.includes(u.id);
+    return `
+      <label class="social-check-option">
+        <input type="checkbox" ${checked ? "checked" : ""} onchange="toggleReportTutor('${u.id}')" />
+        <span>${u.name}</span>
+      </label>
+    `;
+  }).join("");
+
+  listEl.innerHTML = html || `<div class="st-meta" style="padding:8px 10px;">${t("Тюторы не найдены", "Tyutorlar topilmadi")}</div>`;
+}
+
+function toggleReportTutor(uid) {
+  if (reportSelectedTutors.includes(uid)) {
+    reportSelectedTutors = reportSelectedTutors.filter(x => x !== uid);
+  } else {
+    reportSelectedTutors = [...reportSelectedTutors, uid];
+  }
+  renderReportTutorSelect(true);
   updateReportPreview();
 }
 
@@ -5996,6 +6074,11 @@ function getFilteredReportPosts() {
     if (from && p.date < from) return false;
     if (to && p.date > to) return false;
     if (reportSelectedTag !== "all" && !(p.tags || []).includes(reportSelectedTag)) return false;
+    if (isLeadershipRole() && reportSelectedTutors.length > 0) {
+      const matchAuthor = reportSelectedTutors.includes(p.authorId);
+      const matchCollab = Array.isArray(p.collaborators) && p.collaborators.some(c => c && c.type === "user" && reportSelectedTutors.includes(c.id));
+      if (!matchAuthor && !matchCollab) return false;
+    }
     return true;
   }).sort((a, b) => a.date.localeCompare(b.date));
 }
@@ -7914,6 +7997,7 @@ function saveDormLog() {
     syncSpecificTutorFolder(rec.tutorId);
   }
 
+  logAuditAction("student_edit", `${t("Комната №", "Xona №")} ${room}`, `${t("Запись в дневнике общежития", "Yotoqxona kundaligi")}: ${getLabelFromDict(DORM_CHECK_CATEGORIES, dormModalState.category)}`);
   closeModal("dormDiaryModal");
   renderDiariesSection();
   showToast(t("Запись добавлена в дневник комнаты", "Qayd xona kundaligiga qöşildi"));
@@ -7958,6 +8042,9 @@ function deleteDormLog(id, btnEl) {
   }
   askConfirmDelete(btnEl, () => {
     const ownerId = target.tutorId;
+    if (target) {
+      logAuditAction("delete", `${t("Комната №", "Xona №")} ${target.room || ""}`, t("Удалена запись по общежитию", "Yotoqxona qaydi öçirildi"));
+    }
     appState.dormLogs = (appState.dormLogs || []).filter(d => d.id !== id);
     saveState();
     if (ownerId) syncSpecificTutorFolder(ownerId);
@@ -13362,6 +13449,103 @@ async function syncChatHubToCloud(opts = {}) {
   }
 }
 
+let _isHardRefreshingChats = false;
+async function forceHardRefreshChats() {
+  if (_isHardRefreshingChats || !currentUser) return;
+  _isHardRefreshingChats = true;
+  const btn = document.getElementById("chatRefreshBtn");
+  if (btn) btn.classList.add("syncing");
+  try {
+    // Полный фоновый сброс кэша ключей и переподключение к Firebase + Apps Script (аналог Ctrl+F5 для чатов)
+    stopChatHubPolling();
+    _cachedChatCryptoKey = null;
+    chatHubLoadedFromCloud = false;
+
+    if (sessionToken && typeof APPS_SCRIPT_URL !== "undefined" && APPS_SCRIPT_URL.includes("/exec")) {
+      try {
+        const res = await fetch(`${APPS_SCRIPT_URL}?action=getChatHub&token=${encodeURIComponent(sessionToken)}&_nocache=${Date.now()}`, {
+          method: "GET",
+          cache: "no-store",
+          redirect: "follow"
+        });
+        const json = await res.json();
+        if (json && json.status === "ok") {
+          if (json.chatKey) {
+            chatEncryptionSecret = String(json.chatKey);
+            localStorage.setItem(CHAT_KEY_STORAGE, chatEncryptionSecret);
+            _cachedChatCryptoKey = null;
+          }
+          if (Array.isArray(json.onlineUserIds)) {
+            onlineUserIds = new Set(json.onlineUserIds);
+          }
+        }
+      } catch (_) {}
+    }
+
+    const db = typeof getFirebaseDb === "function" ? getFirebaseDb() : null;
+    if (db) {
+      try {
+        db.goOffline();
+        await new Promise(r => setTimeout(r, 120));
+        db.goOnline();
+      } catch (_) {}
+    }
+
+    startChatHubPolling();
+
+    if (db) {
+      try {
+        const snap = await db.ref("chatHub").once("value");
+        const rawVal = snap.val();
+        if (rawVal) {
+          const val = await decryptChatPayload(rawVal);
+          if (val) {
+            appState.chats = deduplicateById(normalizeFirebaseArray(val.chats)).map(c => ({
+              ...c,
+              members: normalizeFirebaseArray(c.members),
+              messages: normalizeFirebaseArray(c.messages).map(m => ({
+                ...m,
+                images: normalizeFirebaseArray(m.images),
+                files: normalizeFirebaseArray(m.files),
+                mentions: normalizeFirebaseArray(m.mentions),
+                poll: m.poll ? {
+                  ...m.poll,
+                  options: normalizeFirebaseArray(m.poll.options).map(o => ({ ...o, votes: normalizeFirebaseArray(o.votes) }))
+                } : null
+              }))
+            }));
+            appState.tasks = deduplicateById(normalizeFirebaseArray(val.tasks)).map(tk => ({
+              ...tk,
+              assignees: normalizeFirebaseArray(tk.assignees),
+              todos: normalizeFirebaseArray(tk.todos),
+              messages: normalizeFirebaseArray(tk.messages).map(m => ({
+                ...m,
+                images: normalizeFirebaseArray(m.images),
+                files: normalizeFirebaseArray(m.files),
+                mentions: normalizeFirebaseArray(m.mentions),
+                poll: m.poll ? {
+                  ...m.poll,
+                  options: normalizeFirebaseArray(m.poll.options).map(o => ({ ...o, votes: normalizeFirebaseArray(o.votes) }))
+                } : null
+              }))
+            }));
+            appState.notifications = deduplicateById(normalizeFirebaseArray(val.notifications));
+            safeSaveLocalState();
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (typeof renderChatTabs === "function") renderChatTabs();
+    if (typeof renderChatDrawerBody === "function") renderChatDrawerBody();
+    if (typeof updateChatIndicators === "function") updateChatIndicators();
+    showToast(t("Чаты обновлены", "Çatlar yangilandi"));
+  } finally {
+    if (btn) btn.classList.remove("syncing");
+    _isHardRefreshingChats = false;
+  }
+}
+
 function startChatHubPolling() {
   stopChatHubPolling();
   if (!currentUser) return;
@@ -13724,8 +13908,10 @@ async function exportStudentCardDocx(studentId) {
   const studyFormValue = getLabelFromDict(STUDY_FORMS, s.studyForm || "contract");
   const phoneValue = s.phone || "—";
 
+  const birthDateValue = s.birthDate ? formatDateDDMMYYYY(s.birthDate) : "—";
   const infoRows = [
     [L("Ф.И.О.:", "F.I.Ş.:"), fioValue],
+    [L("Дата рождения:", "Tuğilgan sana:"), birthDateValue],
     [L("Курс и группа:", "Kurs va guruh:"), courseGroupValue],
     [L("Тютор:", "Tyutor:"), tutorValue],
     [L("Регион:", "Hudud (kelib çiqişi):"), regionValue],
@@ -13793,10 +13979,14 @@ async function exportStudentCardDocx(studentId) {
     : L("Не состоит.", "Röyxatda turmaydi.");
   addInlineSection(L("Социальный реестр:", "Ijtimoiy reestr:"), socListText);
 
-  // 5. Волонтерство
+  // 5. Волонтерство (с указанием языков)
   const vols = getStudentVolunteers(s);
+  const langs = getStudentLanguages(s);
+  const langsSuffix = (vols.length && langs.length)
+    ? ` (${L("Владение языками", "Til bilişi")}: ${langs.map(l => getLabelFromDict(VOLUNTEER_LANGUAGES, l)).join(", ")})`
+    : "";
   const volListText = vols.length
-    ? vols.map(v => getLabelFromDict(VOLUNTEER_DIRECTIONS, v)).join(", ")
+    ? vols.map(v => getLabelFromDict(VOLUNTEER_DIRECTIONS, v)).join(", ") + langsSuffix
     : L("Не состоит.", "A’zo emas.");
   addInlineSection(L("Волонтерство:", "Volontyorlik:"), volListText);
 
@@ -14883,6 +15073,7 @@ function getMissingStudentTextFields(s) {
   const isEmpty = (v) => !String(v === undefined || v === null ? "" : v).trim();
 
   if (isEmpty(s.name)) missing.push(t("Ф.И.О.", "F.I.Ş."));
+  if (isEmpty(s.birthDate)) missing.push(t("Дата рождения", "Tuğilgan sana"));
   if (isEmpty(s.phone)) missing.push(t("Телефон", "Telefon"));
   if (isEmpty(s.passport)) missing.push(t("Паспорт", "Pasport"));
   if (isEmpty(s.pinfl)) missing.push(t("ПИНФЛ", "JŞŞIR"));
@@ -14913,6 +15104,11 @@ function getMissingStudentTextFields(s) {
   // Текстовое поле супруга(и) (только если в браке)
   if (s.maritalStatus === "married" && isEmpty(s.spouseName)) {
     missing.push(t("Ф.И.О. супруга(и)", "Turmuş örtoğining F.I.Ş."));
+  }
+
+  // Языки владения (обязательно, если указано волонтерство)
+  if (getStudentVolunteers(s).length > 0 && getStudentLanguages(s).length === 0) {
+    missing.push(t("Языки волонтёра", "Volontyor tillari"));
   }
 
   // Данные родителей/родственников (должен быть заполнен хотя бы один родственник: Ф.И.О. и телефон)
