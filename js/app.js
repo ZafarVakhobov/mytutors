@@ -4203,7 +4203,7 @@ function updateStudentLeaderBtnUI() {
   btn.classList.toggle("active", isL);
   const tip = isL
     ? t("Староста выбранной группы (нажмите, чтобы снять)", "Tanlangan guruh sardori (bekor qiliş uçun bosing)")
-    : t("Отметить как старосту группы", "Guruh sardori sifatida belgilaş");
+    : t("Отметить как старосту группы", "Guruh sardori sifatida belgilash");
   if (btn.hasAttribute("data-smart-title")) {
     btn.setAttribute("data-smart-title", tip);
   } else {
@@ -7936,11 +7936,28 @@ function renderDormRoomSelect(keepOpen = false) {
     : t("Выберите комнату...", "Xonani tanlang...");
 
   const tutors = (appState.users || []).filter(u => u.role === "tutor");
+  const activeDormTutorObj = tutors.find(tr => tr.id === dormModalState.roomTutorFilter);
+  const dormTutorLabel = activeDormTutorObj ? activeDormTutorObj.name : t("Все тюторы", "Barça tyutorlar");
+  const checkSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12l5 5l10 -10"/></svg>';
   const tutorSelectHtml = hasAdminPrivileges() ? `
-    <select id="dormRoomTutorFilterSelect" class="tg-tag-search-input" style="cursor:pointer;" onchange="onDormRoomTutorFilterChange(this.value)">
-      <option value="all" ${dormModalState.roomTutorFilter === "all" ? "selected" : ""}>${t("Все тюторы", "Barça tyutorlar")}</option>
-      ${tutors.map(tr => `<option value="${tr.id}" ${dormModalState.roomTutorFilter === tr.id ? "selected" : ""}>${tr.name}</option>`).join("")}
-    </select>
+    <div class="custom-select nested-cs mb-8" id="dormRoomTutorFilterWrap" onclick="event.stopPropagation()">
+      <div class="cs-trigger" style="height:34px; padding:0 10px; font-size:12px;" onclick="event.stopPropagation(); this.parentElement.classList.toggle('open');">
+        <span>${dormTutorLabel}</span>
+        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6l6 -6"/></svg>
+      </div>
+      <div class="cs-menu" style="z-index:450; width:100%;">
+        <div class="cs-option ${dormModalState.roomTutorFilter === 'all' ? 'selected' : ''}" onclick="event.stopPropagation(); onDormRoomTutorFilterChange('all'); renderDormRoomSelect(true);">
+          <span>${t("Все тюторы", "Barça tyutorlar")}</span>
+          ${dormModalState.roomTutorFilter === 'all' ? checkSvg : ''}
+        </div>
+        ${tutors.map(tr => `
+          <div class="cs-option ${dormModalState.roomTutorFilter === tr.id ? 'selected' : ''}" onclick="event.stopPropagation(); onDormRoomTutorFilterChange('${tr.id}'); renderDormRoomSelect(true);">
+            <span>${tr.name}</span>
+            ${dormModalState.roomTutorFilter === tr.id ? checkSvg : ''}
+          </div>
+        `).join("")}
+      </div>
+    </div>
   ` : "";
 
   wrap.innerHTML = `
@@ -8599,9 +8616,8 @@ function renderDormLogsList() {
             </div>
 
             <div class="mt-10" style="padding-top:10px; border-top:1px solid var(--border);">
-              <select id="dormQuickCat_${d.id}" class="form-input mb-8" style="padding:7px 10px; font-size:12px;">
-                ${availCats.map(c => `<option value="${c.value}">${currentLang === "oz" ? c.oz : c.ru}</option>`).join("")}
-              </select>
+              <input type="hidden" id="dormQuickCat_${d.id}" value="${availCats[0] ? availCats[0].value.replace(/"/g, '&quot;') : ''}" />
+              <div class="custom-select mb-8" id="dormQuickCatWrap_${d.id}"></div>
               <textarea id="dormQuickNote_${d.id}" class="form-textarea" rows="2" style="min-height:66px;" placeholder="${t("Продолжить дневник проверки комнаты...", "Xona tekşiruvi kundaligini davom ettiriş...")}"></textarea>
               ${renderQuickMediaBarHtml("dorm_q_" + d.id)}
               <div style="display:flex; justify-content:flex-end; margin-top:8px;">
@@ -8613,6 +8629,17 @@ function renderDormLogsList() {
       }).join("")}
     </div>
   `;
+
+  const dormCatOpts = availCats.map(c => ({ value: c.value, label: currentLang === "oz" ? c.oz : c.ru }));
+  list.forEach(d => {
+    const inpEl = document.getElementById(`dormQuickCat_${d.id}`);
+    const initVal = inpEl ? inpEl.value : (dormCatOpts[0] ? dormCatOpts[0].value : "");
+    const onCatChg = (val) => {
+      if (inpEl) inpEl.value = val;
+      renderCustomSelect(`dormQuickCatWrap_${d.id}`, dormCatOpts, val, onCatChg);
+    };
+    renderCustomSelect(`dormQuickCatWrap_${d.id}`, dormCatOpts, initVal, onCatChg);
+  });
 }
 
 // ==================== ЗАМЕТКИ ПО СЪЕМНЫМ КВАРТИРАМ ====================
@@ -8688,11 +8715,28 @@ function renderRentStudentSelect(keepOpen = false) {
     : t("Выберите студента...", "Talabani tanlang...");
 
   const tutors = (appState.users || []).filter(u => u.role === "tutor");
+  const activeRentTutorObj = tutors.find(tr => tr.id === rentModalState.studentTutorFilter);
+  const rentTutorLabel = activeRentTutorObj ? activeRentTutorObj.name : t("Все тюторы", "Barça tyutorlar");
+  const checkSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12l5 5l10 -10"/></svg>';
   const tutorSelectHtml = hasAdminPrivileges() ? `
-    <select id="rentStudentTutorFilterSelect" class="tg-tag-search-input" style="cursor:pointer;" onchange="onRentStudentTutorFilterChange(this.value)">
-      <option value="all" ${rentModalState.studentTutorFilter === "all" ? "selected" : ""}>${t("Все тюторы", "Barça tyutorlar")}</option>
-      ${tutors.map(tr => `<option value="${tr.id}" ${rentModalState.studentTutorFilter === tr.id ? "selected" : ""}>${tr.name}</option>`).join("")}
-    </select>
+    <div class="custom-select nested-cs mb-8" id="rentStudentTutorFilterWrap" onclick="event.stopPropagation()">
+      <div class="cs-trigger" style="height:34px; padding:0 10px; font-size:12px;" onclick="event.stopPropagation(); this.parentElement.classList.toggle('open');">
+        <span>${rentTutorLabel}</span>
+        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6l6 -6"/></svg>
+      </div>
+      <div class="cs-menu" style="z-index:450; width:100%;">
+        <div class="cs-option ${rentModalState.studentTutorFilter === 'all' ? 'selected' : ''}" onclick="event.stopPropagation(); onRentStudentTutorFilterChange('all'); renderRentStudentSelect(true);">
+          <span>${t("Все тюторы", "Barça tyutorlar")}</span>
+          ${rentModalState.studentTutorFilter === 'all' ? checkSvg : ''}
+        </div>
+        ${tutors.map(tr => `
+          <div class="cs-option ${rentModalState.studentTutorFilter === tr.id ? 'selected' : ''}" onclick="event.stopPropagation(); onRentStudentTutorFilterChange('${tr.id}'); renderRentStudentSelect(true);">
+            <span>${tr.name}</span>
+            ${rentModalState.studentTutorFilter === tr.id ? checkSvg : ''}
+          </div>
+        `).join("")}
+      </div>
+    </div>
   ` : "";
 
   wrap.innerHTML = `
@@ -9144,9 +9188,8 @@ function renderRentLogsList() {
             </div>
 
             <div class="mt-10" style="padding-top:10px; border-top:1px solid var(--border);">
-              <select id="rentQuickCat_${r.id}" class="form-input mb-8" style="padding:7px 10px; font-size:12px;">
-                ${catOpts.map(c => `<option value="${c.value}">${c.label}</option>`).join("")}
-              </select>
+              <input type="hidden" id="rentQuickCat_${r.id}" value="${catOpts[0] ? catOpts[0].value.replace(/"/g, '&quot;') : ''}" />
+              <div class="custom-select mb-8" id="rentQuickCatWrap_${r.id}"></div>
               <textarea id="rentQuickNote_${r.id}" class="form-textarea" rows="2" style="min-height:66px;" placeholder="${t("Продолжить дневник проверки квартиры...", "Xonadon tekşiruvi kundaligini davom ettiriş...")}"></textarea>
               ${renderQuickMediaBarHtml("rent_q_" + r.id)}
               <div style="display:flex; justify-content:flex-end; margin-top:8px;">
@@ -9158,6 +9201,16 @@ function renderRentLogsList() {
       }).join("")}
     </div>
   `;
+
+  list.forEach(r => {
+    const inpEl = document.getElementById(`rentQuickCat_${r.id}`);
+    const initVal = inpEl ? inpEl.value : (catOpts[0] ? catOpts[0].value : "");
+    const onCatChg = (val) => {
+      if (inpEl) inpEl.value = val;
+      renderCustomSelect(`rentQuickCatWrap_${r.id}`, catOpts, val, onCatChg);
+    };
+    renderCustomSelect(`rentQuickCatWrap_${r.id}`, catOpts, initVal, onCatChg);
+  });
 }
 
 
@@ -9451,9 +9504,8 @@ function renderSessionLogsList(kind) {
             ${rec.status !== "archived" ? `
               <div class="mt-10" style="padding-top:10px; border-top:1px solid var(--border);">
                 <div class="session-inline-controls">
-                  <select id="sessionInlineType_${rec.id}" class="form-input" style="height:36px; padding:0 10px; font-size:12px;">
-                    ${cfg.dict.map(c => `<option value="${c.value}" ${c.value === latestType ? 'selected' : ''}>${currentLang === "oz" ? c.oz : c.ru}</option>`).join("")}
-                  </select>
+                  <input type="hidden" id="sessionInlineType_${rec.id}" value="${String(latestType || '').replace(/"/g, '&quot;')}" />
+                  <div class="custom-select" id="sessionInlineTypeWrap_${rec.id}"></div>
                   <div class="custom-select" id="sessionInlineCollabWrap_${rec.id}"></div>
                 </div>
                 <textarea id="sessionInlineNote_${rec.id}" class="form-textarea" rows="2" style="min-height:72px;" placeholder="${t("Продолжить запись беседы...", "Suhbat qaydini davom ettiriş...")}"></textarea>
@@ -9479,6 +9531,14 @@ function renderSessionLogsList(kind) {
 
   list.filter(r => r.status !== "archived").forEach(rec => {
     renderSessionInlineCollabSelect(rec.id, false);
+    const sTypeOpts = cfg.dict.map(c => ({ value: c.value, label: currentLang === "oz" ? c.oz : c.ru }));
+    const sTypeInp = document.getElementById(`sessionInlineType_${rec.id}`);
+    const sTypeInit = sTypeInp ? sTypeInp.value : (sTypeOpts[0] ? sTypeOpts[0].value : "");
+    const onSTypeChg = (val) => {
+      if (sTypeInp) sTypeInp.value = val;
+      renderCustomSelect(`sessionInlineTypeWrap_${rec.id}`, sTypeOpts, val, onSTypeChg);
+    };
+    renderCustomSelect(`sessionInlineTypeWrap_${rec.id}`, sTypeOpts, sTypeInit, onSTypeChg);
   });
 }
 
