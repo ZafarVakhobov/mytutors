@@ -19193,13 +19193,43 @@ function computeDbPhotoStats() {
 
 
 // ==================== ЛЕНТА ФОТО ОБХОДОВ НА ДАШБОРДЕ И ЛАЙТБОКС С КНОПКОЙ «ПОДРОБНЕЕ» ====================
+let _lbGalleryPhotos = [];
+let _lbGalleryIndex = 0;
+
+function getEntryAllPhotos(ent) {
+  if (!ent) return [];
+  const raw = [];
+  if (ent.photo) raw.push(ent.photo);
+  if (Array.isArray(ent.photos)) {
+    ent.photos.forEach(p => { if (p) raw.push(p); });
+  }
+  return [...new Set(raw)];
+}
+
+function selectLightboxGalleryPhoto(idx) {
+  if (!_lbGalleryPhotos.length) return;
+  const total = _lbGalleryPhotos.length;
+  _lbGalleryIndex = ((idx % total) + total) % total;
+  const imgEl = document.getElementById("lightboxImg");
+  if (imgEl) imgEl.src = _lbGalleryPhotos[_lbGalleryIndex];
+  const counterEl = document.getElementById("lbGalleryCounter");
+  if (counterEl) counterEl.textContent = `${_lbGalleryIndex + 1} / ${total}`;
+  document.querySelectorAll(".lb-thumb-item").forEach((el, i) => {
+    el.classList.toggle("active", i === _lbGalleryIndex);
+  });
+}
+
 function openVisitPhotoLightbox(kind, recId, entryIdx) {
   const list = kind === "dorm" ? (appState.dormLogs || []) : (appState.rentLogs || []);
   const rec = list.find(x => x.id === recId);
   if (!rec) return;
   const entries = kind === "dorm" ? getDormLogEntries(rec) : getRentLogEntries(rec);
-  const ent = entries[entryIdx] || entries.find(e => e && e.photo);
-  if (!ent || !ent.photo) return;
+  const ent = entries[entryIdx] || entries.find(e => getEntryAllPhotos(e).length > 0);
+  const photos = getEntryAllPhotos(ent);
+  if (!ent || !photos.length) return;
+
+  _lbGalleryPhotos = photos;
+  _lbGalleryIndex = 0;
 
   const author = (appState.users || []).find(u => u.id === (ent.authorId || rec.tutorId));
   const titleStr = kind === "dorm"
@@ -19211,20 +19241,32 @@ function openVisitPhotoLightbox(kind, recId, entryIdx) {
     : (rec.address ? `${t("Адрес", "Manzil")}: ${rec.address}` : "");
   const notesSnippet = ent.notes ? String(ent.notes).slice(0, 110) + (String(ent.notes).length > 110 ? "…" : "") : "";
 
+  const thumbsHtml = photos.length > 1 ? `
+    <div class="lb-thumbs-bar">
+      ${photos.map((src, i) => `
+        <button type="button" class="lb-thumb-item ${i === 0 ? 'active' : ''}" onclick="selectLightboxGalleryPhoto(${i})">
+          <img src="${src}" alt="Thumb ${i + 1}" />
+        </button>
+      `).join("")}
+    </div>
+  ` : "";
+
   const caption = `
-    <div class="lb-cap-name">${titleStr}</div>
+    <div class="lb-cap-name">${titleStr}${photos.length > 1 ? ` <span id="lbGalleryCounter" style="font-size:12px; opacity:0.8; font-weight:600; margin-left:6px;">1 / ${photos.length}</span>` : ""}</div>
     <div class="lb-cap-meta">${ent.date || ""}${ent.time ? ` ${ent.time}` : ""} • ${catLabel}${author ? ` • ${author.name}` : ""}</div>
     ${subDetail ? `<div class="lb-cap-meta">${subDetail}</div>` : ""}
     ${notesSnippet ? `<div class="lb-cap-meta" style="opacity:0.92; margin-top:4px;">${notesSnippet}</div>` : ""}
+    ${thumbsHtml}
     <div class="lb-cap-actions">
+      ${photos.length > 1 ? `<button type="button" class="btn-export sm" onclick="selectLightboxGalleryPhoto(_lbGalleryIndex - 1)">‹</button>` : ""}
       <button type="button" class="btn-orange sm" onclick="closeModal('lightboxModal'); jumpToDiaryRecord('${kind}', '${rec.id}');">${t("Подробнее", "Batafsil")}</button>
+      ${photos.length > 1 ? `<button type="button" class="btn-export sm" onclick="selectLightboxGalleryPhoto(_lbGalleryIndex + 1)">›</button>` : ""}
     </div>
   `;
-  openLightbox(ent.photo, caption);
+  openLightbox(photos[0], caption);
 }
 
-
-// ==================== УЛУЧШЕННАЯ ЛЕНТА ФОТО ОБХОДОВ (ВКЛАДКИ + ГОРИЗОНТАЛЬНЫЙ СКРОЛЛ + DRAG + ЦВЕТА) ====================
+// ==================== УЛУЧШЕННАЯ ЛЕНТА ФОТО ОБХОДОВ (КОЛЛАЖИ + ВКЛАДКИ + ГОРИЗОНТАЛЬНЫЙ СКРОЛЛ + DRAG) ====================
 let visitFeedFilter = "all"; // all | dorm | rent
 
 function setVisitFeedFilter(f) {
@@ -19289,12 +19331,13 @@ function renderVisitPhotosFeed() {
   dorms.forEach(d => {
     if (!isTutorOnly() && dashFilters.tutor !== "all" && d.tutorId !== dashFilters.tutor) return;
     getDormLogEntries(d).forEach((ent, idx) => {
-      if (ent && ent.photo) {
+      const photos = getEntryAllPhotos(ent);
+      if (photos.length) {
         items.push({
           kind: "dorm",
           recId: d.id,
           entryIdx: idx,
-          photo: ent.photo,
+          photos,
           date: ent.date || "",
           time: ent.time || "",
           title: `${t("Комната №", "Xona №")} ${d.room}`,
@@ -19308,12 +19351,13 @@ function renderVisitPhotosFeed() {
   rents.forEach(r => {
     if (!isTutorOnly() && dashFilters.tutor !== "all" && r.tutorId !== dashFilters.tutor) return;
     getRentLogEntries(r).forEach((ent, idx) => {
-      if (ent && ent.photo) {
+      const photos = getEntryAllPhotos(ent);
+      if (photos.length) {
         items.push({
           kind: "rent",
           recId: r.id,
           entryIdx: idx,
-          photo: ent.photo,
+          photos,
           date: ent.date || "",
           time: ent.time || "",
           title: `${r.studentName}${r.studentGroup ? ` (${r.studentGroup})` : ""}`,
@@ -19338,7 +19382,7 @@ function renderVisitPhotosFeed() {
     <div class="bento-card">
       <div class="card-head" style="margin-bottom:8px; align-items:center;">
         <div>
-          <h3 class="card-title">${t("Лента фотографий обходов", "Tekşiruv fotolari lentasi")}</h3>
+          <h3 class="card-title">${t("Лента фотографий обходов", "Tekşiruv rasmlari lentasi")}</h3>
           <p class="card-sub">${t("Нажмите на фото для просмотра подробностей и перехода к карточке проверки", "Batafsil ma’lumot va tekşiruv kartasiga ötiş uçun rasm ustiga bosing")}</p>
         </div>
         <div class="visit-feed-controls">
@@ -19354,16 +19398,24 @@ function renderVisitPhotosFeed() {
       <div class="visit-feed-carousel-wrap">
         ${filtered.length ? `
           <div class="visit-photos-strip" id="visitPhotosStrip">
-            ${filtered.map(it => `
-              <div class="visit-feed-item" onclick="openVisitPhotoLightbox('${it.kind}', '${it.recId}', ${it.entryIdx})">
-                <img src="${it.photo}" alt="${it.title.replace(/"/g, '&quot;')}" loading="lazy" draggable="false" />
-                <span class="visit-feed-badge ${it.kind}">${it.badge}</span>
-                <div class="visit-feed-overlay">
-                  <div class="visit-feed-title">${it.title}</div>
-                  <div class="visit-feed-meta">${it.date} • ${it.cat}</div>
+            ${filtered.map(it => {
+              const mediaHtml = it.photos.length > 1
+                ? `<div class="visit-feed-collage c-${Math.min(4, it.photos.length)}">
+                    ${it.photos.slice(0, 4).map(src => `<img src="${src}" alt="${it.title.replace(/"/g, '&quot;')}" loading="lazy" draggable="false" />`).join("")}
+                  </div>
+                  <span class="visit-feed-count-badge">${it.photos.length} ${t("фото", "rasm")}</span>`
+                : `<img src="${it.photos[0]}" alt="${it.title.replace(/"/g, '&quot;')}" loading="lazy" draggable="false" />`;
+              return `
+                <div class="visit-feed-item" onclick="openVisitPhotoLightbox('${it.kind}', '${it.recId}', ${it.entryIdx})">
+                  ${mediaHtml}
+                  <span class="visit-feed-badge ${it.kind}">${it.badge}</span>
+                  <div class="visit-feed-overlay">
+                    <div class="visit-feed-title">${it.title}</div>
+                    <div class="visit-feed-meta">${it.date} • ${it.cat}</div>
+                  </div>
                 </div>
-              </div>
-            `).join("")}
+              `;
+            }).join("")}
           </div>
         ` : `<div class="st-meta" style="padding:16px 0; text-align:center;">${t("В этой категории фотографий пока нет.", "Bu toifada rasmlar hozirça yöq.")}</div>`}
       </div>
