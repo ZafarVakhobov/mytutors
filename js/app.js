@@ -4203,7 +4203,7 @@ function updateStudentLeaderBtnUI() {
   btn.classList.toggle("active", isL);
   const tip = isL
     ? t("Староста выбранной группы (нажмите, чтобы снять)", "Tanlangan guruh sardori (bekor qiliş uçun bosing)")
-    : t("Отметить как старосту группы", "Guruh sardori sifatida belgilash");
+    : t("Отметить как старосту группы", "Guruh sardori sifatida belgilaş");
   if (btn.hasAttribute("data-smart-title")) {
     btn.setAttribute("data-smart-title", tip);
   } else {
