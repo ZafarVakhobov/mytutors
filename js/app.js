@@ -2377,6 +2377,7 @@ function renderDashboard() {
   renderRiskTrafficLight();
   renderTutorKpiRating();
   renderKpiHistoryChart();
+  applyLeadershipCollapsibleWidgets();
 }
 
 function renderDistModeSelect() {
@@ -21112,4 +21113,244 @@ function emptyTrashBin(btnEl) {
     renderUsersAdminTable();
     showToast(t("Корзина очищена", "Savatça tozalandi"));
   }, t("Очистить всю корзину навсегда?", "Butun savatçani tozalaysizmi?"));
+}
+
+
+// ==================== СВОРАЧИВАНИЕ ВИДЖЕТОВ НА ДАШБОРДЕ (ТОЛЬКО АДМИН И РУКОВОДСТВО) ====================
+function getCollapsedWidgetsSet() {
+  if (!currentUser) return new Set();
+  try {
+    const raw = localStorage.getItem(`mytutors_collapsed_widgets_${currentUser.id}`);
+    if (raw) {
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr)) return new Set(arr);
+    }
+  } catch (_) {}
+  return new Set();
+}
+
+function saveCollapsedWidgetsSet(setObj) {
+  if (!currentUser) return;
+  try {
+    localStorage.setItem(`mytutors_collapsed_widgets_${currentUser.id}`, JSON.stringify([...setObj]));
+  } catch (_) {}
+}
+
+function getAllLeadershipWidgetIds() {
+  return [
+    "dash_chart_activity",
+    "dash_chart_dist",
+    "attentionAlertsContainer",
+    "birthdaysWidgetContainer",
+    "visitPhotosFeedContainer",
+    "inspectionPlanContainer",
+    "riskTrafficLightContainer",
+    "tutorKpiRatingContainer",
+    "kpiHistoryChartContainer"
+  ];
+}
+
+function toggleDashboardWidget(widgetId) {
+  if (!isLeadershipRole()) return;
+  const setObj = getCollapsedWidgetsSet();
+  if (setObj.has(widgetId)) setObj.delete(widgetId);
+  else setObj.add(widgetId);
+  saveCollapsedWidgetsSet(setObj);
+
+  const card = document.querySelector(`.dash-widget-card[data-widget-id="${widgetId}"]`);
+  if (card) {
+    const isCol = setObj.has(widgetId);
+    card.classList.toggle("dash-widget-collapsed", isCol);
+    const btn = card.querySelector(".dash-widget-toggle-btn");
+    if (btn) {
+      const tip = isCol ? t("Развернуть виджет", "Vidjetni yoyiş") : t("Свернуть виджет", "Vidjetni yiğib qöyiş");
+      if (btn.hasAttribute("data-smart-title")) btn.setAttribute("data-smart-title", tip);
+      else btn.setAttribute("title", tip);
+    }
+    if (!isCol && (widgetId === "dash_chart_activity" || widgetId === "dash_chart_dist" || widgetId === "kpiHistoryChartContainer")) {
+      setTimeout(() => window.dispatchEvent(new Event("resize")), 60);
+    }
+  }
+  updateToggleAllWidgetsBtnUI();
+}
+
+function toggleAllDashboardWidgets() {
+  if (!isLeadershipRole()) return;
+  const visibleCards = [...document.querySelectorAll("#view-dashboard .dash-widget-card[data-widget-id]")];
+  const visibleIds = visibleCards.map(c => c.getAttribute("data-widget-id")).filter(Boolean);
+  if (!visibleIds.length) return;
+
+  const setObj = getCollapsedWidgetsSet();
+  const allCollapsed = visibleIds.every(id => setObj.has(id));
+  if (allCollapsed) {
+    visibleIds.forEach(id => setObj.delete(id));
+  } else {
+    visibleIds.forEach(id => setObj.add(id));
+  }
+  saveCollapsedWidgetsSet(setObj);
+
+  visibleCards.forEach(card => {
+    const id = card.getAttribute("data-widget-id");
+    const isCol = setObj.has(id);
+    card.classList.toggle("dash-widget-collapsed", isCol);
+    const btn = card.querySelector(".dash-widget-toggle-btn");
+    if (btn) {
+      const tip = isCol ? t("Развернуть виджет", "Vidjetni yoyiş") : t("Свернуть виджет", "Vidjetni yiğib qöyiş");
+      if (btn.hasAttribute("data-smart-title")) btn.setAttribute("data-smart-title", tip);
+      else btn.setAttribute("title", tip);
+    }
+  });
+
+  if (allCollapsed) {
+    setTimeout(() => window.dispatchEvent(new Event("resize")), 60);
+  }
+  updateToggleAllWidgetsBtnUI();
+}
+
+function updateToggleAllWidgetsBtnUI() {
+  const btn = document.getElementById("dashToggleAllWidgetsBtn");
+  if (!btn) return;
+  const visibleIds = [...document.querySelectorAll("#view-dashboard .dash-widget-card[data-widget-id]")]
+    .map(c => c.getAttribute("data-widget-id")).filter(Boolean);
+  const setObj = getCollapsedWidgetsSet();
+  const allCollapsed = visibleIds.length > 0 && visibleIds.every(id => setObj.has(id));
+  const lbl = btn.querySelector("span");
+  if (lbl) {
+    lbl.textContent = allCollapsed
+      ? t("Развернуть виджеты", "Vidjetlarni yoyiş")
+      : t("Свернуть виджеты", "Vidjetlarni yiğish");
+  }
+}
+
+function attachCollapsibleToCard(cardEl, widgetId, fallbackTitle = "") {
+  if (!cardEl) return;
+  const setObj = getCollapsedWidgetsSet();
+  const isCol = setObj.has(widgetId);
+  cardEl.classList.add("dash-widget-card");
+  cardEl.setAttribute("data-widget-id", widgetId);
+  cardEl.classList.toggle("dash-widget-collapsed", isCol);
+
+  // Удаляем старую кнопку если перерисовываем статичный блок (графики)
+  const oldBtn = cardEl.querySelector(".dash-widget-toggle-btn");
+  if (oldBtn) oldBtn.remove();
+
+  const tip = isCol ? t("Развернуть виджет", "Vidjetni yoyiş") : t("Свернуть виджет", "Vidjetni yiğib qöyiş");
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "dash-widget-toggle-btn";
+  btn.setAttribute("title", tip);
+  btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6l6 -6"/></svg>`;
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    toggleDashboardWidget(widgetId);
+  });
+
+  const head = cardEl.querySelector(":scope > .card-head");
+  if (head) {
+    let rightWrap = head.querySelector(":scope > .dash-widget-head-right");
+    if (!rightWrap) {
+      rightWrap = document.createElement("div");
+      rightWrap.className = "dash-widget-head-right";
+      // Если справа уже есть блок кнопок (export-btns / visit-feed-controls), переносим его внутрь rightWrap
+      const existingRight = head.children.length > 1 ? head.lastElementChild : null;
+      if (existingRight && existingRight !== head.firstElementChild) {
+        rightWrap.appendChild(existingRight);
+      }
+      head.appendChild(rightWrap);
+    }
+    rightWrap.appendChild(btn);
+
+    const titleEl = head.querySelector(".card-title");
+    if (titleEl && !titleEl.dataset.collapseBound) {
+      titleEl.dataset.collapseBound = "1";
+      titleEl.addEventListener("click", () => toggleDashboardWidget(widgetId));
+    }
+  } else {
+    // Для карточек без .card-head (например, risk-strip-card)
+    let miniHead = cardEl.querySelector(":scope > .dash-widget-mini-head");
+    if (!miniHead) {
+      miniHead = document.createElement("div");
+      miniHead.className = "dash-widget-mini-head";
+      const firstDiv = cardEl.firstElementChild;
+      if (firstDiv && firstDiv.querySelector(".card-title")) {
+        miniHead.appendChild(firstDiv);
+      } else {
+        const h3 = document.createElement("h3");
+        h3.className = "card-title";
+        h3.textContent = fallbackTitle || t("Виджет", "Vidjet");
+        miniHead.appendChild(h3);
+      }
+      miniHead.style.width = "100%";
+      cardEl.insertBefore(miniHead, cardEl.firstChild);
+    }
+    miniHead.appendChild(btn);
+    if (!miniHead.dataset.collapseBound) {
+      miniHead.dataset.collapseBound = "1";
+      miniHead.addEventListener("click", (e) => {
+        if (!e.target.closest("button")) toggleDashboardWidget(widgetId);
+      });
+    }
+  }
+}
+
+function applyLeadershipCollapsibleWidgets() {
+  const filtersBar = document.getElementById("dashboardFilters");
+  const existingAllBtn = document.getElementById("dashToggleAllWidgetsBtn");
+
+  if (!isLeadershipRole()) {
+    if (existingAllBtn) existingAllBtn.remove();
+    document.querySelectorAll("#view-dashboard .dash-widget-toggle-btn").forEach(el => el.remove());
+    document.querySelectorAll("#view-dashboard .dash-widget-card").forEach(el => {
+      el.classList.remove("dash-widget-card", "dash-widget-collapsed");
+    });
+    return;
+  }
+
+  // Добавляем кнопку «Свернуть / Развернуть виджеты» в панель фильтров дашборда
+  if (filtersBar && !existingAllBtn) {
+    const allBtn = document.createElement("button");
+    allBtn.type = "button";
+    allBtn.id = "dashToggleAllWidgetsBtn";
+    allBtn.className = "btn-export";
+    allBtn.style.height = "40px";
+    allBtn.onclick = toggleAllDashboardWidgets;
+    allBtn.innerHTML = `
+      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l16 0"/><path d="M4 12l16 0"/><path d="M4 18l10 0"/></svg>
+      <span>${t("Свернуть виджеты", "Vidjetlarni yiğish")}</span>
+    `;
+    filtersBar.appendChild(allBtn);
+  }
+
+  // 1. Два графика в .charts-grid
+  const chartCards = document.querySelectorAll("#view-dashboard .charts-grid > .bento-card");
+  if (chartCards[0]) attachCollapsibleToCard(chartCards[0], "dash_chart_activity");
+  if (chartCards[1]) attachCollapsibleToCard(chartCards[1], "dash_chart_dist");
+
+  // 2. Все динамические контейнеры виджетов
+  const dynamicContainers = [
+    { id: "attentionAlertsContainer", title: t("Требует внимания", "E’tibor talab qiladi") },
+    { id: "birthdaysWidgetContainer", title: t("Дни рождения", "Tuğilgan kunlar") },
+    { id: "visitPhotosFeedContainer", title: t("Лента фото обходов", "Tekşiruv rasmlari lentasi") },
+    { id: "inspectionPlanContainer", title: t("План-график обходов", "Tekşiruvlar reja-grafigi") },
+    { id: "riskTrafficLightContainer", title: t("Индекс риска студентов", "Talabalar xavf indeksi") },
+    { id: "tutorKpiRatingContainer", title: t("KPI-рейтинг тюторов", "Tyutorlar KPI reytingi") },
+    { id: "kpiHistoryChartContainer", title: t("История KPI по месяцам", "Oylar böyiça KPI tarixi") }
+  ];
+
+  dynamicContainers.forEach(item => {
+    const wrap = document.getElementById(item.id);
+    if (!wrap || !wrap.innerHTML.trim()) return;
+    let card = wrap.querySelector(":scope > .bento-card");
+    if (!card) {
+      // Если виджет (например, attentionAlertsContainer) рендерит сетку напрямую без .bento-card, оборачиваем в .bento-card
+      const innerNodes = [...wrap.childNodes];
+      card = document.createElement("div");
+      card.className = "bento-card";
+      innerNodes.forEach(n => card.appendChild(n));
+      wrap.appendChild(card);
+    }
+    attachCollapsibleToCard(card, item.id, item.title);
+  });
+
+  updateToggleAllWidgetsBtnUI();
 }
