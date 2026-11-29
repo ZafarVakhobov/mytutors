@@ -101,8 +101,20 @@
     };
   }
 
+  let previewHolidayId = null;
+
   function getActiveHolidayBanner() {
     const { year, month, day } = getTashkentNowParts();
+
+    if (previewHolidayId) {
+      const found = HOLIDAY_BANNERS.find(h => h.id === previewHolidayId);
+      if (found) {
+        return {
+          ...found,
+          targetYear: found.crossYear && month === 12 ? year + 1 : year
+        };
+      }
+    }
     const md = month * 100 + day;
 
     for (const h of HOLIDAY_BANNERS) {
@@ -240,6 +252,34 @@
     decorateSelectedDayHolidayCard();
   }
 
+  function previewHoliday(id) {
+    if (!id || id === "off" || id === "reset") {
+      if (id === undefined) {
+        console.info(
+          "Доступные баннеры:",
+          HOLIDAY_BANNERS.map(h => h.id).join(", "),
+          "\nПример: previewHoliday('navruz') | Сброс: previewHoliday(null)"
+        );
+        return;
+      }
+      previewHolidayId = null;
+      applyAllHolidayDecorations();
+      console.info("Предпросмотр баннера отключён (режим реального времени UTC+5).");
+      return;
+    }
+
+    const found = HOLIDAY_BANNERS.find(h => h.id === String(id).trim().toLowerCase());
+    if (!found) {
+      console.warn("Неизвестный ID. Доступные:", HOLIDAY_BANNERS.map(h => h.id).join(", "));
+      return;
+    }
+
+    previewHolidayId = found.id;
+    applyAllHolidayDecorations();
+    console.info(`Включён предпросмотр баннера: ${found.id} (${getHolidayLabel(found)})`);
+  }
+
+  window.previewHoliday = previewHoliday;
   window.openHolidayDateInCalendar = openHolidayDateInCalendar;
   window.renderCalendarHolidayBanner = renderCalendarHolidayBanner;
 
