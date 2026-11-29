@@ -19030,40 +19030,79 @@ async function exportMonthlyTutorReportDocx() {
 let _attendanceEventId = "";
 let _attendanceDraftSet = new Set();
 
+function getScopedStudentsForAttendanceEvent(ev) {
+  let list = getRoleScopedStudents();
+  if (!ev) return list;
+  const key = String(ev.inspectionKey || "");
+  if (key.startsWith("dorm_")) {
+    const room = key.slice(5).trim();
+    return list.filter(s => s.housingType === "dorm" && String(s.room || "").trim() === room);
+  }
+  if (key.startsWith("rent_")) {
+    const sid = key.slice(5).trim();
+    return list.filter(s => s.id === sid);
+  }
+  return list;
+}
+
 function openEventAttendanceModal(eventId) {
   const ev = (appState.calendarEvents || []).find(x => x.id === eventId);
   if (!ev) return;
   _attendanceEventId = eventId;
-  _attendanceDraftSet = new Set(Array.isArray(ev.attendees) ? ev.attendees : []);
+  const scopedIds = new Set(getScopedStudentsForAttendanceEvent(ev).map(s => s.id));
+  const initialAttendees = (Array.isArray(ev.attendees) ? ev.attendees : []).filter(id => scopedIds.has(id));
+  _attendanceDraftSet = new Set(initialAttendees);
 
   const titleEl = document.getElementById("eventAttendanceTitle");
   if (titleEl) titleEl.textContent = `${t("Посещаемость", "Davomat")}: ${ev.title}`;
-  renderEventAttendanceBody("");
+
+  const body = document.getElementById("eventAttendanceBody");
+  if (body) {
+    body.innerHTML = `
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;">
+        <input type="text" id="attStudentsSearchInput" class="form-input" style="flex:1;" placeholder="${t("Поиск по Ф.И.О. или группе...", "F.I.Ş. yoki guruh böyiça qidiriş...")}" oninput="renderEventAttendanceOptions(this.value)" />
+        <span class="badge-pill" id="attSelectedCountBadge">${t("Отмечено", "Belgilangan")}: ${_attendanceDraftSet.size}</span>
+      </div>
+      <div class="att-students-list" id="attStudentsOptionsList"></div>
+    `;
+  }
+  renderEventAttendanceOptions("");
   document.getElementById("eventAttendanceModal").classList.remove("hidden");
 }
 
-function renderEventAttendanceBody(searchQ) {
-  const body = document.getElementById("eventAttendanceBody");
-  if (!body) return;
+function toggleEventAttendanceStudent(sid) {
+  if (_attendanceDraftSet.has(sid)) _attendanceDraftSet.delete(sid);
+  else _attendanceDraftSet.add(sid);
+  const badge = document.getElementById("attSelectedCountBadge");
+  if (badge) badge.textContent = `${t("Отмечено", "Belgilangan")}: ${_attendanceDraftSet.size}`;
+  const q = document.getElementById("attStudentsSearchInput")?.value || "";
+  renderEventAttendanceOptions(q);
+}
+
+function renderEventAttendanceOptions(searchQ) {
+  const listEl = document.getElementById("attStudentsOptionsList");
+  if (!listEl) return;
+  const ev = (appState.calendarEvents || []).find(x => x.id === _attendanceEventId);
   const q = String(searchQ || "").trim().toLowerCase();
-  const students = getRoleScopedStudents().filter(s =>
+  const students = getScopedStudentsForAttendanceEvent(ev).filter(s =>
     !q || (s.name || "").toLowerCase().includes(q) || (s.group || "").toLowerCase().includes(q)
   );
+  const checkSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="flex-shrink:0;"><path d="M5 12l5 5l10 -10"/></svg>';
 
-  body.innerHTML = `
-    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;">
-      <input type="text" class="form-input" style="flex:1;" placeholder="${t("Поиск по ФИО или группе...", "F.I.Ş. yoki guruh böyiça qidiriş...")}" value="${q.replace(/"/g, '&quot;')}" oninput="renderEventAttendanceBody(this.value)" />
-      <span class="badge-pill">${t("Отмечено", "Belgilangan")}: ${_attendanceDraftSet.size}</span>
-    </div>
-    <div class="att-students-list">
-      ${students.map(s => `
-        <label class="social-check-option">
-          <input type="checkbox" ${_attendanceDraftSet.has(s.id) ? "checked" : ""} onchange="if(this.checked){_attendanceDraftSet.add('${s.id}');}else{_attendanceDraftSet.delete('${s.id}');}" />
-          <span><strong>${s.name}</strong> <span class="st-meta">(${s.group})</span></span>
-        </label>
-      `).join("")}
-    </div>
-  `;
+  if (!students.length) {
+    listEl.innerHTML = `<div class="st-meta" style="padding:10px; text-align:center;">${t("Подходящие студенты не найдены", "Mos talabalar topilmadi")}</div>`;
+    return;
+  }
+
+  listEl.innerHTML = students.map(s => {
+    const isSel = _attendanceDraftSet.has(s.id);
+    return `
+      <div class="cs-option ${isSel ? 'selected' : ''}" onclick="toggleEventAttendanceStudent('${s.id}')">
+        <span>${s.name} <span class="st-meta">(${s.group})</span></span>
+        ${isSel ? checkSvg : ''}
+      </div>
+    `;
+  }).join("");
 }
 
 function saveEventAttendance() {
