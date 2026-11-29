@@ -10235,6 +10235,23 @@ function openTaskFromCalendar(taskId) {
   toggleChatDrawer(true);
 }
 
+let activeCalTypeFilter = "all";
+
+function setCalTypeFilter(typeKey) {
+  activeCalTypeFilter = typeKey || "all";
+  renderCalendarAndBlog();
+}
+
+function matchesCalTypeFilter(ev, filterKey) {
+  if (!filterKey || filterKey === "all") return true;
+  if (filterKey === "inspection") return Boolean(ev.inspectionKey);
+  if (ev.isTask || ev.isBirthday || ev.inspectionKey) return false;
+  if (filterKey === "groups") return ev.eventType === "groups";
+  if (filterKey === "students") return ev.eventType === "students";
+  if (filterKey === "event") return !ev.eventType || ev.eventType === "event" || ev.eventType === "custom";
+  return true;
+}
+
 function renderCalendarAndBlog() {
   const monthNames = currentLang === "oz"
     ? ["Yanvar", "Fevral", "Mart", "Aprel", "May", "Iyun", "Iyul", "Avgust", "Sentabr", "Oktabr", "Noyabr", "Dekabr"]
@@ -10242,8 +10259,9 @@ function renderCalendarAndBlog() {
 
   document.getElementById("calMonthTitle").textContent = `${monthNames[calMonth]} ${calYear}`;
 
+  const weekdaysEl = document.getElementById("calWeekdays");
   const weekdays = currentLang === "oz" ? ["DU", "SE", "ÇO", "PA", "JU", "ŞA", "YA"] : ["ПН", "ВТ", "СР", "ЧТ", "ПТ", "СБ", "ВС"];
-  document.getElementById("calWeekdays").innerHTML = weekdays.map(d => `<div>${d}</div>`).join("");
+  weekdaysEl.innerHTML = weekdays.map(d => `<div>${d}</div>`).join("");
 
   const firstDay = new Date(calYear, calMonth, 1).getDay();
   const offset = firstDay === 0 ? 6 : firstDay - 1;
@@ -10252,7 +10270,33 @@ function renderCalendarAndBlog() {
   const myEvents = appState.calendarEvents.filter(ev => ev.userId === currentUser.id);
   const myTaskEvents = getCalendarSyncedTasks();
   const myBirthdays = getCalendarBirthdays(calYear, calMonth);
-  const allCalendarItems = [...myEvents, ...myTaskEvents, ...myBirthdays];
+  const rawCalendarItems = [...myEvents, ...myTaskEvents, ...myBirthdays];
+
+  // Быстрый фильтр по типу событий (влияет на точки в календаре и на список дня)
+  const monthPrefix = `${calYear}-${String(calMonth + 1).padStart(2, "0")}-`;
+  const monthItems = rawCalendarItems.filter(ev => String(ev.date || "").startsWith(monthPrefix));
+  let calFilterBar = document.getElementById("calTypeFilterBar");
+  if (!calFilterBar && weekdaysEl && weekdaysEl.parentNode) {
+    calFilterBar = document.createElement("div");
+    calFilterBar.id = "calTypeFilterBar";
+    calFilterBar.className = "subtabs-pills mb-12";
+    weekdaysEl.parentNode.insertBefore(calFilterBar, weekdaysEl);
+  }
+  if (calFilterBar) {
+    const filterDefs = [
+      { key: "all", label: t("Все", "Barçasi") },
+      { key: "event", label: t("Мероприятия", "Tadbirlar") },
+      { key: "groups", label: t("Группы", "Guruhlar") },
+      { key: "students", label: t("Студенты", "Talabalar") },
+      { key: "inspection", label: t("Обходы", "Tekşiruvlar") }
+    ];
+    calFilterBar.innerHTML = filterDefs.map(f => {
+      const cnt = monthItems.filter(ev => matchesCalTypeFilter(ev, f.key)).length;
+      return `<button type="button" class="subtab-btn ${activeCalTypeFilter === f.key ? 'active' : ''}" style="padding:6px 12px; font-size:12px;" onclick="setCalTypeFilter('${f.key}')">${f.label} (${cnt})</button>`;
+    }).join("");
+  }
+
+  const allCalendarItems = rawCalendarItems.filter(ev => matchesCalTypeFilter(ev, activeCalTypeFilter));
 
   let cells = "";
   for (let i = 0; i < offset; i++) cells += `<div></div>`;
