@@ -8146,7 +8146,7 @@ function openDormLogModal(preselectRoom = "") {
     roomTutorFilter: "all",
     category: DORM_CHECK_CATEGORIES[0].value,
     problemResidents: [],
-    collaborators: getAutoPartnersForDiaryKind(kind),
+    collaborators: [],
     collabSearch: "",
     conflictStudentId: ""
   };
@@ -8559,7 +8559,7 @@ function deleteDormLog(id, btnEl) {
 
 function renderDormListFilterControls(keepOpenId = null) {
   if (!isTutorOnly()) {
-    const tutorOpts = appState.users.filter(u => u.role === "tutor" || hasAdminPrivileges(u)).map(tr => ({ value: tr.id, label: tr.name }));
+    const tutorOpts = appState.users.filter(u => u.role === "tutor").map(tr => ({ value: tr.id, label: tr.name }));
     renderDiaryMultiSelect("dormListTutorFilterWrap", t("Тюторы", "Tyutorlar"), tutorOpts, dormListFilters.tutors, (val) => {
       dormListFilters.tutors = dormListFilters.tutors.includes(val)
         ? dormListFilters.tutors.filter(x => x !== val)
@@ -9140,7 +9140,7 @@ function deleteRentLog(id, btnEl) {
 
 function renderRentListFilterControls(keepOpenId = null) {
   if (!isTutorOnly()) {
-    const tutorOpts = appState.users.filter(u => u.role === "tutor" || hasAdminPrivileges(u)).map(tr => ({ value: tr.id, label: tr.name }));
+    const tutorOpts = appState.users.filter(u => u.role === "tutor").map(tr => ({ value: tr.id, label: tr.name }));
     renderDiaryMultiSelect("rentListTutorFilterWrap", t("Тюторы", "Tyutorlar"), tutorOpts, rentListFilters.tutors, (val) => {
       rentListFilters.tutors = rentListFilters.tutors.includes(val)
         ? rentListFilters.tutors.filter(x => x !== val)
