@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 23.705 23.705">
+  <defs>
+    <style>
+      .cls-1{fill:url(#Unnamed_gradient_37)}
+      .cls-2{fill:url(#Unnamed_gradient_46)}
+      .cls-3{fill:#3e4762}
+      .cls-4{fill:#c54d07}
+      .cls-5{fill:url(#Unnamed_gradient_46-2)}
+      .cls-6{fill:url(#Unnamed_gradient_48)}
+    </style>
+    <linearGradient id="Unnamed_gradient_37" x1="25.705" y1="-0.101" x2="25.705" y2="23.604" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#e7590d"/>
+      <stop offset="0.5" stop-color="#f37918"/>
+      <stop offset="0.7578" stop-color="#f7831e"/>
+      <stop offset="1" stop-color="#e65816"/>
+    </linearGradient>
+    <linearGradient id="Unnamed_gradient_46" x1="11.193" y1="12.258" x2="11.193" y2="16.34" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#26304e"/>
+      <stop offset="1" stop-color="#3c466e"/>
+    </linearGradient>
+    <linearGradient id="Unnamed_gradient_46-2" x1="12.512" y1="12.258" x2="12.512" y2="16.34" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#26304e"/>
+      <stop offset="1" stop-color="#3c466e"/>
+    </linearGradient>
+    <linearGradient id="Unnamed_gradient_48" x1="17.954" y1="17.608" x2="17.954" y2="19.438" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3d0d00"/>
+      <stop offset="1" stop-color="#5f1803"/>
+    </linearGradient>
+  </defs>
+  <title>Asset 8</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <g>
+      <ellipse cx="11.853" cy="11.852" rx="11.853" ry="11.852" class="cls-1"/>
+      <g>
+        <g>
+          <g>
+            <g>
+              <ellipse cx="7.37" cy="14.284" rx="1.823" ry="2.127" class="cls-2"/>
+              <ellipse cx="7.37" cy="13.575" rx="0.608" ry="0.709" class="cls-3"/>
+            </g>
+            <path d="M9.725 13.372 C9.692 13.372 9.659 13.369 9.625 13.364 C9.475 13.338 5.91 12.741 4.062 12.125 C3.744 12.019 3.572 11.675 3.678 11.356 C3.784 11.038 4.128 10.865 4.447 10.972 C5.727 11.399 7.976 11.833 9.117 12.04 L9.117 10.333 C9.117 9.997 9.39 9.725 9.725 9.725 C10.061 9.725 10.333 9.997 10.333 10.333 L10.333 12.764 C10.333 12.943 10.254 13.113 10.118 13.228 C10.008 13.322 9.868 13.372 9.725 13.372 Z" class="cls-4"/>
+          </g>
+          <g>
+            <g>
+              <ellipse cx="16.335" cy="14.284" rx="1.823" ry="2.127" class="cls-5"/>
+              <ellipse cx="16.335" cy="13.575" rx="0.608" ry="0.709" class="cls-3"/>
+            </g>
+            <path d="M13.98 13.372 C14.013 13.372 14.047 13.369 14.08 13.364 C14.231 13.338 17.795 12.741 19.643 12.125 C19.961 12.019 20.133 11.675 20.027 11.356 C19.921 11.038 19.577 10.865 19.258 10.972 C17.978 11.399 15.729 11.833 14.588 12.04 L14.588 10.333 C14.588 9.997 14.315 9.725 13.98 9.725 C13.644 9.725 13.372 9.997 13.372 10.333 L13.372 12.764 C13.372 12.943 13.451 13.113 13.587 13.228 C13.697 13.322 13.837 13.372 13.98 13.372 Z" class="cls-4"/>
+          </g>
+        </g>
+        <path d="M11.859 17.627 C11.859 17.627 9.063 17.627 7.959 18.851 C7.752 19.08 7.938 19.45 8.248 19.45 L11.859 19.45 L15.466 19.45 C15.796 19.45 15.954 19.057 15.727 18.817 C14.602 17.627 11.859 17.627 11.859 17.627 Z" class="cls-6"/>
+      </g>
+    </g>
+  </g>
+</svg>

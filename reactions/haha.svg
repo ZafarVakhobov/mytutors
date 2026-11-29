@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 23.705 23.705">
+  <defs>
+    <style>
+      .cls-1{fill:url(#Unnamed_gradient_15)}
+      .cls-2{fill:url(#Unnamed_gradient_22)}
+      .cls-3{fill:url(#Unnamed_gradient_26)}
+      .cls-4{fill:#26304e}
+    </style>
+    <linearGradient id="Unnamed_gradient_15" x1="25.705" y1="-0.101" x2="25.705" y2="23.604" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fde970"/>
+      <stop offset="0.5" stop-color="#fdcb56"/>
+      <stop offset="1" stop-color="#f8a337"/>
+    </linearGradient>
+    <linearGradient id="Unnamed_gradient_22" x1="21.134" y1="12.731" x2="21.134" y2="20.632" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#512512"/>
+      <stop offset="1" stop-color="#8d4c1a"/>
+    </linearGradient>
+    <linearGradient id="Unnamed_gradient_26" x1="18.679" y1="17.003" x2="18.679" y2="20.65" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f6486a"/>
+      <stop offset="0.5" stop-color="#de274d"/>
+      <stop offset="1" stop-color="#bd192b"/>
+    </linearGradient>
+  </defs>
+  <title>Asset 5</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <g>
+      <circle cx="11.852" cy="11.852" r="11.852" class="cls-1"/>
+      <g>
+        <path d="M19.134 13.719 C19.043 15.755 18.107 17.578 16.679 18.842 C15.39 19.979 13.7 20.666 11.852 20.666 C10.005 20.666 8.315 19.979 7.026 18.842 C5.598 17.578 4.662 15.755 4.571 13.719 C6.552 13.123 9.093 12.764 11.852 12.764 C14.612 12.764 17.153 13.123 19.134 13.719 Z" class="cls-2"/>
+        <path d="M16.679 18.842 C15.39 19.979 13.7 20.666 11.852 20.666 C10.005 20.666 8.315 19.979 7.026 18.842 C8.315 17.706 10.005 17.019 11.852 17.019 C13.7 17.019 15.39 17.706 16.679 18.842 Z" class="cls-3"/>
+      </g>
+      <g>
+        <path d="M5.167 10.941 C4.971 10.941 4.778 10.846 4.661 10.67 C4.475 10.39 4.55 10.014 4.829 9.827 C5.921 9.099 7.2 8.585 8.106 8.274 C7.318 7.739 6.214 7.05 5.461 6.599 C5.174 6.427 5.081 6.053 5.253 5.765 C5.426 5.477 5.799 5.384 6.087 5.557 C6.405 5.748 9.209 7.438 9.851 8.08 C10.006 8.235 10.065 8.461 10.007 8.671 C9.949 8.882 9.781 9.046 9.569 9.099 C9.546 9.105 7.214 9.698 5.504 10.839 C5.4 10.907 5.283 10.941 5.167 10.941 Z" class="cls-4"/>
+        <path d="M18.538 10.941 C18.734 10.941 18.927 10.846 19.044 10.67 C19.23 10.39 19.155 10.014 18.876 9.827 C17.784 9.099 16.505 8.585 15.599 8.274 C16.387 7.739 17.491 7.05 18.244 6.599 C18.531 6.427 18.624 6.053 18.452 5.765 C18.279 5.477 17.906 5.384 17.618 5.557 C17.3 5.748 14.496 7.438 13.854 8.08 C13.699 8.235 13.64 8.461 13.698 8.671 C13.756 8.882 13.924 9.046 14.136 9.099 C14.159 9.105 16.491 9.698 18.201 10.839 C18.305 10.907 18.422 10.941 18.538 10.941 Z" class="cls-4"/>
+      </g>
+    </g>
+  </g>
+</svg>

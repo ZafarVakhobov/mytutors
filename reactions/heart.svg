@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 23.705 23.705">
+  <defs>
+    <style>
+      .cls-1{fill:url(#Unnamed_gradient_12)}
+      .cls-2{fill:#ffffff}
+    </style>
+    <linearGradient id="Unnamed_gradient_12" x1="25.705" y1="-0.101" x2="25.705" y2="23.604" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f9607c"/>
+      <stop offset="0.5" stop-color="#f13d58"/>
+      <stop offset="1" stop-color="#df1630"/>
+    </linearGradient>
+  </defs>
+  <title>Asset 3</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <g>
+      <ellipse cx="11.853" cy="11.852" rx="11.853" ry="11.852" class="cls-1"/>
+      <path d="M14.892 6.686 C12.488 6.686 11.867 9.061 11.853 9.116 C11.839 9.061 11.217 6.686 8.814 6.686 C6.382 6.686 4.936 8.52 5.167 10.941 C5.388 13.26 11.789 18.185 11.852 18.234 L11.852 18.235 L11.853 18.234 C11.853 18.235 11.853 18.235 11.853 18.235 L11.853 18.234 C11.917 18.185 18.317 13.26 18.538 10.941 C18.769 8.52 17.323 6.686 14.892 6.686 Z" class="cls-2"/>
+    </g>
+  </g>
+</svg>

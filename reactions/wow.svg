@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 23.705 23.705">
+  <defs>
+    <style>
+      .cls-1{fill:url(#Unnamed_gradient_15)}
+      .cls-2{fill:url(#Unnamed_gradient_22)}
+      .cls-3{fill:#26304e}
+      .cls-4{fill:#3e4762}
+      .cls-5{fill:#d97700}
+    </style>
+    <linearGradient id="Unnamed_gradient_15" x1="25.705" y1="-0.101" x2="25.705" y2="23.604" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fde970"/>
+      <stop offset="0.5" stop-color="#fdcb56"/>
+      <stop offset="1" stop-color="#f8a337"/>
+    </linearGradient>
+    <linearGradient id="Unnamed_gradient_22" x1="17.196" y1="12.117" x2="17.196" y2="21.235" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#512512"/>
+      <stop offset="1" stop-color="#8d4c1a"/>
+    </linearGradient>
+  </defs>
+  <title>Asset 6</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <g>
+      <circle cx="11.852" cy="11.852" r="11.852" class="cls-1"/>
+      <ellipse cx="11.852" cy="16.715" rx="3.343" ry="4.559" class="cls-2"/>
+      <g>
+        <ellipse cx="7.294" cy="7.294" rx="1.823" ry="1.824" class="cls-3"/>
+        <circle cx="7.294" cy="7.294" r="0.608" class="cls-4"/>
+        <g>
+          <ellipse cx="16.411" cy="7.294" rx="1.823" ry="1.824" class="cls-3"/>
+          <circle cx="16.411" cy="6.686" r="0.608" class="cls-4"/>
+        </g>
+      </g>
+      <g>
+        <path d="M8.661 3.951 C8.41 3.951 8.206 3.747 8.206 3.495 C8.206 3.309 7.85 3.039 7.294 3.039 C6.737 3.039 6.382 3.309 6.382 3.495 C6.382 3.747 6.178 3.951 5.926 3.951 C5.675 3.951 5.47 3.747 5.47 3.495 C5.47 2.728 6.271 2.127 7.294 2.127 C8.316 2.127 9.117 2.728 9.117 3.495 C9.117 3.747 8.913 3.951 8.661 3.951 Z" class="cls-5"/>
+        <path d="M17.779 3.951 C17.527 3.951 17.323 3.747 17.323 3.495 C17.323 3.309 16.968 3.039 16.411 3.039 C15.855 3.039 15.499 3.309 15.499 3.495 C15.499 3.747 15.295 3.951 15.044 3.951 C14.792 3.951 14.588 3.747 14.588 3.495 C14.588 2.728 15.389 2.127 16.411 2.127 C17.434 2.127 18.235 2.728 18.235 3.495 C18.235 3.747 18.031 3.951 17.779 3.951 Z" class="cls-5"/>
+      </g>
+    </g>
+  </g>
+</svg>
