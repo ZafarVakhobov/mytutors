@@ -7083,23 +7083,45 @@ function renderMonitoringCardsList() {
             ` : ""}
 
             <div class="diary-entries">
-              ${(rec.entries || []).map(ent => `
-                <div class="diary-entry-item ${ent.type || ''}">
-                  <div class="diary-entry-date">${ent.date} ${ent.type === 'positive' ? `• ${t("Положительный результат (снят с учета)", "Ijobiy natija (hisobdan çiqarildi)")}` : ''} ${ent.type === 'reopened' ? `• ${t("Повторная постановка на учет", "Qayta hisobga olindi")}` : ''}</div>
-                  <div>${ent.text}</div>
-                  ${renderDiaryEntryMediaHtml(ent)}
-                </div>
-              `).join("")}
+              ${(rec.entries || []).map(ent => {
+                const entCatBadge = ent.category ? `<span class="badge-pill" style="font-size:10.5px; padding:1px 8px;">${getLabelFromDict(MONITORING_CATEGORIES, ent.category)}</span>` : "";
+                const entAuthorObj = ent.authorId ? (appState.users || []).find(u => u.id === ent.authorId) : null;
+                const entAuthorBadge = entAuthorObj ? renderUserBadgeHtml(entAuthorObj) : "";
+                const entCollabsHtml = (Array.isArray(ent.collaborators) && ent.collaborators.length)
+                  ? ent.collaborators.map(c => c.type === "user" ? renderUserBadgeHtml(c.id, { fallback: c.name }) : `<span class="collab-pill custom-static">${c.name}</span>`).join("")
+                  : "";
+                return `
+                  <div class="diary-entry-item ${ent.type || ''}">
+                    <div class="diary-entry-date" style="display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:4px;">
+                      <span>${ent.date}</span>
+                      ${entCatBadge}
+                      ${entAuthorBadge}
+                      ${entCollabsHtml}
+                      ${ent.type === 'positive' ? `<span style="color:var(--emerald);">• ${t("Положительный результат (снят с учета)", "Ijobiy natija (hisobdan çiqarildi)")}</span>` : ''}
+                      ${ent.type === 'reopened' ? `<span style="color:var(--accent);">• ${t("Повторная постановка на учет", "Qayta hisobga olindi")}</span>` : ''}
+                    </div>
+                    <div>${ent.text}</div>
+                    ${renderDiaryEntryMediaHtml(ent)}
+                  </div>
+                `;
+              }).join("")}
             </div>
 
             ${rec.status === "active" ? `
-              <textarea id="noteInput_${rec.id}" class="form-textarea mt-10" rows="2" placeholder="${t("Запись о проведенной беседе...", "Ötkazilgan suhbat haqida qayd...")}"></textarea>
-              ${renderQuickMediaBarHtml("mon_q_" + rec.id)}
-              <div class="st-card-actions">
-                <label style="display:flex; align-items:center; gap:6px; font-size:12px; color:var(--emerald); font-weight:600; cursor:pointer;">
-                  <input type="checkbox" id="posCheck_${rec.id}" /> ${t("Положительный результат (снять с учета)", "Ijobiy natija (hisobdan çiqariş)")}
-                </label>
-                <button type="button" class="btn-dark" onclick="addMonitoringEntry('${rec.id}')">${t("Добавить запись", "Qayd qöşiş")}</button>
+              <div class="mt-10" style="padding-top:10px; border-top:1px solid var(--border);">
+                <div class="session-inline-controls">
+                  <div class="custom-select" id="monQuickCatWrap_${rec.id}"></div>
+                  <div class="custom-select" id="monQuickCollabWrap_${rec.id}"></div>
+                </div>
+                <input type="text" id="monQuickCustomCat_${rec.id}" class="form-input mb-8 hidden" style="padding:7px 10px; font-size:12px;" placeholder="${t("Укажите тему мониторинга вручную...", "Monitoring mavzusini qölda kiriting...")}" />
+                <textarea id="noteInput_${rec.id}" class="form-textarea" rows="2" style="min-height:74px;" placeholder="${t("Запись о проведенной беседе...", "Ötkazilgan suhbat haqida qayd...")}"></textarea>
+                ${renderQuickMediaBarHtml("mon_q_" + rec.id)}
+                <div class="st-card-actions">
+                  <label style="display:flex; align-items:center; gap:6px; font-size:12px; color:var(--emerald); font-weight:600; cursor:pointer;">
+                    <input type="checkbox" id="posCheck_${rec.id}" /> ${t("Положительный результат (снять с учета)", "Ijobiy natija (hisobdan çiqariş)")}
+                  </label>
+                  <button type="button" class="btn-dark" onclick="addMonitoringEntry('${rec.id}')">${t("Добавить запись", "Qayd qöşiş")}</button>
+                </div>
               </div>
             ` : `
               <div class="st-card-actions">
@@ -7113,6 +7135,9 @@ function renderMonitoringCardsList() {
     </div>
     ${renderPaginationBar("monitoring", monPg, "goToMonitoringPage")}
   `;
+  monPg.items.forEach(rec => {
+    if (rec.status === "active") renderMonQuickControls(rec);
+  });
 }
 
 function renderPmListFilterControls(keepOpenId = null) {
@@ -7791,13 +7816,23 @@ function addMonitoringEntry(recId) {
   const isPositive = check.checked || autoPositive;
 
   const qMedia = consumeDiaryMediaDraft(`mon_q_${recId}`);
+  const pickedCat = monQuickCatDraft[recId] || rec.category || "";
+  const finalEntryCat = pickedCat === "Другое..."
+    ? ((document.getElementById(`monQuickCustomCat_${recId}`)?.value || "").trim() || rec.category || t("Другое", "Boşqa"))
+    : pickedCat;
+  const pickedCollabs = Array.isArray(monQuickCollabDraft[recId]) ? [...monQuickCollabDraft[recId]] : [];
+
   rec.entries.push({
     date: new Date().toISOString().slice(0, 10),
     type: isPositive ? "positive" : "normal",
+    category: finalEntryCat,
+    collaborators: pickedCollabs,
+    authorId: currentUser.id,
     text,
     photos: qMedia.photos,
     files: qMedia.files
   });
+  delete monQuickCollabDraft[recId];
 
   if (isPositive) {
     rec.status = "archived";
@@ -22379,4 +22414,76 @@ function exportAlumniToCsv() {
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
   triggerDownload(URL.createObjectURL(blob), `mytutors_alumni_${new Date().toISOString().slice(0, 10)}.csv`);
   showToast(`${t("Выгружено выпускников", "Yuklab olingan bitiruvçilar")}: ${list.length}`);
+}
+
+
+// ==================== ВЫБОР ТЕМЫ И ПАРТНЁРОВ В ПРОДОЛЖЕНИИ КАРТОЧКИ МОНИТОРИНГА ====================
+let monQuickCatDraft = {};
+let monQuickCollabDraft = {};
+
+function renderMonQuickControls(rec, keepCollabOpen = false) {
+  if (!rec) return;
+  const availableCats = MONITORING_CATEGORIES.filter(c => !c.adminOnly || hasAdminPrivileges());
+  const catOpts = availableCats.map(c => ({ value: c.value, label: currentLang === "oz" ? c.oz : c.ru }));
+  if (rec.category && !catOpts.some(o => o.value === rec.category)) {
+    catOpts.unshift({ value: rec.category, label: rec.category });
+  }
+  if (!monQuickCatDraft[rec.id]) {
+    monQuickCatDraft[rec.id] = rec.category || (catOpts[0] ? catOpts[0].value : "");
+  }
+
+  renderCustomSelect(`monQuickCatWrap_${rec.id}`, catOpts, monQuickCatDraft[rec.id], (val) => {
+    monQuickCatDraft[rec.id] = val;
+    renderMonQuickControls(rec);
+  });
+
+  const customInp = document.getElementById(`monQuickCustomCat_${rec.id}`);
+  if (customInp) {
+    customInp.classList.toggle("hidden", monQuickCatDraft[rec.id] !== "Другое...");
+  }
+
+  if (!Array.isArray(monQuickCollabDraft[rec.id])) monQuickCollabDraft[rec.id] = [];
+  const selected = monQuickCollabDraft[rec.id];
+  const wrap = document.getElementById(`monQuickCollabWrap_${rec.id}`);
+  if (!wrap) return;
+  const wasOpen = keepCollabOpen || wrap.classList.contains("open");
+  const label = !selected.length
+    ? t("Партнёры...", "Hamkorlar...")
+    : (selected.length <= 2 ? selected.map(c => c.name).join(", ") : `${selected[0].name} (+${selected.length - 1})`);
+  const users = (appState.users || []).filter(u => u.id !== currentUser.id);
+
+  wrap.innerHTML = `
+    <div class="cs-trigger" onclick="toggleCustomSelect('monQuickCollabWrap_${rec.id}')">
+      <span>${label}</span>
+      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6l6 -6"/></svg>
+    </div>
+    <div class="cs-menu" onclick="event.stopPropagation()">
+      <div class="tg-tag-search-list">
+        ${users.map(u => {
+          const checked = selected.some(c => c.type === "user" && c.id === u.id);
+          return `
+            <label class="social-check-option">
+              <input type="checkbox" ${checked ? "checked" : ""} onchange="toggleMonQuickCollab('${rec.id}', '${u.id}')" />
+              <span>${u.name} <span class="st-meta">(${localizeRoleTitle(u.role, u.roleTitle)})</span></span>
+            </label>
+          `;
+        }).join("")}
+      </div>
+    </div>
+  `;
+  if (wasOpen) wrap.classList.add("open");
+}
+
+function toggleMonQuickCollab(recId, userId) {
+  const rec = (appState.monitoring || []).find(m => m.id === recId);
+  const u = (appState.users || []).find(x => x.id === userId);
+  if (!rec || !u) return;
+  if (!Array.isArray(monQuickCollabDraft[recId])) monQuickCollabDraft[recId] = [];
+  const exists = monQuickCollabDraft[recId].some(c => c.type === "user" && c.id === userId);
+  if (exists) {
+    monQuickCollabDraft[recId] = monQuickCollabDraft[recId].filter(c => !(c.type === "user" && c.id === userId));
+  } else {
+    monQuickCollabDraft[recId].push({ type: "user", id: u.id, name: u.name });
+  }
+  renderMonQuickControls(rec, true);
 }
