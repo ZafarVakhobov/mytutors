@@ -6404,3 +6404,82 @@ body.dark .st-modal-tab-btn.active {
   border: 1px solid var(--border);
   margin-bottom: 8px;
 }
+
+
+/* ==================== КНОПКА-ИКОНКА QALQON РЯДОМ С ТИПОМ ЖИЛЬЯ ==================== */
+.st-qalqon-toggle-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.18s ease;
+}
+
+.st-qalqon-toggle-btn:hover {
+  border-color: #10b981;
+  color: #10b981;
+  background: rgba(16, 185, 129, 0.08);
+}
+
+.st-qalqon-toggle-btn.active {
+  background: #10b981;
+  border-color: #10b981;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.28);
+}
+
+#studentModal.readonly-mode .modal-body .st-qalqon-toggle-btn {
+  pointer-events: none;
+  opacity: 0.78;
+}
+
+/* ==================== ЕДИНЫЙ ДИЗАЙНЕРСКИЙ СТИЛЬ ДЛЯ ВСЕХ СПИСКОВ МУЛЬТИВЫБОРА ==================== */
+.social-check-option {
+  position: relative;
+  padding: 8px 10px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.social-check-option input[type="checkbox"] {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.social-check-option:hover {
+  background: var(--surface-alt);
+}
+
+.social-check-option:has(input[type="checkbox"]:checked) {
+  color: var(--accent);
+  font-weight: 600;
+  background: rgba(255, 107, 61, 0.08);
+}
+
+.social-check-option:has(input[type="checkbox"]:checked)::after {
+  content: "";
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  background-color: var(--accent);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5l10 -10'/%3E%3C/svg%3E") no-repeat center / contain;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5l10 -10'/%3E%3C/svg%3E") no-repeat center / contain;
+}
