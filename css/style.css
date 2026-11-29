@@ -6240,3 +6240,167 @@ body.dark .drive-stat-val.emerald {
   object-fit: cover;
   display: block;
 }
+
+
+/* ==================== ТАЙМЛАЙН (ХРОНОЛОГИЯ) В КАРТОЧКЕ СТУДЕНТА ==================== */
+.st-modal-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.st-modal-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 5px 13px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.st-modal-tab-btn.active {
+  background: #14171f;
+  color: #ffffff;
+}
+
+body.dark .st-modal-tab-btn.active {
+  background: var(--accent);
+}
+
+.st-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  background: rgba(255, 107, 61, 0.14);
+  color: var(--accent);
+}
+
+.st-modal-tab-btn.active .st-tab-count {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.st-timeline-list {
+  position: relative;
+  padding-left: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.st-timeline-list::before {
+  content: "";
+  position: absolute;
+  left: 7px;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  background: var(--border);
+}
+
+.st-tl-item {
+  position: relative;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+}
+
+.st-tl-dot {
+  position: absolute;
+  left: -20px;
+  top: 16px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--surface);
+  background: var(--accent);
+}
+
+.st-tl-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.st-tl-body {
+  font-size: 13px;
+  color: var(--text);
+  white-space: pre-line;
+}
+
+/* ==================== ПЛАН-ГРАФИК ОБХОДОВ (КОНТРОЛЬ 30 ДНЕЙ) ==================== */
+.inspection-plan-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.inspection-plan-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-left: 4px solid #f59e0b;
+}
+
+.inspection-plan-item.critical {
+  border-left-color: #ef4444;
+}
+
+.inspection-plan-item.scheduled {
+  border-left-color: #10b981;
+}
+
+/* ==================== ВРЕМЕННАЯ ЗАМЕНА ТЮТОРА И КОРЗИНА ==================== */
+.sub-banner-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgba(37, 99, 235, 0.08);
+  border: 1px solid rgba(37, 99, 235, 0.22);
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+
+.trash-item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  margin-bottom: 8px;
+}
