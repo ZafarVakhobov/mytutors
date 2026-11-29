@@ -11,6 +11,11 @@
   <link href="https://fonts.googleapis.com/css2?family=Onest:wght@100..900&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <meta name="theme-color" content="#ff6b3d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="MyTutors" />
+  <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
@@ -436,8 +441,14 @@
         <!-- Индикатор «Требует внимания» -->
         <div id="attentionAlertsContainer" class="mt-16"></div>
 
+        <!-- Индекс риска студентов («Светофор») -->
+        <div id="riskTrafficLightContainer" class="mt-16"></div>
+
         <!-- Автоматический KPI-рейтинг тюторов (ПКМ №656) -->
         <div id="tutorKpiRatingContainer" class="mt-16"></div>
+
+        <!-- История KPI по месяцам (снимки рейтинга) -->
+        <div id="kpiHistoryChartContainer" class="mt-16"></div>
       </section>
 
       <!-- ==================== 2. СТУДЕНТЫ И HEMIS ==================== -->
@@ -955,6 +966,18 @@
             </button>
           </div>
           <div id="familyMembersContainer" class="family-rows"></div>
+        </div>
+
+        <!-- Достижения, сертификаты и стипендии -->
+        <div class="sub-panel mt-14">
+          <div class="sub-panel-head">
+            <span class="sub-panel-title" style="margin:0;" data-i18n="sec_achievements">ДОСТИЖЕНИЯ, СЕРТИФИКАТЫ И СТИПЕНДИИ</span>
+            <button type="button" class="btn-export sm" onclick="addStudentAchievementRow()">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5l0 14"/><path d="M5 12l14 0"/></svg>
+              <span data-i18n="btn_add_short">Добавить</span>
+            </button>
+          </div>
+          <div id="studentAchievementsContainer" class="ach-rows"></div>
         </div>
 
         <!-- Социальные категории и Волонтерство -->
@@ -1615,5 +1638,12 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script src="js/app.js"></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+  </script>
 </body>
 </html>
