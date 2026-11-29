@@ -178,6 +178,10 @@ const I18N = {
     lbl_hemis_bulk: "Пакетный импорт списка студентов",
     btn_import_db: "Импортировать в базу",
     btn_summary_excel: "Сводный отчёт",
+    btn_monthly_docx: "Отчёт DOCX",
+    lbl_birth_date: "Дата рождения",
+    btn_attach_visit_photo: "Прикрепить фото обхода",
+    btn_take_gps: "Взять GPS-координаты",
     lbl_hemis_excel: "Импорт из Excel / CSV файла (tyutor.hemis.uz)",
     hemis_drop_title: "Перетащите файл .xlsx / .csv сюда или нажмите для выбора",
     hemis_drop_sub: "Автораспознавание столбцов: Ф.И.О., Группа, Курс, Пол, Телефон, ПИНФЛ, HEMIS ID",
@@ -431,6 +435,10 @@ const I18N = {
     lbl_hemis_bulk: "Talabalar röyxatini ommaviy import qiliş",
     btn_import_db: "Bazaga import qiliş",
     btn_summary_excel: "Yiğma hisobot",
+    btn_monthly_docx: "Oylik DOCX",
+    lbl_birth_date: "Tuğilgan sana",
+    btn_attach_visit_photo: "Tekşiruv rasmini biriktiriş",
+    btn_take_gps: "GPS koordinata oliş",
     lbl_hemis_excel: "Excel / CSV fayldan import (tyutor.hemis.uz)",
     hemis_drop_title: ".xlsx / .csv faylni bu yerga taşlang yoki tanlaş uçun bosing",
     hemis_drop_sub: "Ustunlarni avtomatik taniş: F.I.Ş., Guruh, Kurs, Jinsi, Telefon, JŞŞIR, HEMIS ID",
@@ -1289,6 +1297,7 @@ let activeTab = "dashboard";
 let activeStudentSubtab = "all";
 let activeHousingFilter = "all";
 let activeDormViewMode = "cards";
+let activeRentViewMode = "cards";
 let activeHousingTutorFilter = "all";
 let activeEmploymentFilter = "all";
 let activeEmploymentTutorFilter = "all";
@@ -1604,6 +1613,10 @@ document.addEventListener("click", (e) => {
   }
   if (!e.target.closest(".social-other-dropdown")) {
     document.querySelectorAll(".social-other-dropdown.open").forEach(el => el.classList.remove("open"));
+  }
+  if (!e.target.closest("#kpiUserPopover") && !e.target.closest(".kpi-user-pill-trigger")) {
+    const pop = document.getElementById("kpiUserPopover");
+    if (pop) pop.classList.add("hidden");
   }
 });
 
@@ -2312,6 +2325,7 @@ function renderDashboard() {
   renderDistModeSelect();
   renderCharts();
   renderAttentionAlerts();
+  renderBirthdaysWidget();
   renderRiskTrafficLight();
   renderTutorKpiRating();
   renderKpiHistoryChart();
@@ -2707,6 +2721,12 @@ function renderStudentsSection() {
             <button type="button" class="pill-sm ${activeDormViewMode === 'grid' ? 'active' : ''}" onclick="setDormViewMode('grid')">${t("Шахматка", "Şaxmatka")}</button>
           </div>
         ` : ""}
+        ${activeHousingFilter === 'rent' ? `
+          <div style="display:inline-flex; align-items:center; gap:4px; margin-left:6px; padding:3px; background:var(--surface-alt); border:1px solid var(--border); border-radius:999px;">
+            <button type="button" class="pill-sm ${activeRentViewMode === 'cards' ? 'active' : ''}" onclick="activeRentViewMode='cards'; renderStudentsSection()">${t("Карточки", "Kartalar")}</button>
+            <button type="button" class="pill-sm ${activeRentViewMode === 'map' ? 'active' : ''}" onclick="activeRentViewMode='map'; renderStudentsSection()">${t("Карта", "Xarita")}</button>
+          </div>
+        ` : ""}
         <button type="button" class="btn-export" style="height:38px; margin-left:auto;" onclick="exportSubtabStudentsToCsv('housing')" title="${t("Скачать текущий список в CSV для Excel", "Joriy röyxatni Excel uçun CSV formatida yuklab oliş")}">
           ${getBrandIconSvg("excel", 18, 18)}
           <span>${t("Excel / CSV", "Excel / CSV")}</span>
@@ -2738,6 +2758,16 @@ function renderStudentsSection() {
         ${housingTutorBanner}
         ${renderDormChessboardHtml(list)}
       `;
+      return;
+    }
+
+    if (activeHousingFilter === "rent" && activeRentViewMode === "map") {
+      area.innerHTML = `
+        ${filterButtons}
+        ${housingTutorBanner}
+        ${renderRentMapSectionHtml(list)}
+      `;
+      setTimeout(() => initRentLeafletMap(list), 40);
       return;
     }
 
@@ -3775,6 +3805,9 @@ function renderStudentsAllTable() {
                     <div class="st-row-actions">
                       <button type="button" class="btn-doc-icon" onclick="exportStudentCardDocx('${s.id}')" title="${t("Скачать карточку студента (DOCX)", "Talaba kartoçkasini yuklab oliş (DOCX)")}">
                         ${getBrandIconSvg("word", 16, 16)}
+                      </button>
+                      <button type="button" class="btn-doc-icon" onclick="openTgQuickMsgModal('${s.id}')" title="${t("Шаблоны сообщений Telegram", "Telegram xabar şablonlari")}">
+                        ${getBrandIconSvg("telegram", 15, 15)}
                       </button>
                       <button type="button" class="btn-doc-icon" onclick="openStudentDocTemplatesModal('${s.id}')" title="${t("Шаблоны документов (DOCX)", "Hujjat şablonlari (DOCX)")}">
                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z"/><path d="M9 9l1 0"/><path d="M9 13l6 0"/><path d="M9 17l6 0"/></svg>
@@ -4885,6 +4918,9 @@ let tgGroupsSearchQuery = "";
 let selectedPostCollabs = []; // [{ type: "user", id, name } | { type: "custom", name }]
 let tgCollabSearchQuery = "";
 let activeTgAuthorFilter = "all";
+let tgSearchQuery = "";
+let tgFilterAuthors = [];
+let tgFilterAuthorSearch = "";
 
 let editTgState = {
   id: "",
@@ -5543,17 +5579,31 @@ function renderTelegramSection() {
   renderTgGroupsSelect();
   renderTgCollabSelect();
 
-  // Фильтр постов: «Все посты» + 5 последних использованных тегов + выпадающий список всех тегов с поиском
-  const top5 = getTop5RecentTags();
-  const isCustomActiveOutsideTop5 = activeTgTagFilter !== "all" && !top5.includes(activeTgTagFilter);
+  // Фильтр постов: умный поиск + мультивыбор авторов + 3 последних тега + «Все теги» + кнопка сброса
+  const top3 = getTop5RecentTags().slice(0, 3);
+  const isCustomActiveOutsideTop3 = activeTgTagFilter !== "all" && !top3.includes(activeTgTagFilter);
   const filterRowEl = document.getElementById("tgFilterTagsRow");
+  const hasAnyTgFilter = Boolean(
+    activeTgTagFilter !== "all" ||
+    activeTgAuthorFilter !== "all" ||
+    (tgFilterAuthors && tgFilterAuthors.length > 0) ||
+    (tgSearchQuery && tgSearchQuery.trim() !== "")
+  );
 
   filterRowEl.innerHTML = `
+    <div class="tg-filter-toolbar w-full">
+      <div class="st-search-box tg-filter-search-box">
+        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></svg>
+        <input type="text" id="tgSmartSearchInput" placeholder="${t("Умный поиск по постам, тегам, авторам...", "Postlar, teglar, mualliflar böyiça aqlli qidiriş...")}" value="${tgSearchQuery.replace(/"/g, '&quot;')}" oninput="onTgSmartSearchInput(this.value)" />
+      </div>
+      <div class="custom-select tg-author-multi-dd" id="tgFilterAuthorsWrap"></div>
+      ${hasAnyTgFilter ? `<button type="button" class="btn-export sm" style="height:38px;" onclick="resetAllTgFilters()">${t("Очистить фильтры", "Filtrlarni tozalaş")}</button>` : ""}
+    </div>
     <div class="tag-chip ${activeTgTagFilter === 'all' ? 'active' : ''}" onclick="setTgTagFilter('all')">${t('Все посты', 'Barça postlar')}</div>
-    ${top5.map(tg => `
+    ${top3.map(tg => `
       <div class="tag-chip ${activeTgTagFilter === tg ? 'active' : ''}" onclick="setTgTagFilter('${tg.replace(/'/g, "\'")}')">${tg}</div>
     `).join("")}
-    ${isCustomActiveOutsideTop5 ? `<div class="tag-chip active" onclick="setTgTagFilter('${activeTgTagFilter.replace(/'/g, "\'")}')">${activeTgTagFilter}</div>` : ""}
+    ${isCustomActiveOutsideTop3 ? `<div class="tag-chip active" onclick="setTgTagFilter('${activeTgTagFilter.replace(/'/g, "\'")}')">${activeTgTagFilter}</div>` : ""}
     <div class="tg-all-tags-dropdown" id="tgAllTagsDropdown">
       <button type="button" class="tg-all-tags-trigger" onclick="toggleAllTagsDropdown(event)">
         <span>${t("Все теги", "Barça teglar")}</span>
@@ -5565,6 +5615,7 @@ function renderTelegramSection() {
       </div>
     </div>
   `;
+  renderTgFilterAuthorsSelect();
 
   renderReportTutorSelect();
   renderReportTagSelect();
@@ -5585,6 +5636,28 @@ function renderTelegramSection() {
       p.authorId === activeTgAuthorFilter ||
       (p.collaborators || []).some(c => c.type === "user" && c.id === activeTgAuthorFilter)
     );
+  }
+  if (Array.isArray(tgFilterAuthors) && tgFilterAuthors.length > 0) {
+    posts = posts.filter(p =>
+      tgFilterAuthors.includes(p.authorId) ||
+      (p.collaborators || []).some(c => c && c.type === "user" && tgFilterAuthors.includes(c.id))
+    );
+  }
+  const tgQ = (tgSearchQuery || "").trim().toLowerCase();
+  if (tgQ) {
+    const words = tgQ.split(/\s+/).filter(Boolean);
+    posts = posts.filter(p => {
+      const aObj = (appState.users || []).find(u => u.id === p.authorId);
+      const hay = [
+        p.text || "",
+        p.url || "",
+        p.date || "",
+        (p.tags || []).join(" "),
+        aObj ? aObj.name : "",
+        (p.collaborators || []).map(c => c.name || "").join(" ")
+      ].join(" ").toLowerCase();
+      return words.every(w => hay.includes(w));
+    });
   }
 
   posts = [...posts].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
@@ -8139,8 +8212,11 @@ function saveDormLog() {
     relocationNote: dormModalState.category === "Запрос о переселении" ? document.getElementById("dormRelocationInput").value.trim() : "",
     collaborators: dormModalState.category === "Профилактическая беседа" ? [...dormModalState.collaborators] : [],
     conflictStudent: conflictObj,
-    notes
+    notes,
+    photo: _pendingDormVisitPhoto || ""
   };
+  _pendingDormVisitPhoto = "";
+  const dps = document.getElementById("dormVisitPhotoStatus"); if (dps) dps.textContent = "";
 
   // Если карточка по этой комнате уже существует — продолжаем дневник в ней
   const existing = (appState.dormLogs || []).find(d => String(d.room || "").trim() === room);
@@ -8682,8 +8758,11 @@ function saveRentLog() {
     relocationNote: rentModalState.category === "Запрос о переселении" ? document.getElementById("rentRelocationInput").value.trim() : "",
     collaborators: rentModalState.category === "Профилактическая беседа" ? [...rentModalState.collaborators] : [],
     conflictText: rentModalState.category === "Конфликт с..." ? document.getElementById("rentConflictTextInput").value.trim() : "",
-    notes
+    notes,
+    photo: _pendingRentVisitPhoto || ""
   };
+  _pendingRentVisitPhoto = "";
+  const rps = document.getElementById("rentVisitPhotoStatus"); if (rps) rps.textContent = "";
 
   // Если карточка по этой квартире/студенту уже существует — продолжаем дневник в ней
   const existing = (appState.rentLogs || []).find(r => r.studentId === st.id);
@@ -9706,6 +9785,7 @@ function loadProfileForm() {
   document.getElementById("profPhone").value = currentUser.phone || "";
   document.getElementById("profEmail").value = currentUser.email || "";
   document.getElementById("profEducation").value = currentUser.edu || "";
+  const pbd = document.getElementById("profBirthDate"); if (pbd) pbd.value = currentUser.birthDate || "";
   document.getElementById("profBio").value = currentUser.bio || "";
   syncProfileCV(true);
 }
@@ -9754,6 +9834,7 @@ function syncProfileCV(skipSave = false) {
   currentUser.phone = document.getElementById("profPhone").value;
   currentUser.email = document.getElementById("profEmail").value;
   currentUser.edu = document.getElementById("profEducation").value;
+  const pbdEl = document.getElementById("profBirthDate"); if (pbdEl) currentUser.birthDate = pbdEl.value || "";
   currentUser.bio = document.getElementById("profBio").value;
 
   const idx = appState.users.findIndex(u => u.id === currentUser.id);
@@ -10013,15 +10094,21 @@ function renderCalendarAndBlog() {
             </div>
           `;
         }
+        const attCount = Array.isArray(ev.attendees) ? ev.attendees.length : 0;
         return `
           <div class="day-event-row">
             <div>
               <div style="font-weight:700; font-size:13px;"><span style="color:${ev.color}">●</span> ${ev.time} — ${ev.title}</div>
-              <div class="st-meta">${ev.desc || ""}</div>
+              <div class="st-meta">${ev.desc || ""}${attCount ? ` • ${t("Участников", "Iştirokçilar")}: <strong>${attCount}</strong>` : ""}</div>
             </div>
+            <div style="display:inline-flex; align-items:center; gap:6px; flex-shrink:0;">
+              <button type="button" class="btn-export sm" onclick="openEventAttendanceModal('${ev.id}')" title="${t("Отметить посещаемость студентов", "Talabalar davomatini belgilaş")}">
+                ${t("Посещаемость", "Davomat")}${attCount ? ` (${attCount})` : ""}
+              </button>
             ${canDeleteData(ev.userId) ? `<button type="button" class="btn-del-icon" data-del-trigger="1" onclick="deleteCalendarEvent('${ev.id}', this)" title="${t("Удалить событие", "Tadbirni öçiriş")}">
               <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg>
             </button>` : ""}
+            </div>
           </div>
         `;
       }).join("")
@@ -10422,9 +10509,15 @@ function ensureEditUserModal() {
         </div>
 
         <div class="modal-body">
-          <div class="form-group">
-            <label class="form-label">${t("Ф.И.О. сотрудника", "Xodimning F.I.Ş.")}</label>
-            <input type="text" id="euName" class="form-input" />
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label class="form-label">${t("Ф.И.О. сотрудника", "Xodimning F.I.Ş.")}</label>
+              <input type="text" id="euName" class="form-input" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">${t("Дата рождения", "Tuğilgan sana")}</label>
+              <input type="date" id="euBirthDate" class="form-input" />
+            </div>
           </div>
 
           <div class="form-grid-2">
@@ -10500,6 +10593,7 @@ function openEditUserModal(userId) {
   editingUserCourse = u.course ? String(u.course) : "1";
 
   document.getElementById("euName").value = u.name || "";
+  const ebd = document.getElementById("euBirthDate"); if (ebd) ebd.value = u.birthDate || "";
   editingUserGroupsList = u.role === "tutor" ? parseTutorGroupsArray(u.groups) : [];
   renderUserGroupsEditor("edit", false);
   document.getElementById("euLogin").value = u.login || "";
@@ -10571,6 +10665,7 @@ function saveEditedUser() {
 
   const foundRole = USER_ROLES.find(r => r.value === role);
   u.name = name;
+  const ebdSave = document.getElementById("euBirthDate"); if (ebdSave) u.birthDate = ebdSave.value || "";
   u.role = role;
   u.roleTitle = foundRole ? foundRole.ru : (u.roleTitle || "Тютор");
   u.course = role === "tutor" ? editingUserCourse : "";
@@ -10996,6 +11091,7 @@ function createNewUser() {
     login,
     pass,
     name,
+    birthDate: document.getElementById("nuBirthDate")?.value || "",
     role: newUserRole,
     roleTitle: foundRole ? foundRole.ru : "Тютор",
     course: newUserRole === "tutor" ? newUserCourse : "",
@@ -15115,7 +15211,7 @@ function renderTutorKpiRating() {
                 return `
                   <tr>
                     <td><strong>${idx + 1}</strong></td>
-                    <td>${renderUserBadgeHtml(r.tutor)}</td>
+                    <td>${renderUserBadgeHtml(r.tutor, { clickable: true, extraClass: "kpi-user-pill-trigger", onclick: `openKpiUserPopover(event, '${r.tutor.id}')` })}</td>
                     <td>${r.stCount} <span class="st-meta">(${r.filledScore} ${ptsUnit})</span></td>
                     <td>${r.postsCount} <span class="st-meta">(${r.postsScore} ${ptsUnit})</span></td>
                     <td>${r.housingChecks} <span class="st-meta">(${r.housingScore} ${ptsUnit})</span></td>
@@ -15170,7 +15266,7 @@ function renderTutorKpiRating() {
                 return `
                   <tr>
                     <td><strong>${idx + 1}</strong></td>
-                    <td>${renderUserBadgeHtml(r.user)}</td>
+                    <td>${renderUserBadgeHtml(r.user, { clickable: true, extraClass: "kpi-user-pill-trigger", onclick: `openKpiUserPopover(event, '${r.user.id}')` })}</td>
                     <td>${r.sessionsCount} <span class="st-meta">(${r.sessionsScore} ${ptsUnit})</span></td>
                     <td>${r.postsCount} <span class="st-meta">(${r.postsScore} ${ptsUnit})</span></td>
                     <td>${r.doneTasks}/${r.totalTasks} <span class="st-meta">(${r.tasksScore} ${ptsUnit})</span></td>
@@ -15223,7 +15319,7 @@ function renderTutorKpiRating() {
                 return `
                   <tr>
                     <td><strong>${idx + 1}</strong></td>
-                    <td>${renderUserBadgeHtml(r.user)}</td>
+                    <td>${renderUserBadgeHtml(r.user, { clickable: true, extraClass: "kpi-user-pill-trigger", onclick: `openKpiUserPopover(event, '${r.user.id}')` })}</td>
                     <td>${r.sessionsCount} <span class="st-meta">(${r.sessionsScore} ${ptsUnit})</span></td>
                     <td>${r.postsCount} <span class="st-meta">(${r.postsScore} ${ptsUnit})</span></td>
                     <td>${r.doneTasks}/${r.totalTasks} <span class="st-meta">(${r.tasksScore} ${ptsUnit})</span></td>
@@ -15281,7 +15377,7 @@ function renderTutorKpiRating() {
                 return `
                   <tr>
                     <td><strong>${idx + 1}</strong></td>
-                    <td>${renderUserBadgeHtml(r.user)}</td>
+                    <td>${renderUserBadgeHtml(r.user, { clickable: true, extraClass: "kpi-user-pill-trigger", onclick: `openKpiUserPopover(event, '${r.user.id}')` })}</td>
                     <td>${r.postsCount} <span class="st-meta">(${r.postsScore} ${ptsUnit})</span></td>
                     <td>${r.diariesCount} <span class="st-meta">(${r.diariesScore} ${ptsUnit})</span></td>
                     <td>${r.doneTasks}/${r.totalTasks} <span class="st-meta">(${r.tasksScore} ${ptsUnit})</span></td>
@@ -18166,4 +18262,760 @@ async function triggerPwaInstall() {
   _deferredPwaPrompt.prompt();
   await _deferredPwaPrompt.userChoice;
   _deferredPwaPrompt = null;
+}
+
+
+// ==================== НОВЫЕ МОДУЛИ (v94): ГЛОБАЛЬНЫЙ ПОИСК, ДНИ РОЖДЕНИЯ, KPI-ИНФОКАРТОЧКА, TELEGRAM ФИЛЬТРЫ, КАРТА АРЕНДЫ, GPS/ФОТО, DOCX ОТЧЁТ, ПОСЕЩАЕМОСТЬ, HEMIS DIFF ====================
+
+// --- 1. Глобальный поиск (Ctrl+K) ---
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && String(e.key || "").toLowerCase() === "k") {
+    if (!currentUser) return;
+    e.preventDefault();
+    openGlobalSearchModal();
+  }
+});
+
+function openGlobalSearchModal() {
+  const modal = document.getElementById("globalSearchModal");
+  if (!modal) return;
+  modal.classList.remove("hidden");
+  const inp = document.getElementById("globalSearchInput");
+  if (inp) {
+    inp.value = "";
+    inp.placeholder = t("Поиск по студентам, комнатам, постам Telegram, дневникам, задачам...", "Talabalar, xonalar, Telegram postlar, kundaliklar, vazifalar böyiça qidiriş...");
+    setTimeout(() => inp.focus(), 40);
+  }
+  renderGlobalSearchResults("");
+}
+
+function renderGlobalSearchResults(rawQuery) {
+  const box = document.getElementById("globalSearchResults");
+  if (!box) return;
+  const q = String(rawQuery || "").trim().toLowerCase();
+  if (!q) {
+    box.innerHTML = `<div class="st-meta" style="text-align:center; padding:24px 10px;">${t("Начните вводить ФИО студента, группу, номер комнаты, тег или задачу...", "Talaba F.I.Ş., guruh, xona raqami, teg yoki vazifa nomini kiriting...")}</div>`;
+    return;
+  }
+
+  let html = "";
+  const students = getRoleScopedStudents().filter(s =>
+    (s.name || "").toLowerCase().includes(q) ||
+    (s.group || "").toLowerCase().includes(q) ||
+    String(s.room || "").toLowerCase().includes(q) ||
+    (s.phone || "").toLowerCase().includes(q) ||
+    (s.hemisId || "").toLowerCase().includes(q)
+  ).slice(0, 8);
+
+  if (students.length) {
+    html += `<div class="gs-group-title">${t("Студенты", "Talabalar")} (${students.length})</div>`;
+    html += students.map(s => `
+      <div class="gs-item" onclick="closeModal('globalSearchModal'); openStudentModal('${s.id}');">
+        <div>
+          <div class="gs-item-title">${s.name}</div>
+          <div class="gs-item-sub">${s.group} • ${s.course} ${t("курс", "kurs")}${s.room ? ` • ${t("Комн.", "Xona")} ${s.room}` : ""} • ${s.phone || ""}</div>
+        </div>
+        <span class="badge-pill">${t("Карточка", "Karta")}</span>
+      </div>
+    `).join("");
+  }
+
+  const posts = (appState.tgPosts || []).filter(p =>
+    (p.text || "").toLowerCase().includes(q) ||
+    (p.tags || []).join(" ").toLowerCase().includes(q) ||
+    (p.url || "").toLowerCase().includes(q)
+  ).slice(0, 5);
+  if (posts.length) {
+    html += `<div class="gs-group-title">${t("Посты Telegram", "Telegram postlar")} (${posts.length})</div>`;
+    html += posts.map(p => `
+      <div class="gs-item" onclick="closeModal('globalSearchModal'); tgSearchQuery='${q.replace(/'/g, "\\'")}'; switchTab('telegram');">
+        <div>
+          <div class="gs-item-title">${p.date || ""} • ${(p.tags || []).slice(0, 3).join(" ")}</div>
+          <div class="gs-item-sub">${String(p.text || "").slice(0, 90)}</div>
+        </div>
+        <span class="badge-pill">Telegram</span>
+      </div>
+    `).join("");
+  }
+
+  const tasks = (appState.tasks || []).filter(tk => (tk.title || "").toLowerCase().includes(q)).slice(0, 5);
+  if (tasks.length) {
+    html += `<div class="gs-group-title">${t("Задания", "Vazifalar")} (${tasks.length})</div>`;
+    html += tasks.map(tk => `
+      <div class="gs-item" onclick="closeModal('globalSearchModal'); toggleChatDrawer(true); activeChatTabId='tasks'; activeTaskDiscussionId='${tk.id}'; renderChatDrawer();">
+        <div>
+          <div class="gs-item-title">${tk.title}</div>
+          <div class="gs-item-sub">${tk.deadline ? tk.deadline.replace("T", " ") : ""}</div>
+        </div>
+        <span class="badge-pill rent">${t("Задача", "Vazifa")}</span>
+      </div>
+    `).join("");
+  }
+
+  const mons = (appState.monitoring || []).filter(m =>
+    (m.studentName || "").toLowerCase().includes(q) ||
+    (m.category || "").toLowerCase().includes(q)
+  ).slice(0, 5);
+  if (mons.length) {
+    html += `<div class="gs-group-title">${t("Мониторинг", "Monitoring")} (${mons.length})</div>`;
+    html += mons.map(m => `
+      <div class="gs-item" onclick="closeModal('globalSearchModal'); jumpToDiaryRecord('monitoring', '${m.id}');">
+        <div>
+          <div class="gs-item-title">${m.studentName || ""}</div>
+          <div class="gs-item-sub">${getLabelFromDict(MONITORING_CATEGORIES, m.category)}</div>
+        </div>
+        <span class="badge-pill rel">${t("Дневник", "Kundalik")}</span>
+      </div>
+    `).join("");
+  }
+
+  box.innerHTML = html || `<div class="empty-state" style="padding:26px;">${t("По вашему запросу ничего не найдено.", "Sörovingiz böyiça heç narsa topilmadi.")}</div>`;
+}
+
+// --- 2. Виджет «Дни рождения (7 дней)» — студенты и сотрудники ---
+function getDaysUntilBirthday(isoBirthDate) {
+  if (!isoBirthDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoBirthDate)) return 999;
+  const parts = isoBirthDate.split("-");
+  const mm = parseInt(parts[1], 10) - 1;
+  const dd = parseInt(parts[2], 10);
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let next = new Date(now.getFullYear(), mm, dd);
+  if (next < today) next = new Date(now.getFullYear() + 1, mm, dd);
+  return Math.round((next - today) / 86400000);
+}
+
+function renderBirthdaysWidget() {
+  const container = document.getElementById("birthdaysWidgetContainer");
+  if (!container || !currentUser) return;
+
+  const upcoming = [];
+  getVisibleStudents().forEach(s => {
+    const diff = getDaysUntilBirthday(s.birthDate);
+    if (diff >= 0 && diff <= 7) {
+      upcoming.push({ type: "student", id: s.id, name: s.name, sub: `${s.group} (${t("Студент", "Talaba")})`, phone: s.phone || "", diff, date: s.birthDate });
+    }
+  });
+  (appState.users || []).forEach(u => {
+    const diff = getDaysUntilBirthday(u.birthDate);
+    if (diff >= 0 && diff <= 7) {
+      upcoming.push({ type: "staff", id: u.id, name: u.name, sub: localizeRoleTitle(u.role, u.roleTitle), phone: u.phone || "", diff, date: u.birthDate });
+    }
+  });
+
+  upcoming.sort((a, b) => a.diff - b.diff);
+  if (!upcoming.length) {
+    container.innerHTML = "";
+    return;
+  }
+
+  container.innerHTML = `
+    <div class="bento-card">
+      <div class="card-head" style="margin-bottom:6px;">
+        <div>
+          <h3 class="card-title">${t("Ближайшие дни рождения (7 дней)", "Yaqin tuğilgan kunlar (7 kun)")}</h3>
+          <p class="card-sub">${t("Студенты и сотрудники университета", "Universitet talabalari va xodimlari")}</p>
+        </div>
+      </div>
+      <div class="bday-list-row">
+        ${upcoming.map(item => {
+          const when = item.diff === 0
+            ? `<span class="badge-pill rent">${t("Сегодня!", "Bugun!")}</span>`
+            : `<span class="badge-pill">${t("Через", "")} ${item.diff} ${t("дн.", "kundan söng")}</span>`;
+          const digits = String(item.phone || "").replace(/\D/g, "");
+          const greetText = encodeURIComponent(t(`С днём рождения, ${item.name}! Желаем успехов и благополучия!`, `Tuğilgan kuningiz bilan, ${item.name}! Sizga ulkan muvaffaqiyatlar tilaymiz!`));
+          const tgBtn = digits
+            ? `<a href="https://t.me/+${digits}?text=${greetText}" target="_blank" rel="noopener noreferrer" class="btn-export sm" title="${t("Поздравить в Telegram", "Telegram da tabriklaş")}">${getBrandIconSvg("telegram", 14, 14)}</a>`
+            : "";
+          return `
+            <div class="bday-chip-card ${item.diff === 0 ? 'today' : ''}">
+              <div>
+                <div style="font-weight:700; font-size:13px;">${item.name}</div>
+                <div class="st-meta">${item.sub} • ${item.date.slice(5).split("-").reverse().join(".")}</div>
+              </div>
+              <div style="display:flex; align-items:center; gap:6px;">
+                ${when}
+                ${tgBtn}
+              </div>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    </div>
+  `;
+}
+
+// --- 3. Инфокарточка-тултип пользователя в таблицах KPI на Дашборде ---
+function openKpiUserPopover(e, userId) {
+  if (e) e.stopPropagation();
+  const pop = document.getElementById("kpiUserPopover");
+  const u = (appState.users || []).find(x => x.id === userId);
+  if (!pop || !u) return;
+
+  const isOnline = isUserOnline(u.id);
+  const statusHtml = isOnline
+    ? `<span style="color:#10b981; font-weight:700;">● ${t("Онлайн", "Onlayn")}</span>`
+    : `<span style="color:var(--text-muted);">○ ${t("Оффлайн", "Oflayn")}</span>`;
+  const birthStr = u.birthDate
+    ? u.birthDate.split("-").reverse().join(".")
+    : t("Не указана", "Kiritilmagan");
+
+  let lastActionRow = "";
+  if (isLeadershipRole()) {
+    const lastLog = (appState.auditLog || []).find(a => a.userId === u.id || a.userName === u.name);
+    const actText = lastLog
+      ? `${lastLog.details || lastLog.action || "—"} ${lastLog.target ? `(${lastLog.target})` : ""} • ${lastLog.time || ""}`
+      : t("Нет записей в логе", "Logda yozuvlar yöq");
+    lastActionRow = `
+      <tr>
+        <td>${t("Последнее действие:", "Oxirgi harakat:")}</td>
+        <td>${actText}</td>
+      </tr>
+    `;
+  }
+
+  pop.innerHTML = `
+    <div class="kpi-pop-name">
+      <span>${u.name}</span>
+      <button type="button" class="icon-circle-btn sm" style="width:22px; height:22px; font-size:13px;" onclick="document.getElementById('kpiUserPopover').classList.add('hidden')">×</button>
+    </div>
+    <table class="kpi-pop-table">
+      <tr>
+        <td>${t("Роль на сайте:", "Saytdagi roli:")}</td>
+        <td>${localizeRoleTitle(u.role, u.roleTitle)}</td>
+      </tr>
+      <tr>
+        <td>${t("Статус:", "Holati:")}</td>
+        <td>${statusHtml}</td>
+      </tr>
+      <tr>
+        <td>${t("Дата рождения:", "Tuğilgan sana:")}</td>
+        <td>${birthStr}</td>
+      </tr>
+      ${lastActionRow}
+    </table>
+  `;
+
+  pop.classList.remove("hidden");
+  const trigger = e && e.currentTarget ? e.currentTarget : (e ? e.target : null);
+  const rect = trigger ? trigger.getBoundingClientRect() : { left: window.innerWidth / 2, top: window.innerHeight / 2, width: 0, height: 0 };
+  const popRect = pop.getBoundingClientRect();
+  const pad = 12;
+
+  let left = rect.left + rect.width / 2 - popRect.width / 2;
+  if (left < pad) left = pad;
+  if (left + popRect.width > window.innerWidth - pad) left = window.innerWidth - popRect.width - pad;
+
+  let top = rect.top - popRect.height - 10;
+  if (top < pad) top = rect.bottom + 10;
+  if (top + popRect.height > window.innerHeight - pad) top = Math.max(pad, window.innerHeight - popRect.height - pad);
+
+  pop.style.left = `${Math.round(left)}px`;
+  pop.style.top = `${Math.round(top)}px`;
+}
+
+// --- 4. Telegram: Умный поиск + мультивыбор авторов + очистка фильтров ---
+function onTgSmartSearchInput(val) {
+  tgSearchQuery = val || "";
+  paginationState.telegram = 1;
+  renderTelegramSection();
+  const inp = document.getElementById("tgSmartSearchInput");
+  if (inp) {
+    inp.focus();
+    inp.setSelectionRange(inp.value.length, inp.value.length);
+  }
+}
+
+function resetAllTgFilters() {
+  activeTgTagFilter = "all";
+  activeTgAuthorFilter = "all";
+  tgFilterAuthors = [];
+  tgFilterAuthorSearch = "";
+  tgSearchQuery = "";
+  paginationState.telegram = 1;
+  renderTelegramSection();
+}
+
+function renderTgFilterAuthorsSelect(keepOpen = false) {
+  const wrap = document.getElementById("tgFilterAuthorsWrap");
+  if (!wrap) return;
+  const wasOpen = keepOpen || wrap.classList.contains("open");
+  let triggerLabel = t("Авторы: Все", "Mualliflar: Barçasi");
+  if (tgFilterAuthors.length === 1) {
+    const u = (appState.users || []).find(x => x.id === tgFilterAuthors[0]);
+    triggerLabel = u ? u.name : triggerLabel;
+  } else if (tgFilterAuthors.length > 1) {
+    triggerLabel = `${t("Авторы", "Mualliflar")}: ${tgFilterAuthors.length}`;
+  }
+
+  wrap.innerHTML = `
+    <div class="cs-trigger" onclick="toggleCustomSelect('tgFilterAuthorsWrap'); setTimeout(() => { const i = document.getElementById('tgFilterAuthorSearchInput'); if(i) i.focus(); }, 30);">
+      <span>${triggerLabel}</span>
+      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6l6 -6"/></svg>
+    </div>
+    <div class="cs-menu" onclick="event.stopPropagation()">
+      <input type="text" id="tgFilterAuthorSearchInput" class="tg-tag-search-input" placeholder="${t("Поиск автора...", "Muallif qidiriş...")}" value="${tgFilterAuthorSearch.replace(/"/g, '&quot;')}" oninput="renderTgFilterAuthorsList()" />
+      <div id="tgFilterAuthorsList" class="tg-tag-search-list"></div>
+    </div>
+  `;
+  if (wasOpen) wrap.classList.add("open");
+  renderTgFilterAuthorsList();
+}
+
+function renderTgFilterAuthorsList() {
+  const listEl = document.getElementById("tgFilterAuthorsList");
+  const inp = document.getElementById("tgFilterAuthorSearchInput");
+  if (!listEl) return;
+  tgFilterAuthorSearch = inp ? inp.value : "";
+  const q = tgFilterAuthorSearch.trim().toLowerCase();
+  const users = (appState.users || []).filter(u => !q || (u.name || "").toLowerCase().includes(q));
+
+  listEl.innerHTML = users.length
+    ? users.map(u => {
+        const checked = tgFilterAuthors.includes(u.id);
+        return `
+          <label class="social-check-option">
+            <input type="checkbox" ${checked ? "checked" : ""} onchange="toggleTgFilterAuthor('${u.id}')" />
+            <span>${u.name}</span>
+          </label>
+        `;
+      }).join("")
+    : `<div class="st-meta" style="padding:8px 10px;">${t("Ничего не найдено", "Heç narsa topilmadi")}</div>`;
+}
+
+function toggleTgFilterAuthor(uid) {
+  if (tgFilterAuthors.includes(uid)) {
+    tgFilterAuthors = tgFilterAuthors.filter(x => x !== uid);
+  } else {
+    tgFilterAuthors = [...tgFilterAuthors, uid];
+  }
+  paginationState.telegram = 1;
+  renderTelegramSection();
+  const wrap = document.getElementById("tgFilterAuthorsWrap");
+  if (wrap) wrap.classList.add("open");
+}
+
+// --- 5. Шаблоны быстрых сообщений для Telegram ---
+function openTgQuickMsgModal(studentId) {
+  const s = (appState.students || []).find(x => x.id === studentId);
+  if (!s) return;
+  const body = document.getElementById("tgQuickMsgBody");
+  const title = document.getElementById("tgQuickMsgTitle");
+  if (!body) return;
+  if (title) title.textContent = `${t("Telegram-шаблоны", "Telegram şablonlar")}: ${s.name}`;
+
+  const debtRec = (appState.monitoring || []).find(m => m.studentId === s.id && m.status === "active" && m.debtAmount);
+  const debtStr = debtRec ? formatSalaryUZS(debtRec.debtAmount) : t("имеющуюся сумму", "mavjud summani");
+  const digits = String(s.phone || "").replace(/\D/g, "");
+
+  const templates = [
+    {
+      name: t("Напоминание о контракте", "Kontrakt tölovi eslatmasi"),
+      text: t(
+        `Здравствуйте, ${s.name} (${s.group})! Напоминаем о необходимости погасить задолженность по контракту (${debtStr}) в ближайшее время.`,
+        `Assalomu alaykum, ${s.name} (${s.group})! Kontrakt tölovi böyiça qarzdorlikni (${debtStr}) yaqin kunlarda tölaşingizni eslatib ötamiz.`
+      )
+    },
+    {
+      name: t("Приглашение на индивидуальную беседу", "Individual suhbatga taklif"),
+      text: t(
+        `Здравствуйте, ${s.name}! Прошу подойти на индивидуальную беседу к тютору. Укажите удобное время сегодня или завтра.`,
+        `Assalomu alaykum, ${s.name}! Tyutor bilan individual suhbatga kelişingizni sörayman. Bugun yoki ertaga qulay vaqtingizni yozib yuboring.`
+      )
+    },
+    {
+      name: t("Уведомление о проверке жилья", "Turar joy tekşiruvi haqida"),
+      text: t(
+        `Здравствуйте, ${s.name}! Планируется плановая проверка условий проживания (${s.address || (s.room ? `комн. ${s.room}` : "жильё")}). Пожалуйста, будьте на связи.`,
+        `Assalomu alaykum, ${s.name}! Yaşaş şaroitingizni rejali örganiş rejalashtirilmoqda. Iltimos, aloqada böling.`
+      )
+    }
+  ];
+
+  body.innerHTML = templates.map((tpl, i) => `
+    <div class="tg-tpl-card">
+      <div style="font-weight:700; font-size:13px; margin-bottom:6px;">${tpl.name}</div>
+      <textarea id="tgQuickTplText_${i}" class="form-textarea" rows="2" style="min-height:66px; font-size:12.5px;">${tpl.text}</textarea>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:8px;">
+        <button type="button" class="btn-export sm" onclick="navigator.clipboard.writeText(document.getElementById('tgQuickTplText_${i}').value); showToast('${t("Текст скопирован", "Matn nusxalandi")}');">${t("Копировать", "Nusxalaş")}</button>
+        ${digits
+          ? `<button type="button" class="btn-orange sm" onclick="window.open('https://t.me/+${digits}?text=' + encodeURIComponent(document.getElementById('tgQuickTplText_${i}').value), '_blank')">${t("Открыть в Telegram", "Telegram da oçiş")}</button>`
+          : `<span class="st-meta">${t("Нет номера телефона", "Telefon raqami yöq")}</span>`}
+      </div>
+    </div>
+  `).join("");
+
+  document.getElementById("tgQuickMsgModal").classList.remove("hidden");
+}
+
+// --- 6. Общая интерактивная карта съёмных квартир (Leaflet) ---
+let _rentLeafletMap = null;
+
+function parseCoordsFromMapLink(url) {
+  const str = String(url || "").trim();
+  if (!str) return null;
+  let m = str.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+  if (m) return [parseFloat(m[1]), parseFloat(m[2])];
+  m = str.match(/[?&](?:q|ll)=(-?\d+\.\d+),(-?\d+\.\d+)/);
+  if (m) return [parseFloat(m[1]), parseFloat(m[2])];
+  m = str.match(/(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/);
+  if (m) return [parseFloat(m[1]), parseFloat(m[2])];
+  return null;
+}
+
+function renderRentMapSectionHtml(rentStudents) {
+  const withCoords = rentStudents.filter(s => parseCoordsFromMapLink(s.mapLink));
+  return `
+    <div class="bento-card">
+      <div class="card-head">
+        <div>
+          <h3 class="card-title">${t("Карта съёмных квартир", "Ijara xonadonlar xaritasi")}</h3>
+          <p class="card-sub">${t("На карте отмечено квартир с координатами", "Xaritada koordinatali xonadonlar")}: <strong>${withCoords.length}</strong> ${t("из", "dan")} ${rentStudents.length}</p>
+        </div>
+      </div>
+      <div id="rentMapCanvas" class="rent-map-canvas"></div>
+    </div>
+  `;
+}
+
+function initRentLeafletMap(rentStudents) {
+  const el = document.getElementById("rentMapCanvas");
+  if (!el || typeof L === "undefined") return;
+  if (_rentLeafletMap) {
+    _rentLeafletMap.remove();
+    _rentLeafletMap = null;
+  }
+  _rentLeafletMap = L.map(el).setView([39.6542, 66.9597], 13);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19,
+    attribution: "© OpenStreetMap"
+  }).addTo(_rentLeafletMap);
+
+  const bounds = [];
+  rentStudents.forEach(s => {
+    const coords = parseCoordsFromMapLink(s.mapLink);
+    if (!coords) return;
+    const risk = computeStudentRisk(s);
+    const color = risk.level === "red" ? "#ef4444" : (risk.level === "yellow" ? "#f59e0b" : "#10b981");
+    const marker = L.circleMarker(coords, {
+      radius: 9,
+      fillColor: color,
+      color: "#ffffff",
+      weight: 2,
+      fillOpacity: 0.92
+    }).addTo(_rentLeafletMap);
+    marker.bindPopup(`
+      <strong>${s.name}</strong> (${s.group})<br/>
+      ${s.address || ""}<br/>
+      <a href="${s.mapLink}" target="_blank" rel="noopener noreferrer">${t("Маршрут", "Yönaliş")}</a>
+    `);
+    bounds.push(coords);
+  });
+
+  if (bounds.length) {
+    _rentLeafletMap.fitBounds(bounds, { padding: [30, 30], maxZoom: 15 });
+  }
+}
+
+// --- 7. Мобильный «Быстрый обход» с GPS и фото ---
+let _pendingDormVisitPhoto = "";
+let _pendingRentVisitPhoto = "";
+
+function captureRentGpsLocation() {
+  if (!navigator.geolocation) {
+    showToast(t("Геолокация не поддерживается браузером", "Brauzer geolokatsiyani qöllab-quvvatlamaydi"));
+    return;
+  }
+  showToast(t("Определение GPS-координат...", "GPS koordinatalar aniqlanmoqda..."));
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      const lat = pos.coords.latitude.toFixed(6);
+      const lng = pos.coords.longitude.toFixed(6);
+      const url = `https://maps.google.com/?q=${lat},${lng}`;
+      const st = (appState.students || []).find(s => s.id === rentModalState.studentId);
+      if (st) {
+        st.mapLink = url;
+        saveState();
+        syncSpecificTutorFolder(st.tutorId);
+      }
+      const stEl = document.getElementById("rentVisitPhotoStatus");
+      if (stEl) stEl.textContent = `GPS: ${lat}, ${lng}`;
+      showToast(t("GPS-точка сохранена в карточке студента!", "GPS nuqta talaba kartasiga saqlandi!"));
+    },
+    () => showToast(t("Не удалось получить GPS (разрешите доступ к геолокации)", "GPS olib bölmadi (geolokatsiyaga ruxsat bering)")),
+    { enableHighAccuracy: true, timeout: 10000 }
+  );
+}
+
+function handleFieldVisitPhoto(e, kind) {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const maxW = 900;
+      const scale = Math.min(1, maxW / img.width);
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * scale);
+      c.height = Math.round(img.height * scale);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      const compressed = c.toDataURL("image/jpeg", 0.75);
+      if (kind === "dorm") {
+        _pendingDormVisitPhoto = compressed;
+        const el = document.getElementById("dormVisitPhotoStatus");
+        if (el) el.textContent = t("Фото прикреплено ✓", "Rasm biriktirildi ✓");
+      } else {
+        _pendingRentVisitPhoto = compressed;
+        const el = document.getElementById("rentVisitPhotoStatus");
+        if (el) el.textContent = t("Фото прикреплено ✓", "Rasm biriktirildi ✓");
+      }
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+// --- 8. Готовый ежемесячный отчёт тютора в DOCX (1 клик) ---
+async function exportMonthlyTutorReportDocx() {
+  const now = new Date();
+  const defMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const monthKey = prompt(t("Укажите месяц отчёта (ГГГГ-ММ):", "Hisobot oyini kiriting (YYYY-MM):"), defMonth);
+  if (!monthKey || !/^\d{4}-\d{2}$/.test(monthKey.trim())) return;
+  const mKey = monthKey.trim();
+
+  const targetTutor = (currentUser.role === "tutor")
+    ? currentUser
+    : (dashFilters.tutor !== "all" ? (appState.users || []).find(u => u.id === dashFilters.tutor) : currentUser);
+  const isOz = currentLang === "oz";
+  const L = (ru, oz) => (isOz ? oz : ru);
+
+  const students = (targetTutor && targetTutor.role === "tutor")
+    ? (appState.students || []).filter(s => s.tutorId === targetTutor.id)
+    : getVisibleStudents();
+  const posts = (appState.tgPosts || []).filter(p => (p.date || "").startsWith(mKey) && (!targetTutor || targetTutor.role !== "tutor" || p.authorId === targetTutor.id));
+  const monEntries = [];
+  (appState.monitoring || []).forEach(m => {
+    if (targetTutor && targetTutor.role === "tutor" && m.tutorId !== targetTutor.id) return;
+    (m.entries || []).forEach(e => { if ((e.date || "").startsWith(mKey)) monEntries.push({ name: m.studentName, cat: m.category, date: e.date, text: e.text }); });
+  });
+  const pmEntries = [];
+  (appState.parentMeetings || []).forEach(pm => {
+    if (targetTutor && targetTutor.role === "tutor" && pm.tutorId !== targetTutor.id) return;
+    getParentMeetingEntries(pm).forEach(e => { if ((e.date || "").startsWith(mKey)) pmEntries.push({ name: pm.studentName, date: e.date, who: e.who, text: e.notes }); });
+  });
+
+  let pXml = "";
+  pXml += stage1DocxParagraph(L("МЕЖДУНАРОДНЫЙ УНИВЕРСИТЕТ ТУРИЗМА И КУЛЬТУРНОГО НАСЛЕДИЯ «ШЁЛКОВЫЙ ПУТЬ»", "«IPAK YÖLI» TURIZM VA MADANIY MEROS XALQARO UNIVERSITETI"), { align: "center", bold: true, size: 11, after: 140 });
+  pXml += stage1DocxParagraph(L(`ЕЖЕМЕСЯЧНЫЙ ОТЧЁТ ТЮТОРА ЗА ${mKey}`, `${mKey} OYI UÇUN TYUTOR HISOBOTI`), { align: "center", bold: true, size: 14, after: 160 });
+  pXml += stage1DocxParagraph(`${L("Сотрудник", "Xodim")}: ${targetTutor ? targetTutor.name : currentUser.name}   |   ${L("Всего студентов", "Jami talabalar")}: ${students.length}`, { size: 11, after: 120 });
+  pXml += stage1DocxParagraph(`${L("1. Публикации в Telegram", "1. Telegram naşrlari")} (${posts.length}):`, { bold: true, size: 12, after: 60 });
+  if (posts.length) {
+    posts.forEach((p, i) => {
+      pXml += stage1DocxParagraph(`${i + 1}. (${p.date}) ${String(p.text || "").slice(0, 180)} — ${p.url}`, { size: 10.5, after: 50 });
+    });
+  } else {
+    pXml += stage1DocxParagraph(L("За выбранный месяц публикаций нет.", "Tanlangan oyda naşrlar yöq."), { italic: true, size: 10.5, after: 80 });
+  }
+
+  pXml += stage1DocxParagraph(`${L("2. Индивидуальный мониторинг", "2. Individual monitoring")} (${monEntries.length}):`, { bold: true, size: 12, after: 60 });
+  if (monEntries.length) {
+    monEntries.forEach((e, i) => {
+      pXml += stage1DocxParagraph(`${i + 1}. ${e.date} — ${e.name} [${e.cat}]: ${e.text}`, { size: 10.5, after: 50 });
+    });
+  } else {
+    pXml += stage1DocxParagraph(L("Записей за месяц нет.", "Oy davomida qaydlar yöq."), { italic: true, size: 10.5, after: 80 });
+  }
+
+  pXml += stage1DocxParagraph(`${L("3. Работа с родителями", "3. Ota-onalar bilan işlaş")} (${pmEntries.length}):`, { bold: true, size: 12, after: 60 });
+  if (pmEntries.length) {
+    pmEntries.forEach((e, i) => {
+      pXml += stage1DocxParagraph(`${i + 1}. ${e.date} — ${e.name} (${e.who}): ${e.text}`, { size: 10.5, after: 50 });
+    });
+  } else {
+    pXml += stage1DocxParagraph(L("Записей за месяц нет.", "Oy davomida qaydlar yöq."), { italic: true, size: 10.5, after: 80 });
+  }
+
+  if (targetTutor && targetTutor.role === "tutor") {
+    const kpi = computeTutorKpiMetrics(targetTutor);
+    pXml += stage1DocxParagraph(`${L("4. Итоговый показатель KPI (ПКМ №656)", "4. Yakuniy KPI körsatkiçi (VM 656)")}: ${kpi.total} / 100`, { bold: true, size: 12, after: 140 });
+  }
+
+  pXml += stage1DocxParagraph(`${L("Дата", "Sana")}: ${formatDateDDMMYYYY(new Date())}                    ${L("Подпись", "Imzo")}: __________________ / ${targetTutor ? targetTutor.name : currentUser.name}`, { size: 11, after: 60 });
+
+  const blob = buildStage1SimpleDocxBlob(pXml);
+  triggerDownload(URL.createObjectURL(blob), `MyTutors_Report_${mKey}.docx`);
+  showToast(t("Ежемесячный отчёт DOCX сформирован!", "Oylik hisobot DOCX tayyorlandi!"));
+}
+
+// --- 9. Чек-лист посещаемости мероприятий календаря ---
+let _attendanceEventId = "";
+let _attendanceDraftSet = new Set();
+
+function openEventAttendanceModal(eventId) {
+  const ev = (appState.calendarEvents || []).find(x => x.id === eventId);
+  if (!ev) return;
+  _attendanceEventId = eventId;
+  _attendanceDraftSet = new Set(Array.isArray(ev.attendees) ? ev.attendees : []);
+
+  const titleEl = document.getElementById("eventAttendanceTitle");
+  if (titleEl) titleEl.textContent = `${t("Посещаемость", "Davomat")}: ${ev.title}`;
+  renderEventAttendanceBody("");
+  document.getElementById("eventAttendanceModal").classList.remove("hidden");
+}
+
+function renderEventAttendanceBody(searchQ) {
+  const body = document.getElementById("eventAttendanceBody");
+  if (!body) return;
+  const q = String(searchQ || "").trim().toLowerCase();
+  const students = getRoleScopedStudents().filter(s =>
+    !q || (s.name || "").toLowerCase().includes(q) || (s.group || "").toLowerCase().includes(q)
+  );
+
+  body.innerHTML = `
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;">
+      <input type="text" class="form-input" style="flex:1;" placeholder="${t("Поиск по ФИО или группе...", "F.I.Ş. yoki guruh böyiça qidiriş...")}" value="${q.replace(/"/g, '&quot;')}" oninput="renderEventAttendanceBody(this.value)" />
+      <span class="badge-pill">${t("Отмечено", "Belgilangan")}: ${_attendanceDraftSet.size}</span>
+    </div>
+    <div class="att-students-list">
+      ${students.map(s => `
+        <label class="social-check-option">
+          <input type="checkbox" ${_attendanceDraftSet.has(s.id) ? "checked" : ""} onchange="if(this.checked){_attendanceDraftSet.add('${s.id}');}else{_attendanceDraftSet.delete('${s.id}');}" />
+          <span><strong>${s.name}</strong> <span class="st-meta">(${s.group})</span></span>
+        </label>
+      `).join("")}
+    </div>
+  `;
+}
+
+function saveEventAttendance() {
+  const ev = (appState.calendarEvents || []).find(x => x.id === _attendanceEventId);
+  if (!ev) return;
+  ev.attendees = [..._attendanceDraftSet];
+  saveState();
+  closeModal("eventAttendanceModal");
+  renderCalendarAndBlog();
+  showToast(`${t("Посещаемость сохранена", "Davomat saqlandi")}: ${ev.attendees.length}`);
+}
+
+// --- 10. HEMIS Diff предпросмотр перед импортом ---
+let _pendingHemisDiff = null;
+
+const _origHandleHemisExcelFile = typeof handleHemisExcelFile === "function" ? handleHemisExcelFile : null;
+window.handleHemisExcelFile = function(file) {
+  if (!file || typeof XLSX === "undefined") {
+    if (_origHandleHemisExcelFile) return _origHandleHemisExcelFile(file);
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    try {
+      const data = new Uint8Array(ev.target.result);
+      const wb = XLSX.read(data, { type: "array" });
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: "" });
+      if (!rows.length) {
+        showToast(t("Файл пустой", "Fayl böş"));
+        return;
+      }
+      const pick = (row, pats) => {
+        const ks = Object.keys(row);
+        for (const p of pats) {
+          const f = ks.find(k => p.test(String(k).toLowerCase()));
+          if (f !== undefined && String(row[f]).trim()) return String(row[f]).trim();
+        }
+        return "";
+      };
+
+      const existing = appState.students || [];
+      const toAdd = [];
+      const toUpdate = [];
+      const incomingKeys = new Set();
+
+      rows.forEach(r => {
+        const name = pick(r, [/ф\.?и\.?о/, /f\.?i\.?sh/, /name/, /ism/, /студент/, /talaba/]);
+        if (!name) return;
+        const group = pick(r, [/групп/, /guruh/, /group/]) || "TR-101";
+        const course = (pick(r, [/курс/, /kurs/, /course/]).match(/\d/) || ["1"])[0];
+        const phone = pick(r, [/тел/, /phone/, /raqam/]);
+        const hemisId = pick(r, [/hemis/, /id_number/, /student_id/]);
+        const pinfl = pick(r, [/пинфл/, /pinfl/, /jshshir/, /jşşir/]);
+        const genderRaw = pick(r, [/пол/, /jins/, /gender/]).toUpperCase();
+        const gender = (genderRaw.startsWith("Ж") || genderRaw.startsWith("A") || genderRaw.startsWith("F")) ? "Ж" : "М";
+
+        const key = hemisId || name.toLowerCase();
+        incomingKeys.add(key);
+        const match = existing.find(s => (hemisId && s.hemisId === hemisId) || (s.name || "").toLowerCase() === name.toLowerCase());
+        if (!match) {
+          toAdd.push({ name, group, course, gender, phone, hemisId, pinfl });
+        } else if (match.group !== group || String(match.course) !== String(course)) {
+          toUpdate.push({ existingId: match.id, name: match.name, oldGroup: match.group, newGroup: group, oldCourse: match.course, newCourse: course });
+        }
+      });
+
+      const scoped = getRoleScopedStudents();
+      const missingCount = scoped.filter(s => !incomingKeys.has(s.hemisId || (s.name || "").toLowerCase())).length;
+      _pendingHemisDiff = { toAdd, toUpdate };
+
+      const box = document.getElementById("hemisDiffPreviewBox");
+      if (box) {
+        box.classList.remove("hidden");
+        box.innerHTML = `
+          <div class="hemis-diff-card">
+            <div style="font-weight:800;">${t("Предпросмотр изменений HEMIS (Diff)", "HEMIS özgarişlarini oldindan köriş (Diff)")}</div>
+            <div class="hemis-diff-stats">
+              <span class="badge-pill house">+ ${t("Новых", "Yangi")}: ${toAdd.length}</span>
+              <span class="badge-pill">${t("Изменилась группа/курс", "Guruh/kurs özgaradi")}: ${toUpdate.length}</span>
+              <span class="badge-pill rent">${t("Нет в новом файле", "Yangi faylda yöq")}: ${missingCount}</span>
+            </div>
+            <button type="button" class="btn-orange sm" onclick="applyPendingHemisDiff()">${t("Применить изменения без дублей", "Dublikatsiz qöllash")}</button>
+          </div>
+        `;
+      }
+    } catch (err) {
+      if (_origHandleHemisExcelFile) _origHandleHemisExcelFile(file);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+};
+
+function applyPendingHemisDiff() {
+  if (!_pendingHemisDiff) return;
+  const targetTutorId = isTutorOnly() ? currentUser.id : "tutor1";
+  const { toAdd, toUpdate } = _pendingHemisDiff;
+
+  toAdd.forEach((st, i) => {
+    appState.students.unshift({
+      id: `hemis_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 5)}`,
+      name: st.name,
+      group: st.group,
+      course: st.course,
+      gender: st.gender,
+      phone: st.phone,
+      hemisId: st.hemisId,
+      pinfl: st.pinfl,
+      tutorId: targetTutorId,
+      studyForm: "contract",
+      housingType: "own",
+      room: "", address: "", landlord: "", relativeHost: "",
+      employed: false, family: [], achievements: [], social: [], volunteer: []
+    });
+  });
+
+  toUpdate.forEach(u => {
+    const s = (appState.students || []).find(x => x.id === u.existingId);
+    if (s) {
+      s.group = u.newGroup;
+      s.course = u.newCourse;
+    }
+  });
+
+  saveState();
+  syncSpecificTutorFolder(targetTutorId);
+  _pendingHemisDiff = null;
+  const box = document.getElementById("hemisDiffPreviewBox");
+  if (box) { box.innerHTML = ""; box.classList.add("hidden"); }
+  closeModal("hemisModal");
+  renderAllViews();
+  showToast(`${t("HEMIS обновлён", "HEMIS yangilandi")}: +${toAdd.length}, ${t("обновлено", "yangilandi")}: ${toUpdate.length}`);
 }
