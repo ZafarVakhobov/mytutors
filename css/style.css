@@ -6115,3 +6115,128 @@ body.dark .drive-stat-val.emerald {
   background: var(--blue);
   color: #ffffff;
 }
+
+
+/* ==================== КОЛЛАЖ ФОТО В ЛЕНТЕ ОБХОДОВ И ГАЛЕРЕЯ ЛАЙТБОКСА ==================== */
+.visit-feed-collage {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  gap: 2px;
+  background: var(--border);
+}
+
+.visit-feed-collage.c-2 {
+  grid-template-columns: 1fr 1fr;
+}
+
+.visit-feed-collage.c-3 {
+  grid-template-columns: 1.25fr 1fr;
+  grid-template-rows: 1fr 1fr;
+}
+
+.visit-feed-collage.c-3 img:first-child {
+  grid-row: span 2;
+}
+
+.visit-feed-collage.c-4 {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+}
+
+.visit-feed-collage img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.visit-feed-count-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: rgba(15, 17, 23, 0.78);
+  color: #ffffff;
+  backdrop-filter: blur(4px);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.lb-nav-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(15, 17, 23, 0.65);
+  color: #ffffff;
+  font-size: 22px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 5;
+  backdrop-filter: blur(4px);
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.lb-nav-btn:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.lb-nav-btn.prev { left: 12px; }
+.lb-nav-btn.next { right: 12px; }
+
+.lb-thumbs-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 10px;
+  overflow-x: auto;
+  max-width: 100%;
+  padding: 2px 4px;
+}
+
+.lb-thumb-item {
+  width: 52px;
+  height: 38px;
+  border-radius: 7px;
+  overflow: hidden;
+  border: 2px solid transparent;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+  opacity: 0.65;
+  transition: opacity 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.lb-thumb-item:hover {
+  opacity: 0.92;
+}
+
+.lb-thumb-item.active {
+  opacity: 1;
+  border-color: var(--accent);
+  transform: scale(1.05);
+}
+
+.lb-thumb-item img {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  border-radius: 0 !important;
+  object-fit: cover;
+  display: block;
+}
