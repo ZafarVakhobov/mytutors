@@ -13183,6 +13183,9 @@ function openNotificationTarget(notifId) {
     activeTaskDiscussionId = null;
   }
   renderChatDrawer();
+  if (n.refMsgId) {
+    setTimeout(() => scrollToChatMessage(n.refMsgId), 80);
+  }
 }
 
 
@@ -16862,7 +16865,7 @@ function renderTaskSeenStatusHtml(task) {
 // --- 3. Реакции и Поиск по перепискам внутри чатов и чатов задач ---
 const CHAT_REACTIONS = [
   { key: "like", src: "reactions/like.svg", ru: "Нравится", oz: "Yoqdi" },
-  { key: "heart", src: "reactions/heart.svg", ru: "Любовь", oz: "Sevgi" },
+  { key: "heart", src: "reactions/heart.svg", ru: "Любимое", oz: "Yoqimli" },
   { key: "haha", src: "reactions/haha.svg", ru: "Смешно", oz: "Kulgili" },
   { key: "wow", src: "reactions/wow.svg", ru: "Удивление", oz: "Hayrat" },
   { key: "cry", src: "reactions/cry.svg", ru: "Грустно", oz: "Ğamgin" },
@@ -16962,10 +16965,32 @@ function toggleMessageReaction(scopeType, scopeId, msgId, reactionKey) {
 
   const prevKey = getUserMessageReactionKey(msg, currentUser.id);
   const now = Date.now();
-  if (prevKey === reactionKey) {
+  const isAddingOrChanging = prevKey !== reactionKey;
+  if (!isAddingOrChanging) {
     msg.reactions[currentUser.id] = { k: null, t: now };
   } else {
     msg.reactions[currentUser.id] = { k: reactionKey, t: now };
+  }
+
+  // Уведомление в колокольчик автору сообщения (если реакцию поставил другой пользователь)
+  if (isAddingOrChanging && msg.senderId && msg.senderId !== currentUser.id) {
+    const reactMeta = CHAT_REACTIONS.find(r => r.key === reactionKey);
+    const reactLabel = reactMeta ? (currentLang === "oz" ? reactMeta.oz : reactMeta.ru) : reactionKey;
+    const rawSnippet = String(msg.text || "").trim().replace(/\s+/g, " ");
+    const snippet = rawSnippet
+      ? (rawSnippet.length > 42 ? rawSnippet.slice(0, 42) + "…" : rawSnippet)
+      : (msg.poll ? msg.poll.question : t("сообщение", "xabar"));
+    appState.notifications = appState.notifications || [];
+    appState.notifications.unshift({
+      id: `notif_${now}_${Math.random().toString(36).slice(2, 6)}`,
+      userId: msg.senderId,
+      text: `${currentUser.name} ${t("поставил(а) реакцию", "reaksiya bildirdi")} «${reactLabel}» ${t("на ваше сообщение", "xabaringizga")}: «${snippet}»`,
+      refType: scopeType === "task" ? "task" : "chat",
+      refId: scopeId,
+      refMsgId: msgId,
+      read: false,
+      time: new Date().toLocaleString()
+    });
   }
 
   document.querySelectorAll(".chat-reaction-picker").forEach(p => p.classList.add("hidden"));
@@ -16973,6 +16998,7 @@ function toggleMessageReaction(scopeType, scopeId, msgId, reactionKey) {
 
   saveState(true);
   syncChatHubToCloud();
+  if (typeof updateChatIndicators === "function") updateChatIndicators();
 
   const body = document.getElementById("chatDrawerBody");
   const prevScroll = body ? body.scrollTop : 0;
