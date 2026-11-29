@@ -20691,9 +20691,15 @@ function renderSpecialDiaryModalBody() {
       const dormRooms = getAvailableDormRoomsForCurrentUser("all");
       const roomOpts = [{ value: "", label: `— ${t("Не выбрана", "Tanlanmagan")} —` }]
         .concat(dormRooms.map(r => ({ value: r, label: `${t("Комната №", "Xona №")} ${r}` })));
-      renderCustomSelect("spDormRoomSelectWrap", roomOpts, specialModalState.room || "", (val) => {
-        onSpecialDormRoomChange(val);
-      });
+      renderSearchableCustomSelect(
+        "spDormRoomSelectWrap",
+        roomOpts,
+        specialModalState.room || "",
+        t("Поиск комнаты (напр. 417)...", "Xona qidiriş (masalan: 417)..."),
+        (val) => {
+          onSpecialDormRoomChange(val);
+        }
+      );
     }
     if (cat === "Общение с родителями") {
       const pmOpts = [
@@ -20708,16 +20714,22 @@ function renderSpecialDiaryModalBody() {
     }
   }
 
-  // 4. Фильтры студентов (Тютор / Группа)
+  // 4. Фильтры студентов (Тютор / Группа) с умным поиском
   if (!isTutorOnly()) {
     const tutors = (appState.users || []).filter(u => u.role === "tutor");
     const tutorOpts = [{ value: "all", label: t("Все тюторы", "Barça tyutorlar") }]
       .concat(tutors.map(tr => ({ value: tr.id, label: tr.name })));
-    renderCustomSelect("spStudentTutorFilterWrap", tutorOpts, specialModalState.tutorFilter || "all", (val) => {
-      specialModalState.tutorFilter = val;
-      specialModalState.groupFilter = "all";
-      renderSpecialDiaryModalBody();
-    });
+    renderSearchableCustomSelect(
+      "spStudentTutorFilterWrap",
+      tutorOpts,
+      specialModalState.tutorFilter || "all",
+      t("Поиск тютора...", "Tyutor qidiriş..."),
+      (val) => {
+        specialModalState.tutorFilter = val;
+        specialModalState.groupFilter = "all";
+        renderSpecialDiaryModalBody();
+      }
+    );
   }
 
   const baseForGroups = getRoleScopedStudents().filter(s => {
@@ -20732,10 +20744,16 @@ function renderSpecialDiaryModalBody() {
   }
   const grpFilterOpts = [{ value: "all", label: t("Все группы", "Barça guruhlar") }]
     .concat(availGroups.map(g => ({ value: g, label: g })));
-  renderCustomSelect("spStudentGroupFilterWrap", grpFilterOpts, specialModalState.groupFilter || "all", (val) => {
-    specialModalState.groupFilter = val;
-    renderSpecialDiaryModalBody();
-  });
+  renderSearchableCustomSelect(
+    "spStudentGroupFilterWrap",
+    grpFilterOpts,
+    specialModalState.groupFilter || "all",
+    t("Поиск группы (напр. TH-125)...", "Guruh qidiriş (masalan: TH-125)..."),
+    (val) => {
+      specialModalState.groupFilter = val;
+      renderSpecialDiaryModalBody();
+    }
+  );
 
   // 5. Выпадающие списки студентов и партнёров с умным поиском (в дизайнерском стиле)
   renderSpecialStudentsSelect(false);
@@ -22538,4 +22556,62 @@ function getMonitoringEffectiveDebtState(rec) {
     return { hasDebtRecord: true, amount: Math.max(0, Number(rec.debtAmount) || 0) };
   }
   return { hasDebtRecord: false, amount: 0 };
+}
+
+
+function renderSearchableCustomSelect(containerId, options, selectedVal, searchPlaceholder, onChange) {
+  const wrap = document.getElementById(containerId);
+  if (!wrap) return;
+  const currentOpt = options.find(o => String(o.value) === String(selectedVal)) || options[0] || { label: "—", value: "" };
+  const checkSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12l5 5l10 -10"/></svg>';
+
+  wrap.innerHTML = `
+    <div class="cs-trigger" onclick="toggleCustomSelect('${containerId}'); setTimeout(() => { const i = document.getElementById('${containerId}_search'); if(i) i.focus(); }, 30);">
+      <span>${currentOpt.label}</span>
+      <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6l6 -6"/></svg>
+    </div>
+    <div class="cs-menu" style="padding:8px; max-height:none; overflow:visible;" onclick="event.stopPropagation()">
+      <input type="text" id="${containerId}_search" class="tg-tag-search-input" placeholder="${String(searchPlaceholder || t("Поиск...", "Qidiriş...")).replace(/"/g, '&quot;')}" />
+      <div id="${containerId}_list" class="tg-tag-search-list"></div>
+    </div>
+  `;
+
+  const renderList = (queryStr = "") => {
+    const listEl = document.getElementById(`${containerId}_list`);
+    if (!listEl) return;
+    const q = String(queryStr || "").trim().toLowerCase();
+    const words = q ? q.split(/\s+/).filter(Boolean) : [];
+    const matched = words.length
+      ? options.filter(opt => {
+          const hay = `${opt.label || ""} ${opt.value || ""} ${opt.searchText || ""}`.toLowerCase();
+          return words.every(w => hay.includes(w));
+        })
+      : options;
+
+    if (!matched.length) {
+      listEl.innerHTML = `<div class="st-meta" style="padding:8px 10px;">${t("Ничего не найдено", "Heç narsa topilmadi")}</div>`;
+      return;
+    }
+
+    listEl.innerHTML = matched.map(opt => `
+      <div class="cs-option ${String(opt.value) === String(selectedVal) ? 'selected' : ''} ${opt.disabled ? 'disabled' : ''}" data-val="${String(opt.value).replace(/"/g, '&quot;')}" ${opt.disabled ? 'data-disabled="1"' : ''}>
+        <span>${opt.label}</span>
+        ${String(opt.value) === String(selectedVal) ? checkSvg : ''}
+      </div>
+    `).join("");
+
+    listEl.querySelectorAll(".cs-option").forEach(el => {
+      if (el.dataset.disabled === "1") return;
+      el.addEventListener("click", () => {
+        wrap.classList.remove("open");
+        onChange(el.dataset.val);
+      });
+    });
+  };
+
+  const inp = document.getElementById(`${containerId}_search`);
+  if (inp) {
+    inp.addEventListener("input", () => renderList(inp.value));
+  }
+  renderList("");
 }
