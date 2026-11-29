@@ -4150,6 +4150,7 @@ const LEADER_BADGE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="18" hei
 let modalStudentState = {
   group: "",
   isLeader: false,
+  isQalqon: false,
   course: "1",
   gender: "М",
   tutorId: "",
@@ -4163,6 +4164,32 @@ let modalStudentState = {
   maritalStatus: "single",
   photo: ""
 };
+
+function updateStudentQalqonBtnUI() {
+  const btn = document.getElementById("stQalqonToggleBtn");
+  if (!btn) return;
+  const isDorm = modalStudentState.housingType === "dorm";
+  btn.classList.toggle("hidden", !isDorm);
+  if (!isDorm) {
+    modalStudentState.isQalqon = false;
+  }
+  const isQ = Boolean(modalStudentState.isQalqon);
+  btn.classList.toggle("active", isQ);
+  const tip = isQ
+    ? t("Участник группы Qalqon (нажмите, чтобы снять)", "Qalqon guruhi a’zosi (bekor qiliş uçun bosing)")
+    : t("Отметить как участника группы Qalqon", "Qalqon guruhi a’zosi sifatida belgilaş");
+  if (btn.hasAttribute("data-smart-title")) {
+    btn.setAttribute("data-smart-title", tip);
+  } else {
+    btn.setAttribute("title", tip);
+  }
+}
+
+function toggleStudentQalqonBtn() {
+  if (modalStudentState.housingType !== "dorm") return;
+  modalStudentState.isQalqon = !modalStudentState.isQalqon;
+  updateStudentQalqonBtnUI();
+}
 
 function updateStudentLeaderBtnUI() {
   const btn = document.getElementById("stLeaderToggleBtn");
@@ -4310,8 +4337,7 @@ function openStudentModal(studentId = null, prefillName = "") {
   if (pinflEl) pinflEl.value = st && st.pinfl ? st.pinfl : "";
   const hemisEl = document.getElementById("stHemisId");
   if (hemisEl) hemisEl.value = st && st.hemisId ? st.hemisId : "";
-  const qalEl = document.getElementById("stQalqonCheck");
-  if (qalEl) qalEl.checked = Boolean(st && st.isQalqon);
+
 
   const defaultTutorId = st ? st.tutorId : (isTutorOnly() ? currentUser.id : "tutor1");
   const defaultTutorObj = appState.users.find(u => u.id === defaultTutorId);
@@ -4322,6 +4348,7 @@ function openStudentModal(studentId = null, prefillName = "") {
   modalStudentState = {
     group: st ? (st.group || "") : "",
     isLeader: Boolean(st && st.isLeader),
+    isQalqon: Boolean(st && st.isQalqon && st.housingType === "dorm"),
     course: initialCourse,
     gender: st ? st.gender : "М",
     tutorId: defaultTutorId,
@@ -4708,6 +4735,7 @@ function renderHousingTypeSelector(st = null) {
     modalStudentState.housingType = val;
     renderHousingTypeSelector(st);
   });
+  updateStudentQalqonBtnUI();
   renderDynamicHousingInputs(st);
 }
 
@@ -4852,7 +4880,7 @@ function saveStudent() {
     name,
     group,
     isLeader: Boolean(modalStudentState.isLeader),
-    isQalqon: Boolean(document.getElementById("stQalqonCheck")?.checked),
+    isQalqon: modalStudentState.housingType === "dorm" && Boolean(modalStudentState.isQalqon),
     course: modalStudentState.course,
     gender: modalStudentState.gender,
     studyForm: modalStudentState.studyForm || "contract",
