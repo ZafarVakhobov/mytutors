@@ -14803,9 +14803,55 @@ function renderTutorKpiRating() {
     return;
   }
 
-  // 3. Сводные таблицы KPI — ТОЛЬКО для Админа и Руководства
+  // 2.5. Личная сводка KPI для кастомных ролей и Женского совета
   if (!isLeadershipRole()) {
-    container.innerHTML = "";
+    const uid = currentUser.id;
+    const myPosts = (appState.tgPosts || []).filter(p =>
+      p.authorId === uid || (Array.isArray(p.collaborators) && p.collaborators.some(c => c && c.type === "user" && c.id === uid))
+    );
+    const postsScore = Math.min(40, myPosts.length * 8);
+
+    let diariesCount = 0;
+    [appState.monitoring, appState.parentMeetings, appState.dormLogs, appState.rentLogs, appState.psychLogs, appState.preventiveLogs].forEach(arr => {
+      (arr || []).forEach(rec => {
+        if (isUserInvolvedInLog(rec, uid)) diariesCount++;
+      });
+    });
+    const diariesScore = Math.min(30, diariesCount * 5);
+
+    const myTasks = (appState.tasks || []).filter(tk => Array.isArray(tk.assignees) && tk.assignees.includes(uid));
+    const doneTasks = myTasks.filter(tk => tk.status === "completed").length;
+    const tasksScore = myTasks.length ? Math.round((doneTasks / myTasks.length) * 30) : 30;
+
+    const total = Math.min(100, postsScore + diariesScore + tasksScore);
+    const barColor = total >= 86 ? "#10b981" : (total >= 71 ? "#2563eb" : "#f59e0b");
+    const roleLabel = localizeRoleTitle(currentUser.role, currentUser.roleTitle);
+
+    container.innerHTML = `
+      <div class="bento-card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">${t("Мой KPI-рейтинг", "Mening KPI reytingim")} (${roleLabel})</h3>
+            <p class="card-sub">${t("Личная статистика по постам Telegram, участию в дневниках и выполнению заданий", "Telegram postlari, kundaliklarda iştirok va vazifalar ijrosi böyiça şaxsiy statistika")}</p>
+          </div>
+          <span style="font-size:22px; font-weight:800; color:${barColor};">${total} / 100</span>
+        </div>
+        <div class="kpi-personal-grid" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
+          <div class="kpi-crit-box">
+            <div class="st-meta">${t("Посты Telegram", "Telegram postlari")}</div>
+            <div style="font-size:18px; font-weight:800; margin-top:4px;">${postsScore} / 40 <span class="st-meta" style="font-size:12px;">(${myPosts.length})</span></div>
+          </div>
+          <div class="kpi-crit-box">
+            <div class="st-meta">${t("Дневники и беседы", "Kundalik va suhbatlar")}</div>
+            <div style="font-size:18px; font-weight:800; margin-top:4px;">${diariesScore} / 30 <span class="st-meta" style="font-size:12px;">(${diariesCount})</span></div>
+          </div>
+          <div class="kpi-crit-box">
+            <div class="st-meta">${t("Выполнение заданий", "Vazifalar ijrosi")}</div>
+            <div style="font-size:18px; font-weight:800; margin-top:4px;">${tasksScore} / 30 <span class="st-meta" style="font-size:12px;">(${doneTasks}/${myTasks.length})</span></div>
+          </div>
+        </div>
+      </div>
+    `;
     return;
   }
 
