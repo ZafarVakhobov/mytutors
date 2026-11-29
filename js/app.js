@@ -8154,6 +8154,7 @@ function openDormLogModal(preselectRoom = "") {
   document.getElementById("dormDateInput").value = new Date().toISOString().slice(0, 10);
   document.getElementById("dormRelocationInput").value = "";
   document.getElementById("dormNotesInput").value = "";
+  const _ddi = document.getElementById("dormDebtAmountInput"); if (_ddi) _ddi.value = "";
   document.getElementById("dormConflictSearchInput").value = "";
   const cRes = document.getElementById("dormConflictResultsList");
   if (cRes) { cRes.innerHTML = ""; cRes.classList.add("hidden"); }
@@ -8237,17 +8238,42 @@ function toggleDormProblemResident(stId) {
   }
 }
 
+function ensureDormDebtField() {
+  let wrap = document.getElementById("dormDebtWrap");
+  if (!wrap) {
+    const catWrap = document.getElementById("dormCategorySelectWrap");
+    const catGroup = catWrap ? catWrap.closest(".form-group") : null;
+    if (catGroup && catGroup.parentNode) {
+      wrap = document.createElement("div");
+      wrap.className = "form-group hidden";
+      wrap.id = "dormDebtWrap";
+      wrap.innerHTML = `
+        <label class="form-label" id="dormDebtLabel"></label>
+        <input type="number" id="dormDebtAmountInput" class="form-input" min="0" step="50000" />
+      `;
+      catGroup.parentNode.insertBefore(wrap, catGroup.nextSibling);
+    }
+  }
+  const lbl = document.getElementById("dormDebtLabel");
+  if (lbl) lbl.textContent = t("Сумма долга за общежитие (UZS)", "Yotoqxona qarzi summasi (UZS)");
+  const inp = document.getElementById("dormDebtAmountInput");
+  if (inp) inp.placeholder = t("Например: 450000 (0 — если долга нет)", "Masalan: 450000 (0 — agar qarz yöq bölsa)");
+  return wrap;
+}
+
 function updateDormCategoryFieldsVisibility() {
   const cat = dormModalState.category;
   const pWrap = document.getElementById("dormProblemResidentsWrap");
   const rWrap = document.getElementById("dormRelocationWrap");
   const cWrap = document.getElementById("dormCollabWrap");
   const cfWrap = document.getElementById("dormConflictWrap");
+  const dWrap = ensureDormDebtField();
 
   if (pWrap) pWrap.classList.toggle("hidden", cat !== "Проблема с конкретными жильцами");
   if (rWrap) rWrap.classList.toggle("hidden", cat !== "Запрос о переселении");
   if (cWrap) cWrap.classList.toggle("hidden", cat !== "Профилактическая беседа");
   if (cfWrap) cfWrap.classList.toggle("hidden", cat !== "Конфликт с...");
+  if (dWrap) dWrap.classList.toggle("hidden", cat !== "Неуплата за жильё");
 }
 
 function formatDormCollabTrigger() {
@@ -8468,6 +8494,12 @@ function saveDormLog() {
     notes,
     photo: _pendingDormVisitPhoto || ""
   };
+  if (dormModalState.category === "Неуплата за жильё") {
+    const rawDormDebt = (document.getElementById("dormDebtAmountInput")?.value || "").trim();
+    if (rawDormDebt !== "") {
+      newEntry.debtAmount = String(Math.max(0, Number(rawDormDebt) || 0));
+    }
+  }
   _pendingDormVisitPhoto = "";
   const dps = document.getElementById("dormVisitPhotoStatus"); if (dps) dps.textContent = "";
 
@@ -8774,6 +8806,7 @@ function openRentLogModal() {
   document.getElementById("rentRelocationInput").value = "";
   document.getElementById("rentConflictTextInput").value = "";
   document.getElementById("rentNotesInput").value = "";
+  const _rdi = document.getElementById("rentDebtAmountInput"); if (_rdi) _rdi.value = "";
 
   renderRentStudentSelect(false);
 
@@ -8897,15 +8930,40 @@ function selectRentModalStudent(stId) {
   renderRentStudentSelect(false);
 }
 
+function ensureRentDebtField() {
+  let wrap = document.getElementById("rentDebtWrap");
+  if (!wrap) {
+    const catWrap = document.getElementById("rentCategorySelectWrap");
+    const catGroup = catWrap ? catWrap.closest(".form-group") : null;
+    if (catGroup && catGroup.parentNode) {
+      wrap = document.createElement("div");
+      wrap.className = "form-group hidden";
+      wrap.id = "rentDebtWrap";
+      wrap.innerHTML = `
+        <label class="form-label" id="rentDebtLabel"></label>
+        <input type="number" id="rentDebtAmountInput" class="form-input" min="0" step="50000" />
+      `;
+      catGroup.parentNode.insertBefore(wrap, catGroup.nextSibling);
+    }
+  }
+  const lbl = document.getElementById("rentDebtLabel");
+  if (lbl) lbl.textContent = t("Сумма долга за съёмную квартиру (UZS)", "Ijara xonadon qarzi summasi (UZS)");
+  const inp = document.getElementById("rentDebtAmountInput");
+  if (inp) inp.placeholder = t("Например: 1200000 (0 — если долга нет)", "Masalan: 1200000 (0 — agar qarz yöq bölsa)");
+  return wrap;
+}
+
 function updateRentCategoryFieldsVisibility() {
   const cat = rentModalState.category;
   const rWrap = document.getElementById("rentRelocationWrap");
   const cWrap = document.getElementById("rentCollabWrap");
   const cfWrap = document.getElementById("rentConflictWrap");
+  const dWrap = ensureRentDebtField();
 
   if (rWrap) rWrap.classList.toggle("hidden", cat !== "Запрос о переселении");
   if (cWrap) cWrap.classList.toggle("hidden", cat !== "Профилактическая беседа");
   if (cfWrap) cfWrap.classList.toggle("hidden", cat !== "Конфликт с...");
+  if (dWrap) dWrap.classList.toggle("hidden", cat !== "Неуплата за жильё");
 }
 
 function formatRentCollabTrigger() {
@@ -9049,6 +9107,12 @@ function saveRentLog() {
     notes,
     photo: _pendingRentVisitPhoto || ""
   };
+  if (rentModalState.category === "Неуплата за жильё") {
+    const rawRentDebt = (document.getElementById("rentDebtAmountInput")?.value || "").trim();
+    if (rawRentDebt !== "") {
+      newEntry.debtAmount = String(Math.max(0, Number(rawRentDebt) || 0));
+    }
+  }
   _pendingRentVisitPhoto = "";
   const rps = document.getElementById("rentVisitPhotoStatus"); if (rps) rps.textContent = "";
 
@@ -21994,12 +22058,19 @@ function collectDebtorsRecords() {
   (appState.dormLogs || []).forEach(log => {
     const entries = Array.isArray(log.entries) && log.entries.length
       ? log.entries
-      : [{ date: log.date || "", category: log.category || "", notes: log.notes || "" }];
+      : [{ date: log.date || "", category: log.category || "", notes: log.notes || "", debtAmount: log.debtAmount }];
     const unpaidEntries = entries.filter(e => e && e.category === "Неуплата за жильё");
     if (!unpaidEntries.length) return;
     const lastUnpaid = unpaidEntries[unpaidEntries.length - 1];
+    if (lastUnpaid.debtAmount !== undefined && lastUnpaid.debtAmount !== "" && Number(lastUnpaid.debtAmount) <= 0) return;
     const roomStr = String(log.room || "").trim();
     if (!roomStr) return;
+
+    const explicitAmt = (lastUnpaid.debtAmount !== undefined && lastUnpaid.debtAmount !== "")
+      ? Math.max(0, Number(lastUnpaid.debtAmount) || 0)
+      : null;
+    const fallbackMatch = String(lastUnpaid.notes || "").replace(/\s+/g, "").match(/(\d{5,9})/);
+    const finalDormAmt = explicitAmt !== null ? explicitAmt : (fallbackMatch ? Number(fallbackMatch[1]) : 0);
 
     const residents = scopedStudents.filter(s => s.housingType === "dorm" && String(s.room || "").trim() === roomStr);
     if (residents.length) {
@@ -22007,7 +22078,6 @@ function collectDebtorsRecords() {
         const dedupKey = `${roomStr}_${st.id}`;
         if (seenDormRoomStudent.has(dedupKey)) return;
         seenDormRoomStudent.add(dedupKey);
-        const amtMatch = String(lastUnpaid.notes || "").replace(/\s+/g, "").match(/(\d{5,9})/);
         rows.push({
           key: `dorm_${log.id}_${st.id}`,
           debtType: "dorm",
@@ -22018,7 +22088,7 @@ function collectDebtorsRecords() {
           phone: st.phone || "",
           tutorId: st.tutorId || log.tutorId,
           room: roomStr,
-          amount: amtMatch ? Number(amtMatch[1]) : 0,
+          amount: finalDormAmt,
           date: lastUnpaid.date || log.date || "",
           note: lastUnpaid.notes || "",
           sourceTab: "dorm",
@@ -22036,13 +22106,56 @@ function collectDebtorsRecords() {
         phone: "",
         tutorId: log.tutorId || "",
         room: roomStr,
-        amount: 0,
+        amount: finalDormAmt,
         date: lastUnpaid.date || log.date || "",
         note: lastUnpaid.notes || "",
         sourceTab: "dorm",
         sourceId: log.id
       });
     }
+  });
+
+  // 3. Должники по съёмным квартирам из дневника съёмных квартир («Неуплата за жильё»)
+  const seenRentStudent = new Set();
+  (appState.rentLogs || []).forEach(log => {
+    const entries = Array.isArray(log.entries) && log.entries.length
+      ? log.entries
+      : [{ date: log.date || "", category: log.category || "", notes: log.notes || "", debtAmount: log.debtAmount }];
+    const unpaidEntries = entries.filter(e => e && e.category === "Неуплата за жильё");
+    if (!unpaidEntries.length) return;
+    const lastUnpaid = unpaidEntries[unpaidEntries.length - 1];
+    if (lastUnpaid.debtAmount !== undefined && lastUnpaid.debtAmount !== "" && Number(lastUnpaid.debtAmount) <= 0) return;
+
+    const st = studentMap.get(log.studentId) || (appState.students || []).find(s => s.id === log.studentId);
+    if (isTutorOnly() && st && !studentMap.has(st.id)) return;
+    if (isTutorOnly() && !st && log.tutorId !== currentUser.id) return;
+
+    const dedupKey = log.studentId || log.id;
+    if (seenRentStudent.has(dedupKey)) return;
+    seenRentStudent.add(dedupKey);
+
+    const explicitAmt = (lastUnpaid.debtAmount !== undefined && lastUnpaid.debtAmount !== "")
+      ? Math.max(0, Number(lastUnpaid.debtAmount) || 0)
+      : null;
+    const fallbackMatch = String(lastUnpaid.notes || "").replace(/\s+/g, "").match(/(\d{5,9})/);
+    const finalRentAmt = explicitAmt !== null ? explicitAmt : (fallbackMatch ? Number(fallbackMatch[1]) : 0);
+
+    rows.push({
+      key: `rent_${log.id}`,
+      debtType: "rent",
+      studentId: st ? st.id : (log.studentId || ""),
+      studentName: st ? st.name : (log.studentName || "—"),
+      group: st ? (st.group || "—") : (log.studentGroup || "—"),
+      course: st ? (st.course || "—") : "—",
+      phone: st ? (st.phone || "") : "",
+      tutorId: st ? st.tutorId : (log.tutorId || ""),
+      room: "",
+      amount: finalRentAmt,
+      date: lastUnpaid.date || log.date || "",
+      note: lastUnpaid.notes || "",
+      sourceTab: "rent",
+      sourceId: log.id
+    });
   });
 
   return rows.sort((a, b) => (b.amount || 0) - (a.amount || 0) || String(b.date || "").localeCompare(String(a.date || "")));
@@ -22072,8 +22185,9 @@ function renderDebtorsSubtab(area) {
   const allDebtors = collectDebtorsRecords();
   const contractDebtors = allDebtors.filter(r => r.debtType === "contract");
   const dormDebtors = allDebtors.filter(r => r.debtType === "dorm");
-  const totalSum = allDebtors.reduce((acc, r) => acc + (Number(r.amount) || 0), 0);
+  const rentDebtors = allDebtors.filter(r => r.debtType === "rent");
   const filtered = getFilteredDebtorsList();
+  const filteredSum = filtered.reduce((acc, r) => acc + (Number(r.amount) || 0), 0);
 
   const tutorFilterHtml = !isTutorOnly()
     ? `<div class="custom-select" id="debtorsTutorFilterWrap" style="min-width:170px;"></div>`
@@ -22084,10 +22198,11 @@ function renderDebtorsSubtab(area) {
       <button type="button" class="subtab-btn ${debtorsFilterState.type === 'all' ? 'active' : ''}" onclick="debtorsFilterState.type='all'; renderStudentsSection()">${t("Все должники", "Barça qarzdorlar")} (${allDebtors.length})</button>
       <button type="button" class="subtab-btn ${debtorsFilterState.type === 'contract' ? 'active' : ''}" onclick="debtorsFilterState.type='contract'; renderStudentsSection()">${t("Контракт", "Kontrakt")} (${contractDebtors.length})</button>
       <button type="button" class="subtab-btn ${debtorsFilterState.type === 'dorm' ? 'active' : ''}" onclick="debtorsFilterState.type='dorm'; renderStudentsSection()">${t("Общежитие", "Yotoqxona")} (${dormDebtors.length})</button>
+      <button type="button" class="subtab-btn ${debtorsFilterState.type === 'rent' ? 'active' : ''}" onclick="debtorsFilterState.type='rent'; renderStudentsSection()">${t("Съёмная квартира", "Ijara xonadon")} (${rentDebtors.length})</button>
       <div style="margin-left:auto; display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap;">
         <span class="mon-debt-badge" style="margin:0;">
           <span>${t("Общая сумма долга", "Umumiy qarz summasi")}:</span>
-          <strong>${totalSum ? formatSalaryUZS(totalSum) : "0 UZS"}</strong>
+          <strong>${filteredSum ? formatSalaryUZS(filteredSum) : "0 UZS"}</strong>
         </span>
         <button type="button" class="btn-export btn-export-excel" style="height:38px;" onclick="exportDebtorsToCsv()" title="${t("Скачать список должников в Excel для бухгалтерии / деканата", "Buxgalteriya / dekanat uçun qarzdorlar röyxatini Excel ga yuklab oliş")}">
           ${getBrandIconSvg("excel", 18, 18)}
@@ -22134,7 +22249,9 @@ function renderDebtorsSubtab(area) {
                 const tutor = (appState.users || []).find(u => u.id === r.tutorId);
                 const typeBadge = r.debtType === "contract"
                   ? `<span class="badge-pill rent">${t("Контракт", "Kontrakt")}</span>`
-                  : `<span class="badge-pill">${t("Общежитие", "Yotoqxona")}${r.room ? `, №${r.room}` : ""}</span>`;
+                  : (r.debtType === "rent"
+                      ? `<span class="badge-pill rel">${t("Съёмная квартира", "Ijara xonadon")}</span>`
+                      : `<span class="badge-pill">${t("Общежитие", "Yotoqxona")}${r.room ? `, №${r.room}` : ""}</span>`);
                 return `
                   <tr>
                     <td>
@@ -22202,7 +22319,7 @@ function exportDebtorsToCsv() {
       r.studentName,
       r.group,
       r.course,
-      r.debtType === "contract" ? t("Контракт", "Kontrakt") : t("Общежитие", "Yotoqxona"),
+      r.debtType === "contract" ? t("Контракт", "Kontrakt") : (r.debtType === "rent" ? t("Съёмная квартира", "Ijara xonadon") : t("Общежитие", "Yotoqxona")),
       r.room || "",
       r.amount || "",
       r.date || "",
