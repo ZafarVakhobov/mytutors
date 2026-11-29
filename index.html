@@ -740,9 +740,11 @@
             </div>
           </div>
 
-          <!-- Свободный дневник / Мини-блог / To-Do -->
-          <div class="bento-card">
-            <h3 class="card-title mb-12" data-i18n="blog_title">Личный мини-блог и To-Do</h3>
+          <!-- Правая колонка: Умный баннер праздника + Мини-блог и To-Do -->
+          <div class="cal-right-col">
+            <div id="calHolidayBannerWrap" class="cal-holiday-banner-wrap hidden"></div>
+            <div class="bento-card">
+              <h3 class="card-title mb-12" data-i18n="blog_title">Личный мини-блог и To-Do</h3>
 
             <div class="subtabs-pills mb-14">
               <button type="button" class="subtab-btn active" id="blogModeNoteBtn" onclick="setBlogMode('note')" data-i18n="mode_note">Заметка / Блог</button>
@@ -772,6 +774,7 @@
             </div>
 
             <div id="blogPostsList" class="blog-list mt-16"></div>
+            </div>
           </div>
         </div>
       </section>
@@ -1844,6 +1847,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/holidays.js"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
