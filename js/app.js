@@ -159,6 +159,7 @@ const I18N = {
     lbl_emp_to: "Время работы (до)",
     lbl_emp_salary: "Зарплата (UZS)",
     sec_family: "ДАННЫЕ О РОДИТЕЛЯХ И РОДСТВЕННИКАХ",
+    sec_achievements: "ДОСТИЖЕНИЯ, СЕРТИФИКАТЫ И СТИПЕНДИИ",
     btn_add_short: "Добавить",
     lbl_soc_cats: "Социальные категории",
     lbl_vol_dir: "Волонтерское направление",
@@ -411,6 +412,7 @@ const I18N = {
     lbl_emp_to: "Iş vaqti (gaça)",
     lbl_emp_salary: "Oylik maoş (UZS)",
     sec_family: "OTA-ONALAR VA QARINDOŞLAR MA’LUMOTLARI",
+    sec_achievements: "YUTUQLAR, SERTIFIKATLAR VA STIPENDIYALAR",
     btn_add_short: "Qöşiş",
     lbl_soc_cats: "Ijtimoiy toifalar",
     lbl_vol_dir: "Volontyorlik yönalişi",
@@ -1308,7 +1310,7 @@ let distSelectedGroup = "all";
 let blogActiveMode = "note";
 
 let dashFilters = { tutor: "all", course: "all", group: "all", gender: "all" };
-let studentListFilters = { search: "", leadersOnly: false, tutors: [], course: "all", group: "all", gender: "all" };
+let studentListFilters = { search: "", leadersOnly: false, tutors: [], course: "all", group: "all", gender: "all", risk: "all" };
 let stFilterTutorSearch = "";
 const _initToday = new Date();
 let calYear = _initToday.getFullYear();
@@ -1318,6 +1320,8 @@ let selectedCalDate = `${_initToday.getFullYear()}-${String(_initToday.getMonth(
 let activityChartInstance = null;
 let distChartInstance = null;
 let tempFamilyMembers = [];
+let tempStudentAchievements = [];
+let selectedStudentIds = new Set();
 
 function deduplicateById(arr) {
   if (!Array.isArray(arr)) return [];
@@ -1373,7 +1377,8 @@ function sanitizeAppState(rawObj) {
     notifications: deduplicateById(base.notifications || []),
     auditLog: deduplicateById(base.auditLog || []).slice(0, 300),
     taskTemplates: deduplicateById(base.taskTemplates || []),
-    customRoles: Array.isArray(base.customRoles) ? base.customRoles.filter(r => r && r.value) : []
+    customRoles: Array.isArray(base.customRoles) ? base.customRoles.filter(r => r && r.value) : [],
+    kpiHistory: Array.isArray(base.kpiHistory) ? deduplicateById(base.kpiHistory) : []
   };
 }
 
@@ -1436,7 +1441,8 @@ function buildPayloadForCurrentUser() {
     customVolunteers: appState.customVolunteers || [],
     customLanguages: appState.customLanguages || [],
     customSocialCategories: appState.customSocialCategories || [],
-      customRoles: appState.customRoles || []
+      customRoles: appState.customRoles || [],
+    kpiHistory: appState.kpiHistory || []
   };
 }
 
@@ -1768,7 +1774,8 @@ async function loadFromGoogleDrive() {
           notifications: appState.notifications || [],
           auditLog: deduplicateById([...(incoming.auditLog || []), ...(appState.auditLog || [])]).sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 300),
           taskTemplates: deduplicateById([...(incoming.taskTemplates || []), ...(appState.taskTemplates || [])]),
-          customRoles: mergeCustomRolesArrays((json.sharedDicts && json.sharedDicts.customRoles) || [], incoming.customRoles || [], appState.customRoles || [])
+          customRoles: mergeCustomRolesArrays((json.sharedDicts && json.sharedDicts.customRoles) || [], incoming.customRoles || [], appState.customRoles || []),
+          kpiHistory: deduplicateById([...(incoming.kpiHistory || []), ...(appState.kpiHistory || [])]).sort((a, b) => String(a.month || "").localeCompare(String(b.month || "")))
         });
       } else {
         // Админ/руководство получает объединенный и дедуплицированный реестр по всем папкам
@@ -1796,7 +1803,8 @@ async function loadFromGoogleDrive() {
           notifications: appState.notifications || [],
           auditLog: deduplicateById([...(incoming.auditLog || []), ...(appState.auditLog || [])]).sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 300),
           taskTemplates: deduplicateById([...(incoming.taskTemplates || []), ...(appState.taskTemplates || [])]),
-          customRoles: mergeCustomRolesArrays((json.sharedDicts && json.sharedDicts.customRoles) || [], incoming.customRoles || [], appState.customRoles || [])
+          customRoles: mergeCustomRolesArrays((json.sharedDicts && json.sharedDicts.customRoles) || [], incoming.customRoles || [], appState.customRoles || []),
+          kpiHistory: deduplicateById([...(incoming.kpiHistory || []), ...(appState.kpiHistory || [])]).sort((a, b) => String(a.month || "").localeCompare(String(b.month || "")))
         });
       }
 
@@ -2304,7 +2312,9 @@ function renderDashboard() {
   renderDistModeSelect();
   renderCharts();
   renderAttentionAlerts();
+  renderRiskTrafficLight();
   renderTutorKpiRating();
+  renderKpiHistoryChart();
 }
 
 function renderDistModeSelect() {
@@ -2646,6 +2656,10 @@ function renderStudentsSection() {
           <div class="custom-select" id="stFilterGroupWrap"></div>
           <div class="custom-select" id="stFilterGenderWrap"></div>
           <button type="button" id="stFilterResetBtn" class="btn-export sm hidden" onclick="resetStudentListFilters()">${t("Сбросить", "Tozalaş")}</button>
+          <button type="button" id="stExportVcfBtn" class="btn-export" style="height:40px;" onclick="exportStudentsVcf(false)" title="${t("Скачать контакты списка для телефона (.vcf)", "Röyxat kontaktlarini telefon uçun yuklab oliş (.vcf)")}">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6v12a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2z"/><path d="M10 16h6"/><path d="M13 11m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M4 8h3"/><path d="M4 12h3"/><path d="M4 16h3"/></svg>
+            <span>${t("Контакты .vcf", "Kontaktlar .vcf")}</span>
+          </button>
           <button type="button" id="stExportCsvBtn" class="btn-export" style="height:40px;" onclick="exportFilteredStudentsToCsv()" title="${t("Скачать текущий отфильтрованный список в CSV для Excel", "Filtrlangan röyxatni Excel uçun CSV formatida yuklab oliş")}">
             ${getBrandIconSvg("excel", 18, 18)}
             <span>${t("Excel / CSV", "Excel / CSV")}</span>
@@ -2744,10 +2758,15 @@ function renderStudentsSection() {
               </div>
             `;
           } else if (s.housingType === "rent") {
+            const safeMap = (s.mapLink && /^https?:\/\//i.test(s.mapLink.trim())) ? s.mapLink.trim() : "";
             roommatesHtml = `
               <div class="roommates-panel">
                 <div><strong>${t("Адрес", "Manzil")}:</strong> ${s.address || t("Не указан", "Kiritilmagan")}</div>
                 <div><strong>${t("Владелец", "Uy egasi")}:</strong> ${s.landlord || t("Не указан", "Kiritilmagan")}</div>
+                ${safeMap ? `<a href="${safeMap.replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="btn-map-link">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0z"/></svg>
+                  <span>${t("Открыть на карте", "Xaritada oçiş")}</span>
+                </a>` : ""}
               </div>
             `;
           } else if (s.housingType === "relatives") {
@@ -3131,7 +3150,8 @@ function toggleStudentLeadersFilter() {
 }
 
 function resetStudentListFilters() {
-  studentListFilters = { search: "", leadersOnly: false, tutors: [], course: "all", group: "all", gender: "all" };
+  studentListFilters = { search: "", leadersOnly: false, tutors: [], course: "all", group: "all", gender: "all", risk: "all" };
+  selectedStudentIds.clear();
   stFilterTutorSearch = "";
   const inp = document.getElementById("stAllSearchInput");
   if (inp) inp.value = "";
@@ -3471,6 +3491,9 @@ function getFilteredStudentsForTable() {
   if (studentListFilters.gender !== "all") {
     list = list.filter(s => s.gender === studentListFilters.gender);
   }
+  if (studentListFilters.risk && studentListFilters.risk !== "all") {
+    list = list.filter(s => computeStudentRisk(s).level === studentListFilters.risk);
+  }
   if (q) {
     list = list.filter(s =>
       (s.name || "").toLowerCase().includes(q) ||
@@ -3653,7 +3676,8 @@ function renderStudentsAllTable() {
     studentListFilters.tutors.length > 0 ||
     (studentListFilters.course !== "all" && !(isTutorOnly() && currentUser && currentUser.course)) ||
     studentListFilters.group !== "all" ||
-    studentListFilters.gender !== "all"
+    studentListFilters.gender !== "all" ||
+    (studentListFilters.risk && studentListFilters.risk !== "all")
   );
   if (resetBtn) {
     resetBtn.classList.toggle("hidden", !hasActiveFilter);
@@ -3667,12 +3691,44 @@ function renderStudentsAllTable() {
     return;
   }
 
+  const pg = paginateList(list, "students");
+  window._lastStPg = pg;
+  const pageIds = pg.items.map(s => s.id);
+  const allPageSelected = pageIds.length > 0 && pageIds.every(id => selectedStudentIds.has(id));
+  const canBulkEdit = canEditStudent(null);
+
+  const riskBannerHtml = (studentListFilters.risk && studentListFilters.risk !== "all") ? `
+    <div class="risk-filter-banner">
+      <span>${t("Фильтр по уровню риска", "Xavf darajasi böyiça filtr")}: <strong>${studentListFilters.risk === "red" ? t("Высокий риск", "Yuqori xavf") : (studentListFilters.risk === "yellow" ? t("Средний риск", "Örta xavf") : t("Низкий риск", "Past xavf"))}</strong> (${list.length})</span>
+      <button type="button" class="btn-export sm" onclick="studentListFilters.risk='all'; renderStudentsAllTable();">${t("Сбросить", "Tozalaş")}</button>
+    </div>
+  ` : "";
+
+  const bulkBarHtml = (canBulkEdit && selectedStudentIds.size > 0) ? `
+    <div class="st-bulk-bar">
+      <div class="st-bulk-info">
+        <span>${t("Выбрано студентов", "Tanlangan talabalar")}: <strong>${selectedStudentIds.size}</strong></span>
+        <button type="button" class="btn-export sm" onclick="selectAllFilteredStudents()">${t("Выбрать все", "Barçasini tanlaş")} (${list.length})</button>
+      </div>
+      <div class="st-bulk-actions">
+        <button type="button" class="btn-orange sm" onclick="bulkPromoteStudentsCourse()">+1 ${t("курс", "kurs")}</button>
+        ${hasAdminPrivileges() ? `<button type="button" class="btn-blue sm" style="padding:7px 12px; font-size:12px; border-radius:10px;" onclick="openBulkTransferModal()">${t("Передать тютору", "Tyutorga ötkaziş")}</button>` : ""}
+        <button type="button" class="btn-dark sm" style="padding:7px 12px; font-size:12px; border-radius:10px;" onclick="openBulkVolunteerModal()">${t("Волонтёрство", "Volontyorlik")}</button>
+        <button type="button" class="btn-export sm" onclick="exportStudentsVcf(true)">${t("Контакты .vcf", "Kontaktlar .vcf")}</button>
+        <button type="button" class="btn-export sm" onclick="selectedStudentIds.clear(); renderStudentsAllTable();">${t("Отмена", "Bekor qiliş")}</button>
+      </div>
+    </div>
+  ` : "";
+
   container.innerHTML = `
+    ${riskBannerHtml}
+    ${bulkBarHtml}
     <div class="bento-card">
       <div class="table-responsive">
         <table class="data-table">
           <thead>
             <tr>
+              ${canBulkEdit ? `<th style="width:34px; text-align:center;"><input type="checkbox" class="st-row-check" ${allPageSelected ? "checked" : ""} onchange="toggleSelectAllStudentsOnPage(this.checked)" title="${t("Выбрать всех на странице", "Sahifadagi barçasini tanlaş")}" /></th>` : ""}
               <th>${t("Ф.И.О.", "F.I.Ş.")}</th>
               <th>${t("Группа / Курс", "Guruh / Kurs")}</th>
               <th>${t("Пол", "Jinsi")}</th>
@@ -3684,11 +3740,9 @@ function renderStudentsAllTable() {
             </tr>
           </thead>
           <tbody>
-            ${(() => {
-              const pg = paginateList(list, "students");
-              window._lastStPg = pg;
-              return pg.items;
-            })().map(s => {
+            ${pg.items.map(s => {
+              const riskInfo = computeStudentRisk(s);
+              const isChecked = selectedStudentIds.has(s.id);
               const tutor = appState.users.find(u => u.id === s.tutorId);
               const empBadge = s.employed
                 ? `<span class="badge-pill work">${t("Трудоустроен", "Işlaydi")}${s.empOrg ? ` • ${s.empOrg}` : ""}</span>`
@@ -3701,9 +3755,11 @@ function renderStudentsAllTable() {
                 : "—";
               return `
                 <tr>
+                  ${canBulkEdit ? `<td style="text-align:center;"><input type="checkbox" class="st-row-check" ${isChecked ? "checked" : ""} onchange="toggleSelectStudentRow('${s.id}', this.checked)" /></td>` : ""}
                   <td>
                     <div class="st-name-with-thumb">
                       ${renderStudentThumbHtml(s)}
+                      ${riskInfo.level !== "green" ? `<span class="risk-dot ${riskInfo.level}" title="${riskInfo.reasons.join(' • ').replace(/"/g, '&quot;')}"></span>` : ""}
                       ${renderStudentIncompleteDotHtml(s)}
                       <strong class="st-name-clickable" onclick="openStudentModal('${s.id}')">${s.name}</strong>
                       ${s.isLeader ? `<span class="st-leader-badge-icon" title="${t(`Староста группы ${s.group}`, `${s.group} guruhi sardori`)}">${LEADER_BADGE_SVG}</span>` : ""}
@@ -4255,6 +4311,12 @@ function openStudentModal(studentId = null, prefillName = "") {
       ];
   renderFamilyMembersRows();
 
+  // Достижения, сертификаты и стипендии
+  tempStudentAchievements = st && Array.isArray(st.achievements)
+    ? JSON.parse(JSON.stringify(st.achievements))
+    : [];
+  renderStudentAchievementsRows();
+
   // Социальные категории (мультивыбор + кастомные + «Другие категории» если > 5)
   modalStudentState.selectedSocial = st && Array.isArray(st.social) ? [...st.social] : [];
   isCustomSocialInputOpen = false;
@@ -4551,9 +4613,15 @@ function renderDynamicHousingInputs(st = null) {
       </div>
     `;
     extra.innerHTML = `
-      <div class="form-group">
-        <label class="form-label">${t("Данные о владельце квартиры (Ф.И.О., телефон, паспорт)", "Uy egasi haqida ma’lumot (F.I.Ş., telefon, pasport)")}</label>
-        <input type="text" id="stLandlordInput" class="form-input" value="${st && st.landlord ? st.landlord : ''}" placeholder="${t("Ф.И.О. арендодателя и номер телефона", "Uy egasining F.I.Ş. va telefon raqami")}" />
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label class="form-label">${t("Данные о владельце квартиры (Ф.И.О., телефон, паспорт)", "Uy egasi haqida ma’lumot (F.I.Ş., telefon, pasport)")}</label>
+          <input type="text" id="stLandlordInput" class="form-input" value="${st && st.landlord ? st.landlord : ''}" placeholder="${t("Ф.И.О. арендодателя и номер телефона", "Uy egasining F.I.Ş. va telefon raqami")}" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">${t("Точка на карте (Google / Яндекс.Карты)", "Xaritadagi manzil (Google / Yandex Maps)")}</label>
+          <input type="url" id="stMapLinkInput" class="form-input" value="${st && st.mapLink ? st.mapLink : ''}" placeholder="https://maps.google.com/..." />
+        </div>
       </div>
     `;
   } else if (type === "relatives") {
@@ -4675,6 +4743,7 @@ function saveStudent() {
     room: document.getElementById("stRoomInput") ? document.getElementById("stRoomInput").value.trim() : "",
     address: document.getElementById("stAddressInput") ? document.getElementById("stAddressInput").value.trim() : "",
     landlord: document.getElementById("stLandlordInput") ? document.getElementById("stLandlordInput").value.trim() : "",
+    mapLink: document.getElementById("stMapLinkInput") ? document.getElementById("stMapLinkInput").value.trim() : (oldStudent && modalStudentState.housingType === "rent" ? (oldStudent.mapLink || "") : ""),
     relativeHost: document.getElementById("stRelativeHostInput") ? document.getElementById("stRelativeHostInput").value.trim() : "",
     employed: isEmployed,
     empOrg: isEmployed && document.getElementById("stEmpOrg") ? document.getElementById("stEmpOrg").value.trim() : "",
@@ -4691,6 +4760,7 @@ function saveStudent() {
     spouseBirth: modalStudentState.maritalStatus === "married" && document.getElementById("stSpouseBirth") ? document.getElementById("stSpouseBirth").value : "",
     childrenCount: modalStudentState.maritalStatus === "married" && document.getElementById("stChildrenCount") ? document.getElementById("stChildrenCount").value : "",
     family: tempFamilyMembers,
+    achievements: (tempStudentAchievements || []).filter(a => a && ((a.title || "").trim() || (a.note || "").trim())),
     social,
     volunteer: [...new Set(modalStudentState.volunteers || [])],
     languages: (modalStudentState.volunteers || []).length > 0 ? [...new Set(modalStudentState.languages || [])] : []
@@ -8788,6 +8858,14 @@ function renderRentLogsList() {
               <div>
                 <div class="st-name">${r.studentName} <span class="st-meta" style="font-weight:500;">(${r.studentGroup || ""})</span></div>
                 <div class="st-meta">${t("Тютор", "Tyutor")}: ${renderClickableDiaryTutorPill("rent", r.tutorId)} • ${t("Записей", "Qaydlar")}: ${entries.length}</div>
+                ${(() => {
+                  const stRef = (appState.students || []).find(x => x.id === r.studentId);
+                  const ml = stRef && stRef.mapLink && /^https?:\/\//i.test(stRef.mapLink.trim()) ? stRef.mapLink.trim() : "";
+                  return ml ? `<a href="${ml.replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="btn-map-link">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0z"/></svg>
+                    <span>${t("Открыть на карте", "Xaritada oçiş")}</span>
+                  </a>` : "";
+                })()}
               </div>
               <div style="display:flex; align-items:center; gap:8px;">
                 ${canDeleteData(r.tutorId) ? `<button type="button" class="btn-del-icon" data-del-trigger="1" onclick="deleteRentLog('${r.id}', this)" title="${t("Удалить дневник", "Kundalikni öçiriş")}">
@@ -10661,10 +10739,21 @@ function renderDriveStorageStatsCard() {
               : t("Нажмите «Обновить размер», чтобы подсчитать объём базы", "Baza hajmini hisoblaş uçun «Hajmni yangilaş» tugmasini bosing")}
         </div>
       </div>
-      <button type="button" class="btn-export" ${_isLoadingStorageStats ? "disabled" : ""} onclick="loadDriveStorageStats(true)">
-        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg>
-        <span>${_isLoadingStorageStats ? t("Подсчёт...", "Hisoblanmoqda...") : t("Обновить размер", "Hajmni yangilaş")}</span>
-      </button>
+      <div class="admin-backup-actions">
+        <button type="button" class="btn-export" onclick="exportFullBackupJson()" title="${t("Скачать полную резервную копию базы (JSON)", "Bazaning töliq zaxira nusxasini yuklab oliş (JSON)")}">
+          <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 11l5 5l5 -5"/><path d="M12 4l0 12"/></svg>
+          <span>${t("Бэкап JSON", "Zaxira JSON")}</span>
+        </button>
+        <label class="btn-export cursor-pointer" title="${t("Восстановить базу из файла бэкапа JSON", "Zaxira JSON faylidan bazani tiklaş")}">
+          <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 9l5 -5l5 5"/><path d="M12 4l0 12"/></svg>
+          <span>${t("Восстановить", "Tiklaş")}</span>
+          <input type="file" accept=".json,application/json" class="hidden" onchange="handleRestoreBackupJson(event)" />
+        </label>
+        <button type="button" class="btn-export" ${_isLoadingStorageStats ? "disabled" : ""} onclick="loadDriveStorageStats(true)">
+          <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg>
+          <span>${_isLoadingStorageStats ? t("Подсчёт...", "Hisoblanmoqda...") : t("Обновить размер", "Hajmni yangilaş")}</span>
+        </button>
+      </div>
     </div>
   `;
 }
@@ -11755,6 +11844,7 @@ function renderChatDrawerBody() {
         return;
       }
       markTaskSeenByCurrentUser(task, true);
+      markChatContainerRead("task", task);
       composer.classList.remove("hidden");
       const author = appState.users.find(u => u.id === task.authorId);
       const allMsgs = task.messages || [];
@@ -11793,6 +11883,7 @@ function renderChatDrawerBody() {
           ` : ""}
         </div>
         ${allMsgs.length ? renderChatSearchBarHtml(msgs.length, allMsgs.length) : ""}
+        ${renderPinnedBannerHtml("task", task)}
         <div id="chatMessagesListWrap" style="display:flex; flex-direction:column; gap:10px;">
           ${msgs.length ? msgs.map(m => renderChatMessageBubble(m, "task", task.id)).join("") : `<div class="st-meta" style="text-align:center; padding:16px;">${isSearching ? t("По вашему запросу сообщений не найдено.", "Sörovingiz böyiça xabarlar topilmadi.") : t("Напишите комментарий или прикрепите отчет по заданию.", "Vazifa böyiça izoh yozing yoki hisobot biriktiring.")}</div>`}
         </div>
@@ -11906,12 +11997,14 @@ function renderChatDrawerBody() {
   }
 
   composer.classList.remove("hidden");
+  markChatContainerRead("chat", chat);
   const allMsgs = chat.messages || [];
   const msgs = filterChatMessagesByQuery(allMsgs, chatMessageSearchQuery);
   const isSearching = Boolean((chatMessageSearchQuery || "").trim() || (chatReactionFilters && chatReactionFilters.length > 0));
 
   body.innerHTML = `
     ${allMsgs.length ? renderChatSearchBarHtml(msgs.length, allMsgs.length) : ""}
+    ${renderPinnedBannerHtml("chat", chat)}
     <div id="chatMessagesListWrap" style="display:flex; flex-direction:column; gap:10px;">
       ${msgs.length
         ? msgs.map(m => renderChatMessageBubble(m, "chat", chat.id)).join("")
@@ -12059,9 +12152,18 @@ function renderChatMessageBubble(m, scopeType, scopeId) {
     </div>
   `;
 
+  const parentContainer = getChatMessagesContainer(scopeType, scopeId);
+  const isPinned = Boolean(parentContainer && parentContainer.pinnedMsgId === m.id);
+  const pinBtn = `
+    <button type="button" class="chat-msg-act-btn ${isPinned ? 'has-reacted' : ''}" onclick="togglePinChatMessage('${scopeType}', '${scopeId}', '${m.id}')" title="${isPinned ? t("Открепить сообщение", "Xabarni ajratiş") : t("Закрепить сообщение", "Xabarni mahkamlaş")}">
+      <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4"/><path d="M9 15l-4.5 4.5"/><path d="M14.5 4l5.5 5.5"/></svg>
+    </button>
+  `;
+  const readChecksHtml = isMine ? renderMsgReadChecksHtml(parentContainer, m) : "";
+
   const hoverActions = isMine
-    ? `<div class="chat-msg-hover-actions">${reactBtn}${replyBtn}${editBtn}${delBtn}</div>`
-    : `<div class="chat-msg-hover-actions">${replyBtn}${reactBtn}</div>`;
+    ? `<div class="chat-msg-hover-actions">${pinBtn}${reactBtn}${replyBtn}${editBtn}${delBtn}</div>`
+    : `<div class="chat-msg-hover-actions">${replyBtn}${reactBtn}${pinBtn}</div>`;
 
   const reactionsFooterHtml = renderMessageReactionsFooterHtml(m, scopeType, scopeId);
 
@@ -12069,7 +12171,7 @@ function renderChatMessageBubble(m, scopeType, scopeId) {
     <div class="chat-msg-bubble ${isMine ? 'mine' : ''}">
       <div class="chat-msg-meta" style="align-items:center;">
         <span>${senderHtml}</span>
-        <span>${m.time || ""}${m.edited ? `<span class="chat-edited-tag">(${t("изм.", "tahrir.")})</span>` : ""}</span>
+        <span>${m.time || ""}${m.edited ? `<span class="chat-edited-tag">(${t("изм.", "tahrir.")})</span>` : ""}${readChecksHtml}</span>
       </div>
       ${contentHtml}
       ${reactionsFooterHtml}
@@ -13464,9 +13566,15 @@ function mergeChatHubData(remote, local, opts = {}) {
     if (!prev) {
       chatMap.set(c.id, c);
     } else {
+      const mergedReceipts = mergeReadReceiptsMap(prev.readReceipts, c.readReceipts);
+      const pinTsPrev = Number(prev.pinnedUpdatedAt) || 0;
+      const pinTsLocal = Number(c.pinnedUpdatedAt) || 0;
       chatMap.set(c.id, {
         ...prev,
         ...c,
+        pinnedMsgId: pinTsLocal >= pinTsPrev ? c.pinnedMsgId : prev.pinnedMsgId,
+        pinnedUpdatedAt: Math.max(pinTsPrev, pinTsLocal),
+        readReceipts: mergedReceipts,
         members: [...new Set([...(prev.members || []), ...(c.members || [])])],
         messages: mergeMessagesById(prev.messages, c.messages, delMsgId)
       });
@@ -13484,9 +13592,15 @@ function mergeChatHubData(remote, local, opts = {}) {
     if (!prev) {
       taskMap.set(tk.id, tk);
     } else {
+      const mergedTaskReceipts = mergeReadReceiptsMap(prev.readReceipts, tk.readReceipts);
+      const tPinPrev = Number(prev.pinnedUpdatedAt) || 0;
+      const tPinLocal = Number(tk.pinnedUpdatedAt) || 0;
       taskMap.set(tk.id, {
         ...prev,
         ...tk,
+        pinnedMsgId: tPinLocal >= tPinPrev ? tk.pinnedMsgId : prev.pinnedMsgId,
+        pinnedUpdatedAt: Math.max(tPinPrev, tPinLocal),
+        readReceipts: mergedTaskReceipts,
         seenBy: { ...(prev.seenBy || {}), ...(tk.seenBy || {}) },
         messages: mergeMessagesById(prev.messages, tk.messages, delMsgId)
       });
@@ -14220,6 +14334,15 @@ async function exportStudentCardDocx(studentId) {
     if (spDetails) maritalText += ` (${spDetails})`;
   }
   addInlineSection(L("Семейное положение:", "Oilaviy holati:"), maritalText + ".");
+
+  // 8.5. Достижения, сертификаты и стипендии
+  if (Array.isArray(s.achievements) && s.achievements.length) {
+    const achStr = s.achievements.map(a => {
+      const tp = getAchievementTypeLabel(a.type);
+      return `${tp}: ${a.title || "—"}${a.date ? ` (${a.date})` : ""}${a.note ? ` — ${a.note}` : ""}`;
+    }).join("; ") + ".";
+    addInlineSection(L("Достижения, сертификаты и стипендии:", "Yutuqlar, sertifikatlar va stipendiyalar:"), achStr);
+  }
 
   // 9. Записи из мониторинга и дневников (все записи по студенту)
   addSectionHeader(L("Записи из мониторинга и дневников:", "Monitoring va kundalik qaydlari:"));
@@ -14957,6 +15080,10 @@ function renderTutorKpiRating() {
             <p class="card-sub">${t("100-балльная оценка: полнота базы, Telegram, проверки жилья, дневники и задания", "100 ballik baholaş: baza töliqligi, Telegram, turar joy tekşiruvi, kundaliklar va vazifalar")}</p>
           </div>
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn-dark" style="height:40px;" onclick="captureMonthlyKpiSnapshot()" title="${t("Сохранить текущие баллы KPI в историю за этот месяц", "Joriy oy KPI natijalarini tarixga saqlaş")}">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 3"/><path d="M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5"/></svg>
+              <span>${t("Снимок KPI месяца", "Oylik KPI saqlaş")}</span>
+            </button>
             <button type="button" class="btn-orange" style="height:40px;" onclick="openManagementSummaryModal()">
               <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2h-2"/><path d="M9 3m0 2a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v0a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2z"/><path d="M9 12l.01 0"/><path d="M13 12l2 0"/><path d="M9 16l.01 0"/><path d="M13 16l2 0"/></svg>
               <span>${t("Сводка за период", "Davr hisoboti")}</span>
@@ -15790,6 +15917,13 @@ function generateStudentTemplateDocx(templateKey) {
       ),
       { align: "both", firstLine: 708 }
     );
+    if (Array.isArray(s.achievements) && s.achievements.length) {
+      const achListText = s.achievements.map(a => `${getAchievementTypeLabel(a.type)} — ${a.title || ""}${a.date ? ` (${a.date})` : ""}`).join("; ");
+      pXml += stage1DocxParagraph(
+        L(`Имеет следующие достижения, сертификаты и награды: ${achListText}.`, `Quyidagi yutuqlar, sertifikatlar va mukofotlarga ega: ${achListText}.`),
+        { align: "both", firstLine: 708 }
+      );
+    }
     if (s.isLeader) {
       pXml += stage1DocxParagraph(
         L(
@@ -17472,4 +17606,564 @@ function saveRoleEditorModal() {
   updateHeaderAndGreeting();
   renderUsersAdminTable();
   showToast(_editingRoleValue ? t("Роль обновлена", "Rol yangilandi") : t("Новая роль создана", "Yangi rol yaratildi"));
+}
+
+
+// ==================== НОВЫЕ МОДУЛИ (v93): ДОСТИЖЕНИЯ, BULK ACTIONS, VCF, СВЕТОФОР РИСКОВ, ИСТОРИЯ KPI, PIN/READ ЧАТА, БЭКАП, PWA ====================
+
+// --- A. Достижения, сертификаты и стипендии в карточке студента ---
+const ACHIEVEMENT_TYPES = [
+  { value: "cert", ru: "IELTS / CEFR / Сертификат", oz: "IELTS / CEFR / Sertifikat" },
+  { value: "scholarship", ru: "Именная стипендия", oz: "Nomli stipendiya" },
+  { value: "olympiad", ru: "Олимпиада / Конкурс", oz: "Olimpiada / Tanlov" },
+  { value: "sport", ru: "Спорт / Культура", oz: "Sport / Madaniyat" },
+  { value: "other", ru: "Другое достижение", oz: "Boşqa yutuq" }
+];
+
+function getAchievementTypeLabel(val) {
+  const found = ACHIEVEMENT_TYPES.find(x => x.value === val);
+  return found ? (currentLang === "oz" ? found.oz : found.ru) : (val || "—");
+}
+
+function renderStudentAchievementsRows() {
+  const container = document.getElementById("studentAchievementsContainer");
+  if (!container) return;
+  if (!Array.isArray(tempStudentAchievements) || !tempStudentAchievements.length) {
+    container.innerHTML = `<div class="st-meta" style="padding:4px 2px;">${t("Достижения и сертификаты пока не добавлены.", "Yutuq va sertifikatlar hali qöşilmagan.")}</div>`;
+    return;
+  }
+  container.innerHTML = tempStudentAchievements.map((ach, idx) => `
+    <div class="ach-row">
+      <div class="custom-select" id="achTypeSelect_${idx}"></div>
+      <input type="text" class="form-input" placeholder="${t("Название / балл (напр. IELTS 7.5)", "Nomi / ball (masalan: IELTS 7.5)")}" value="${(ach.title || "").replace(/"/g, '&quot;')}" onchange="tempStudentAchievements[${idx}].title = this.value" />
+      <input type="date" class="form-input" value="${ach.date || ""}" onchange="tempStudentAchievements[${idx}].date = this.value" />
+      <input type="text" class="form-input" placeholder="${t("Комментарий / место", "Izoh / örin")}" value="${(ach.note || "").replace(/"/g, '&quot;')}" onchange="tempStudentAchievements[${idx}].note = this.value" />
+      <button type="button" class="btn-del-icon" data-del-trigger="1" onclick="removeStudentAchievementRow(${idx}, this)" title="${t("Удалить", "Öçiriş")}">
+        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>
+      </button>
+    </div>
+  `).join("");
+
+  const opts = ACHIEVEMENT_TYPES.map(x => ({ value: x.value, label: currentLang === "oz" ? x.oz : x.ru }));
+  tempStudentAchievements.forEach((ach, idx) => {
+    renderCustomSelect(`achTypeSelect_${idx}`, opts, ach.type || "cert", (val) => {
+      tempStudentAchievements[idx].type = val;
+      renderStudentAchievementsRows();
+    });
+  });
+}
+
+function addStudentAchievementRow() {
+  tempStudentAchievements.push({ type: "cert", title: "", date: new Date().toISOString().slice(0, 10), note: "" });
+  renderStudentAchievementsRows();
+}
+
+function removeStudentAchievementRow(idx, btnEl) {
+  askConfirmDelete(btnEl, () => {
+    tempStudentAchievements.splice(idx, 1);
+    renderStudentAchievementsRows();
+  });
+}
+
+// --- B. Массовые операции (Bulk Actions) и перевод на курс ---
+function toggleSelectStudentRow(stId, checked) {
+  if (checked) selectedStudentIds.add(stId);
+  else selectedStudentIds.delete(stId);
+  renderStudentsAllTable();
+}
+
+function toggleSelectAllStudentsOnPage(checked) {
+  const pg = window._lastStPg;
+  if (!pg || !Array.isArray(pg.items)) return;
+  pg.items.forEach(s => {
+    if (checked) selectedStudentIds.add(s.id);
+    else selectedStudentIds.delete(s.id);
+  });
+  renderStudentsAllTable();
+}
+
+function selectAllFilteredStudents() {
+  getFilteredStudentsForTable().forEach(s => selectedStudentIds.add(s.id));
+  renderStudentsAllTable();
+}
+
+function bulkPromoteStudentsCourse() {
+  const ids = [...selectedStudentIds];
+  if (!ids.length) return;
+  if (!confirm(t(`Перевести выбранных студентов (${ids.length}) на следующий курс (+1)? Студенты 4 курса останутся на 4 курсе.`, `Tanlangan talabalarni (${ids.length}) keyingi kursga (+1) ötkazişni tasdiqlaysizmi?`))) return;
+
+  const touchedTutors = new Set();
+  let updated = 0;
+  (appState.students || []).forEach(s => {
+    if (!selectedStudentIds.has(s.id)) return;
+    const cur = parseInt(s.course, 10) || 1;
+    if (cur < 4) {
+      s.course = String(cur + 1);
+      touchedTutors.add(s.tutorId);
+      updated++;
+    }
+  });
+
+  saveState();
+  touchedTutors.forEach(tid => syncSpecificTutorFolder(tid));
+  selectedStudentIds.clear();
+  logAuditAction("student_edit", `${t("Массовый перевод курса", "Ommaviy kurs ötkaziş")}`, `${t("Обновлено студентов", "Yangilangan talabalar")}: ${updated}`);
+  renderAllViews();
+  showToast(`${t("Переведено на следующий курс", "Keyingi kursga ötkazildi")}: ${updated}`);
+}
+
+function openBulkTransferModal() {
+  if (!hasAdminPrivileges() || !selectedStudentIds.size) return;
+  const tutors = (appState.users || []).filter(u => u.role === "tutor");
+  if (!tutors.length) return;
+  const listStr = tutors.map((tr, i) => `${i + 1}. ${tr.name}`).join("\n");
+  const pick = prompt(`${t("Выберите номер нового тютора для выбранных студентов", "Tanlangan talabalar uçun yangi tyutor raqamini kiriting")} (${selectedStudentIds.size}):\n\n${listStr}`);
+  const idx = parseInt(pick, 10) - 1;
+  if (isNaN(idx) || idx < 0 || idx >= tutors.length) return;
+
+  const newTutor = tutors[idx];
+  const touched = new Set([newTutor.id]);
+  let count = 0;
+  (appState.students || []).forEach(s => {
+    if (!selectedStudentIds.has(s.id)) return;
+    if (s.tutorId) touched.add(s.tutorId);
+    s.tutorId = newTutor.id;
+    count++;
+  });
+  saveState();
+  touched.forEach(tid => syncSpecificTutorFolder(tid));
+  selectedStudentIds.clear();
+  logAuditAction("tutor_change", `${newTutor.name}`, `${t("Массовая передача студентов", "Talabalarni ommaviy ötkaziş")}: ${count}`);
+  renderAllViews();
+  showToast(`${t("Передано тютору", "Tyutorga ötkazildi")} ${newTutor.name}: ${count}`);
+}
+
+function openBulkVolunteerModal() {
+  if (!selectedStudentIds.size) return;
+  const dirs = getAllVolunteerDirections().filter(d => d.value !== "Не состоит");
+  const listStr = dirs.map((d, i) => `${i + 1}. ${d.label}`).join("\n");
+  const pick = prompt(`${t("Выберите номер направления волонтёрства для добавления", "Qöşiş uçun volontyorlik yönalişi raqamini kiriting")} (${selectedStudentIds.size}):\n\n${listStr}`);
+  const idx = parseInt(pick, 10) - 1;
+  if (isNaN(idx) || idx < 0 || idx >= dirs.length) return;
+
+  const chosenVal = dirs[idx].value;
+  const touched = new Set();
+  let count = 0;
+  (appState.students || []).forEach(s => {
+    if (!selectedStudentIds.has(s.id)) return;
+    const cur = getStudentVolunteers(s);
+    if (!cur.includes(chosenVal)) {
+      s.volunteer = [...cur, chosenVal];
+      if (s.tutorId) touched.add(s.tutorId);
+      count++;
+    }
+  });
+  saveState();
+  touched.forEach(tid => syncSpecificTutorFolder(tid));
+  selectedStudentIds.clear();
+  renderAllViews();
+  showToast(`${t("Направление назначено студентам", "Yönaliş talabalarga biriktirildi")}: ${count}`);
+}
+
+// --- C. Экспорт контактов в телефон (.vcf vCard 3.0) ---
+function exportStudentsVcf(onlySelected = false) {
+  const list = onlySelected
+    ? (appState.students || []).filter(s => selectedStudentIds.has(s.id))
+    : getFilteredStudentsForTable();
+  if (!list.length) {
+    showToast(t("Нет студентов для экспорта контактов", "Kontaktlarni yuklab oliş uçun talabalar yöq"));
+    return;
+  }
+
+  const cards = [];
+  list.forEach(s => {
+    const cleanPhone = String(s.phone || "").trim();
+    if (cleanPhone) {
+      const fn = `${s.name} (${s.group || ""})`.trim();
+      cards.push([
+        "BEGIN:VCARD",
+        "VERSION:3.0",
+        `FN:${fn}`,
+        `N:;${fn};;;`,
+        `TEL;TYPE=CELL:${cleanPhone}`,
+        `ORG:SRIUTCH ${s.group || ""}`,
+        `NOTE:${t("Курс", "Kurs")}: ${s.course || "—"}`,
+        "END:VCARD"
+      ].join("\r\n"));
+    }
+    (s.family || []).forEach(mem => {
+      const mp = String(mem.phone || "").trim();
+      if (!mp) return;
+      const rel = mem.relation === "Другое..." ? (mem.customRelation || t("Родственник", "Qarindoş")) : getLabelFromDict(RELATIVE_TYPES, mem.relation);
+      const pFn = `${mem.name || rel} (${rel} — ${s.name}, ${s.group || ""})`;
+      cards.push([
+        "BEGIN:VCARD",
+        "VERSION:3.0",
+        `FN:${pFn}`,
+        `N:;${pFn};;;`,
+        `TEL;TYPE=CELL:${mp}`,
+        `ORG:${t("Родители", "Ota-ona")} ${s.group || ""}`,
+        "END:VCARD"
+      ].join("\r\n"));
+    });
+  });
+
+  if (!cards.length) {
+    showToast(t("У выбранных студентов не заполнены номера телефонов", "Tanlangan talabalarda telefon raqamlari kiritilmagan"));
+    return;
+  }
+
+  const blob = new Blob([cards.join("\r\n")], { type: "text/vcard;charset=utf-8;" });
+  const dateStr = new Date().toISOString().slice(0, 10);
+  triggerDownload(URL.createObjectURL(blob), `MyTutors_Contacts_${dateStr}.vcf`);
+  showToast(`${t("Скачано контактов (.vcf)", "Yuklab olingan kontaktlar (.vcf)")}: ${cards.length}`);
+}
+
+// --- D. Автоматический индекс риска («Светофор») ---
+function computeStudentRisk(s) {
+  let score = 0;
+  const reasons = [];
+  const nowMs = Date.now();
+  const dayMs = 86400000;
+
+  const activeMons = (appState.monitoring || []).filter(m => m.studentId === s.id && m.status === "active");
+  if (activeMons.length) {
+    score += 3;
+    reasons.push(`${t("Мониторинг", "Monitoring")}: ${activeMons.map(m => getLabelFromDict(MONITORING_CATEGORIES, m.category)).join(", ")}`);
+    if (activeMons.some(m => m.debtAmount && Number(m.debtAmount) > 0)) {
+      score += 2;
+      reasons.push(t("Долг по контракту", "Kontrakt qarzi"));
+    }
+  }
+
+  const activePsych = (appState.psychLogs || []).some(x => x.studentId === s.id && x.status !== "archived");
+  if (activePsych) {
+    score += 2;
+    reasons.push(t("На учёте у психолога", "Psixolog nazoratida"));
+  }
+
+  const activePrev = (appState.preventiveLogs || []).some(x => x.studentId === s.id && x.status !== "archived");
+  if (activePrev) {
+    score += 2;
+    reasons.push(t("На учёте у инспектора", "Inspektor nazoratida"));
+  }
+
+  if (s.housingType === "rent") {
+    const rLog = (appState.rentLogs || []).find(r => r.studentId === s.id);
+    const entries = rLog ? getRentLogEntries(rLog) : [];
+    const lastDate = entries.length ? entries[entries.length - 1].date : "";
+    const lastMs = lastDate ? new Date(lastDate).getTime() : 0;
+    if (!lastMs || (nowMs - lastMs) > 30 * dayMs) {
+      score += 2;
+      reasons.push(t("Съёмная кв. не проверялась >30 дн.", "Ijara xonadon >30 kun tekşirilmagan"));
+    }
+  }
+
+  if (!s.phone || !s.passport) {
+    score += 1;
+    reasons.push(t("Неполная карточка", "Karta töliq emas"));
+  }
+
+  const level = score >= 4 ? "red" : (score >= 2 ? "yellow" : "green");
+  return { score, level, reasons };
+}
+
+function renderRiskTrafficLight() {
+  const container = document.getElementById("riskTrafficLightContainer");
+  if (!container || !currentUser) return;
+  const students = getVisibleStudents();
+  if (!students.length) {
+    container.innerHTML = "";
+    return;
+  }
+  let red = 0, yellow = 0, green = 0;
+  students.forEach(s => {
+    const r = computeStudentRisk(s);
+    if (r.level === "red") red++;
+    else if (r.level === "yellow") yellow++;
+    else green++;
+  });
+
+  container.innerHTML = `
+    <div class="bento-card risk-strip-card">
+      <div>
+        <h3 class="card-title">${t("Индекс риска студентов («Светофор»)", "Talabalar xavf indeksi («Svetofor»)")}</h3>
+        <p class="card-sub">${t("Автоматическая оценка по мониторингу, долгам, психологу/инспектору и проверкам съёмного жилья", "Monitoring, qarzlar, psixolog/inspektor va ijara tekşiruvlari böyiça avtomatik baholaş")}</p>
+      </div>
+      <div class="risk-pills-row">
+        <button type="button" class="risk-stat-pill red" onclick="openStudentsByRisk('red')">
+          <span class="risk-dot red"></span>
+          <span>${t("Высокий риск", "Yuqori xavf")}: ${red}</span>
+        </button>
+        <button type="button" class="risk-stat-pill yellow" onclick="openStudentsByRisk('yellow')">
+          <span class="risk-dot yellow"></span>
+          <span>${t("Средний риск", "Örta xavf")}: ${yellow}</span>
+        </button>
+        <button type="button" class="risk-stat-pill green" onclick="openStudentsByRisk('green')">
+          <span class="risk-dot green"></span>
+          <span>${t("Норма", "Me’yorda")}: ${green}</span>
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function openStudentsByRisk(level) {
+  studentListFilters.risk = level;
+  paginationState.students = 1;
+  switchTab("students", "all");
+}
+
+// --- E. История KPI по месяцам (снимки рейтинга) ---
+let kpiHistoryChartInstance = null;
+
+function captureMonthlyKpiSnapshot() {
+  if (!isLeadershipRole()) return;
+  const now = new Date();
+  const defaultMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const monthKey = prompt(t("Введите месяц снимка (ГГГГ-ММ):", "KPI saqlanadigan oyni kiriting (YYYY-MM):"), defaultMonth);
+  if (!monthKey || !/^\d{4}-\d{2}$/.test(monthKey.trim())) return;
+
+  const cleanMonth = monthKey.trim();
+  const tutors = (appState.users || []).filter(u => u.role === "tutor");
+  const scores = {};
+  let sum = 0;
+  tutors.forEach(tr => {
+    const m = computeTutorKpiMetrics(tr);
+    scores[tr.id] = { name: tr.name, total: m.total };
+    sum += m.total;
+  });
+  const avg = tutors.length ? Math.round(sum / tutors.length) : 0;
+
+  appState.kpiHistory = (appState.kpiHistory || []).filter(x => x.month !== cleanMonth);
+  appState.kpiHistory.push({
+    id: `kpi_snap_${cleanMonth}`,
+    month: cleanMonth,
+    avg,
+    scores,
+    savedAt: new Date().toISOString()
+  });
+  appState.kpiHistory.sort((a, b) => a.month.localeCompare(b.month));
+  saveState();
+  renderKpiHistoryChart();
+  showToast(`${t("Снимок KPI сохранён за", "KPI natijalari saqlandi")}: ${cleanMonth}`);
+}
+
+function renderKpiHistoryChart() {
+  const container = document.getElementById("kpiHistoryChartContainer");
+  if (!container || !currentUser) return;
+  const history = (appState.kpiHistory || []).slice().sort((a, b) => String(a.month || "").localeCompare(String(b.month || "")));
+  if (!history.length) {
+    container.innerHTML = "";
+    return;
+  }
+
+  const isTutor = currentUser.role === "tutor";
+  const categories = history.map(h => h.month);
+  const series = [];
+
+  if (isTutor) {
+    series.push({
+      name: currentUser.name,
+      data: history.map(h => (h.scores && h.scores[currentUser.id]) ? h.scores[currentUser.id].total : 0)
+    });
+    series.push({
+      name: t("Средний по университету", "Universitet böyiça örtaça"),
+      data: history.map(h => Number(h.avg) || 0)
+    });
+  } else {
+    series.push({
+      name: t("Средний KPI тюторов", "Tyutorlar örtaça KPI"),
+      data: history.map(h => Number(h.avg) || 0)
+    });
+    if (dashFilters.tutor !== "all") {
+      const tr = (appState.users || []).find(u => u.id === dashFilters.tutor);
+      if (tr) {
+        series.push({
+          name: tr.name,
+          data: history.map(h => (h.scores && h.scores[tr.id]) ? h.scores[tr.id].total : 0)
+        });
+      }
+    }
+  }
+
+  container.innerHTML = `
+    <div class="bento-card">
+      <div class="card-head">
+        <div>
+          <h3 class="card-title">${t("Динамика KPI по месяцам", "Oylar böyiça KPI dinamikasi")}</h3>
+          <p class="card-sub">${t("История зафиксированных ежемесячных показателей эффективности", "Har oylik qayd etilgan samaradorlik körsatkiçlari tarixi")}</p>
+        </div>
+      </div>
+      <div id="kpiHistoryApexChart"></div>
+    </div>
+  `;
+
+  const isDark = document.body.classList.contains("dark");
+  const textColor = isDark ? "#9ca3af" : "#6b7280";
+  if (kpiHistoryChartInstance) kpiHistoryChartInstance.destroy();
+  kpiHistoryChartInstance = new ApexCharts(document.querySelector("#kpiHistoryApexChart"), {
+    chart: { type: "area", height: 240, toolbar: { show: false }, background: "transparent", fontFamily: "Onest, sans-serif" },
+    series,
+    colors: ["#ff6b3d", "#2563eb"],
+    stroke: { curve: "smooth", width: 3 },
+    fill: { type: "gradient", gradient: { opacityFrom: 0.28, opacityTo: 0.02 } },
+    dataLabels: { enabled: true },
+    xaxis: { categories, labels: { style: { colors: textColor } } },
+    yaxis: { min: 0, max: 100, labels: { style: { colors: textColor } } },
+    grid: { borderColor: isDark ? "#2a2f3d" : "#eef0f4", strokeDashArray: 4 },
+    legend: { position: "top", horizontalAlign: "right", labels: { colors: textColor } }
+  });
+  kpiHistoryChartInstance.render();
+}
+
+// --- F. Закреплённые сообщения и отметка «Прочитано» в чате ---
+function mergeReadReceiptsMap(remoteMap, localMap) {
+  const out = {};
+  const apply = (m) => {
+    if (!m || typeof m !== "object") return;
+    Object.keys(m).forEach(uid => {
+      const ts = Number(m[uid]) || 0;
+      if (ts > (out[uid] || 0)) out[uid] = ts;
+    });
+  };
+  apply(remoteMap);
+  apply(localMap);
+  return out;
+}
+
+function togglePinChatMessage(scopeType, scopeId, msgId) {
+  const container = getChatMessagesContainer(scopeType, scopeId);
+  if (!container) return;
+  const now = Date.now();
+  if (container.pinnedMsgId === msgId) {
+    container.pinnedMsgId = null;
+    showToast(t("Сообщение откреплено", "Xabar ajratildi"));
+  } else {
+    container.pinnedMsgId = msgId;
+    showToast(t("Сообщение закреплено", "Xabar mahkamlandi"));
+  }
+  container.pinnedUpdatedAt = now;
+  saveState(true);
+  syncChatHubToCloud();
+  renderChatDrawerBody();
+}
+
+function renderPinnedBannerHtml(scopeType, container) {
+  if (!container || !container.pinnedMsgId) return "";
+  const msg = (container.messages || []).find(m => m.id === container.pinnedMsgId);
+  if (!msg) return "";
+  const snippet = String(msg.text || "").trim() || (msg.poll ? msg.poll.question : t("Вложение", "Fayl"));
+  return `
+    <div class="chat-pinned-banner" onclick="scrollToChatMessage('${msg.id}')">
+      <div class="chat-pinned-text">
+        <div class="chat-pinned-label">
+          <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4"/><path d="M9 15l-4.5 4.5"/><path d="M14.5 4l5.5 5.5"/></svg>
+          <span>${t("Закреплённое сообщение", "Mahkamlangan xabar")}</span>
+        </div>
+        <div class="chat-pinned-snippet">${snippet.replace(/</g, "&lt;")}</div>
+      </div>
+      <button type="button" class="icon-circle-btn sm" style="width:24px; height:24px;" onclick="event.stopPropagation(); togglePinChatMessage('${scopeType}', '${container.id}', '${msg.id}')" title="${t("Открепить", "Ajratiş")}">×</button>
+    </div>
+  `;
+}
+
+let _lastReadReceiptSyncAt = 0;
+function markChatContainerRead(scopeType, container) {
+  if (!container || !currentUser) return;
+  const msgs = container.messages || [];
+  if (!msgs.length) return;
+  const latestTs = Number(msgs[msgs.length - 1].ts) || Date.now();
+  if (!container.readReceipts || typeof container.readReceipts !== "object") {
+    container.readReceipts = {};
+  }
+  const prevTs = Number(container.readReceipts[currentUser.id]) || 0;
+  if (latestTs > prevTs) {
+    container.readReceipts[currentUser.id] = latestTs;
+    saveState(true);
+    const now = Date.now();
+    if (now - _lastReadReceiptSyncAt > 1500) {
+      _lastReadReceiptSyncAt = now;
+      syncChatHubToCloud();
+    }
+  }
+}
+
+function renderMsgReadChecksHtml(container, m) {
+  if (!container || !m) return "";
+  const receipts = container.readReceipts || {};
+  const msgTs = Number(m.ts) || 0;
+  const readers = Object.keys(receipts).filter(uid => uid !== m.senderId && Number(receipts[uid]) >= msgTs);
+  if (!readers.length) {
+    return `<span class="chat-read-checks" title="${t("Доставлено", "Yetkazildi")}">✓</span>`;
+  }
+  const readerNames = readers.map(uid => {
+    const u = (appState.users || []).find(x => x.id === uid);
+    return u ? u.name : uid;
+  }).join(", ");
+  return `<span class="chat-read-checks read" title="${t("Прочитано", "Öqildi")}: ${readerNames.replace(/"/g, '&quot;')}">✓✓</span>`;
+}
+
+// --- G. Резервное копирование и восстановление базы (JSON, только Админ) ---
+function exportFullBackupJson() {
+  if (!currentUser || currentUser.role !== "admin") return;
+  const payload = {
+    exportedAt: new Date().toISOString(),
+    exportedBy: currentUser.name,
+    version: "mytutors_v93",
+    state: appState
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8;" });
+  const dateStr = new Date().toISOString().slice(0, 10);
+  triggerDownload(URL.createObjectURL(blob), `MyTutors_Backup_${dateStr}.json`);
+  showToast(t("Полный бэкап базы скачан (JSON)", "Baza zaxira nusxasi yuklab olindi (JSON)"));
+}
+
+function handleRestoreBackupJson(e) {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = "";
+  if (!file || !currentUser || currentUser.role !== "admin") return;
+  if (!confirm(t("Восстановить базу из выбранного файла бэкапа? Текущие локальные данные будут заменены и синхронизированы.", "Tanlangan zaxira faylidan bazani tiklaşni tasdiqlaysizmi?"))) return;
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(reader.result);
+      const rawState = parsed && parsed.state ? parsed.state : parsed;
+      if (!rawState || typeof rawState !== "object" || !Array.isArray(rawState.students)) {
+        showToast(t("Некорректный формат файла бэкапа", "Zaxira fayli formati notöğri"));
+        return;
+      }
+      appState = sanitizeAppState(rawState);
+      saveState();
+      if (Array.isArray(appState.users) && appState.users.length && typeof saveUsersToCloud === "function") {
+        saveUsersToCloud();
+      }
+      const tutorIds = new Set((appState.students || []).map(s => s.tutorId).filter(Boolean));
+      tutorIds.forEach(tid => syncSpecificTutorFolder(tid));
+      syncChatHubToCloud();
+      renderAllViews();
+      showToast(t("База успешно восстановлена из бэкапа!", "Baza zaxira nusxasidan muvaffaqiyatli tiklandi!"));
+    } catch (err) {
+      showToast(t("Ошибка чтения файла бэкапа", "Zaxira faylini öqişda xatolik"));
+    }
+  };
+  reader.readAsText(file, "UTF-8");
+}
+
+// --- H. Поддержка установки PWA ---
+let _deferredPwaPrompt = null;
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  _deferredPwaPrompt = e;
+});
+
+async function triggerPwaInstall() {
+  if (!_deferredPwaPrompt) {
+    showToast(t("Откройте меню браузера и выберите «Установить приложение»", "Brauzer menyusidan «Ilovani örnatiş» bandini tanlang"));
+    return;
+  }
+  _deferredPwaPrompt.prompt();
+  await _deferredPwaPrompt.userChoice;
+  _deferredPwaPrompt = null;
 }
