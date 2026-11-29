@@ -16947,8 +16947,35 @@ function toggleChatReactionPicker(e, btnEl) {
   document.querySelectorAll(".chat-msg-row.picker-open").forEach(r => r.classList.remove("picker-open"));
 
   if (wasHidden) {
+    picker.style.left = "";
+    picker.style.right = "";
+    picker.style.top = "";
+    picker.style.bottom = "";
     picker.classList.remove("hidden");
     if (row) row.classList.add("picker-open");
+
+    // Автоматическая корректировка позиции, чтобы панель реакций не выходила за края чат-окна
+    const container = document.getElementById("chatDrawerBody") || document.getElementById("chatDrawer");
+    const bounds = container
+      ? container.getBoundingClientRect()
+      : { left: 0, right: window.innerWidth, top: 0, bottom: window.innerHeight };
+    const pad = 10;
+    const wrapRect = wrap.getBoundingClientRect();
+    const pRect = picker.getBoundingClientRect();
+
+    let desiredLeft = pRect.left;
+    const minLeft = bounds.left + pad;
+    const maxLeft = Math.max(minLeft, bounds.right - pad - pRect.width);
+    if (desiredLeft < minLeft) desiredLeft = minLeft;
+    if (desiredLeft > maxLeft) desiredLeft = maxLeft;
+
+    picker.style.left = `${Math.round(desiredLeft - wrapRect.left)}px`;
+    picker.style.right = "auto";
+
+    if (pRect.top < bounds.top + 8) {
+      picker.style.bottom = "auto";
+      picker.style.top = "calc(100% + 8px)";
+    }
   }
 }
 
