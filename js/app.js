@@ -2836,7 +2836,11 @@ function renderStudentsSection() {
               <div class="roommates-panel">
                 <div style="font-weight:700; margin-bottom:4px;">${t("Комната №", "Xona №")} ${s.room} • ${t("Соседи", "Xonadoşlar")} (${mates.length}):</div>
                 ${mates.length
-                  ? mates.map(m => `<div>• ${m.name} (${m.group})</div>`).join("")
+                  ? mates.map(m => {
+                      const tr = (appState.users || []).find(u => u.id === m.tutorId);
+                      const meta = tr ? `${m.group}, ${tr.name}` : m.group;
+                      return `<div>• ${m.name} (${meta})</div>`;
+                    }).join("")
                   : `<div style="color:var(--text-muted)">${t("Других студентов в этой комнате не найдено", "Bu xonada boşqa talabalar topilmadi")}</div>`}
               </div>
             `;
@@ -4813,8 +4817,13 @@ function updateModalRoommatesPreview() {
   }
   const mates = appState.students.filter(s => s.id !== editId && s.housingType === "dorm" && String(s.room) === roomVal);
   preview.classList.remove("hidden");
+  const formatMateLabel = (m) => {
+    const tr = (appState.users || []).find(u => u.id === m.tutorId);
+    const meta = tr ? `${m.group}, ${tr.name}` : m.group;
+    return `${m.name} (${meta})`;
+  };
   preview.innerHTML = mates.length
-    ? `${t("Автосвязка по комнате №", "Xona № böyiça avtomatik boğlaniş")} ${roomVal}: ${t("найдено соседей", "xonadoşlar topildi")} — ${mates.map(m => `${m.name} (${m.group})`).join(", ")}`
+    ? `${t("Автосвязка по комнате №", "Xona № böyiça avtomatik boğlaniş")} ${roomVal}: ${t("найдено соседей", "xonadoşlar topildi")} — ${mates.map(formatMateLabel).join(", ")}`
     : `${t("Комната №", "Xona №")} ${roomVal}: ${t("других студентов в базе пока не зарегистрировано.", "bazada boşqa talabalar hali röyxatga olinmagan.")}`;
 }
 
