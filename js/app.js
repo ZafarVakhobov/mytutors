@@ -875,20 +875,79 @@ function getLabelFromDict(dictArr, val) {
   return currentLang === "oz" ? found.oz : found.ru;
 }
 
-const USER_ROLES = [
-  { value: "tutor", ru: "Тютор", oz: "Tyutor" },
-  { value: "management", ru: "Руководство / Отдел", oz: "Rahbariyat / Bölim" },
-  { value: "psychologist", ru: "Психолог", oz: "Psixolog" },
-  { value: "inspector", ru: "Инспектор", oz: "Inspektor" },
-  { value: "womens_council", ru: "Женский совет", oz: "Xotin-qizlar kengaşi" },
-  { value: "admin", ru: "Главный администратор", oz: "Boş administrator" }
+const ROLE_COLOR_PALETTE = [
+  { hex: "#2563eb", name: "Royal Blue" },
+  { hex: "#ff6b3d", name: "Vibrant Orange" },
+  { hex: "#7c3aed", name: "Electric Violet" },
+  { hex: "#059669", name: "Emerald" },
+  { hex: "#d97706", name: "Amber" },
+  { hex: "#db2777", name: "Rose Pink" },
+  { hex: "#0891b2", name: "Cyan" },
+  { hex: "#4f46e5", name: "Indigo" },
+  { hex: "#dc2626", name: "Crimson" },
+  { hex: "#65a30d", name: "Lime" },
+  { hex: "#0284c7", name: "Sky Blue" },
+  { hex: "#475569", name: "Slate" }
 ];
 
+const USER_ROLES = [
+  { value: "tutor", ru: "Тютор", oz: "Tyutor", color: "#2563eb" },
+  { value: "management", ru: "Руководство / Отдел", oz: "Rahbariyat / Bölim", color: "#7c3aed" },
+  { value: "psychologist", ru: "Психолог", oz: "Psixolog", color: "#059669" },
+  { value: "inspector", ru: "Инспектор", oz: "Inspektor", color: "#d97706" },
+  { value: "womens_council", ru: "Женский совет", oz: "Xotin-qizlar kengaşi", color: "#db2777" },
+  { value: "admin", ru: "Главный администратор", oz: "Boş administrator", color: "#ff6b3d" }
+];
+
+function getAllRoles() {
+  const customList = Array.isArray(appState && appState.customRoles) ? appState.customRoles : [];
+  const customMap = new Map();
+  customList.forEach(r => {
+    if (r && r.value) customMap.set(r.value, r);
+  });
+
+  const result = USER_ROLES.map(sys => {
+    const ov = customMap.get(sys.value);
+    return {
+      value: sys.value,
+      label: (ov && ov.name) ? ov.name : (currentLang === "oz" ? sys.oz : sys.ru),
+      color: (ov && ov.color) ? ov.color : sys.color,
+      isSystem: true
+    };
+  });
+
+  const sysVals = new Set(USER_ROLES.map(r => r.value));
+  customList.forEach(r => {
+    if (r && r.value && !sysVals.has(r.value)) {
+      result.push({
+        value: r.value,
+        label: r.name || r.value,
+        color: r.color || "#2563eb",
+        isSystem: false
+      });
+    }
+  });
+  return result;
+}
+
+function getRoleMeta(roleVal) {
+  const all = getAllRoles();
+  return all.find(r => r.value === roleVal) || { value: roleVal, label: roleVal || "—", color: "#475569", isSystem: false };
+}
+
+function hexToRgba(hex, alpha = 0.12) {
+  const clean = String(hex || "#2563eb").replace("#", "");
+  if (clean.length !== 6) return `rgba(37, 99, 235, ${alpha})`;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
 function localizeRoleTitle(role, fallbackTitle) {
-  const found = USER_ROLES.find(r => r.value === role);
-  if (found) {
-    return currentLang === "oz" ? found.oz : found.ru;
-  }
+  const all = getAllRoles();
+  const found = all.find(r => r.value === role);
+  if (found) return found.label;
   return fallbackTitle || (role === "tutor" ? t("Тютор", "Tyutor") : "");
 }
 
@@ -1209,12 +1268,15 @@ function renderUserBadgeHtml(userOrId, opts = {}) {
     opts.extraClass || ""
   ].filter(Boolean).join(" ");
   const label = opts.prefix ? `${opts.prefix}${user.name}` : user.name;
+  const roleMeta = getRoleMeta(role);
+  const rc = roleMeta.color || "#2563eb";
+  const styleAttr = ` style="--rc:${rc}; --rc-bg:${hexToRgba(rc, 0.1)}; --rc-bd:${hexToRgba(rc, 0.28)};"`;
   const resolvedTitle = opts.title || localizeRoleTitle(role, user.roleTitle);
   const titleAttr = resolvedTitle ? ` title="${String(resolvedTitle).replace(/"/g, '&quot;')}"` : "";
   if (opts.onclick) {
-    return `<button type="button" class="${extraCls}" onclick="${opts.onclick}"${titleAttr}>${dot}<span>${label}</span></button>`;
+    return `<button type="button" class="${extraCls} role-custom-colored" onclick="${opts.onclick}"${styleAttr}${titleAttr}>${dot}<span>${label}</span></button>`;
   }
-  return `<span class="${extraCls}"${titleAttr}>${dot}<span>${label}</span></span>`;
+  return `<span class="${extraCls} role-custom-colored"${styleAttr}${titleAttr}>${dot}<span>${label}</span></span>`;
 }
 
 // ==================== СОСТОЯНИЕ И СИНХРОНИЗАЦИЯ БЕЗ ДУБЛИКАТОВ ====================
@@ -1272,6 +1334,19 @@ function deduplicateById(arr) {
   return res;
 }
 
+function mergeCustomRolesArrays(...arrays) {
+  const map = new Map();
+  arrays.forEach(arr => {
+    if (!Array.isArray(arr)) return;
+    arr.forEach(r => {
+      if (r && r.value) {
+        map.set(r.value, { value: String(r.value), name: String(r.name || "").trim(), color: String(r.color || "#2563eb") });
+      }
+    });
+  });
+  return [...map.values()];
+}
+
 function sanitizeAppState(rawObj) {
   const base = rawObj || {};
   return {
@@ -1297,7 +1372,8 @@ function sanitizeAppState(rawObj) {
     tasks: deduplicateById(base.tasks || []),
     notifications: deduplicateById(base.notifications || []),
     auditLog: deduplicateById(base.auditLog || []).slice(0, 300),
-    taskTemplates: deduplicateById(base.taskTemplates || [])
+    taskTemplates: deduplicateById(base.taskTemplates || []),
+    customRoles: Array.isArray(base.customRoles) ? base.customRoles.filter(r => r && r.value) : []
   };
 }
 
@@ -1336,7 +1412,8 @@ function buildPayloadForCurrentUser() {
       customVolunteers: appState.customVolunteers || [],
     customLanguages: appState.customLanguages || [],
       customLanguages: appState.customLanguages || [],
-      customSocialCategories: appState.customSocialCategories || []
+      customSocialCategories: appState.customSocialCategories || [],
+      customRoles: appState.customRoles || []
     };
   }
   // Для админа/руководства: сохраняем их личные записи (календарь, блог, todo, посты без привязки к тютору)
@@ -1358,7 +1435,8 @@ function buildPayloadForCurrentUser() {
     recentTags: appState.recentTags || [],
     customVolunteers: appState.customVolunteers || [],
     customLanguages: appState.customLanguages || [],
-    customSocialCategories: appState.customSocialCategories || []
+    customSocialCategories: appState.customSocialCategories || [],
+      customRoles: appState.customRoles || []
   };
 }
 
@@ -1681,7 +1759,8 @@ async function loadFromGoogleDrive() {
           tasks: appState.tasks || [],
           notifications: appState.notifications || [],
           auditLog: deduplicateById([...(incoming.auditLog || []), ...(appState.auditLog || [])]).sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 300),
-          taskTemplates: deduplicateById([...(incoming.taskTemplates || []), ...(appState.taskTemplates || [])])
+          taskTemplates: deduplicateById([...(incoming.taskTemplates || []), ...(appState.taskTemplates || [])]),
+          customRoles: mergeCustomRolesArrays((json.sharedDicts && json.sharedDicts.customRoles) || [], incoming.customRoles || [], appState.customRoles || [])
         });
       } else {
         // Админ/руководство получает объединенный и дедуплицированный реестр по всем папкам
@@ -1708,7 +1787,8 @@ async function loadFromGoogleDrive() {
           tasks: appState.tasks || [],
           notifications: appState.notifications || [],
           auditLog: deduplicateById([...(incoming.auditLog || []), ...(appState.auditLog || [])]).sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 300),
-          taskTemplates: deduplicateById([...(incoming.taskTemplates || []), ...(appState.taskTemplates || [])])
+          taskTemplates: deduplicateById([...(incoming.taskTemplates || []), ...(appState.taskTemplates || [])]),
+          customRoles: mergeCustomRolesArrays((json.sharedDicts && json.sharedDicts.customRoles) || [], incoming.customRoles || [], appState.customRoles || [])
         });
       }
 
@@ -10205,9 +10285,9 @@ function syncUsersToGoogleDrive() {
 }
 
 function getUserRoleOptions() {
-  return USER_ROLES.map(r => ({
+  return getAllRoles().map(r => ({
     value: r.value,
-    label: currentLang === "oz" ? r.oz : r.ru
+    label: r.label
   }));
 }
 
@@ -10455,6 +10535,10 @@ function ensureUsersAdminToolbar() {
       <div class="custom-select" id="usersFilterRoleWrap"></div>
       <div class="custom-select ${isTutorFilter ? '' : 'hidden'}" id="usersFilterCourseWrap"></div>
       <div class="custom-select ${isTutorFilter ? '' : 'hidden'}" id="usersFilterGroupWrap"></div>
+      <button type="button" class="btn-export" style="height:40px;" onclick="openRoleEditorModal(null)" title="${t("Создать новую роль", "Yangi rol yaratiş")}">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5l0 14"/><path d="M5 12l14 0"/></svg>
+        <span>${t("Новая роль", "Yangi rol")}</span>
+      </button>
       <button type="button" class="btn-export" style="height:40px;" onclick="openAuditLogModal()" title="${t("Журнал действий пользователей", "Foydalanuvçilar harakatlari jurnali")}">
         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8l0 4l2 2"/><path d="M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5"/></svg>
         <span>${t("Журнал действий", "Harakatlar jurnali")}</span>
@@ -10689,7 +10773,11 @@ function renderUsersAdminTableRows() {
         <tr>
           <td>${renderUserBadgeHtml(u, { clickable: true, onclick: `openEditUserModal('${u.id}')`, title: t("Редактировать профиль", "Profilni tahrirlaş") })}</td>
           <td>
-            <span>${localizeRoleTitle(u.role, u.roleTitle)}</span>
+            ${(() => {
+              const rm = getRoleMeta(u.role);
+              const rc = rm.color || "#2563eb";
+              return `<button type="button" class="user-role-pill clickable role-custom-colored" style="--rc:${rc}; --rc-bg:${hexToRgba(rc, 0.1)}; --rc-bd:${hexToRgba(rc, 0.28)};" onclick="openRoleEditorModal('${u.role}')" title="${t("Редактировать роль и цвет", "Rol va rangni tahrirlaş")}">${rm.label}</button>`;
+            })()}
             ${u.partialAdmin && u.role !== "admin" ? `<span class="badge-pill partial-admin">${t("Част. админ", "Qisman admin")}</span>` : ""}
           </td>
           <td>${renderTutorGroupsTableCell(u)}</td>
@@ -16707,4 +16795,125 @@ function deleteTaskTemplate(tplId, btnEl) {
     renderTaskTemplatesModalBody();
     showToast(t("Шаблон удалён", "Şablon öçirildi"));
   });
+}
+
+
+// ==================== СОЗДАНИЕ И РЕДАКТИРОВАНИЕ РОЛЕЙ (12 ЦВЕТОВ + GOOGLE DRIVE) ====================
+let _editingRoleValue = null;
+let _editingRoleColor = ROLE_COLOR_PALETTE[0].hex;
+
+function openRoleEditorModal(roleValue = null) {
+  if (!isFullAdmin()) return;
+  let modal = document.getElementById("roleEditorModal");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "roleEditorModal";
+    modal.className = "modal-backdrop hidden";
+    modal.style.zIndex = "1370";
+    modal.innerHTML = `
+      <div class="modal-box" style="max-width:460px;">
+        <div class="modal-head">
+          <h3 class="modal-title" id="roleEditorModalTitle"></h3>
+          <button type="button" class="icon-circle-btn sm" onclick="closeModal('roleEditorModal')">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label class="form-label" id="roleEditorNameLabel"></label>
+            <input type="text" id="roleEditorNameInput" class="form-input" oninput="updateRolePreviewPill()" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" id="roleEditorColorLabel"></label>
+            <div class="role-color-grid" id="roleColorPaletteGrid"></div>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" id="roleEditorPreviewLabel"></label>
+            <div id="roleEditorPreviewWrap" style="padding:10px 12px; border-radius:12px; background:var(--surface-alt); border:1px solid var(--border);"></div>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn-ghost" onclick="closeModal('roleEditorModal')" id="roleEditorCancelBtn"></button>
+          <button type="button" class="btn-orange" onclick="saveRoleEditorModal()" id="roleEditorSaveBtn"></button>
+        </div>
+      </div>
+    `;
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) closeModal("roleEditorModal");
+    });
+    document.body.appendChild(modal);
+  }
+
+  _editingRoleValue = roleValue || null;
+  const existing = roleValue ? getRoleMeta(roleValue) : null;
+  _editingRoleColor = existing ? existing.color : ROLE_COLOR_PALETTE[0].hex;
+
+  document.getElementById("roleEditorModalTitle").textContent = existing
+    ? t("Редактирование роли", "Rolni tahrirlaş")
+    : t("Новая роль", "Yangi rol");
+  document.getElementById("roleEditorNameLabel").textContent = t("Название роли", "Rol nomi");
+  document.getElementById("roleEditorColorLabel").textContent = t("Цвет плашки", "Plaşka rangi");
+  document.getElementById("roleEditorPreviewLabel").textContent = t("Предпросмотр", "Oldindan köriş");
+  document.getElementById("roleEditorCancelBtn").textContent = t("Отменить", "Bekor qiliş");
+  document.getElementById("roleEditorSaveBtn").textContent = t("Сохранить", "Saqlaş");
+
+  const nameInp = document.getElementById("roleEditorNameInput");
+  nameInp.placeholder = t("Например: Декан, Координатор...", "Masalan: Dekan, Koordinator...");
+  nameInp.value = existing ? existing.label : "";
+
+  renderRoleColorPalette();
+  updateRolePreviewPill();
+  modal.classList.remove("hidden");
+  setTimeout(() => nameInp.focus(), 40);
+}
+
+function renderRoleColorPalette() {
+  const grid = document.getElementById("roleColorPaletteGrid");
+  if (!grid) return;
+  grid.innerHTML = ROLE_COLOR_PALETTE.map(c => `
+    <button type="button" class="role-color-swatch ${_editingRoleColor === c.hex ? 'active' : ''}" style="background:${c.hex};" title="${c.name}" onclick="selectRoleEditorColor('${c.hex}')">
+      ${_editingRoleColor === c.hex ? '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="3"><path d="M5 12l5 5l10 -10"/></svg>' : ''}
+    </button>
+  `).join("");
+}
+
+function selectRoleEditorColor(hex) {
+  _editingRoleColor = hex;
+  renderRoleColorPalette();
+  updateRolePreviewPill();
+}
+
+function updateRolePreviewPill() {
+  const wrap = document.getElementById("roleEditorPreviewWrap");
+  if (!wrap) return;
+  const val = (document.getElementById("roleEditorNameInput")?.value || "").trim() || t("Название роли", "Rol nomi");
+  const rc = _editingRoleColor || "#2563eb";
+  wrap.innerHTML = `<span class="user-role-pill role-custom-colored" style="--rc:${rc}; --rc-bg:${hexToRgba(rc, 0.1)}; --rc-bd:${hexToRgba(rc, 0.28)};">${val}</span>`;
+}
+
+function saveRoleEditorModal() {
+  if (!isFullAdmin()) return;
+  const name = (document.getElementById("roleEditorNameInput")?.value || "").trim();
+  if (!name) {
+    showToast(t("Введите название роли", "Rol nomini kiriting"));
+    return;
+  }
+
+  if (!Array.isArray(appState.customRoles)) appState.customRoles = [];
+
+  const roleVal = _editingRoleValue || `role_${Date.now()}`;
+  const idx = appState.customRoles.findIndex(r => r.value === roleVal);
+  const entry = { value: roleVal, name, color: _editingRoleColor || "#2563eb" };
+
+  if (idx !== -1) {
+    appState.customRoles[idx] = entry;
+  } else {
+    appState.customRoles.push(entry);
+  }
+
+  saveState();
+  closeModal("roleEditorModal");
+  updateHeaderAndGreeting();
+  renderUsersAdminTable();
+  showToast(_editingRoleValue ? t("Роль обновлена", "Rol yangilandi") : t("Новая роль создана", "Yangi rol yaratildi"));
 }
