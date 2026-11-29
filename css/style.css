@@ -6483,3 +6483,72 @@ body.dark .st-modal-tab-btn.active {
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5l10 -10'/%3E%3C/svg%3E") no-repeat center / contain;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5l10 -10'/%3E%3C/svg%3E") no-repeat center / contain;
 }
+
+
+/* ==================== СВОРАЧИВАНИЕ ВИДЖЕТОВ НА ДАШБОРДЕ (АДМИН И РУКОВОДСТВО) ==================== */
+.dash-widget-toggle-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.2s ease, border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
+}
+
+.dash-widget-toggle-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(255, 107, 61, 0.08);
+}
+
+.dash-widget-toggle-btn svg {
+  transition: transform 0.22s ease;
+}
+
+.dash-widget-collapsed .dash-widget-toggle-btn svg {
+  transform: rotate(-90deg);
+}
+
+.dash-widget-card.dash-widget-collapsed {
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+
+.dash-widget-card.dash-widget-collapsed .card-head {
+  margin-bottom: 0 !important;
+}
+
+.dash-widget-card.dash-widget-collapsed .card-head .export-btns,
+.dash-widget-card.dash-widget-collapsed .card-head .visit-feed-controls {
+  display: none !important;
+}
+
+.dash-widget-card.dash-widget-collapsed > :not(.card-head):not(.dash-widget-mini-head) {
+  display: none !important;
+}
+
+.dash-widget-mini-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.dash-widget-card .card-head .card-title,
+.dash-widget-card .dash-widget-mini-head .card-title {
+  cursor: pointer;
+}
+
+.dash-widget-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
