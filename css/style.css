@@ -5362,3 +5362,220 @@ body.dark .badge-pill.lang-pill {
   color: var(--danger);
   background: rgba(239, 68, 68, 0.08);
 }
+
+
+/* ==================== МАССОВЫЕ ОПЕРАЦИИ (BULK ACTIONS) В СПИСКЕ СТУДЕНТОВ ==================== */
+.st-bulk-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 11px 16px;
+  margin-bottom: 14px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.09), rgba(255, 107, 61, 0.09));
+  border: 1px solid rgba(37, 99, 235, 0.25);
+  animation: popIn 0.16s ease;
+}
+
+.st-bulk-info {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.st-bulk-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.st-row-check {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+/* ==================== ДОСТИЖЕНИЯ, СЕРТИФИКАТЫ И СТИПЕНДИИ ==================== */
+.ach-row {
+  display: grid;
+  grid-template-columns: 155px 1.2fr 125px 1fr 32px;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+@media (max-width: 720px) {
+  .ach-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==================== ИНДЕКС РИСКА («СВЕТОФОР») ==================== */
+.risk-strip-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.risk-pills-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.risk-stat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.16s ease, background 0.16s ease;
+}
+
+.risk-stat-pill:hover {
+  transform: translateY(-1px);
+}
+
+.risk-stat-pill.red { border-color: rgba(239, 68, 68, 0.32); background: rgba(239, 68, 68, 0.08); color: #dc2626; }
+.risk-stat-pill.yellow { border-color: rgba(245, 158, 11, 0.35); background: rgba(245, 158, 11, 0.1); color: #d97706; }
+.risk-stat-pill.green { border-color: rgba(16, 185, 129, 0.32); background: rgba(16, 185, 129, 0.09); color: #059669; }
+body.dark .risk-stat-pill.red { color: #f87171; }
+body.dark .risk-stat-pill.yellow { color: #fbbf24; }
+body.dark .risk-stat-pill.green { color: #34d399; }
+
+.risk-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.risk-dot.red { background: #ef4444; box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2); }
+.risk-dot.yellow { background: #f59e0b; box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2); }
+.risk-dot.green { background: #10b981; }
+
+.risk-filter-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 14px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  background: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.24);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* ==================== ТОЧКА НА КАРТЕ ДЛЯ СЪЕМНЫХ КВАРТИР ==================== */
+.btn-map-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(37, 99, 235, 0.1);
+  border: 1px solid rgba(37, 99, 235, 0.24);
+  color: var(--blue);
+  font-size: 11.5px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.btn-map-link:hover {
+  background: var(--blue);
+  color: #ffffff;
+}
+
+/* ==================== ЗАКРЕПЛЕННЫЕ СООБЩЕНИЯ И ГАЛОЧКИ ПРОЧТЕНИЯ В ЧАТЕ ==================== */
+.chat-pinned-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s ease;
+}
+
+.chat-pinned-banner:hover {
+  background: var(--surface-alt);
+}
+
+.chat-pinned-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.chat-pinned-label {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.chat-pinned-snippet {
+  font-size: 12px;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chat-read-checks {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 5px;
+  vertical-align: middle;
+  font-size: 11px;
+  font-weight: 800;
+  opacity: 0.85;
+  cursor: help;
+}
+
+.chat-read-checks.read {
+  color: #ffffff;
+  opacity: 1;
+}
+
+.chat-msg-bubble:not(.mine) .chat-read-checks.read {
+  color: var(--blue);
+}
+
+/* ==================== КНОПКИ БЭКАПА И УСТАНОВКИ PWA ==================== */
+.admin-backup-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
