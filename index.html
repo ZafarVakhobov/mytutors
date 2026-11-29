@@ -453,6 +453,9 @@
         <!-- Виджет «Дни рождения (7 дней)» -->
         <div id="birthdaysWidgetContainer" class="mt-16"></div>
 
+        <!-- Лента фотографий обходов (общежитие и съёмные квартиры) -->
+        <div id="visitPhotosFeedContainer" class="mt-16"></div>
+
         <!-- Индекс риска студентов («Светофор») -->
         <div id="riskTrafficLightContainer" class="mt-16"></div>
 
@@ -1360,10 +1363,14 @@
         </button>
       </div>
       <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label" data-i18n="lbl_nu_name">Ф.И.О. сотрудника</label>
+          <input type="text" id="nuName" class="form-input" data-i18n-placeholder="ph_nu_name" placeholder="А. Каримов" />
+        </div>
         <div class="form-grid-2">
           <div class="form-group">
-            <label class="form-label" data-i18n="lbl_nu_name">Ф.И.О. сотрудника</label>
-            <input type="text" id="nuName" class="form-input" data-i18n-placeholder="ph_nu_name" placeholder="А. Каримов" />
+            <label class="form-label" data-i18n="lbl_phone">Телефон</label>
+            <input type="text" id="nuPhone" class="form-input" placeholder="+998 90 000 00 00" />
           </div>
           <div class="form-group">
             <label class="form-label" data-i18n="lbl_birth_date">Дата рождения</label>
