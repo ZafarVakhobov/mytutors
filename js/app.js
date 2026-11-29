@@ -1588,6 +1588,14 @@ document.addEventListener("click", (e) => {
   if (!e.target.closest(".chat-dd-wrap")) {
     document.querySelectorAll(".chat-dd-menu").forEach(m => m.classList.add("hidden"));
   }
+  if (!e.target.closest(".chat-react-wrap")) {
+    document.querySelectorAll(".chat-reaction-picker").forEach(p => p.classList.add("hidden"));
+    document.querySelectorAll(".chat-msg-row.picker-open").forEach(r => r.classList.remove("picker-open"));
+  }
+  if (!e.target.closest(".chat-react-filter-wrap")) {
+    const rfm = document.getElementById("chatReactFilterMenu");
+    if (rfm) rfm.classList.add("hidden");
+  }
   if (!e.target.closest(".social-other-dropdown")) {
     document.querySelectorAll(".social-other-dropdown.open").forEach(el => el.classList.remove("open"));
   }
@@ -11725,6 +11733,7 @@ function selectChatTab(tabId) {
   activeChatTabId = tabId;
   activeTaskDiscussionId = null;
   chatMessageSearchQuery = "";
+  chatReactionFilters = [];
   chatPendingAttachments = { images: [], files: [] };
   renderPendingAttachBar();
   renderChatDrawer();
@@ -11752,13 +11761,13 @@ function renderChatDrawerBody() {
       const msgs = filterChatMessagesByQuery(allMsgs, chatMessageSearchQuery);
       const deadlineBadge = renderTaskDeadlineBadge(task);
       const seenHtml = renderTaskSeenStatusHtml(task);
-      const isSearching = Boolean((chatMessageSearchQuery || "").trim());
+      const isSearching = Boolean((chatMessageSearchQuery || "").trim() || (chatReactionFilters && chatReactionFilters.length > 0));
 
       body.innerHTML = `
         <div class="task-card" style="border-left-color:${task.color || '#ff6b3d'}; flex-shrink:0;">
           <div class="task-card-head">
             <div>
-              <button type="button" class="btn-export sm mb-8" onclick="activeTaskDiscussionId=null; chatMessageSearchQuery=''; renderChatDrawerBody();">← ${t("К списку заданий", "Vazifalar röyxatiga")}</button>
+              <button type="button" class="btn-export sm mb-8" onclick="activeTaskDiscussionId=null; chatMessageSearchQuery=''; chatReactionFilters=[]; renderChatDrawerBody();">← ${t("К списку заданий", "Vazifalar röyxatiga")}</button>
               <div class="task-title" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                 <span>${task.title}</span>
                 ${deadlineBadge}
@@ -11899,7 +11908,7 @@ function renderChatDrawerBody() {
   composer.classList.remove("hidden");
   const allMsgs = chat.messages || [];
   const msgs = filterChatMessagesByQuery(allMsgs, chatMessageSearchQuery);
-  const isSearching = Boolean((chatMessageSearchQuery || "").trim());
+  const isSearching = Boolean((chatMessageSearchQuery || "").trim() || (chatReactionFilters && chatReactionFilters.length > 0));
 
   body.innerHTML = `
     ${allMsgs.length ? renderChatSearchBarHtml(msgs.length, allMsgs.length) : ""}
@@ -12034,9 +12043,27 @@ function renderChatMessageBubble(m, scopeType, scopeId) {
     </button>
   `;
 
+  const myReactKey = getUserMessageReactionKey(m, currentUser ? currentUser.id : "");
+  const reactBtn = `
+    <div class="chat-react-wrap">
+      <button type="button" class="chat-msg-act-btn ${myReactKey ? 'has-reacted' : ''}" onclick="toggleChatReactionPicker(event, this)" title="${t("Реакция", "Reaksiya")}">
+        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 11v8a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1v-7a1 1 0 0 1 1 -1h3a4 4 0 0 0 4 -4v-1a2 2 0 0 1 4 0v5h3a2 2 0 0 1 2 2l-1 5a2 3 0 0 1 -2 2h-7a3 3 0 0 1 -3 -3"/></svg>
+      </button>
+      <div class="chat-reaction-picker ${isMine ? 'align-right' : 'align-left'} hidden" onclick="event.stopPropagation()">
+        ${CHAT_REACTIONS.map(r => `
+          <button type="button" class="chat-reaction-pick-btn ${myReactKey === r.key ? 'active' : ''}" onclick="toggleMessageReaction('${scopeType}', '${scopeId}', '${m.id}', '${r.key}')" title="${currentLang === 'oz' ? r.oz : r.ru}">
+            <img src="${r.src}" alt="${r.key}" />
+          </button>
+        `).join("")}
+      </div>
+    </div>
+  `;
+
   const hoverActions = isMine
-    ? `<div class="chat-msg-hover-actions">${replyBtn}${editBtn}${delBtn}</div>`
-    : `<div class="chat-msg-hover-actions">${replyBtn}</div>`;
+    ? `<div class="chat-msg-hover-actions">${reactBtn}${replyBtn}${editBtn}${delBtn}</div>`
+    : `<div class="chat-msg-hover-actions">${replyBtn}${reactBtn}</div>`;
+
+  const reactionsFooterHtml = renderMessageReactionsFooterHtml(m, scopeType, scopeId);
 
   const bubbleHtml = `
     <div class="chat-msg-bubble ${isMine ? 'mine' : ''}">
@@ -12045,6 +12072,7 @@ function renderChatMessageBubble(m, scopeType, scopeId) {
         <span>${m.time || ""}${m.edited ? `<span class="chat-edited-tag">(${t("изм.", "tahrir.")})</span>` : ""}</span>
       </div>
       ${contentHtml}
+      ${reactionsFooterHtml}
     </div>
   `;
 
@@ -13371,13 +13399,46 @@ function normalizeHubStructure(val) {
   };
 }
 
+function mergeMsgReactions(remoteReacts, localReacts) {
+  const out = {};
+  const norm = (v) => {
+    if (!v) return null;
+    if (typeof v === "string") return { k: v, t: 1 };
+    if (typeof v === "object") return { k: v.k || null, t: Number(v.t) || 1 };
+    return null;
+  };
+  const apply = (src) => {
+    if (!src || typeof src !== "object") return;
+    Object.keys(src).forEach(uid => {
+      const entry = norm(src[uid]);
+      if (!entry) return;
+      if (!out[uid] || entry.t >= out[uid].t) {
+        out[uid] = entry;
+      }
+    });
+  };
+  apply(remoteReacts);
+  apply(localReacts);
+  return Object.keys(out).length ? out : undefined;
+}
+
 function mergeMessagesById(remoteMsgs, localMsgs, deletedMsgId) {
   const map = new Map();
   (remoteMsgs || []).forEach(m => {
     if (m && m.id && m.id !== deletedMsgId) map.set(m.id, m);
   });
   (localMsgs || []).forEach(m => {
-    if (m && m.id && m.id !== deletedMsgId) map.set(m.id, m);
+    if (!m || !m.id || m.id === deletedMsgId) return;
+    const prev = map.get(m.id);
+    if (!prev) {
+      map.set(m.id, m);
+    } else {
+      const mergedReacts = mergeMsgReactions(prev.reactions, m.reactions);
+      const next = { ...prev, ...m };
+      if (mergedReacts) next.reactions = mergedReacts;
+      else delete next.reactions;
+      map.set(m.id, next);
+    }
   });
   return Array.from(map.values()).sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0));
 }
@@ -16749,6 +16810,7 @@ function renderTaskDeadlineBadge(tk) {
 function openTaskDiscussion(taskId) {
   activeTaskDiscussionId = taskId;
   chatMessageSearchQuery = "";
+  chatReactionFilters = [];
   const task = (appState.tasks || []).find(tk => tk.id === taskId);
   if (task) markTaskSeenByCurrentUser(task, true);
   renderChatDrawerBody();
@@ -16797,11 +16859,138 @@ function renderTaskSeenStatusHtml(task) {
   `;
 }
 
-// --- 3. Поиск по перепискам внутри чатов и чатов задач ---
-function filterChatMessagesByQuery(msgs, query) {
+// --- 3. Реакции и Поиск по перепискам внутри чатов и чатов задач ---
+const CHAT_REACTIONS = [
+  { key: "like", src: "reactions/like.svg", ru: "Нравится", oz: "Yoqdi" },
+  { key: "heart", src: "reactions/heart.svg", ru: "Любовь", oz: "Sevgi" },
+  { key: "haha", src: "reactions/haha.svg", ru: "Смешно", oz: "Kulgili" },
+  { key: "wow", src: "reactions/wow.svg", ru: "Удивление", oz: "Hayrat" },
+  { key: "cry", src: "reactions/cry.svg", ru: "Грустно", oz: "Ğamgin" },
+  { key: "angry", src: "reactions/angry.svg", ru: "Злость", oz: "Ğazab" }
+];
+
+let chatReactionFilters = [];
+
+function getActiveReactionsMap(msg) {
+  const out = {};
+  if (!msg || !msg.reactions || typeof msg.reactions !== "object") return out;
+  Object.keys(msg.reactions).forEach(uid => {
+    const val = msg.reactions[uid];
+    const k = typeof val === "string" ? val : (val && typeof val === "object" ? val.k : null);
+    if (k && CHAT_REACTIONS.some(r => r.key === k)) {
+      out[uid] = k;
+    }
+  });
+  return out;
+}
+
+function getUserMessageReactionKey(msg, userId) {
+  if (!userId) return "";
+  const active = getActiveReactionsMap(msg);
+  return active[userId] || "";
+}
+
+function renderMessageReactionsFooterHtml(msg, scopeType, scopeId) {
+  const active = getActiveReactionsMap(msg);
+  const grouped = {};
+  Object.keys(active).forEach(uid => {
+    const k = active[uid];
+    if (!grouped[k]) grouped[k] = [];
+    grouped[k].push(uid);
+  });
+
+  const keys = Object.keys(grouped);
+  if (!keys.length) return "";
+
+  const orderMap = {};
+  CHAT_REACTIONS.forEach((r, i) => { orderMap[r.key] = i; });
+
+  const sorted = keys
+    .map(k => ({ key: k, users: grouped[k], count: grouped[k].length }))
+    .sort((a, b) => (b.count - a.count) || ((orderMap[a.key] ?? 99) - (orderMap[b.key] ?? 99)));
+
+  const myUid = currentUser ? currentUser.id : "";
+
+  return `
+    <div class="chat-msg-reactions-footer">
+      ${sorted.map(item => {
+        const meta = CHAT_REACTIONS.find(r => r.key === item.key);
+        const isMine = item.users.includes(myUid);
+        const names = item.users.map(uid => {
+          const u = (appState.users || []).find(x => x.id === uid);
+          return u ? u.name : uid;
+        }).join(", ");
+        const tip = `${meta ? (currentLang === "oz" ? meta.oz : meta.ru) : item.key}: ${names}`;
+        return `
+          <button type="button" class="chat-reaction-pill ${isMine ? 'active' : ''}" onclick="toggleMessageReaction('${scopeType}', '${scopeId}', '${msg.id}', '${item.key}')" title="${tip.replace(/"/g, '&quot;')}">
+            <img src="${meta ? meta.src : 'reactions/like.svg'}" class="chat-reaction-svg" alt="${item.key}" />
+            <span class="chat-reaction-count">${item.count}</span>
+          </button>
+        `;
+      }).join("")}
+    </div>
+  `;
+}
+
+function toggleChatReactionPicker(e, btnEl) {
+  if (e) e.stopPropagation();
+  const wrap = btnEl ? btnEl.closest(".chat-react-wrap") : null;
+  const picker = wrap ? wrap.querySelector(".chat-reaction-picker") : null;
+  const row = btnEl ? btnEl.closest(".chat-msg-row") : null;
+  if (!picker) return;
+
+  const wasHidden = picker.classList.contains("hidden");
+  document.querySelectorAll(".chat-reaction-picker").forEach(p => p.classList.add("hidden"));
+  document.querySelectorAll(".chat-msg-row.picker-open").forEach(r => r.classList.remove("picker-open"));
+
+  if (wasHidden) {
+    picker.classList.remove("hidden");
+    if (row) row.classList.add("picker-open");
+  }
+}
+
+function toggleMessageReaction(scopeType, scopeId, msgId, reactionKey) {
+  if (!currentUser) return;
+  const container = getChatMessagesContainer(scopeType, scopeId);
+  if (!container) return;
+  const msg = (container.messages || []).find(m => m.id === msgId);
+  if (!msg) return;
+
+  if (!msg.reactions || typeof msg.reactions !== "object") {
+    msg.reactions = {};
+  }
+
+  const prevKey = getUserMessageReactionKey(msg, currentUser.id);
+  const now = Date.now();
+  if (prevKey === reactionKey) {
+    msg.reactions[currentUser.id] = { k: null, t: now };
+  } else {
+    msg.reactions[currentUser.id] = { k: reactionKey, t: now };
+  }
+
+  document.querySelectorAll(".chat-reaction-picker").forEach(p => p.classList.add("hidden"));
+  document.querySelectorAll(".chat-msg-row.picker-open").forEach(r => r.classList.remove("picker-open"));
+
+  saveState(true);
+  syncChatHubToCloud();
+
+  const body = document.getElementById("chatDrawerBody");
+  const prevScroll = body ? body.scrollTop : 0;
+  renderChatDrawerBody();
+  if (body) body.scrollTop = prevScroll;
+}
+
+function filterChatMessagesByQuery(msgs, query, reactionFilters = chatReactionFilters) {
   const q = String(query || "").trim().toLowerCase();
-  if (!q) return msgs;
+  const rFilters = Array.isArray(reactionFilters) ? reactionFilters : [];
+  if (!q && !rFilters.length) return msgs;
+
   return (msgs || []).filter(m => {
+    if (rFilters.length) {
+      const activeVals = Object.values(getActiveReactionsMap(m));
+      if (!rFilters.some(rk => activeVals.includes(rk))) return false;
+    }
+    if (!q) return true;
     if ((m.text || "").toLowerCase().includes(q)) return true;
     const sender = (appState.users || []).find(u => u.id === m.senderId);
     if (sender && (sender.name || "").toLowerCase().includes(q)) return true;
@@ -16811,17 +17000,64 @@ function filterChatMessagesByQuery(msgs, query) {
   });
 }
 
+function toggleChatReactFilterMenu(e) {
+  if (e) e.stopPropagation();
+  const menu = document.getElementById("chatReactFilterMenu");
+  if (!menu) return;
+  menu.classList.toggle("hidden");
+}
+
+function toggleChatReactionFilter(key) {
+  if (chatReactionFilters.includes(key)) {
+    chatReactionFilters = chatReactionFilters.filter(k => k !== key);
+  } else {
+    chatReactionFilters = [...chatReactionFilters, key];
+  }
+  renderChatDrawerBody();
+  const menu = document.getElementById("chatReactFilterMenu");
+  if (menu) menu.classList.remove("hidden");
+}
+
 function renderChatSearchBarHtml(foundCount, totalCount) {
   const q = (chatMessageSearchQuery || "").replace(/"/g, "&quot;");
   const hasQ = Boolean((chatMessageSearchQuery || "").trim());
+  const hasReacts = chatReactionFilters.length > 0;
+  const hasAnyFilter = hasQ || hasReacts;
+
+  const filterTriggerContent = hasReacts
+    ? `<span class="chat-rf-mini-icons">${chatReactionFilters.slice(0, 3).map(k => {
+        const meta = CHAT_REACTIONS.find(r => r.key === k);
+        return meta ? `<img src="${meta.src}" alt="${k}" />` : "";
+      }).join("")}</span>${chatReactionFilters.length > 3 ? `<span class="chat-rf-more">+${chatReactionFilters.length - 3}</span>` : ""}`
+    : `<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 11v8a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1v-7a1 1 0 0 1 1 -1h3a4 4 0 0 0 4 -4v-1a2 2 0 0 1 4 0v5h3a2 2 0 0 1 2 2l-1 5a2 3 0 0 1 -2 2h-7a3 3 0 0 1 -3 -3"/></svg>`;
+
   return `
-    <div class="chat-search-bar">
-      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></svg>
-      <input type="text" id="chatMsgSearchInput" value="${q}" placeholder="${t("Поиск по сообщениям...", "Xabarlar böyiça qidiriş...")}" oninput="onChatMsgSearchInput(this.value)" />
-      ${hasQ ? `<span class="chat-search-count">${foundCount} / ${totalCount}</span>` : ""}
-      ${hasQ ? `<button type="button" class="icon-circle-btn sm" style="width:22px; height:22px;" onclick="clearChatMsgSearch()" title="${t("Очистить", "Tozalaş")}">
-        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>
-      </button>` : ""}
+    <div class="chat-search-toolbar">
+      <div class="chat-search-bar" style="flex:1; min-width:0;">
+        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></svg>
+        <input type="text" id="chatMsgSearchInput" value="${q}" placeholder="${t("Поиск по сообщениям...", "Xabarlar böyiça qidiriş...")}" oninput="onChatMsgSearchInput(this.value)" />
+        ${hasAnyFilter ? `<span class="chat-search-count">${foundCount} / ${totalCount}</span>` : ""}
+      </div>
+      <div class="chat-react-filter-wrap">
+        <button type="button" class="chat-react-filter-btn ${hasReacts ? 'active' : ''}" onclick="toggleChatReactFilterMenu(event)" title="${t("Фильтр по реакциям", "Reaksiyalar böyiça filtr")}">
+          ${filterTriggerContent}
+        </button>
+        <div id="chatReactFilterMenu" class="chat-react-filter-menu hidden" onclick="event.stopPropagation()">
+          <div class="cs-divider-label" style="padding-top:2px;">${t("Фильтр по реакциям", "Reaksiyalar böyiça filtr")}</div>
+          ${CHAT_REACTIONS.map(r => `
+            <label class="social-check-option chat-rf-opt">
+              <input type="checkbox" ${chatReactionFilters.includes(r.key) ? "checked" : ""} onchange="toggleChatReactionFilter('${r.key}')" />
+              <img src="${r.src}" class="chat-reaction-svg" alt="${r.key}" />
+              <span>${currentLang === "oz" ? r.oz : r.ru}</span>
+            </label>
+          `).join("")}
+        </div>
+      </div>
+      ${hasAnyFilter ? `
+        <button type="button" class="chat-filter-reset-btn" onclick="clearChatMsgSearch()" title="${t("Сбросить фильтры", "Filtrlarni tozalaş")}">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>
+        </button>
+      ` : ""}
     </div>
   `;
 }
@@ -16849,31 +17085,47 @@ function onChatMsgSearchInput(val) {
     if (chat) allMsgs = chat.messages || [];
   }
 
-  const msgs = filterChatMessagesByQuery(allMsgs, chatMessageSearchQuery);
-  const hasQ = Boolean(chatMessageSearchQuery.trim());
+  const msgs = filterChatMessagesByQuery(allMsgs, chatMessageSearchQuery, chatReactionFilters);
+  const hasAnyFilter = Boolean(chatMessageSearchQuery.trim() || chatReactionFilters.length > 0);
   listWrap.innerHTML = msgs.length
     ? msgs.map(m => renderChatMessageBubble(m, ctxType, ctxId)).join("")
-    : `<div class="empty-state" style="padding:24px 16px;">${hasQ ? t("По вашему запросу сообщений не найдено.", "Sörovingiz böyiça xabarlar topilmadi.") : t("Сообщений пока нет.", "Hozirça xabarlar yöq.")}</div>`;
+    : `<div class="empty-state" style="padding:24px 16px;">${hasAnyFilter ? t("По вашему запросу сообщений не найдено.", "Sörovingiz böyiça xabarlar topilmadi.") : t("Сообщений пока нет.", "Hozirça xabarlar yöq.")}</div>`;
 
-  // Обновляем счётчик без потери фокуса инпута
-  const bar = listWrap.previousElementSibling;
-  if (bar && bar.classList.contains("chat-search-bar")) {
-    let cntEl = bar.querySelector(".chat-search-count");
-    if (hasQ) {
-      if (!cntEl) {
-        cntEl = document.createElement("span");
-        cntEl.className = "chat-search-count";
-        bar.appendChild(cntEl);
+  // Обновляем счётчик и кнопку сброса без потери фокуса инпута
+  const toolbar = listWrap.previousElementSibling;
+  if (toolbar && toolbar.classList.contains("chat-search-toolbar")) {
+    const bar = toolbar.querySelector(".chat-search-bar");
+    if (bar) {
+      let cntEl = bar.querySelector(".chat-search-count");
+      if (hasAnyFilter) {
+        if (!cntEl) {
+          cntEl = document.createElement("span");
+          cntEl.className = "chat-search-count";
+          bar.appendChild(cntEl);
+        }
+        cntEl.textContent = `${msgs.length} / ${allMsgs.length}`;
+      } else if (cntEl) {
+        cntEl.remove();
       }
-      cntEl.textContent = `${msgs.length} / ${allMsgs.length}`;
-    } else if (cntEl) {
-      cntEl.remove();
+    }
+    let resetBtn = toolbar.querySelector(".chat-filter-reset-btn");
+    if (hasAnyFilter && !resetBtn) {
+      resetBtn = document.createElement("button");
+      resetBtn.type = "button";
+      resetBtn.className = "chat-filter-reset-btn";
+      resetBtn.title = t("Сбросить фильтры", "Filtrlarni tozalaş");
+      resetBtn.onclick = clearChatMsgSearch;
+      resetBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>';
+      toolbar.appendChild(resetBtn);
+    } else if (!hasAnyFilter && resetBtn) {
+      resetBtn.remove();
     }
   }
 }
 
 function clearChatMsgSearch() {
   chatMessageSearchQuery = "";
+  chatReactionFilters = [];
   renderChatDrawerBody();
 }
 
