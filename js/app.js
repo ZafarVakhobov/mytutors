@@ -14723,6 +14723,44 @@ function computeSpecialistKpiMetrics(user, kind) {
   };
 }
 
+function computeCustomRoleKpiMetrics(user) {
+  const uid = user.id;
+  const postsCount = (appState.tgPosts || []).filter(p =>
+    p.authorId === uid || (Array.isArray(p.collaborators) && p.collaborators.some(c => c && c.type === "user" && c.id === uid))
+  ).length;
+  const postsScore = Math.min(40, postsCount * 8);
+
+  let diariesCount = 0;
+  [appState.monitoring, appState.parentMeetings, appState.dormLogs, appState.rentLogs, appState.psychLogs, appState.preventiveLogs].forEach(arr => {
+    (arr || []).forEach(rec => {
+      if (isUserInvolvedInLog(rec, uid)) diariesCount++;
+    });
+  });
+  const diariesScore = Math.min(30, diariesCount * 5);
+
+  const myTasks = (appState.tasks || []).filter(tk => Array.isArray(tk.assignees) && tk.assignees.includes(uid));
+  const doneTasks = myTasks.filter(tk => tk.status === "completed").length;
+  const tasksScore = myTasks.length === 0 ? 30 : Math.round((doneTasks / myTasks.length) * 30);
+
+  const total = Math.min(100, postsScore + diariesScore + tasksScore);
+  const bonus = total >= 86 ? "+20%" : (total >= 71 ? "+10%" : "0%");
+  const bonusClass = total >= 86 ? "high" : (total >= 71 ? "mid" : "low");
+
+  return {
+    user,
+    postsCount,
+    postsScore,
+    diariesCount,
+    diariesScore,
+    doneTasks,
+    totalTasks: myTasks.length,
+    tasksScore,
+    total,
+    bonus,
+    bonusClass
+  };
+}
+
 function renderTutorKpiRating() {
   const container = document.getElementById("tutorKpiRatingContainer");
   if (!container || !currentUser) return;
@@ -14803,28 +14841,10 @@ function renderTutorKpiRating() {
     return;
   }
 
-  // 2.5. Личная сводка KPI для кастомных ролей и Женского совета
+  // 2.5. Личная сводка KPI для Женского совета и всех новых (кастомных) ролей
   if (!isLeadershipRole()) {
-    const uid = currentUser.id;
-    const myPosts = (appState.tgPosts || []).filter(p =>
-      p.authorId === uid || (Array.isArray(p.collaborators) && p.collaborators.some(c => c && c.type === "user" && c.id === uid))
-    );
-    const postsScore = Math.min(40, myPosts.length * 8);
-
-    let diariesCount = 0;
-    [appState.monitoring, appState.parentMeetings, appState.dormLogs, appState.rentLogs, appState.psychLogs, appState.preventiveLogs].forEach(arr => {
-      (arr || []).forEach(rec => {
-        if (isUserInvolvedInLog(rec, uid)) diariesCount++;
-      });
-    });
-    const diariesScore = Math.min(30, diariesCount * 5);
-
-    const myTasks = (appState.tasks || []).filter(tk => Array.isArray(tk.assignees) && tk.assignees.includes(uid));
-    const doneTasks = myTasks.filter(tk => tk.status === "completed").length;
-    const tasksScore = myTasks.length ? Math.round((doneTasks / myTasks.length) * 30) : 30;
-
-    const total = Math.min(100, postsScore + diariesScore + tasksScore);
-    const barColor = total >= 86 ? "#10b981" : (total >= 71 ? "#2563eb" : "#f59e0b");
+    const m = computeCustomRoleKpiMetrics(currentUser);
+    const barColor = m.total >= 86 ? "#10b981" : (m.total >= 71 ? "#2563eb" : "#f59e0b");
     const roleLabel = localizeRoleTitle(currentUser.role, currentUser.roleTitle);
 
     container.innerHTML = `
@@ -14834,20 +14854,20 @@ function renderTutorKpiRating() {
             <h3 class="card-title">${t("Мой KPI-рейтинг", "Mening KPI reytingim")} (${roleLabel})</h3>
             <p class="card-sub">${t("Личная статистика по постам Telegram, участию в дневниках и выполнению заданий", "Telegram postlari, kundaliklarda iştirok va vazifalar ijrosi böyiça şaxsiy statistika")}</p>
           </div>
-          <span style="font-size:22px; font-weight:800; color:${barColor};">${total} / 100</span>
+          <span style="font-size:22px; font-weight:800; color:${barColor};">${m.total} / 100</span>
         </div>
         <div class="kpi-personal-grid" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
           <div class="kpi-crit-box">
             <div class="st-meta">${t("Посты Telegram", "Telegram postlari")}</div>
-            <div style="font-size:18px; font-weight:800; margin-top:4px;">${postsScore} / 40 <span class="st-meta" style="font-size:12px;">(${myPosts.length})</span></div>
+            <div style="font-size:18px; font-weight:800; margin-top:4px;">${m.postsScore} / 40 <span class="st-meta" style="font-size:12px;">(${m.postsCount})</span></div>
           </div>
           <div class="kpi-crit-box">
             <div class="st-meta">${t("Дневники и беседы", "Kundalik va suhbatlar")}</div>
-            <div style="font-size:18px; font-weight:800; margin-top:4px;">${diariesScore} / 30 <span class="st-meta" style="font-size:12px;">(${diariesCount})</span></div>
+            <div style="font-size:18px; font-weight:800; margin-top:4px;">${m.diariesScore} / 30 <span class="st-meta" style="font-size:12px;">(${m.diariesCount})</span></div>
           </div>
           <div class="kpi-crit-box">
             <div class="st-meta">${t("Выполнение заданий", "Vazifalar ijrosi")}</div>
-            <div style="font-size:18px; font-weight:800; margin-top:4px;">${tasksScore} / 30 <span class="st-meta" style="font-size:12px;">(${doneTasks}/${myTasks.length})</span></div>
+            <div style="font-size:18px; font-weight:800; margin-top:4px;">${m.tasksScore} / 30 <span class="st-meta" style="font-size:12px;">(${m.doneTasks}/${m.totalTasks})</span></div>
           </div>
         </div>
       </div>
@@ -14935,6 +14955,10 @@ function renderTutorKpiRating() {
             <h3 class="card-title">${t("KPI-рейтинг психологов", "Psixologlar KPI reytingi")}</h3>
             <p class="card-sub">${t("Оценка по психологическим беседам (включая партнерство), постам Telegram и заданиям", "Psixologik suhbatlar (hamkorlik bilan), Telegram postlari va vazifalar böyiça baholaş")}</p>
           </div>
+          <button type="button" class="btn-export" style="height:40px;" onclick="exportRoleKpiExcel('psychologist')" title="${t("Скачать таблицу KPI в Excel", "KPI jadvalini Excel formatida yuklab oliş")}">
+            ${getBrandIconSvg("excel", 18, 18)}
+            <span>${t("Excel / CSV", "Excel / CSV")}</span>
+          </button>
         </div>
         <div class="table-responsive">
           <table class="data-table">
@@ -14978,12 +15002,16 @@ function renderTutorKpiRating() {
   if (inspectors.length) {
     const iRows = inspectors.map(u => computeSpecialistKpiMetrics(u, "preventive")).sort((a, b) => b.total - a.total);
     html += `
-      <div class="bento-card">
+      <div class="bento-card mb-16">
         <div class="card-head">
           <div>
             <h3 class="card-title">${t("KPI-рейтинг инспекторов", "Inspektorlar KPI reytingi")}</h3>
             <p class="card-sub">${t("Оценка по профилактическим беседам (включая партнерство), постам Telegram и заданиям", "Profilaktik suhbatlar (hamkorlik bilan), Telegram postlari va vazifalar böyiça baholaş")}</p>
           </div>
+          <button type="button" class="btn-export" style="height:40px;" onclick="exportRoleKpiExcel('inspector')" title="${t("Скачать таблицу KPI в Excel", "KPI jadvalini Excel formatida yuklab oliş")}">
+            ${getBrandIconSvg("excel", 18, 18)}
+            <span>${t("Excel / CSV", "Excel / CSV")}</span>
+          </button>
         </div>
         <div class="table-responsive">
           <table class="data-table">
@@ -15023,7 +15051,145 @@ function renderTutorKpiRating() {
     `;
   }
 
+  // Таблицы 4+: Женский совет и все созданные кастомные роли
+  const excludedRoles = new Set(["admin", "management", "tutor", "psychologist", "inspector"]);
+  const extraRoles = getAllRoles().filter(r => !excludedRoles.has(r.value));
+  extraRoles.forEach(roleObj => {
+    const roleUsers = (appState.users || []).filter(u => u.role === roleObj.value);
+    if (!roleUsers.length) return;
+    const rRows = roleUsers.map(computeCustomRoleKpiMetrics).sort((a, b) => b.total - a.total);
+    const safeRoleVal = String(roleObj.value).replace(/'/g, "\'");
+    html += `
+      <div class="bento-card mb-16">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">${t("KPI-рейтинг", "KPI reytingi")}: ${roleObj.label}</h3>
+            <p class="card-sub">${t("Оценка по постам Telegram, участию в дневниках/беседах и выполнению заданий", "Telegram postlari, kundalik/suhbatlarda iştirok va vazifalar ijrosi böyiça baholaş")}</p>
+          </div>
+          <button type="button" class="btn-export" style="height:40px;" onclick="exportRoleKpiExcel('${safeRoleVal}')" title="${t("Скачать таблицу KPI в Excel", "KPI jadvalini Excel formatida yuklab oliş")}">
+            ${getBrandIconSvg("excel", 18, 18)}
+            <span>${t("Excel / CSV", "Excel / CSV")}</span>
+          </button>
+        </div>
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>${t("Сотрудник", "Xodim")}</th>
+                <th>${t("Посты Telegram", "Telegram postlari")}</th>
+                <th>${t("Дневники и беседы", "Kundalik va suhbatlar")}</th>
+                <th>${t("Задания", "Vazifalar")}</th>
+                <th>${t("Итоговый KPI", "Yakuniy KPI")}</th>
+                ${showBonus ? `<th>${t("Надбавка", "Ustama")}</th>` : ""}
+              </tr>
+            </thead>
+            <tbody>
+              ${rRows.map((r, idx) => {
+                const barColor = r.total >= 86 ? "#10b981" : (r.total >= 71 ? "#2563eb" : "#f59e0b");
+                return `
+                  <tr>
+                    <td><strong>${idx + 1}</strong></td>
+                    <td>${renderUserBadgeHtml(r.user)}</td>
+                    <td>${r.postsCount} <span class="st-meta">(${r.postsScore} ${ptsUnit})</span></td>
+                    <td>${r.diariesCount} <span class="st-meta">(${r.diariesScore} ${ptsUnit})</span></td>
+                    <td>${r.doneTasks}/${r.totalTasks} <span class="st-meta">(${r.tasksScore} ${ptsUnit})</span></td>
+                    <td style="white-space:nowrap;">
+                      <div class="kpi-bar-track"><div class="kpi-bar-fill" style="width:${r.total}%; background:${barColor};"></div></div>
+                      <strong>${r.total}</strong>
+                    </td>
+                    ${showBonus ? `<td><span class="kpi-bonus-pill ${r.bonusClass}">${r.bonus}</span></td>` : ""}
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  });
+
   container.innerHTML = html;
+}
+
+function sanitizeExcelSheetName(name, usedSet) {
+  let clean = String(name || "Sheet").replace(/[\\/\?\*\[\]:]/g, "_").trim().slice(0, 28) || "Sheet";
+  let candidate = clean;
+  let n = 2;
+  while (usedSet && usedSet.has(candidate.toLowerCase())) {
+    candidate = `${clean.slice(0, 25)}_${n++}`;
+  }
+  if (usedSet) usedSet.add(candidate.toLowerCase());
+  return candidate;
+}
+
+function exportRoleKpiExcel(roleValue) {
+  if (typeof XLSX === "undefined") {
+    showToast(t("Библиотека Excel загружается, попробуйте через пару секунд", "Excel kutubxonasi yuklanmoqda, biroz kuting"));
+    return;
+  }
+  const roleUsers = (appState.users || []).filter(u => u.role === roleValue);
+  if (!roleUsers.length) {
+    showToast(t("Нет данных для выгрузки", "Yuklab oliş uçun ma’lumotlar yöq"));
+    return;
+  }
+
+  const showBonusCol = Boolean(currentUser && currentUser.showKpiBonus);
+  const roleMeta = getRoleMeta(roleValue);
+  const isSpec = (roleValue === "psychologist" || roleValue === "inspector");
+  const sheetData = [];
+
+  if (isSpec) {
+    const isPsych = roleValue === "psychologist";
+    const rows = roleUsers.map(u => computeSpecialistKpiMetrics(u, isPsych ? "psych" : "preventive")).sort((a, b) => b.total - a.total);
+    const headers = [
+      "#",
+      roleMeta.label,
+      isPsych ? t("Психологические беседы", "Psixologik suhbatlar") : t("Профилактические беседы", "Profilaktik suhbatlar"),
+      t("Баллы за беседы (40)", "Suhbatlar balli (40)"),
+      t("Посты Telegram", "Telegram postlari"),
+      t("Баллы за посты (30)", "Postlar balli (30)"),
+      t("Выполнено заданий", "Bajarilgan vazifalar"),
+      t("Баллы за задания (30)", "Vazifalar balli (30)"),
+      t("Итоговый KPI", "Yakuniy KPI")
+    ];
+    if (showBonusCol) headers.push(t("Надбавка", "Ustama"));
+    sheetData.push(headers);
+    rows.forEach((r, idx) => {
+      const rowArr = [idx + 1, r.user.name, r.sessionsCount, r.sessionsScore, r.postsCount, r.postsScore, `${r.doneTasks}/${r.totalTasks}`, r.tasksScore, r.total];
+      if (showBonusCol) rowArr.push(r.bonus);
+      sheetData.push(rowArr);
+    });
+  } else {
+    const rows = roleUsers.map(computeCustomRoleKpiMetrics).sort((a, b) => b.total - a.total);
+    const headers = [
+      "#",
+      t("Сотрудник", "Xodim"),
+      t("Посты Telegram", "Telegram postlari"),
+      t("Баллы за посты (40)", "Postlar balli (40)"),
+      t("Дневники и беседы", "Kundalik va suhbatlar"),
+      t("Баллы за дневники (30)", "Kundalik balli (30)"),
+      t("Выполнено заданий", "Bajarilgan vazifalar"),
+      t("Баллы за задания (30)", "Vazifalar balli (30)"),
+      t("Итоговый KPI", "Yakuniy KPI")
+    ];
+    if (showBonusCol) headers.push(t("Надбавка", "Ustama"));
+    sheetData.push(headers);
+    rows.forEach((r, idx) => {
+      const rowArr = [idx + 1, r.user.name, r.postsCount, r.postsScore, r.diariesCount, r.diariesScore, `${r.doneTasks}/${r.totalTasks}`, r.tasksScore, r.total];
+      if (showBonusCol) rowArr.push(r.bonus);
+      sheetData.push(rowArr);
+    });
+  }
+
+  const wb = XLSX.utils.book_new();
+  const sheetName = sanitizeExcelSheetName(`KPI_${roleMeta.label}`);
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sheetData), sheetName);
+
+  const dateStr = new Date().toISOString().slice(0, 10);
+  const safeFileRole = String(roleMeta.label || roleValue).replace(/[^\wЀ-ӿ-]+/g, "_").slice(0, 32);
+  XLSX.writeFile(wb, `MyTutors_KPI_${safeFileRole}_${dateStr}.xlsx`);
+  showToast(t("Таблица KPI скачана в Excel", "KPI jadvali Excel formatida yuklab olindi"));
 }
 
 // ==================== СВОДНЫЙ ОФИЦИАЛЬНЫЙ ОТЧЁТ В 1 КЛИК (EXCEL .XLSX) ====================
@@ -15098,6 +15264,45 @@ function exportSummaryExcelReport() {
     sheet3Data.push(rowArr);
   });
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sheet3Data), "KPI_Rating_656");
+
+  // Дополнительные листы KPI (Психологи, Инспекторы, Женский совет и кастомные роли) для руководства/админа
+  if (isLeadershipRole()) {
+    const usedSheetNames = new Set(["groups_housing", "courses_social", "kpi_rating_656"]);
+    const appendSpecSheet = (roleKey, kind, defaultName) => {
+      const usersList = (appState.users || []).filter(u => u.role === roleKey);
+      if (!usersList.length) return;
+      const meta = getRoleMeta(roleKey);
+      const sRows = usersList.map(u => computeSpecialistKpiMetrics(u, kind)).sort((a, b) => b.total - a.total);
+      const head = ["№", meta.label, kind === "psych" ? t("Психол. беседы (40)", "Psix. suhbat (40)") : t("Проф. беседы (40)", "Prof. suhbat (40)"), t("Telegram (30)", "Telegram (30)"), t("Задания (30)", "Vazifalar (30)"), t("Итого KPI", "Jami KPI")];
+      if (showBonusCol) head.push(t("Надбавка", "Ustama"));
+      const data = [head];
+      sRows.forEach((r, i) => {
+        const arr = [i + 1, r.user.name, `${r.sessionsCount} (${r.sessionsScore})`, `${r.postsCount} (${r.postsScore})`, `${r.doneTasks}/${r.totalTasks} (${r.tasksScore})`, r.total];
+        if (showBonusCol) arr.push(r.bonus);
+        data.push(arr);
+      });
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(data), sanitizeExcelSheetName(defaultName, usedSheetNames));
+    };
+
+    appendSpecSheet("psychologist", "psych", "KPI_Psychologists");
+    appendSpecSheet("inspector", "preventive", "KPI_Inspectors");
+
+    const excludedRoles = new Set(["admin", "management", "tutor", "psychologist", "inspector"]);
+    getAllRoles().filter(r => !excludedRoles.has(r.value)).forEach(roleObj => {
+      const usersList = (appState.users || []).filter(u => u.role === roleObj.value);
+      if (!usersList.length) return;
+      const rRows = usersList.map(computeCustomRoleKpiMetrics).sort((a, b) => b.total - a.total);
+      const head = ["№", t("Сотрудник", "Xodim"), t("Telegram (40)", "Telegram (40)"), t("Дневники (30)", "Kundalik (30)"), t("Задания (30)", "Vazifalar (30)"), t("Итого KPI", "Jami KPI")];
+      if (showBonusCol) head.push(t("Надбавка", "Ustama"));
+      const data = [head];
+      rRows.forEach((r, i) => {
+        const arr = [i + 1, r.user.name, `${r.postsCount} (${r.postsScore})`, `${r.diariesCount} (${r.diariesScore})`, `${r.doneTasks}/${r.totalTasks} (${r.tasksScore})`, r.total];
+        if (showBonusCol) arr.push(r.bonus);
+        data.push(arr);
+      });
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(data), sanitizeExcelSheetName(`KPI_${roleObj.label}`, usedSheetNames));
+    });
+  }
 
   const dateStr = new Date().toISOString().slice(0, 10);
   XLSX.writeFile(wb, `MyTutors_Summary_Report_${dateStr}.xlsx`);
