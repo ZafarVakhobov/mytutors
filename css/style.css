@@ -755,7 +755,7 @@ body.dark .pill-sm.active { background: var(--accent); }
   display: none;
 }
 
-.custom-select.open .cs-menu { display: block; animation: popIn 0.15s ease; }
+.custom-select.open > .cs-menu { display: block; animation: popIn 0.15s ease; }
 
 .cs-option {
   padding: 8px 10px;
