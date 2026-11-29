@@ -261,7 +261,9 @@ const I18N = {
     ph_global_search: "Поиск по студентам, комнатам, постам Telegram, дневникам, задачам...",
     desc_qalqon_member: "Членство в группе Qalqon",
     btn_attach_photos_10: "Фото (до 10)",
-    btn_attach_files: "Файлы / Протокол"
+    btn_attach_files: "Файлы / Протокол",
+    st_tab_form: "Анкета",
+    st_tab_history: "История"
   },
   oz: {
     auth_title: "Kabinetga kiriş",
@@ -524,7 +526,9 @@ const I18N = {
     ph_global_search: "Talabalar, xonalar, Telegram postlar, kundaliklar, vazifalar böyiça qidiriş...",
     desc_qalqon_member: "Qalqon guruhiga a’zolik",
     btn_attach_photos_10: "Rasmlar (10 taça)",
-    btn_attach_files: "Fayllar / Bayonnoma"
+    btn_attach_files: "Fayllar / Bayonnoma",
+    st_tab_form: "Anketa",
+    st_tab_history: "Tarix"
   }
 };
 
@@ -995,7 +999,8 @@ function canEditStudent(st = null, user = currentUser) {
   if (isLeadershipRole(user)) return true;
   if (user.role === "tutor") {
     if (!st) return true;
-    return st.tutorId === user.id;
+    const effIds = getEffectiveTutorIdsForUser(user.id);
+    return effIds.includes(st.tutorId);
   }
   return false;
 }
@@ -1017,7 +1022,8 @@ function isUserInvolvedInSession(rec, uid) {
 
 function isUserInvolvedInLog(rec, uid) {
   if (!rec || !uid) return false;
-  if (rec.tutorId === uid || rec.authorId === uid) return true;
+  const effIds = getEffectiveTutorIdsForUser(uid);
+  if (effIds.includes(rec.tutorId) || rec.authorId === uid) return true;
   if (Array.isArray(rec.collaborators) && rec.collaborators.some(c => c && c.type === "user" && c.id === uid)) return true;
   return Array.isArray(rec.entries) && rec.entries.some(e =>
     e && (e.authorId === uid || (Array.isArray(e.collaborators) && e.collaborators.some(c => c && c.type === "user" && c.id === uid)))
@@ -1402,7 +1408,9 @@ function sanitizeAppState(rawObj) {
     auditLog: deduplicateById(base.auditLog || []).slice(0, 300),
     taskTemplates: deduplicateById(base.taskTemplates || []),
     customRoles: Array.isArray(base.customRoles) ? base.customRoles.filter(r => r && r.value) : [],
-    kpiHistory: Array.isArray(base.kpiHistory) ? deduplicateById(base.kpiHistory) : []
+    kpiHistory: Array.isArray(base.kpiHistory) ? deduplicateById(base.kpiHistory) : [],
+    tutorSubstitutions: deduplicateById(base.tutorSubstitutions || []),
+    trash: deduplicateById(base.trash || []).filter(tr => !tr.deletedAt || (Date.now() - tr.deletedAt) <= 30 * 86400000)
   };
 }
 
@@ -1472,7 +1480,9 @@ function buildPayloadForCurrentUser() {
     customLanguages: appState.customLanguages || [],
     customSocialCategories: appState.customSocialCategories || [],
       customRoles: appState.customRoles || [],
-    kpiHistory: appState.kpiHistory || []
+    kpiHistory: appState.kpiHistory || [],
+    tutorSubstitutions: appState.tutorSubstitutions || [],
+    trash: appState.trash || []
   };
 }
 
@@ -1815,7 +1825,9 @@ async function loadFromGoogleDrive() {
           auditLog: deduplicateById([...(incoming.auditLog || []), ...(appState.auditLog || [])]).sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 300),
           taskTemplates: deduplicateById([...(incoming.taskTemplates || []), ...(appState.taskTemplates || [])]),
           customRoles: mergeCustomRolesArrays((json.sharedDicts && json.sharedDicts.customRoles) || [], incoming.customRoles || [], appState.customRoles || []),
-          kpiHistory: deduplicateById([...(incoming.kpiHistory || []), ...(appState.kpiHistory || [])]).sort((a, b) => String(a.month || "").localeCompare(String(b.month || "")))
+          kpiHistory: deduplicateById([...(incoming.kpiHistory || []), ...(appState.kpiHistory || [])]).sort((a, b) => String(a.month || "").localeCompare(String(b.month || ""))),
+          tutorSubstitutions: deduplicateById([...(incoming.tutorSubstitutions || []), ...(appState.tutorSubstitutions || [])]),
+          trash: deduplicateById([...(incoming.trash || []), ...(appState.trash || [])])
         });
       } else {
         // Админ/руководство получает объединенный и дедуплицированный реестр по всем папкам
@@ -1847,7 +1859,9 @@ async function loadFromGoogleDrive() {
           auditLog: deduplicateById([...(incoming.auditLog || []), ...(appState.auditLog || [])]).sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 300),
           taskTemplates: deduplicateById([...(incoming.taskTemplates || []), ...(appState.taskTemplates || [])]),
           customRoles: mergeCustomRolesArrays((json.sharedDicts && json.sharedDicts.customRoles) || [], incoming.customRoles || [], appState.customRoles || []),
-          kpiHistory: deduplicateById([...(incoming.kpiHistory || []), ...(appState.kpiHistory || [])]).sort((a, b) => String(a.month || "").localeCompare(String(b.month || "")))
+          kpiHistory: deduplicateById([...(incoming.kpiHistory || []), ...(appState.kpiHistory || [])]).sort((a, b) => String(a.month || "").localeCompare(String(b.month || ""))),
+          tutorSubstitutions: deduplicateById([...(incoming.tutorSubstitutions || []), ...(appState.tutorSubstitutions || [])]),
+          trash: deduplicateById([...(incoming.trash || []), ...(appState.trash || [])])
         });
       }
 
@@ -2033,7 +2047,8 @@ function updateHeaderAndGreeting() {
 function getVisibleStudents() {
   let list = appState.students;
   if (isTutorOnly()) {
-    list = list.filter(s => s.tutorId === currentUser.id);
+    const effIds = getEffectiveTutorIdsForUser(currentUser.id);
+    list = list.filter(s => effIds.includes(s.tutorId));
   } else if (dashFilters.tutor !== "all") {
     list = list.filter(s => s.tutorId === dashFilters.tutor);
   }
@@ -2045,7 +2060,8 @@ function getVisibleStudents() {
 
 function getRoleScopedStudents() {
   if (isTutorOnly()) {
-    return appState.students.filter(s => s.tutorId === currentUser.id);
+    const effIds = getEffectiveTutorIdsForUser(currentUser.id);
+    return appState.students.filter(s => effIds.includes(s.tutorId));
   }
   return appState.students;
 }
@@ -2357,6 +2373,7 @@ function renderDashboard() {
   renderAttentionAlerts();
   renderBirthdaysWidget();
   renderVisitPhotosFeed();
+  renderInspectionPlanWidget();
   renderRiskTrafficLight();
   renderTutorKpiRating();
   renderKpiHistoryChart();
@@ -4435,6 +4452,18 @@ function openStudentModal(studentId = null, prefillName = "") {
     document.getElementById("studentModalTitle").textContent = t("Карточка студента (только просмотр)", "Talaba kartasi (faqat köriş)");
   }
 
+  const tabsBar = document.getElementById("stModalTabsBar");
+  if (tabsBar) {
+    if (st) {
+      tabsBar.classList.remove("hidden");
+      const evs = collectStudentTimelineEvents(st.id);
+      const cntEl = document.getElementById("stTimelineCountBadge");
+      if (cntEl) cntEl.textContent = evs.length;
+    } else {
+      tabsBar.classList.add("hidden");
+    }
+  }
+  switchStudentModalTab("form");
   document.getElementById("studentModal").classList.remove("hidden");
 }
 
@@ -4899,6 +4928,7 @@ function deleteStudent(id, btnEl, onDeleted = null) {
     const target = appState.students.find(s => s.id === id);
     const ownerTutorId = target ? target.tutorId : null;
     if (target) {
+      moveToTrash("student", "students", target, target.name, `${target.group || ""} • ${target.course || ""} ${t("курс", "kurs")}`, ownerTutorId);
       logAuditAction("delete", `${target.name} (${target.group || ""})`, t("Удалена карточка студента", "Talaba kartasi öçirildi"));
     }
     appState.students = appState.students.filter(s => s.id !== id);
@@ -6355,6 +6385,7 @@ function deleteTgPost(id, btnEl) {
     const target = appState.tgPosts.find(p => p.id === id);
     const ownerAuthorId = target ? target.authorId : null;
     if (target) {
+      moveToTrash("telegram", "tgPosts", target, target.url || t("Пост Telegram", "Telegram posti"), `${target.date || ""} • ${String(target.text || "").slice(0, 60)}`, ownerAuthorId);
       logAuditAction("delete", target.url || target.id, t("Удалён пост Telegram", "Telegram posti öçirildi"));
     }
     appState.tgPosts = appState.tgPosts.filter(p => p.id !== id);
@@ -7751,6 +7782,7 @@ function deleteMonitoringRecord(id, btnEl) {
     const target = appState.monitoring.find(m => m.id === id);
     const ownerTutorId = target ? target.tutorId : null;
     if (target) {
+      moveToTrash("monitoring", "monitoring", target, target.studentName || t("Мониторинг", "Monitoring"), getLabelFromDict(MONITORING_CATEGORIES, target.category), ownerTutorId);
       logAuditAction("delete", `${target.studentName || ""}`, `${t("Удалена карточка мониторинга", "Monitoring kartasi öçirildi")} (${target.category || ""})`);
     }
     appState.monitoring = appState.monitoring.filter(m => m.id !== id);
@@ -7820,6 +7852,7 @@ function deleteParentMeeting(id, btnEl) {
   askConfirmDelete(btnEl, () => {
     const target = appState.parentMeetings.find(m => m.id === id);
     const ownerTutorId = target ? target.tutorId : null;
+    if (target) moveToTrash("parents", "parentMeetings", target, target.studentName || t("Родители", "Ota-onalar"), target.date || "", ownerTutorId);
     appState.parentMeetings = appState.parentMeetings.filter(m => m.id !== id);
     saveState();
     if (ownerTutorId) syncSpecificTutorFolder(ownerTutorId);
@@ -8375,6 +8408,7 @@ function deleteDormLog(id, btnEl) {
     if (target) {
       logAuditAction("delete", `${t("Комната №", "Xona №")} ${target.room || ""}`, t("Удалена запись по общежитию", "Yotoqxona qaydi öçirildi"));
     }
+    if (target) moveToTrash("dorm", "dormLogs", target, `${t("Комната №", "Xona №")} ${target.room || ""}`, target.date || "", ownerId);
     appState.dormLogs = (appState.dormLogs || []).filter(d => d.id !== id);
     saveState();
     if (ownerId) syncSpecificTutorFolder(ownerId);
@@ -8928,6 +8962,7 @@ function deleteRentLog(id, btnEl) {
   }
   askConfirmDelete(btnEl, () => {
     const ownerId = target.tutorId;
+    if (target) moveToTrash("rent", "rentLogs", target, target.studentName || t("Съемная квартира", "Ijara xonadon"), target.address || target.date || "", ownerId);
     appState.rentLogs = (appState.rentLogs || []).filter(r => r.id !== id);
     saveState();
     if (ownerId) syncSpecificTutorFolder(ownerId);
@@ -9869,6 +9904,7 @@ function deleteSessionDiaryRecord(kind, recId, btnEl) {
   }
   askConfirmDelete(btnEl, () => {
     const ownerTutorId = target.tutorId;
+    if (target) moveToTrash(kind, cfg.stateKey, target, target.studentName || cfg.title, target.studentGroup || "", ownerTutorId);
     appState[cfg.stateKey] = (appState[cfg.stateKey] || []).filter(x => x.id !== recId);
     saveState();
     if (ownerTutorId) syncSpecificTutorFolder(ownerTutorId);
@@ -10824,6 +10860,14 @@ function ensureUsersAdminToolbar() {
       <div class="custom-select" id="usersFilterRoleWrap"></div>
       <div class="custom-select ${isTutorFilter ? '' : 'hidden'}" id="usersFilterCourseWrap"></div>
       <div class="custom-select ${isTutorFilter ? '' : 'hidden'}" id="usersFilterGroupWrap"></div>
+      <button type="button" class="btn-export" style="height:40px;" onclick="openTutorSubModal()" title="${t("Временная замена тютора (Отпуск / Больничный)", "Tyutorni vaqtinça almaştiriş (Ta’til / Kasallik)")}">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3l4 4l-4 4"/><path d="M10 7l10 0"/><path d="M8 13l-4 4l4 4"/><path d="M4 17l9 0"/></svg>
+        <span>${t("Замена тютора", "Tyutor almaştiriş")}</span>
+      </button>
+      <button type="button" class="btn-export" style="height:40px;" onclick="openTrashBinModal()" title="${t("Корзина удалённых записей (30 дней)", "Öçirilgan yozuvlar savatçasi (30 kun)")}">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg>
+        <span>${t("Корзина", "Savatça")} (${(appState.trash || []).length})</span>
+      </button>
       <button type="button" class="btn-export" style="height:40px;" onclick="openRoleEditorModal(null)" title="${t("Создать новую роль", "Yangi rol yaratiş")}">
         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5l0 14"/><path d="M5 12l14 0"/></svg>
         <span>${t("Новая роль", "Yangi rol")}</span>
@@ -11023,6 +11067,7 @@ async function loadDriveStorageStats(forceToast = false) {
 function renderUsersAdminTable() {
   ensureUsersAdminToolbar();
   renderDriveStorageStatsCard();
+  renderTutorSubstitutionsCard();
   renderUsersAdminTableRows();
   if (!driveStorageStats && !_isLoadingStorageStats) {
     loadDriveStorageStats(false);
@@ -20360,9 +20405,644 @@ function deleteSpecialDiaryRecord(kind, recId, btnEl) {
   const rec = (appState[cfg.storeKey] || []).find(x => x.id === recId);
   if (!rec || !canDeleteData(rec.authorId)) return;
   askConfirmDelete(btnEl, () => {
+    if (rec) moveToTrash(kind, cfg.storeKey, rec, getLabelFromDict(cfg.categories, rec.category), (rec.studentNames || []).slice(0, 2).join(", "), rec.authorId);
     appState[cfg.storeKey] = (appState[cfg.storeKey] || []).filter(x => x.id !== recId);
     saveState();
     renderSpecialDiaryCards(kind);
     showToast(t("Запись удалена", "Qayd öçirildi"));
   });
+}
+
+
+// ==================== 1. ТАЙМЛАЙН (ХРОНОЛОГИЯ) В КАРТОЧКЕ СТУДЕНТА ====================
+let activeStudentTimelineFilter = "all";
+
+function switchStudentModalTab(tab) {
+  const formDiv = document.getElementById("stModalFormTab");
+  const tlDiv = document.getElementById("stModalTimelineTab");
+  const btnForm = document.getElementById("stTabFormBtn");
+  const btnHist = document.getElementById("stTabHistoryBtn");
+  if (!formDiv || !tlDiv) return;
+
+  const isHist = tab === "history";
+  formDiv.classList.toggle("hidden", isHist);
+  tlDiv.classList.toggle("hidden", !isHist);
+  if (btnForm) btnForm.classList.toggle("active", !isHist);
+  if (btnHist) btnHist.classList.toggle("active", isHist);
+
+  if (isHist) {
+    const sid = document.getElementById("editStudentId")?.value || "";
+    renderStudentTimeline(sid);
+  }
+}
+
+function collectStudentTimelineEvents(studentId) {
+  if (!studentId) return [];
+  const st = (appState.students || []).find(s => s.id === studentId);
+  const events = [];
+
+  // 1. Мониторинг тютора
+  (appState.monitoring || []).filter(m => m.studentId === studentId).forEach(m => {
+    (m.entries || []).forEach(ent => {
+      events.push({
+        group: "monitoring",
+        tabKey: "monitoring",
+        recId: m.id,
+        date: ent.date || "",
+        time: ent.time || "",
+        color: "#ff6b3d",
+        badge: `${t("Мониторинг", "Monitoring")}: ${getLabelFromDict(MONITORING_CATEGORIES, m.category)}`,
+        text: ent.text || "",
+        authorId: m.tutorId
+      });
+    });
+  });
+
+  // 2. Работа с родителями
+  (appState.parentMeetings || []).filter(pm => pm.studentId === studentId).forEach(pm => {
+    getParentMeetingEntries(pm).forEach(ent => {
+      const modeLbl = ent.mode === "phone" ? t("По телефону", "Telefon orqali") : t("Очно", "Yuzma-yuz");
+      events.push({
+        group: "parents",
+        tabKey: "parents",
+        recId: pm.id,
+        date: ent.date || "",
+        time: "",
+        color: "#10b981",
+        badge: `${t("Родители", "Ota-onalar")} (${modeLbl})`,
+        meta: ent.who || "",
+        text: ent.notes || "",
+        authorId: ent.authorId || pm.tutorId
+      });
+    });
+  });
+
+  // 3. Обходы общежития
+  if (st && st.housingType === "dorm" && st.room) {
+    (appState.dormLogs || []).filter(d => String(d.room) === String(st.room) || (d.residents || []).some(r => r.id === studentId)).forEach(d => {
+      getDormLogEntries(d).forEach(ent => {
+        events.push({
+          group: "housing",
+          tabKey: "dorm",
+          recId: d.id,
+          date: ent.date || "",
+          time: ent.time || "",
+          color: "#2563eb",
+          badge: `${t("Обход общежития", "Yotoqxona tekşiruvi")} • ${t("Комн.", "Xona")} ${d.room}`,
+          meta: getLabelFromDict(DORM_CHECK_CATEGORIES, ent.category),
+          text: ent.notes || "",
+          authorId: ent.authorId || d.tutorId
+        });
+      });
+    });
+  }
+
+  // 4. Обходы съёмных квартир
+  (appState.rentLogs || []).filter(r => r.studentId === studentId).forEach(r => {
+    getRentLogEntries(r).forEach(ent => {
+      events.push({
+        group: "housing",
+        tabKey: "rent",
+        recId: r.id,
+        date: ent.date || "",
+        time: ent.time || "",
+        color: "#059669",
+        badge: t("Обход съемной квартиры", "Ijara xonadon tekşiruvi"),
+        meta: getLabelFromDict(DORM_CHECK_CATEGORIES, ent.category),
+        text: ent.notes || "",
+        authorId: ent.authorId || r.tutorId
+      });
+    });
+  });
+
+  // 5. Психологические беседы
+  (appState.psychLogs || []).filter(x => x.studentId === studentId).forEach(rec => {
+    (rec.entries || []).forEach(ent => {
+      events.push({
+        group: "sessions",
+        tabKey: "psych",
+        recId: rec.id,
+        date: ent.date || "",
+        time: ent.time || "",
+        color: "#059669",
+        badge: t("Психолог", "Psixolog"),
+        meta: getLabelFromDict(PSYCH_SESSION_TYPES, ent.type),
+        text: ent.text || "",
+        authorId: ent.authorId || rec.authorId
+      });
+    });
+  });
+
+  // 6. Профилактические беседы (Инспектор)
+  (appState.preventiveLogs || []).filter(x => x.studentId === studentId).forEach(rec => {
+    (rec.entries || []).forEach(ent => {
+      events.push({
+        group: "sessions",
+        tabKey: "preventive",
+        recId: rec.id,
+        date: ent.date || "",
+        time: ent.time || "",
+        color: "#d97706",
+        badge: t("Инспектор", "Inspektor"),
+        meta: getLabelFromDict(PREVENTIVE_SESSION_TYPES, ent.type),
+        text: ent.text || "",
+        authorId: ent.authorId || rec.authorId
+      });
+    });
+  });
+
+  // 7. Новые службы: Спорт-клуб, Педагог ТТЖ, Женсовет
+  [
+    { key: "sportLogs", tab: "sport", label: t("Спорт-клуб", "Sport klubi"), color: "#0284c7", dict: SPORT_CATEGORIES },
+    { key: "dormPedagogueLogs", tab: "dorm_pedagogue", label: t("Педагог ТТЖ", "TTJ pedagogi"), color: "#7c3aed", dict: DORM_PED_CATEGORIES },
+    { key: "womensCouncilLogs", tab: "womens_council", label: t("Женсовет", "Xotin-qizlar kengaşi"), color: "#db2777", dict: WOMENS_COUNCIL_CATEGORIES }
+  ].forEach(svc => {
+    (appState[svc.key] || []).filter(rec => (rec.studentIds || []).includes(studentId) || rec.studentId === studentId).forEach(rec => {
+      (rec.entries || []).forEach(ent => {
+        events.push({
+          group: "sessions",
+          tabKey: svc.tab,
+          recId: rec.id,
+          date: ent.date || "",
+          time: ent.time || "",
+          color: svc.color,
+          badge: svc.label,
+          meta: getLabelFromDict(svc.dict, rec.category),
+          text: ent.notes || "",
+          authorId: ent.authorId || rec.authorId
+        });
+      });
+    });
+  });
+
+  events.sort((a, b) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`));
+  return events;
+}
+
+function renderStudentTimeline(studentId) {
+  const wrap = document.getElementById("stModalTimelineTab");
+  if (!wrap) return;
+  const allEvents = collectStudentTimelineEvents(studentId);
+  const filtered = activeStudentTimelineFilter === "all"
+    ? allEvents
+    : allEvents.filter(e => e.group === activeStudentTimelineFilter);
+
+  const filterBar = `
+    <div class="pill-tabs-sm" style="margin-top:0; margin-bottom:10px;">
+      <button type="button" class="pill-sm ${activeStudentTimelineFilter === 'all' ? 'active' : ''}" onclick="activeStudentTimelineFilter='all'; renderStudentTimeline('${studentId}')">${t("Все события", "Barça voqealar")} (${allEvents.length})</button>
+      <button type="button" class="pill-sm ${activeStudentTimelineFilter === 'monitoring' ? 'active' : ''}" onclick="activeStudentTimelineFilter='monitoring'; renderStudentTimeline('${studentId}')">${t("Мониторинг", "Monitoring")}</button>
+      <button type="button" class="pill-sm ${activeStudentTimelineFilter === 'sessions' ? 'active' : ''}" onclick="activeStudentTimelineFilter='sessions'; renderStudentTimeline('${studentId}')">${t("Службы и беседы", "Xizmatlar va suhbatlar")}</button>
+      <button type="button" class="pill-sm ${activeStudentTimelineFilter === 'housing' ? 'active' : ''}" onclick="activeStudentTimelineFilter='housing'; renderStudentTimeline('${studentId}')">${t("Жилье", "Turar joy")}</button>
+      <button type="button" class="pill-sm ${activeStudentTimelineFilter === 'parents' ? 'active' : ''}" onclick="activeStudentTimelineFilter='parents'; renderStudentTimeline('${studentId}')">${t("Родители", "Ota-onalar")}</button>
+    </div>
+  `;
+
+  if (!filtered.length) {
+    wrap.innerHTML = filterBar + `<div class="empty-state" style="padding:32px 16px;">${t("По данному студенту записей в истории пока нет.", "Uşbu talaba böyiça tarixda qaydlar hozirça yöq.")}</div>`;
+    return;
+  }
+
+  wrap.innerHTML = filterBar + `
+    <div class="st-timeline-list">
+      ${filtered.map(ev => {
+        const author = (appState.users || []).find(u => u.id === ev.authorId);
+        return `
+          <div class="st-tl-item">
+            <span class="st-tl-dot" style="background:${ev.color};"></span>
+            <div class="st-tl-head">
+              <div style="display:flex; align-items:center; flex-wrap:wrap; gap:6px;">
+                <span class="badge-pill" style="background:${hexToRgba(ev.color, 0.12)}; color:${ev.color};">${ev.badge}</span>
+                ${ev.meta ? `<span class="st-meta" style="font-weight:600;">${ev.meta}</span>` : ""}
+              </div>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span class="st-meta">${ev.date}${ev.time ? ` ${ev.time}` : ""}${author ? ` • ${author.name}` : ""}</span>
+                <button type="button" class="btn-link-orange" onclick="closeModal('studentModal'); jumpToDiaryRecord('${ev.tabKey}', '${ev.recId}');">${t("Открыть", "Oçiş")}</button>
+              </div>
+            </div>
+            <div class="st-tl-body">${ev.text || "—"}</div>
+          </div>
+        `;
+      }).join("")}
+    </div>
+  `;
+}
+
+// ==================== 2. ПЛАН-ГРАФИК ОБХОДОВ (КОНТРОЛЬ 30 ДНЕЙ) ====================
+let inspectionPlanFilter = "all"; // all | dorm | rent
+
+function renderInspectionPlanWidget() {
+  const container = document.getElementById("inspectionPlanContainer");
+  if (!container || !currentUser) return;
+  const students = getVisibleStudents();
+  const nowMs = Date.now();
+  const dayMs = 86400000;
+  const todayStr = new Date().toISOString().slice(0, 10);
+
+  const overdueItems = [];
+
+  // 1. Комнаты общежития
+  const dormRoomsMap = new Map();
+  students.filter(s => s.housingType === "dorm" && s.room).forEach(s => {
+    const r = String(s.room).trim();
+    if (!dormRoomsMap.has(r)) dormRoomsMap.set(r, []);
+    dormRoomsMap.get(r).push(s);
+  });
+
+  dormRoomsMap.forEach((resList, room) => {
+    const logs = (appState.dormLogs || []).filter(d => String(d.room).trim() === room);
+    let lastDate = "";
+    logs.forEach(d => {
+      getDormLogEntries(d).forEach(e => {
+        if (e.date && e.date > lastDate) lastDate = e.date;
+      });
+    });
+    const daysSince = lastDate ? Math.floor((nowMs - new Date(lastDate).getTime()) / dayMs) : null;
+    if (daysSince === null || daysSince > 30) {
+      overdueItems.push({
+        kind: "dorm",
+        targetKey: `dorm_${room}`,
+        title: `${t("Комната №", "Xona №")} ${room}`,
+        subtitle: resList.map(s => s.name).slice(0, 2).join(", ") + (resList.length > 2 ? ` (+${resList.length - 2})` : ""),
+        lastDate,
+        daysSince
+      });
+    }
+  });
+
+  // 2. Съёмные квартиры
+  students.filter(s => s.housingType === "rent").forEach(s => {
+    const logs = (appState.rentLogs || []).filter(r => r.studentId === s.id);
+    let lastDate = "";
+    logs.forEach(r => {
+      getRentLogEntries(r).forEach(e => {
+        if (e.date && e.date > lastDate) lastDate = e.date;
+      });
+    });
+    const daysSince = lastDate ? Math.floor((nowMs - new Date(lastDate).getTime()) / dayMs) : null;
+    if (daysSince === null || daysSince > 30) {
+      overdueItems.push({
+        kind: "rent",
+        targetKey: `rent_${s.id}`,
+        title: `${s.name} (${s.group})`,
+        subtitle: s.address || t("Адрес не указан", "Manzil kiritilmagan"),
+        lastDate,
+        daysSince
+      });
+    }
+  });
+
+  if (!overdueItems.length) {
+    container.innerHTML = "";
+    return;
+  }
+
+  overdueItems.sort((a, b) => {
+    if (a.daysSince === null && b.daysSince !== null) return -1;
+    if (a.daysSince !== null && b.daysSince === null) return 1;
+    return (b.daysSince || 0) - (a.daysSince || 0);
+  });
+
+  const dormCnt = overdueItems.filter(x => x.kind === "dorm").length;
+  const rentCnt = overdueItems.filter(x => x.kind === "rent").length;
+  const filtered = inspectionPlanFilter === "all" ? overdueItems : overdueItems.filter(x => x.kind === inspectionPlanFilter);
+
+  const scheduledKeys = new Set(
+    (appState.calendarEvents || [])
+      .filter(ev => ev.userId === currentUser.id && ev.inspectionKey && (ev.date || "") >= todayStr)
+      .map(ev => ev.inspectionKey)
+  );
+
+  container.innerHTML = `
+    <div class="bento-card">
+      <div class="card-head" style="margin-bottom:6px; align-items:center;">
+        <div>
+          <h3 class="card-title">${t("План-график обходов (контроль 30 дней)", "Tekşiruvlar rejasi (30 kunlik nazorat)")}</h3>
+          <p class="card-sub">${t("Комнаты общежития и съёмные квартиры, не проверявшиеся более 30 дней", "30 kundan ortiq tekşirilmagan yotoqxona xonalari va ijara xonadonlar")}</p>
+        </div>
+        <div class="pill-tabs-sm" style="margin-top:0;">
+          <button type="button" class="pill-sm ${inspectionPlanFilter === 'all' ? 'active' : ''}" onclick="inspectionPlanFilter='all'; renderInspectionPlanWidget()">${t("Все", "Barçasi")} (${overdueItems.length})</button>
+          <button type="button" class="pill-sm ${inspectionPlanFilter === 'dorm' ? 'active' : ''}" onclick="inspectionPlanFilter='dorm'; renderInspectionPlanWidget()">${t("Общежитие", "Yotoqxona")} (${dormCnt})</button>
+          <button type="button" class="pill-sm ${inspectionPlanFilter === 'rent' ? 'active' : ''}" onclick="inspectionPlanFilter='rent'; renderInspectionPlanWidget()">${t("Съемные кв.", "Ijara")} (${rentCnt})</button>
+        </div>
+      </div>
+      <div class="inspection-plan-grid">
+        ${filtered.slice(0, 12).map(it => {
+          const isSched = scheduledKeys.has(it.targetKey);
+          const statusTxt = it.daysSince === null
+            ? t("Не проверялось", "Tekşirilmagan")
+            : `${t("Прошло", "Ötdi")}: ${it.daysSince} ${t("дн.", "kun")}`;
+          const safeTitle = it.title.replace(/'/g, "\\'");
+          const safeSub = it.subtitle.replace(/'/g, "\\'");
+          return `
+            <div class="inspection-plan-item ${isSched ? 'scheduled' : (it.daysSince === null || it.daysSince > 60 ? 'critical' : '')}">
+              <div style="min-width:0;">
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <span class="badge-pill ${it.kind === 'rent' ? 'house' : ''}" style="font-size:10px; padding:2px 7px;">${it.kind === 'dorm' ? t("Общежитие", "Yotoqxona") : t("Аренда", "Ijara")}</span>
+                  <strong style="font-size:13px;">${it.title}</strong>
+                </div>
+                <div class="st-meta" style="margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:210px;">${it.subtitle}</div>
+                <div class="st-meta" style="color:${isSched ? '#059669' : '#d97706'}; font-weight:700; margin-top:2px;">${statusTxt}</div>
+              </div>
+              ${isSched
+                ? `<span class="badge-pill house" style="flex-shrink:0;">${t("В календаре", "Taqvimda")}</span>`
+                : `<button type="button" class="btn-export sm" style="flex-shrink:0;" onclick="addInspectionToCalendar('${it.kind}', '${it.targetKey}', '${safeTitle}', '${safeSub}')">+ ${t("В календарь", "Taqvimga")}</button>`}
+            </div>
+          `;
+        }).join("")}
+      </div>
+    </div>
+  `;
+}
+
+function addInspectionToCalendar(kind, targetKey, title, subtitle) {
+  if (!currentUser) return;
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  const dateStr = d.toISOString().slice(0, 10);
+  const prefix = kind === "dorm" ? t("Обход общежития", "Yotoqxona tekşiruvi") : t("Обход съемной квартиры", "Ijara xonadon tekşiruvi");
+
+  appState.calendarEvents.unshift({
+    id: `ev_insp_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+    userId: currentUser.id,
+    date: dateStr,
+    time: "15:00",
+    title: `${prefix}: ${title}`,
+    desc: subtitle,
+    color: kind === "dorm" ? "#2563eb" : "#10b981",
+    inspectionKey: targetKey
+  });
+  saveState();
+  renderInspectionPlanWidget();
+  showToast(`${t("Обход запланирован в календаре на", "Tekşiruv taqvimga rejalashtirildi")}: ${dateStr}`);
+}
+
+// ==================== 3. ВРЕМЕННАЯ ЗАМЕНА ТЮТОРА (ОТПУСК / БОЛЬНИЧНЫЙ) ====================
+function getActiveSubstitutedTutorIds(userId) {
+  if (!userId || !appState || !Array.isArray(appState.tutorSubstitutions)) return [];
+  const today = new Date().toISOString().slice(0, 10);
+  return appState.tutorSubstitutions
+    .filter(sub => sub && sub.toTutorId === userId && sub.fromDate <= today && sub.toDate >= today)
+    .map(sub => sub.fromTutorId)
+    .filter(Boolean);
+}
+
+function getEffectiveTutorIdsForUser(userId) {
+  if (!userId) return [];
+  return [...new Set([userId, ...getActiveSubstitutedTutorIds(userId)])];
+}
+
+let tutorSubDraft = { fromTutorId: "", toTutorId: "", reason: "Отпуск" };
+
+function renderTutorSubstitutionsCard() {
+  const wrap = document.getElementById("tutorSubstitutionsCard");
+  if (!wrap) return;
+  const today = new Date().toISOString().slice(0, 10);
+  const list = (appState.tutorSubstitutions || []).filter(s => s.toDate >= today);
+  if (!list.length) {
+    wrap.innerHTML = "";
+    return;
+  }
+
+  wrap.innerHTML = `
+    <div class="bento-card">
+      <div class="card-head" style="margin-bottom:10px;">
+        <div>
+          <h3 class="card-title">${t("Активные и запланированные замены тюторов", "Faol va rejalashtirilgan tyutor almaşinuvlari")}</h3>
+          <p class="card-sub">${t("Группы автоматически вернутся основному тютору по окончании срока", "Muddat tugagandan söng guruhlar avtomatik ravishda asosiy tyutorga qaytadi")}</p>
+        </div>
+      </div>
+      ${list.map(sub => {
+        const fromU = (appState.users || []).find(u => u.id === sub.fromTutorId);
+        const toU = (appState.users || []).find(u => u.id === sub.toTutorId);
+        const isActive = sub.fromDate <= today && sub.toDate >= today;
+        return `
+          <div class="sub-banner-row">
+            <div>
+              <strong>${fromU ? fromU.name : sub.fromTutorId}</strong> → <strong>${toU ? toU.name : sub.toTutorId}</strong>
+              <span class="badge-pill ${isActive ? 'house' : ''}" style="margin-left:6px;">${isActive ? t("Активна", "Faol") : t("Запланирована", "Rejalashtirilgan")}</span>
+              <div class="st-meta" style="margin-top:3px;">${sub.fromDate} — ${sub.toDate} • ${sub.reason || ""}</div>
+            </div>
+            <button type="button" class="btn-export sm" data-del-trigger="1" onclick="deleteTutorSubstitution('${sub.id}', this)">${t("Завершить досрочно", "Muddatidan oldin yakunlaş")}</button>
+          </div>
+        `;
+      }).join("")}
+    </div>
+  `;
+}
+
+function openTutorSubModal() {
+  const tutors = (appState.users || []).filter(u => u.role === "tutor");
+  if (tutors.length < 2) {
+    showToast(t("Для замены нужно минимум 2 тютора", "Almaştiriş uçun kamida 2 ta tyutor kerak"));
+    return;
+  }
+  tutorSubDraft = { fromTutorId: tutors[0].id, toTutorId: tutors[1].id, reason: "Отпуск" };
+  const today = new Date().toISOString().slice(0, 10);
+  const next2w = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
+
+  document.getElementById("tutorSubModalTitle").textContent = t("Временная замена тютора", "Tyutorni vaqtinça almaştiriş");
+  document.getElementById("tutorSubModalBody").innerHTML = `
+    <div class="form-group">
+      <label class="form-label">${t("Кого заменить (основной тютор)", "Kimni almaştiriş (asosiy tyutor)")}</label>
+      <div class="custom-select" id="subFromTutorWrap"></div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">${t("Кому временно передать группы", "Guruhlarni kimga vaqtinça ötkaziş")}</label>
+      <div class="custom-select" id="subToTutorWrap"></div>
+    </div>
+    <div class="form-grid-2">
+      <div class="form-group">
+        <label class="form-label">${t("Дата начала", "Boşlaniş sanasi")}</label>
+        <input type="date" id="subFromDate" class="form-input" value="${today}" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">${t("Дата окончания", "Tugaş sanasi")}</label>
+        <input type="date" id="subToDate" class="form-input" value="${next2w}" />
+      </div>
+    </div>
+    <div class="form-group" style="margin-bottom:0;">
+      <label class="form-label">${t("Причина", "Sabab")}</label>
+      <div class="custom-select" id="subReasonWrap"></div>
+    </div>
+  `;
+
+  const tOpts = tutors.map(u => ({ value: u.id, label: `${u.name} (${u.groups || "—"})` }));
+  const rOpts = [
+    { value: "Отпуск", label: t("Отпуск", "Mehnat ta’tili") },
+    { value: "Больничный", label: t("Больничный", "Kasallik varaqasi") },
+    { value: "Командировка", label: t("Командировка", "Xizmat safari") },
+    { value: "Другое", label: t("Другое", "Boşqa") }
+  ];
+  const renderSubSelects = () => {
+    renderCustomSelect("subFromTutorWrap", tOpts, tutorSubDraft.fromTutorId, (v) => { tutorSubDraft.fromTutorId = v; renderSubSelects(); });
+    renderCustomSelect("subToTutorWrap", tOpts, tutorSubDraft.toTutorId, (v) => { tutorSubDraft.toTutorId = v; renderSubSelects(); });
+    renderCustomSelect("subReasonWrap", rOpts, tutorSubDraft.reason, (v) => { tutorSubDraft.reason = v; renderSubSelects(); });
+  };
+  renderSubSelects();
+  document.getElementById("tutorSubModal").classList.remove("hidden");
+}
+
+function saveTutorSubstitution() {
+  const fromDate = document.getElementById("subFromDate")?.value || "";
+  const toDate = document.getElementById("subToDate")?.value || "";
+  if (!tutorSubDraft.fromTutorId || !tutorSubDraft.toTutorId || tutorSubDraft.fromTutorId === tutorSubDraft.toTutorId) {
+    showToast(t("Выберите двух разных тюторов", "Ikkita har xil tyutorni tanlang"));
+    return;
+  }
+  if (!fromDate || !toDate || fromDate > toDate) {
+    showToast(t("Укажите корректный период дат", "Töğri sana oralig‘ini kiriting"));
+    return;
+  }
+  if (!Array.isArray(appState.tutorSubstitutions)) appState.tutorSubstitutions = [];
+  appState.tutorSubstitutions.unshift({
+    id: `sub_${Date.now()}`,
+    fromTutorId: tutorSubDraft.fromTutorId,
+    toTutorId: tutorSubDraft.toTutorId,
+    fromDate,
+    toDate,
+    reason: tutorSubDraft.reason,
+    createdAt: Date.now()
+  });
+  saveState();
+  closeModal("tutorSubModal");
+  renderTutorSubstitutionsCard();
+  showToast(t("Временная замена тютора оформлена", "Vaqtinça tyutor almaştiriş rasmiylaştirildi"));
+}
+
+function deleteTutorSubstitution(subId, btnEl) {
+  askConfirmDelete(btnEl, () => {
+    appState.tutorSubstitutions = (appState.tutorSubstitutions || []).filter(s => s.id !== subId);
+    saveState();
+    renderTutorSubstitutionsCard();
+    showToast(t("Замена завершена, группы возвращены основному тютору", "Almaştiriş yakunlandi, guruhlar asosiy tyutorga qaytarildi"));
+  }, t("Завершить замену досрочно?", "Almaştirişni muddatidan oldin yakunlaysizmi?"));
+}
+
+// ==================== 4. «КОРЗИНА» (ВОССТАНОВЛЕНИЕ УДАЛЁННОГО НА 30 ДНЕЙ) ====================
+let trashBinFilter = "all";
+let trashBinSearch = "";
+
+function moveToTrash(type, storeKey, item, title, subtitle, ownerId) {
+  if (!item) return;
+  if (!Array.isArray(appState.trash)) appState.trash = [];
+  appState.trash.unshift({
+    id: `tr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    type,
+    storeKey,
+    title: String(title || "—"),
+    subtitle: String(subtitle || ""),
+    ownerId: ownerId || (currentUser ? currentUser.id : ""),
+    deletedBy: currentUser ? currentUser.name : "—",
+    deletedAt: Date.now(),
+    item: JSON.parse(JSON.stringify(item))
+  });
+}
+
+function openTrashBinModal() {
+  trashBinFilter = "all";
+  trashBinSearch = "";
+  document.getElementById("trashBinModalTitle").textContent = t("Корзина (хранение 30 дней)", "Savatça (30 kun saqlanadi)");
+  const emptyBtn = document.getElementById("trashEmptyAllBtn");
+  if (emptyBtn) emptyBtn.textContent = t("Очистить корзину", "Savatçani tozalaş");
+  renderTrashBinBody();
+  document.getElementById("trashBinModal").classList.remove("hidden");
+}
+
+function renderTrashBinBody() {
+  const body = document.getElementById("trashBinModalBody");
+  if (!body) return;
+  const allTrash = appState.trash || [];
+  let list = allTrash;
+  if (trashBinFilter === "student") list = list.filter(x => x.type === "student");
+  else if (trashBinFilter === "telegram") list = list.filter(x => x.type === "telegram");
+  else if (trashBinFilter === "diaries") list = list.filter(x => x.type !== "student" && x.type !== "telegram");
+
+  const q = trashBinSearch.trim().toLowerCase();
+  if (q) {
+    list = list.filter(x => `${x.title} ${x.subtitle} ${x.deletedBy}`.toLowerCase().includes(q));
+  }
+
+  const typeLabel = (tp) => {
+    const map = {
+      student: t("Студент", "Talaba"),
+      telegram: "Telegram",
+      monitoring: t("Мониторинг", "Monitoring"),
+      parents: t("Родители", "Ota-onalar"),
+      dorm: t("Общежитие", "Yotoqxona"),
+      rent: t("Аренда", "Ijara"),
+      psych: t("Психолог", "Psixolog"),
+      preventive: t("Инспектор", "Inspektor"),
+      sport: t("Спорт-клуб", "Sport klubi"),
+      dorm_pedagogue: t("Педагог ТТЖ", "TTJ pedagogi"),
+      womens_council: t("Женсовет", "Xotin-qizlar kengaşi")
+    };
+    return map[tp] || tp;
+  };
+
+  body.innerHTML = `
+    <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px;">
+      <div class="pill-tabs-sm" style="margin-top:0;">
+        <button type="button" class="pill-sm ${trashBinFilter === 'all' ? 'active' : ''}" onclick="trashBinFilter='all'; renderTrashBinBody()">${t("Все", "Barçasi")} (${allTrash.length})</button>
+        <button type="button" class="pill-sm ${trashBinFilter === 'student' ? 'active' : ''}" onclick="trashBinFilter='student'; renderTrashBinBody()">${t("Студенты", "Talabalar")}</button>
+        <button type="button" class="pill-sm ${trashBinFilter === 'telegram' ? 'active' : ''}" onclick="trashBinFilter='telegram'; renderTrashBinBody()">Telegram</button>
+        <button type="button" class="pill-sm ${trashBinFilter === 'diaries' ? 'active' : ''}" onclick="trashBinFilter='diaries'; renderTrashBinBody()">${t("Дневники", "Kundaliklar")}</button>
+      </div>
+      <input type="text" class="form-input" style="width:220px; height:34px; font-size:12.5px;" placeholder="${t("Поиск в корзине...", "Savatçadan qidiriş...")}" value="${trashBinSearch.replace(/"/g, '&quot;')}" oninput="trashBinSearch=this.value; renderTrashBinBody()" />
+    </div>
+    ${list.length ? list.map(tr => {
+      const daysLeft = Math.max(0, 30 - Math.floor((Date.now() - (tr.deletedAt || Date.now())) / 86400000));
+      const delDate = new Date(tr.deletedAt || Date.now()).toLocaleDateString();
+      return `
+        <div class="trash-item-row">
+          <div style="min-width:0; flex:1;">
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <span class="badge-pill">${typeLabel(tr.type)}</span>
+              <strong style="font-size:13.5px;">${tr.title}</strong>
+            </div>
+            ${tr.subtitle ? `<div class="st-meta" style="margin-top:2px;">${tr.subtitle}</div>` : ""}
+            <div class="st-meta" style="margin-top:2px;">${t("Удалено", "Öçirilgan")}: ${delDate} (${tr.deletedBy}) • ${t("Осталось", "Qoldi")}: ${daysLeft} ${t("дн.", "kun")}</div>
+          </div>
+          <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+            <button type="button" class="btn-orange sm" onclick="restoreFromTrash('${tr.id}')">${t("Восстановить", "Tiklaş")}</button>
+            <button type="button" class="btn-del-icon" data-del-trigger="1" onclick="permanentlyDeleteTrashItem('${tr.id}', this)" title="${t("Удалить навсегда", "Butunlay öçiriş")}">×</button>
+          </div>
+        </div>
+      `;
+    }).join("") : `<div class="empty-state" style="padding:32px 16px;">${t("Корзина пуста.", "Savatça böş.")}</div>`}
+  `;
+}
+
+function restoreFromTrash(trashId) {
+  const entry = (appState.trash || []).find(x => x.id === trashId);
+  if (!entry || !entry.item || !entry.storeKey) return;
+  if (!Array.isArray(appState[entry.storeKey])) appState[entry.storeKey] = [];
+  appState[entry.storeKey].unshift(entry.item);
+  appState.trash = (appState.trash || []).filter(x => x.id !== trashId);
+  saveState();
+  if (entry.ownerId) syncSpecificTutorFolder(entry.ownerId);
+  logAuditAction("student_edit", entry.title, t("Восстановлено из корзины", "Savatçadan tiklandi"));
+  renderTrashBinBody();
+  renderAllViews();
+  showToast(t("Запись успешно восстановлена", "Yozuv muvaffaqiyatli tiklandi"));
+}
+
+function permanentlyDeleteTrashItem(trashId, btnEl) {
+  askConfirmDelete(btnEl, () => {
+    appState.trash = (appState.trash || []).filter(x => x.id !== trashId);
+    saveState();
+    renderTrashBinBody();
+    renderUsersAdminTable();
+    showToast(t("Удалено безвозвратно", "Butunlay öçirildi"));
+  }, t("Удалить навсегда без возможности восстановления?", "Tiklab bölmaydigan qilib butunlay öçirasizmi?"));
+}
+
+function emptyTrashBin(btnEl) {
+  if (!(appState.trash || []).length) return;
+  askConfirmDelete(btnEl, () => {
+    appState.trash = [];
+    saveState();
+    renderTrashBinBody();
+    renderUsersAdminTable();
+    showToast(t("Корзина очищена", "Savatça tozalandi"));
+  }, t("Очистить всю корзину навсегда?", "Butun savatçani tozalaysizmi?"));
 }
