@@ -10331,16 +10331,41 @@ function renderCalendarAndBlog() {
           `;
         }
         const attCount = Array.isArray(ev.attendees) ? ev.attendees.length : 0;
+        const showAttendanceBtn = Boolean(ev.trackAttendance) || Boolean(ev.inspectionKey);
+        const canEditEv = !ev.inspectionKey && (ev.userId === currentUser.id || hasAdminPrivileges());
+        const evTypeLabel = getCalendarEventTypeLabel(ev);
+        let targetMeta = "";
+        if (ev.eventType === "groups" && Array.isArray(ev.targetGroups) && ev.targetGroups.length) {
+          targetMeta = `${t("Группы", "Guruhlar")}: ${ev.targetGroups.join(", ")}`;
+        } else if (ev.eventType === "students" && Array.isArray(ev.targetStudentIds) && ev.targetStudentIds.length) {
+          const stNames = ev.targetStudentIds
+            .map(id => (appState.students || []).find(s => s.id === id))
+            .filter(Boolean)
+            .map(s => s.name);
+          const previewNames = stNames.slice(0, 2).join(", ") + (stNames.length > 2 ? ` (+${stNames.length - 2})` : "");
+          targetMeta = `${t("Студенты", "Talabalar")}: ${previewNames || ev.targetStudentIds.length}`;
+        }
+        const metaParts = [ev.desc || "", targetMeta, (showAttendanceBtn && attCount) ? `${t("Участников", "Iştirokçilar")}: <strong>${attCount}</strong>` : ""].filter(Boolean);
         return `
           <div class="day-event-row">
-            <div>
-              <div style="font-weight:700; font-size:13px;"><span style="color:${ev.color}">●</span> ${ev.time} — ${ev.title}</div>
-              <div class="st-meta">${ev.desc || ""}${attCount ? ` • ${t("Участников", "Iştirokçilar")}: <strong>${attCount}</strong>` : ""}</div>
+            <div style="min-width:0; flex:1;">
+              <div style="font-weight:700; font-size:13px; display:flex; align-items:center; flex-wrap:wrap; gap:6px;">
+                <span><span style="color:${ev.color}">●</span> ${ev.time} — ${ev.title}</span>
+                ${evTypeLabel ? `<span class="badge-pill" style="font-size:10.5px; padding:2px 8px;">${evTypeLabel}</span>` : ""}
+              </div>
+              <div class="st-meta">${metaParts.join(" • ")}</div>
             </div>
             <div style="display:inline-flex; align-items:center; gap:6px; flex-shrink:0;">
-              <button type="button" class="btn-export sm" onclick="openEventAttendanceModal('${ev.id}')" title="${t("Отметить посещаемость студентов", "Talabalar davomatini belgilaş")}">
-                ${t("Посещаемость", "Davomat")}${attCount ? ` (${attCount})` : ""}
-              </button>
+              ${showAttendanceBtn ? `
+                <button type="button" class="btn-export sm" onclick="openEventAttendanceModal('${ev.id}')" title="${t("Отметить посещаемость студентов", "Talabalar davomatini belgilaş")}">
+                  ${t("Посещаемость", "Davomat")}${attCount ? ` (${attCount})` : ""}
+                </button>
+              ` : ""}
+              ${canEditEv ? `
+                <button type="button" class="btn-doc-icon" onclick="openEventModal('${ev.id}')" title="${t("Редактировать событие", "Tadbirni tahrirlaş")}">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4"/><path d="M13.5 6.5l4 4"/></svg>
+                </button>
+              ` : ""}
             ${canDeleteData(ev.userId) ? `<button type="button" class="btn-del-icon" data-del-trigger="1" onclick="deleteCalendarEvent('${ev.id}', this)" title="${t("Удалить событие", "Tadbirni öçiriş")}">
               <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg>
             </button>` : ""}
@@ -10390,7 +10415,318 @@ function selectCalDate(dateStr) {
   renderCalendarAndBlog();
 }
 
-function openEventModal() {
+let eventModalState = {
+  editId: "",
+  eventType: "event",
+  customType: "",
+  selectedGroups: new Set(),
+  selectedStudents: new Set(),
+  groupSearch: "",
+  studentSearch: "",
+  filterTutor: "all",
+  filterCourse: "all",
+  filterGroup: "all"
+};
+
+function getCalendarEventTypeLabel(ev) {
+  if (!ev || ev.inspectionKey) return "";
+  const tp = ev.eventType || "";
+  if (tp === "event") return t("Мероприятие", "Tadbir");
+  if (tp === "groups") return t("Работа с группами", "Guruhlar bilan işlaş");
+  if (tp === "students") return t("Работа со студентами", "Talabalar bilan işlaş");
+  if (tp === "custom") return (ev.customType || "").trim() || t("Свое событие", "Öz tadbiri");
+  return "";
+}
+
+function getEventAvailableGroups() {
+  const invalid = new Set(["Все группы", "Не назначены", "Biriktirilmagan", "—", ""]);
+  const parseG = (u) => (!u || !u.groups) ? [] : String(u.groups).split(",").map(g => g.trim()).filter(g => g && !invalid.has(g));
+
+  if (isTutorOnly()) {
+    const effIds = getEffectiveTutorIdsForUser(currentUser.id);
+    const set = new Set();
+    (appState.users || []).filter(u => effIds.includes(u.id)).forEach(u => parseG(u).forEach(g => set.add(g)));
+    getRoleScopedStudents().forEach(s => { if (s.group) set.add(s.group); });
+    return [...set].sort((a, b) => a.localeCompare(b));
+  }
+
+  let tutors = (appState.users || []).filter(u => u.role === "tutor");
+  if (eventModalState.filterTutor !== "all") {
+    tutors = tutors.filter(u => u.id === eventModalState.filterTutor);
+  }
+  if (eventModalState.filterCourse !== "all") {
+    tutors = tutors.filter(u => {
+      if (u.course) return String(u.course) === String(eventModalState.filterCourse);
+      return (appState.students || []).some(s => s.tutorId === u.id && String(s.course) === String(eventModalState.filterCourse));
+    });
+  }
+  const set = new Set();
+  tutors.forEach(tr => parseG(tr).forEach(g => set.add(g)));
+  (appState.students || []).forEach(s => {
+    if (!s.group) return;
+    if (eventModalState.filterTutor !== "all" && s.tutorId !== eventModalState.filterTutor) return;
+    if (eventModalState.filterCourse !== "all" && String(s.course) !== String(eventModalState.filterCourse)) return;
+    set.add(s.group);
+  });
+  return [...set].sort((a, b) => a.localeCompare(b));
+}
+
+function getEventAvailableStudents() {
+  let list = getRoleScopedStudents();
+  if (!isTutorOnly()) {
+    if (eventModalState.filterTutor !== "all") {
+      list = list.filter(s => s.tutorId === eventModalState.filterTutor);
+    }
+    if (eventModalState.filterCourse !== "all") {
+      list = list.filter(s => String(s.course) === String(eventModalState.filterCourse));
+    }
+  }
+  if (eventModalState.filterGroup !== "all") {
+    list = list.filter(s => s.group === eventModalState.filterGroup);
+  }
+  return list;
+}
+
+function renderEventTypeSelect() {
+  const typeOpts = [
+    { value: "event", label: t("Мероприятие", "Tadbir") },
+    { value: "groups", label: t("Работа с группами", "Guruhlar bilan işlaş") },
+    { value: "students", label: t("Работа со студентами", "Talabalar bilan işlaş") },
+    { value: "custom", label: t("Свое событие", "Öz tadbiri") }
+  ];
+  renderCustomSelect("evTypeSelectWrap", typeOpts, eventModalState.eventType, (val) => {
+    eventModalState.eventType = val;
+    renderEventTypeSelect();
+    renderEventTargetSection();
+  });
+  const customWrap = document.getElementById("evCustomTypeWrap");
+  if (customWrap) customWrap.classList.toggle("hidden", eventModalState.eventType !== "custom");
+}
+
+function renderEventTargetSection() {
+  const wrap = document.getElementById("evTargetSectionWrap");
+  if (!wrap) return;
+  const tp = eventModalState.eventType;
+
+  if (tp !== "groups" && tp !== "students") {
+    wrap.classList.add("hidden");
+    wrap.innerHTML = "";
+    return;
+  }
+
+  wrap.classList.remove("hidden");
+  const isTutor = isTutorOnly();
+
+  if (tp === "groups") {
+    wrap.innerHTML = `
+      <div class="sub-panel-head" style="margin-bottom:8px;">
+        <span class="sub-panel-title" style="margin:0;">${t("ВЫБОР ГРУПП", "GURUHLARNI TANLAŞ")}</span>
+        <span class="badge-pill" id="evGroupsCountBadge">${t("Выбрано", "Tanlangan")}: ${eventModalState.selectedGroups.size}</span>
+      </div>
+      ${!isTutor ? `
+        <div class="form-grid-2 mb-8">
+          <div class="custom-select" id="evGrpFilterCourseWrap"></div>
+          <div class="custom-select" id="evGrpFilterTutorWrap"></div>
+        </div>
+      ` : ""}
+      <input type="text" id="evGroupsSearchInput" class="form-input mb-8" style="height:38px; font-size:13px;" placeholder="${t("Умный поиск группы...", "Guruhni aqlli qidiriş...")}" value="${eventModalState.groupSearch.replace(/"/g, '&quot;')}" oninput="eventModalState.groupSearch=this.value; renderEventGroupsList();" />
+      <div class="att-students-list" style="max-height:175px;" id="evGroupsOptionsList"></div>
+    `;
+    if (!isTutor) renderEventTargetFilterControls("groups");
+    renderEventGroupsList();
+    return;
+  }
+
+  // tp === "students"
+  wrap.innerHTML = `
+    <div class="sub-panel-head" style="margin-bottom:8px;">
+      <span class="sub-panel-title" style="margin:0;">${t("ВЫБОР СТУДЕНТОВ", "TALABALARNI TANLAŞ")}</span>
+      <span class="badge-pill" id="evStudentsCountBadge">${t("Выбрано", "Tanlangan")}: ${eventModalState.selectedStudents.size}</span>
+    </div>
+    ${!isTutor ? `
+      <div class="diary-st-filters mb-8">
+        <div class="custom-select" id="evStFilterCourseWrap"></div>
+        <div class="custom-select" id="evStFilterTutorWrap"></div>
+        <div class="custom-select" id="evStFilterGroupWrap"></div>
+      </div>
+    ` : `
+      <div class="mb-8">
+        <div class="custom-select" id="evStFilterGroupWrap"></div>
+      </div>
+    `}
+    <input type="text" id="evStudentsSearchInput" class="form-input mb-8" style="height:38px; font-size:13px;" placeholder="${t("Умный поиск по Ф.И.О. или группе...", "F.I.Ş. yoki guruh böyiça aqlli qidiriş...")}" value="${eventModalState.studentSearch.replace(/"/g, '&quot;')}" oninput="eventModalState.studentSearch=this.value; renderEventStudentsList();" />
+    <div class="att-students-list" style="max-height:190px;" id="evStudentsOptionsList"></div>
+  `;
+  renderEventTargetFilterControls("students");
+  renderEventStudentsList();
+}
+
+function renderEventTargetFilterControls(mode) {
+  const isTutor = isTutorOnly();
+  const tutors = (appState.users || []).filter(u => u.role === "tutor");
+  const courseOpts = [
+    { value: "all", label: t("Все курсы", "Barça kurslar") },
+    { value: "1", label: `1 ${t("курс", "kurs")}` },
+    { value: "2", label: `2 ${t("курс", "kurs")}` },
+    { value: "3", label: `3 ${t("курс", "kurs")}` },
+    { value: "4", label: `4 ${t("курс", "kurs")}` }
+  ];
+  const tutorOpts = [{ value: "all", label: t("Все тюторы", "Barça tyutorlar") }]
+    .concat(tutors.map(tr => ({ value: tr.id, label: tr.name })));
+
+  if (mode === "groups") {
+    renderCustomSelect("evGrpFilterCourseWrap", courseOpts, eventModalState.filterCourse, (val) => {
+      eventModalState.filterCourse = val;
+      renderEventTargetFilterControls("groups");
+      renderEventGroupsList();
+    });
+    renderCustomSelect("evGrpFilterTutorWrap", tutorOpts, eventModalState.filterTutor, (val) => {
+      eventModalState.filterTutor = val;
+      renderEventTargetFilterControls("groups");
+      renderEventGroupsList();
+    });
+    return;
+  }
+
+  if (!isTutor) {
+    renderCustomSelect("evStFilterCourseWrap", courseOpts, eventModalState.filterCourse, (val) => {
+      eventModalState.filterCourse = val;
+      eventModalState.filterGroup = "all";
+      renderEventTargetFilterControls("students");
+      renderEventStudentsList();
+    });
+    renderCustomSelect("evStFilterTutorWrap", tutorOpts, eventModalState.filterTutor, (val) => {
+      eventModalState.filterTutor = val;
+      eventModalState.filterGroup = "all";
+      renderEventTargetFilterControls("students");
+      renderEventStudentsList();
+    });
+  }
+
+  const availGroups = getEventAvailableGroups();
+  if (eventModalState.filterGroup !== "all" && !availGroups.includes(eventModalState.filterGroup)) {
+    eventModalState.filterGroup = "all";
+  }
+  const groupOpts = [{ value: "all", label: t("Все группы", "Barça guruhlar") }]
+    .concat(availGroups.map(g => ({ value: g, label: g })));
+  renderCustomSelect("evStFilterGroupWrap", groupOpts, eventModalState.filterGroup, (val) => {
+    eventModalState.filterGroup = val;
+    renderEventTargetFilterControls("students");
+    renderEventStudentsList();
+  });
+}
+
+function toggleEventTargetGroup(g) {
+  if (eventModalState.selectedGroups.has(g)) eventModalState.selectedGroups.delete(g);
+  else eventModalState.selectedGroups.add(g);
+  const badge = document.getElementById("evGroupsCountBadge");
+  if (badge) badge.textContent = `${t("Выбрано", "Tanlangan")}: ${eventModalState.selectedGroups.size}`;
+  renderEventGroupsList();
+}
+
+function renderEventGroupsList() {
+  const listEl = document.getElementById("evGroupsOptionsList");
+  if (!listEl) return;
+  const q = (eventModalState.groupSearch || "").trim().toLowerCase();
+  const groups = getEventAvailableGroups().filter(g => !q || g.toLowerCase().includes(q));
+  const checkSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="flex-shrink:0;"><path d="M5 12l5 5l10 -10"/></svg>';
+
+  if (!groups.length) {
+    listEl.innerHTML = `<div class="st-meta" style="padding:10px; text-align:center;">${t("Группы не найдены", "Guruhlar topilmadi")}</div>`;
+    return;
+  }
+
+  listEl.innerHTML = groups.map(g => {
+    const isSel = eventModalState.selectedGroups.has(g);
+    return `
+      <div class="cs-option ${isSel ? 'selected' : ''}" onclick="toggleEventTargetGroup('${g.replace(/'/g, "\\'")}')">
+        <span>${g}</span>
+        ${isSel ? checkSvg : ''}
+      </div>
+    `;
+  }).join("");
+}
+
+function toggleEventTargetStudent(sid) {
+  if (eventModalState.selectedStudents.has(sid)) eventModalState.selectedStudents.delete(sid);
+  else eventModalState.selectedStudents.add(sid);
+  const badge = document.getElementById("evStudentsCountBadge");
+  if (badge) badge.textContent = `${t("Выбрано", "Tanlangan")}: ${eventModalState.selectedStudents.size}`;
+  renderEventStudentsList();
+}
+
+function renderEventStudentsList() {
+  const listEl = document.getElementById("evStudentsOptionsList");
+  if (!listEl) return;
+  const q = (eventModalState.studentSearch || "").trim().toLowerCase();
+  const words = q ? q.split(/\s+/).filter(Boolean) : [];
+  const students = getEventAvailableStudents().filter(s => {
+    if (!words.length) return true;
+    const hay = `${s.name || ""} ${s.group || ""} ${s.phone || ""}`.toLowerCase();
+    return words.every(w => hay.includes(w));
+  });
+  const checkSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="flex-shrink:0;"><path d="M5 12l5 5l10 -10"/></svg>';
+
+  if (!students.length) {
+    listEl.innerHTML = `<div class="st-meta" style="padding:10px; text-align:center;">${t("Студенты не найдены", "Talabalar topilmadi")}</div>`;
+    return;
+  }
+
+  listEl.innerHTML = students.map(s => {
+    const isSel = eventModalState.selectedStudents.has(s.id);
+    return `
+      <div class="cs-option ${isSel ? 'selected' : ''}" onclick="toggleEventTargetStudent('${s.id}')">
+        <span>${s.name} <span class="st-meta">(${s.group})</span></span>
+        ${isSel ? checkSvg : ''}
+      </div>
+    `;
+  }).join("");
+}
+
+function openEventModal(eventId = null) {
+  const ev = eventId ? (appState.calendarEvents || []).find(x => x.id === eventId) : null;
+
+  eventModalState = {
+    editId: ev ? ev.id : "",
+    eventType: ev && ev.eventType ? ev.eventType : "event",
+    customType: ev && ev.customType ? ev.customType : "",
+    selectedGroups: new Set(ev && Array.isArray(ev.targetGroups) ? ev.targetGroups : []),
+    selectedStudents: new Set(ev && Array.isArray(ev.targetStudentIds) ? ev.targetStudentIds : []),
+    groupSearch: "",
+    studentSearch: "",
+    filterTutor: "all",
+    filterCourse: "all",
+    filterGroup: "all"
+  };
+
+  selectedEventColor = ev && ev.color ? ev.color : "#ff6b3d";
+
+  const idInp = document.getElementById("editEventId");
+  if (idInp) idInp.value = eventModalState.editId;
+
+  const titleHead = document.getElementById("evModalTitle");
+  if (titleHead) {
+    titleHead.textContent = ev
+      ? t("Редактирование события", "Tadbirni tahrirlaş")
+      : t("Новое событие календаря", "Taqvimda yangi tadbir");
+  }
+
+  const lblType = document.getElementById("evTypeLabel");
+  if (lblType) lblType.textContent = t("Тип события", "Tadbir turi");
+  const lblCustom = document.getElementById("evCustomTypeLabel");
+  if (lblCustom) lblCustom.textContent = t("Свой тип события", "Öz tadbir turi");
+  const customInp = document.getElementById("evCustomTypeInput");
+  if (customInp) {
+    customInp.value = eventModalState.customType;
+    customInp.placeholder = t("Например: Индивидуальная встреча, Собрание актива...", "Masalan: Individual uçraşuv, Faollar yiğilişi...");
+  }
+  const attTitle = document.getElementById("evTrackAttendanceTitle");
+  if (attTitle) attTitle.textContent = t("Проверка посещаемости студентов", "Talabalar davomatini tekşiriş");
+  const attDesc = document.getElementById("evTrackAttendanceDesc");
+  if (attDesc) attDesc.textContent = t("Добавить кнопку «Посещаемость» к этому событию в календаре", "Taqvimda uşbu tadbirga «Davomat» tugmasini qöşiş");
+  const attCheck = document.getElementById("evTrackAttendanceCheck");
+  if (attCheck) attCheck.checked = Boolean(ev && ev.trackAttendance);
+
   const colorOpts = [
     { value: "#ff6b3d", label: t("Оранжевый (Важно)", "Zarğaldoq (Muhim)") },
     { value: "#2563eb", label: t("Синий (Учебный процесс)", "Kök (Öquv jarayoni)") },
@@ -10402,8 +10738,13 @@ function openEventModal() {
     renderCustomSelect("evColorSelectWrap", colorOpts, val, onColorChange);
   };
   renderCustomSelect("evColorSelectWrap", colorOpts, selectedEventColor, onColorChange);
-  document.getElementById("evTitle").value = "";
-  document.getElementById("evDesc").value = "";
+
+  document.getElementById("evTitle").value = ev ? (ev.title || "") : "";
+  document.getElementById("evTime").value = ev ? (ev.time || "14:00") : "14:00";
+  document.getElementById("evDesc").value = ev ? (ev.desc || "") : "";
+
+  renderEventTypeSelect();
+  renderEventTargetSection();
   document.getElementById("eventModal").classList.remove("hidden");
 }
 
@@ -10413,19 +10754,51 @@ function saveCalendarEvent() {
     showToast(t("Введите название события", "Tadbir nomini kiriting"));
     return;
   }
-  appState.calendarEvents.push({
-    id: `ev_${Date.now()}`,
-    userId: currentUser.id,
-    date: selectedCalDate,
-    time: document.getElementById("evTime").value || "12:00",
-    color: selectedEventColor,
-    title,
-    desc: document.getElementById("evDesc").value.trim()
-  });
+
+  const editId = document.getElementById("editEventId") ? document.getElementById("editEventId").value : "";
+  const time = document.getElementById("evTime").value || "12:00";
+  const desc = document.getElementById("evDesc").value.trim();
+  const eventType = eventModalState.eventType || "event";
+  const customType = eventType === "custom" ? (document.getElementById("evCustomTypeInput")?.value.trim() || "") : "";
+  const targetGroups = eventType === "groups" ? [...eventModalState.selectedGroups] : [];
+  const targetStudentIds = eventType === "students" ? [...eventModalState.selectedStudents] : [];
+  const trackAttendance = Boolean(document.getElementById("evTrackAttendanceCheck")?.checked);
+
+  if (editId) {
+    const ev = (appState.calendarEvents || []).find(x => x.id === editId);
+    if (ev) {
+      ev.title = title;
+      ev.time = time;
+      ev.color = selectedEventColor;
+      ev.desc = desc;
+      ev.eventType = eventType;
+      ev.customType = customType;
+      ev.targetGroups = targetGroups;
+      ev.targetStudentIds = targetStudentIds;
+      ev.trackAttendance = trackAttendance;
+    }
+    showToast(t("Событие обновлено", "Tadbir yangilandi"));
+  } else {
+    appState.calendarEvents.push({
+      id: `ev_${Date.now()}`,
+      userId: currentUser.id,
+      date: selectedCalDate,
+      time,
+      color: selectedEventColor,
+      title,
+      desc,
+      eventType,
+      customType,
+      targetGroups,
+      targetStudentIds,
+      trackAttendance
+    });
+    showToast(t("Событие добавлено в календарь", "Tadbir taqvimga qöşildi"));
+  }
+
   saveState();
   closeModal("eventModal");
   renderCalendarAndBlog();
-  showToast(t("Событие добавлено в календарь", "Tadbir taqvimga qöşildi"));
 }
 
 function deleteCalendarEvent(id, btnEl) {
@@ -19139,6 +19512,12 @@ function getScopedStudentsForAttendanceEvent(ev) {
   if (key.startsWith("rent_")) {
     const sid = key.slice(5).trim();
     return list.filter(s => s.id === sid);
+  }
+  if (ev.eventType === "groups" && Array.isArray(ev.targetGroups) && ev.targetGroups.length) {
+    return list.filter(s => ev.targetGroups.includes(s.group));
+  }
+  if (ev.eventType === "students" && Array.isArray(ev.targetStudentIds) && ev.targetStudentIds.length) {
+    return list.filter(s => ev.targetStudentIds.includes(s.id));
   }
   return list;
 }
