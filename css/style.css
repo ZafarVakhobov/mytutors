@@ -6552,3 +6552,47 @@ body.dark .st-modal-tab-btn.active {
   gap: 6px;
   flex-shrink: 0;
 }
+
+
+/* Фирменные оттенки кнопок экспорта Word (синий) и Excel (зеленый) */
+.btn-export.btn-export-word {
+  background: rgba(37, 99, 235, 0.08);
+  border-color: rgba(37, 99, 235, 0.24);
+  color: #1d4ed8;
+}
+.btn-export.btn-export-word:hover {
+  background: rgba(37, 99, 235, 0.16);
+  border-color: rgba(37, 99, 235, 0.45);
+  color: #1e40af;
+}
+body.dark .btn-export.btn-export-word {
+  background: rgba(59, 130, 246, 0.14);
+  border-color: rgba(59, 130, 246, 0.32);
+  color: #93c5fd;
+}
+body.dark .btn-export.btn-export-word:hover {
+  background: rgba(59, 130, 246, 0.24);
+  border-color: rgba(96, 165, 250, 0.55);
+  color: #bfdbfe;
+}
+
+.btn-export.btn-export-excel {
+  background: rgba(22, 163, 74, 0.08);
+  border-color: rgba(22, 163, 74, 0.24);
+  color: #15803d;
+}
+.btn-export.btn-export-excel:hover {
+  background: rgba(22, 163, 74, 0.16);
+  border-color: rgba(22, 163, 74, 0.45);
+  color: #166534;
+}
+body.dark .btn-export.btn-export-excel {
+  background: rgba(34, 197, 94, 0.14);
+  border-color: rgba(34, 197, 94, 0.32);
+  color: #86efac;
+}
+body.dark .btn-export.btn-export-excel:hover {
+  background: rgba(34, 197, 94, 0.24);
+  border-color: rgba(74, 222, 128, 0.55);
+  color: #bbf7d0;
+}
