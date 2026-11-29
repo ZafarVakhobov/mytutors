@@ -10818,21 +10818,44 @@ function renderDriveStorageStatsCard() {
 
   const stats = driveStorageStats;
   const folderCount = stats && stats.folders ? Object.keys(stats.folders).length : 0;
+  const photoStats = computeDbPhotoStats();
+  const photoMbStr = `${(photoStats.bytes / (1024 * 1024)).toFixed(2)} ${t("МБ", "MB")}`;
+
+  const pillsHtml = _isLoadingStorageStats
+    ? `<div class="st-meta" style="margin-top:8px;">${t("Подсчёт размера всех папок в Google Drive...", "Google Drive dagi barça papkalar hajmi hisoblanmoqda...")}</div>`
+    : `
+      <div class="drive-stats-pills">
+        <div class="drive-stat-pill">
+          <span class="drive-stat-lbl">${t("Общий размер БД", "Umumiy baza hajmi")}</span>
+          <span class="drive-stat-val accent">${stats ? formatBytesSize(stats.totalBytes) : "—"}</span>
+        </div>
+        <div class="drive-stat-pill">
+          <span class="drive-stat-lbl">${t("Системные файлы", "Tizim fayllari")}</span>
+          <span class="drive-stat-val">${stats ? `${formatBytesSize(stats.rootBytes)} (${stats.rootFilesCount || 0})` : "—"}</span>
+        </div>
+        <div class="drive-stat-pill">
+          <span class="drive-stat-lbl">${t("Папок пользователей", "Foydalanuvçi papkalari")}</span>
+          <span class="drive-stat-val">${stats ? folderCount : "—"}</span>
+        </div>
+        <div class="drive-stat-pill">
+          <span class="drive-stat-lbl">${t("Количество фото", "Rasmlar soni")}</span>
+          <span class="drive-stat-val blue">${photoStats.count}</span>
+        </div>
+        <div class="drive-stat-pill">
+          <span class="drive-stat-lbl">${t("Общий размер фото", "Rasmlar umumiy hajmi")}</span>
+          <span class="drive-stat-val emerald">${photoMbStr}</span>
+        </div>
+      </div>
+    `;
 
   card.innerHTML = `
-    <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
-      <div>
+    <div style="display:flex; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+      <div style="flex:1; min-width:260px;">
         <div style="display:flex; align-items:center; gap:8px;">
           ${getBrandIconSvg("gdrive", 18, 18)}
           <h3 class="card-title" style="margin:0;">${t("Хранилище БД (Google Drive)", "Ma’lumotlar bazasi hajmi (Google Drive)")}</h3>
         </div>
-        <div class="st-meta" style="margin-top:4px;">
-          ${_isLoadingStorageStats
-            ? t("Подсчёт размера всех папок в Google Drive...", "Google Drive dagi barça papkalar hajmi hisoblanmoqda...")
-            : stats
-              ? `${t("Общий размер БД", "Umumiy baza hajmi")}: <strong style="color:var(--text);">${formatBytesSize(stats.totalBytes)}</strong> • ${t("Системные файлы", "Tizim fayllari")}: <strong>${formatBytesSize(stats.rootBytes)}</strong> (${stats.rootFilesCount || 0}) • ${t("Папок пользователей", "Foydalanuvçi papkalari")}: <strong>${folderCount}</strong>`
-              : t("Нажмите «Обновить размер», чтобы подсчитать объём базы", "Baza hajmini hisoblaş uçun «Hajmni yangilaş» tugmasini bosing")}
-        </div>
+        ${pillsHtml}
       </div>
       <div class="admin-backup-actions">
         <button type="button" class="btn-export" onclick="exportFullBackupJson()" title="${t("Скачать полную резервную копию базы (JSON)", "Bazaning töliq zaxira nusxasini yuklab oliş (JSON)")}">
@@ -19018,4 +19041,43 @@ function applyPendingHemisDiff() {
   closeModal("hemisModal");
   renderAllViews();
   showToast(`${t("HEMIS обновлён", "HEMIS yangilandi")}: +${toAdd.length}, ${t("обновлено", "yangilandi")}: ${toUpdate.length}`);
+}
+
+function computeDbPhotoStats() {
+  let count = 0;
+  let bytes = 0;
+  const addPhoto = (src) => {
+    if (!src || typeof src !== "string") return;
+    const trimmed = src.trim();
+    if (!trimmed) return;
+    count++;
+    const commaIdx = trimmed.indexOf(",");
+    if (trimmed.startsWith("data:") && commaIdx !== -1) {
+      const b64 = trimmed.slice(commaIdx + 1).replace(/=+$/, "");
+      bytes += Math.round((b64.length * 3) / 4);
+    } else {
+      bytes += trimmed.length;
+    }
+  };
+
+  (appState.students || []).forEach(s => addPhoto(s && s.photo));
+  (appState.users || []).forEach(u => addPhoto(u && u.photo));
+  (appState.dormLogs || []).forEach(d => {
+    if (d && Array.isArray(d.entries)) d.entries.forEach(e => addPhoto(e && e.photo));
+  });
+  (appState.rentLogs || []).forEach(r => {
+    if (r && Array.isArray(r.entries)) r.entries.forEach(e => addPhoto(e && e.photo));
+  });
+  (appState.chats || []).forEach(c => {
+    (c && c.messages || []).forEach(m => {
+      if (m && Array.isArray(m.images)) m.images.forEach(img => addPhoto(img));
+    });
+  });
+  (appState.tasks || []).forEach(tk => {
+    (tk && tk.messages || []).forEach(m => {
+      if (m && Array.isArray(m.images)) m.images.forEach(img => addPhoto(img));
+    });
+  });
+
+  return { count, bytes };
 }
