@@ -6642,3 +6642,75 @@ body.dark .btn-export.btn-export-excel:hover {
 .cal-holiday-banner:hover img {
   transform: scale(1.07);
 }
+
+/* Подсветка праздничных дат в сетке календаря */
+.cal-day-cell {
+  position: relative;
+}
+
+.cal-day-cell.is-holiday {
+  background: linear-gradient(135deg, rgba(255, 107, 61, 0.09), rgba(245, 158, 11, 0.1));
+  border-color: rgba(255, 107, 61, 0.36);
+}
+
+body.dark .cal-day-cell.is-holiday {
+  background: linear-gradient(135deg, rgba(255, 107, 61, 0.16), rgba(245, 158, 11, 0.14));
+  border-color: rgba(255, 107, 61, 0.45);
+}
+
+.cal-day-cell.is-holiday.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(255, 107, 61, 0.22);
+}
+
+.cal-holiday-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(255, 107, 61, 0.14);
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+}
+
+body.dark .cal-holiday-badge {
+  background: rgba(255, 107, 61, 0.24);
+  color: #ff8a65;
+}
+
+.cal-holiday-event-row {
+  background: linear-gradient(135deg, rgba(255, 107, 61, 0.08), rgba(245, 158, 11, 0.08)) !important;
+  border: 1px solid rgba(255, 107, 61, 0.28);
+}
+
+.cal-holiday-event-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.cal-holiday-inline-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(255, 107, 61, 0.16);
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.cal-holiday-event-pill {
+  background: rgba(255, 107, 61, 0.14) !important;
+  color: var(--accent) !important;
+  white-space: nowrap;
+}
