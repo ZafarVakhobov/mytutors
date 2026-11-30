@@ -3976,7 +3976,7 @@ function renderStudentsAllTable() {
                     <div class="st-name-with-thumb">
                       ${renderStudentThumbHtml(s)}
                       ${riskInfo.level !== "green" ? `<span class="risk-dot ${riskInfo.level}" title="${riskInfo.reasons.join(' • ').replace(/"/g, '&quot;')}"></span>` : ""}
-                      ${renderStudentIncompleteDotHtml(s)}
+                      ${renderStudentIncompleteDotHtml(s)}${renderStudentBirthdayBadgeHtml(s)}
                       <strong class="st-name-clickable" onclick="openStudentModal('${s.id}')">${s.name}</strong>
                       ${s.isLeader ? `<span class="st-leader-badge-icon" title="${t(`Староста группы ${s.group}`, `${s.group} guruhi sardori`)}">${LEADER_BADGE_SVG}</span>` : ""}
                       ${s.isQalqon ? `<span class="st-qalqon-badge-icon" title="Qalqon"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="#10b981" stroke="#10b981" stroke-width="1.5"><path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3"/></svg></span>` : ""}
@@ -4706,6 +4706,9 @@ function openStudentModal(studentId = null, prefillName = "") {
     }
   }
   switchStudentModalTab("form");
+  if (typeof applyStudentBirthdayCardTheme === "function") {
+    applyStudentBirthdayCardTheme(st);
+  }
   document.getElementById("studentModal").classList.remove("hidden");
 }
 
@@ -19757,12 +19760,20 @@ function renderGlobalSearchResults(rawQuery) {
 }
 
 // --- 2. Виджет «Дни рождения (7 дней)» — студенты и сотрудники ---
+function getFestiveNowDate() {
+  if (window.__TEST_FESTIVE_DATE && /^\d{4}-\d{2}-\d{2}$/.test(String(window.__TEST_FESTIVE_DATE).trim())) {
+    const p = String(window.__TEST_FESTIVE_DATE).trim().split("-");
+    return new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10), 12, 0, 0);
+  }
+  return new Date();
+}
+
 function getDaysUntilBirthday(isoBirthDate) {
   if (!isoBirthDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoBirthDate)) return 999;
   const parts = isoBirthDate.split("-");
   const mm = parseInt(parts[1], 10) - 1;
   const dd = parseInt(parts[2], 10);
-  const now = new Date();
+  const now = getFestiveNowDate();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   let next = new Date(now.getFullYear(), mm, dd);
   if (next < today) next = new Date(now.getFullYear() + 1, mm, dd);
@@ -23840,4 +23851,419 @@ if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", initCompactDiaryCardsSystem);
 } else {
   initCompactDiaryCardsSystem();
+}
+
+
+// ==================== ПРАЗДНИЧНЫЕ ОФОРМЛЕНИЯ (ДЕНЬ РОЖДЕНИЯ СТУДЕНТА + НОВОГОДНЯЯ ГИРЛЯНДА) ====================
+const BIRTHDAY_CAKE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18v-8a3 3 0 0 0 -3 -3h-12a3 3 0 0 0 -3 3v8z"/><path d="M3 14.803c.312 .135 .654 .204 1 .197a2.4 2.4 0 0 0 2 -1a2.4 2.4 0 0 1 2 -1a2.4 2.4 0 0 1 2 1a2.4 2.4 0 0 0 2 1a2.4 2.4 0 0 0 2 -1a2.4 2.4 0 0 1 2 -1a2.4 2.4 0 0 1 2 1a2.4 2.4 0 0 0 2 1c.35 .007 .692 -.062 1 -.197"/><path d="M12 4l1.465 1.638a2 2 0 1 1 -3.015 .099l1.55 -1.737z"/></svg>`;
+
+function isStudentBirthdayToday(st) {
+  if (!st) return false;
+  if (window.__FORCE_STUDENT_BIRTHDAY === true) return true;
+  if (window.__FORCE_STUDENT_BIRTHDAY === false) return false;
+  return getDaysUntilBirthday(st.birthDate) === 0;
+}
+
+function getStudentTurningAge(st) {
+  if (!st || !st.birthDate || !/^\d{4}-\d{2}-\d{2}$/.test(st.birthDate)) return null;
+  const birthYear = parseInt(st.birthDate.slice(0, 4), 10);
+  const nowYear = getFestiveNowDate().getFullYear();
+  const age = nowYear - birthYear;
+  return (age > 0 && age < 100) ? age : null;
+}
+
+function formatAgeWordRu(age) {
+  const mod100 = age % 100;
+  const mod10 = age % 10;
+  if (mod100 >= 11 && mod100 <= 14) return `${age} лет`;
+  if (mod10 === 1) return `${age} год`;
+  if (mod10 >= 2 && mod10 <= 4) return `${age} года`;
+  return `${age} лет`;
+}
+
+function renderStudentBirthdayBadgeHtml(s) {
+  if (!s || !isStudentBirthdayToday(s)) return "";
+  const age = getStudentTurningAge(s);
+  const tip = age
+    ? t(`Сегодня день рождения! Исполняется ${formatAgeWordRu(age)}`, `Bugun tuğilgan kuni! ${age} yoşga töldi`)
+    : t("Сегодня день рождения!", "Bugun tuğilgan kuni!");
+  return `<span class="st-bday-table-pill" title="${tip}">${BIRTHDAY_CAKE_SVG}</span>`;
+}
+
+function applyStudentBirthdayCardTheme(st) {
+  const modal = document.getElementById("studentModal");
+  if (!modal) return;
+  const box = modal.querySelector(".modal-box");
+  const formTab = document.getElementById("stModalFormTab");
+  const isBday = !!(st && isStudentBirthdayToday(st));
+
+  if (box) box.classList.toggle("st-modal-birthday-mode", isBday);
+
+  let banner = document.getElementById("stBirthdayBanner");
+  if (!isBday) {
+    if (banner) banner.remove();
+    return;
+  }
+
+  if (!banner && formTab) {
+    banner = document.createElement("div");
+    banner.id = "stBirthdayBanner";
+    banner.className = "st-bday-banner";
+    formTab.insertBefore(banner, formTab.firstChild);
+  }
+  if (!banner) return;
+
+  const age = getStudentTurningAge(st);
+  const subText = age
+    ? t(`Сегодня исполняется ${formatAgeWordRu(age)} — отличный повод поздравить студента!`, `Bugun ${age} yoşga töldi — talabani tabriklaş uçun ajoyib fursat!`)
+    : t("Поздравьте студента с днём рождения!", "Talabani tuğilgan kuni bilan tabriklang!");
+
+  const confettiDots = [
+    { l: "8%", t: "18%", c: "#ff6b3d", d: "0s" },
+    { l: "19%", t: "76%", c: "#f59e0b", d: "0.4s" },
+    { l: "33%", t: "15%", c: "#10b981", d: "0.9s" },
+    { l: "48%", t: "82%", c: "#38bdf8", d: "1.3s" },
+    { l: "62%", t: "16%", c: "#a855f7", d: "0.6s" },
+    { l: "77%", t: "78%", c: "#ec4899", d: "1.1s" },
+    { l: "91%", t: "22%", c: "#f59e0b", d: "0.2s" }
+  ];
+
+  banner.innerHTML = `
+    <div class="st-bday-confetti" aria-hidden="true">
+      ${confettiDots.map(p => `<span class="st-bday-spark" style="left:${p.l}; top:${p.t}; --sp-c:${p.c}; animation-delay:${p.d};"></span>`).join("")}
+    </div>
+    <div class="st-bday-banner-left">
+      <div class="st-bday-icon-ring">${BIRTHDAY_CAKE_SVG}</div>
+      <div>
+        <div class="st-bday-title">${t("С Днём рождения!", "Tuğilgan kun muborak!")}</div>
+        <div class="st-bday-sub">${subText}</div>
+      </div>
+    </div>
+    ${st.id ? `
+      <button type="button" class="st-bday-tg-btn" onclick="openTgQuickMsgModal('${st.id}')">
+        ${getBrandIconSvg("telegram", 15, 15)}
+        <span>${t("Поздравить", "Tabriklaş")}</span>
+      </button>
+    ` : ""}
+  `;
+}
+
+function isNewYearGarlandPeriod() {
+  if (window.__FORCE_NY_GARLAND === true) return true;
+  if (window.__FORCE_NY_GARLAND === false) return false;
+  const now = getFestiveNowDate();
+  const month = now.getMonth() + 1; // 1..12
+  const day = now.getDate();
+  return (month === 12 && day >= 25) || (month === 1 && day <= 10);
+}
+
+function refreshNewYearGarland() {
+  const topbar = document.querySelector("header.topbar");
+  if (!topbar) return;
+  const existing = document.getElementById("nyTopbarGarland");
+  const active = isNewYearGarlandPeriod();
+
+  if (!active) {
+    if (existing) existing.remove();
+    topbar.classList.remove("ny-garland-active");
+    return;
+  }
+
+  topbar.classList.add("ny-garland-active");
+  if (existing) return;
+
+  const palette = [
+    { hex: "#ff5a3d", rgb: "255, 90, 61" },
+    { hex: "#10b981", rgb: "16, 185, 129" },
+    { hex: "#f59e0b", rgb: "245, 158, 11" },
+    { hex: "#38bdf8", rgb: "56, 189, 248" },
+    { hex: "#a855f7", rgb: "168, 85, 247" },
+    { hex: "#ec4899", rgb: "236, 72, 153" }
+  ];
+
+  const bulbCount = 28;
+  const bulbsHtml = Array.from({ length: bulbCount }, (_, i) => {
+    const col = palette[i % palette.length];
+    const waveOffset = Math.round(Math.sin((i % 4) * (Math.PI / 3)) * 4);
+    const delay = ((i * 0.27) % 2.4).toFixed(2);
+    const dur = (1.65 + (i % 4) * 0.25).toFixed(2);
+    return `<span class="ny-garland-bulb" style="--gc:${col.hex}; --gc-rgb:${col.rgb}; margin-top:${waveOffset}px; animation-delay:${delay}s; animation-duration:${dur}s;"></span>`;
+  }).join("");
+
+  const garland = document.createElement("div");
+  garland.id = "nyTopbarGarland";
+  garland.className = "ny-topbar-garland";
+  garland.setAttribute("aria-hidden", "true");
+  garland.innerHTML = `
+    <div class="ny-garland-cord"></div>
+    <div class="ny-garland-bulbs">${bulbsHtml}</div>
+  `;
+  topbar.appendChild(garland);
+}
+
+function initFestiveFeaturesSystem() {
+  if (!document.getElementById("festiveDynamicStyles")) {
+    const style = document.createElement("style");
+    style.id = "festiveDynamicStyles";
+    style.textContent = `
+      /* ==================== НОВОГОДНЯЯ ГИРЛЯНДА В ВЕРХНЕМ МЕНЮ ==================== */
+      header.topbar.ny-garland-active {
+        overflow: visible;
+      }
+      .ny-topbar-garland {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: -6px;
+        height: 14px;
+        pointer-events: none;
+        z-index: 105;
+        display: flex;
+        align-items: flex-start;
+        justify-content: center;
+        overflow: visible;
+      }
+      .ny-garland-cord {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 5px;
+        height: 1px;
+        background: linear-gradient(90deg, transparent, rgba(148, 163, 184, 0.35) 8%, rgba(148, 163, 184, 0.45) 50%, rgba(148, 163, 184, 0.35) 92%, transparent);
+      }
+      body.dark .ny-garland-cord {
+        background: linear-gradient(90deg, transparent, rgba(148, 163, 184, 0.24) 8%, rgba(148, 163, 184, 0.34) 50%, rgba(148, 163, 184, 0.24) 92%, transparent);
+      }
+      .ny-garland-bulbs {
+        position: relative;
+        width: 100%;
+        max-width: 1520px;
+        padding: 0 22px;
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        box-sizing: border-box;
+      }
+      .ny-garland-bulb {
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--gc);
+        box-shadow: 0 0 0 0 rgba(var(--gc-rgb), 0.72), 0 0 6px rgba(var(--gc-rgb), 0.55);
+        animation-name: nyBulbPulse;
+        animation-iteration-count: infinite;
+        animation-timing-function: ease-in-out;
+        will-change: transform, opacity, box-shadow;
+      }
+      body.dark .ny-garland-bulb {
+        box-shadow: 0 0 0 0 rgba(var(--gc-rgb), 0.85), 0 0 9px rgba(var(--gc-rgb), 0.78);
+      }
+      @keyframes nyBulbPulse {
+        0% {
+          opacity: 0.55;
+          transform: scale(0.88);
+          box-shadow: 0 0 0 0 rgba(var(--gc-rgb), 0.75), 0 0 4px rgba(var(--gc-rgb), 0.45);
+        }
+        50% {
+          opacity: 1;
+          transform: scale(1.16);
+          box-shadow: 0 0 0 5px rgba(var(--gc-rgb), 0), 0 0 11px rgba(var(--gc-rgb), 0.85);
+        }
+        100% {
+          opacity: 0.55;
+          transform: scale(0.88);
+          box-shadow: 0 0 0 0 rgba(var(--gc-rgb), 0), 0 0 4px rgba(var(--gc-rgb), 0.45);
+        }
+      }
+      @media (max-width: 768px) {
+        .ny-garland-bulb:nth-child(even) {
+          display: none;
+        }
+      }
+
+      /* ==================== ПРАЗДНИЧНАЯ КАРТОЧКА СТУДЕНТА (ДЕНЬ РОЖДЕНИЯ) ==================== */
+      #studentModal .modal-box.st-modal-birthday-mode {
+        border: 1.5px solid rgba(255, 107, 61, 0.45);
+        box-shadow: 0 24px 60px rgba(255, 107, 61, 0.16), 0 8px 24px rgba(245, 158, 11, 0.12);
+        position: relative;
+        overflow: hidden;
+      }
+      #studentModal .modal-box.st-modal-birthday-mode::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 4px;
+        background: linear-gradient(90deg, #ff6b3d, #f59e0b, #10b981, #38bdf8, #a855f7, #ec4899, #ff6b3d);
+        background-size: 220% 100%;
+        animation: stBdayRainbowShift 5s linear infinite;
+        z-index: 10;
+      }
+      @keyframes stBdayRainbowShift {
+        0% { background-position: 0% 50%; }
+        100% { background-position: 220% 50%; }
+      }
+      #studentModal .modal-box.st-modal-birthday-mode .st-photo-preview {
+        box-shadow: 0 0 0 3px var(--surface), 0 0 0 5.5px #ff6b3d, 0 0 18px rgba(255, 107, 61, 0.35);
+      }
+      .st-bday-banner {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        flex-wrap: wrap;
+        padding: 14px 16px;
+        margin-bottom: 16px;
+        border-radius: 16px;
+        border: 1px solid rgba(255, 107, 61, 0.28);
+        background: linear-gradient(135deg, rgba(255, 107, 61, 0.11) 0%, rgba(245, 158, 11, 0.11) 50%, rgba(168, 85, 247, 0.09) 100%);
+        overflow: hidden;
+      }
+      body.dark .st-bday-banner {
+        border-color: rgba(255, 107, 61, 0.38);
+        background: linear-gradient(135deg, rgba(255, 107, 61, 0.16) 0%, rgba(245, 158, 11, 0.14) 50%, rgba(168, 85, 247, 0.15) 100%);
+      }
+      .st-bday-confetti {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+      .st-bday-spark {
+        position: absolute;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--sp-c);
+        opacity: 0.65;
+        animation: stBdaySparkFloat 2.4s ease-in-out infinite;
+      }
+      @keyframes stBdaySparkFloat {
+        0%, 100% { transform: translateY(0) scale(0.85); opacity: 0.45; }
+        50% { transform: translateY(-5px) scale(1.2); opacity: 0.95; }
+      }
+      .st-bday-banner-left {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .st-bday-icon-ring {
+        width: 40px;
+        height: 40px;
+        border-radius: 12px;
+        background: linear-gradient(135deg, #ff6b3d, #f59e0b);
+        color: #ffffff;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        box-shadow: 0 6px 16px rgba(255, 107, 61, 0.32);
+      }
+      .st-bday-title {
+        font-size: 15px;
+        font-weight: 800;
+        color: var(--text);
+        line-height: 1.25;
+      }
+      .st-bday-sub {
+        font-size: 12.5px;
+        color: var(--text-muted);
+        margin-top: 2px;
+      }
+      .st-bday-tg-btn {
+        position: relative;
+        z-index: 2;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 8px 14px;
+        border-radius: 999px;
+        border: 1px solid rgba(42, 171, 238, 0.32);
+        background: var(--surface);
+        color: #0284c7;
+        font-family: inherit;
+        font-size: 12.5px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: background 0.16s ease, color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+      }
+      .st-bday-tg-btn:hover {
+        background: #2AABEE;
+        border-color: #2AABEE;
+        color: #ffffff;
+        transform: translateY(-1px);
+        box-shadow: 0 6px 14px rgba(42, 171, 238, 0.28);
+      }
+      .st-bday-table-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 22px;
+        height: 22px;
+        border-radius: 999px;
+        background: linear-gradient(135deg, rgba(255, 107, 61, 0.16), rgba(245, 158, 11, 0.18));
+        color: #ea580c;
+        flex-shrink: 0;
+        cursor: help;
+      }
+      .st-bday-table-pill svg {
+        width: 13px;
+        height: 13px;
+      }
+    `;
+    document.head.appendChild(style);
+  }
+  refreshNewYearGarland();
+}
+
+// Хелперы для быстрой проверки фич из консоли браузера (F12)
+window.testNewYearGarland = function(state = true) {
+  window.__FORCE_NY_GARLAND = state; // true | false | null (авто по дате)
+  refreshNewYearGarland();
+  return isNewYearGarlandPeriod();
+};
+
+window.testBirthdayCard = function(enable = true, nameQuery = "") {
+  window.__FORCE_STUDENT_BIRTHDAY = enable; // true | false | null (авто по дате)
+  if (enable) {
+    const q = String(nameQuery || "").trim().toLowerCase();
+    const target = q
+      ? (appState.students || []).find(s => (s.name || "").toLowerCase().includes(q))
+      : (appState.students || [])[0];
+    if (target) {
+      openStudentModal(target.id);
+      return `Opened birthday card for: ${target.name}`;
+    }
+    return "No students found in appState.students";
+  } else {
+    const editId = document.getElementById("editStudentId")?.value || "";
+    const curSt = (appState.students || []).find(s => s.id === editId) || null;
+    applyStudentBirthdayCardTheme(curSt);
+    renderAllViews();
+    return "Birthday preview disabled";
+  }
+};
+
+window.setTestFestiveDate = function(isoDate = null) {
+  window.__TEST_FESTIVE_DATE = isoDate; // например "2027-01-02" или null для сброса
+  window.__FORCE_NY_GARLAND = null;
+  window.__FORCE_STUDENT_BIRTHDAY = null;
+  refreshNewYearGarland();
+  renderAllViews();
+  const editId = document.getElementById("editStudentId")?.value || "";
+  if (editId && !document.getElementById("studentModal")?.classList.contains("hidden")) {
+    const curSt = (appState.students || []).find(s => s.id === editId) || null;
+    applyStudentBirthdayCardTheme(curSt);
+  }
+  return isoDate ? `Festive date simulated: ${isoDate}` : "Reset to real current date";
+};
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initFestiveFeaturesSystem);
+} else {
+  initFestiveFeaturesSystem();
 }
