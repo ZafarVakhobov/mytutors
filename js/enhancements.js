@@ -29,6 +29,11 @@
         background: var(--surface);
         box-shadow: inset 0 -1px 0 var(--border);
       }
+      /* Компактная высота таблицы KPI-рейтинга тюторов (строго 6 строк + шапка) */
+      #tutorKpiRatingContainer .table-responsive {
+        max-height: 344px;
+        scrollbar-width: thin;
+      }
 
       /* Шкала заполненности базы (Data Health) */
       .data-health-bar {
@@ -335,11 +340,14 @@
       }
       .portal-legal-footer {
         width: 100%;
-        padding: 16px 24px 78px 20px;
+        max-width: 1460px;
+        margin: 0 auto;
+        padding: 12px 24px 28px;
         box-sizing: border-box;
       }
       .portal-legal-inner {
-        max-width: 680px;
+        width: 100%;
+        max-width: none;
         padding-top: 14px;
         border-top: 1px solid var(--border);
         display: flex;
@@ -363,9 +371,14 @@
         color: #10b981;
         opacity: 0.95;
       }
+      @media (max-width: 1780px) {
+        .portal-legal-footer {
+          padding: 14px 24px 78px;
+        }
+      }
       @media (max-width: 768px) {
         .portal-legal-footer {
-          padding: 14px 16px 86px 16px;
+          padding: 14px 16px 86px;
         }
       }
 
@@ -1280,22 +1293,59 @@
     };
   }
 
+
+  // ---------- 10. ОГРАНИЧЕНИЕ ВЫСОТЫ ТАБЛИЦЫ KPI-РЕЙТИНГА ДО 6 СТРОК ----------
+  function fitTutorKpiTableHeight() {
+    const root = document.getElementById("tutorKpiRatingContainer");
+    if (!root) return;
+    root.querySelectorAll(".table-responsive").forEach(wrap => {
+      const table = wrap.querySelector("table.data-table");
+      if (!table) return;
+      const rows = table.querySelectorAll("tbody tr");
+      if (rows.length <= 6) {
+        wrap.style.maxHeight = "";
+        return;
+      }
+      const thead = table.querySelector("thead");
+      const headH = thead ? thead.getBoundingClientRect().height : 40;
+      let sixRowsH = 0;
+      for (let i = 0; i < 6; i++) {
+        sixRowsH += rows[i].getBoundingClientRect().height;
+      }
+      if (headH > 0 && sixRowsH > 0) {
+        wrap.style.maxHeight = `${Math.ceil(headH + sixRowsH)}px`;
+      }
+    });
+  }
+
+  const _origRenderTutorKpi = window.renderTutorKpiRating;
+  if (typeof _origRenderTutorKpi === "function") {
+    window.renderTutorKpiRating = function() {
+      _origRenderTutorKpi.apply(this, arguments);
+      requestAnimationFrame(fitTutorKpiTableHeight);
+    };
+  }
+
   const _origRenderAll = window.renderAllViews;
   window.renderAllViews = function() {
     _origRenderAll.apply(this, arguments);
     transformStudentRowActionsToDropdown();
     renderPortalLegalDisclaimer();
     upgradePlainEmptyStates();
+    requestAnimationFrame(fitTutorKpiTableHeight);
   };
 
   ensureEnhancementsStyles();
   renderPortalLegalDisclaimer();
   transformStudentRowActionsToDropdown();
+  requestAnimationFrame(fitTutorKpiTableHeight);
+  window.addEventListener("resize", fitTutorKpiTableHeight);
   const shellEl = document.getElementById("appShell");
   if (shellEl && typeof MutationObserver !== "undefined") {
     const emptyObs = new MutationObserver(() => {
       transformStudentRowActionsToDropdown();
       upgradePlainEmptyStates();
+      fitTutorKpiTableHeight();
     });
     emptyObs.observe(shellEl, { childList: true, subtree: true });
   }
