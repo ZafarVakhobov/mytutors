@@ -216,6 +216,159 @@
         opacity: 0 !important;
       }
 
+
+      /* Фикс панели фильтров и поиска во вкладке «Все студенты» (без наложения кнопок) */
+      .st-all-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+      }
+      .st-search-group {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        flex: 1 1 380px;
+        min-width: 0;
+      }
+      .st-search-box {
+        min-width: 210px;
+        flex: 1 1 210px;
+      }
+      .st-leaders-filter-btn,
+      .st-qalqon-filter-btn {
+        flex-shrink: 0;
+        white-space: nowrap;
+      }
+      .st-all-filters {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        flex: 1 1 auto;
+      }
+
+      /* Выпадающий список «Скачать» в строках списка студентов */
+      .st-dl-trigger {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 32px;
+        padding: 0 11px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--surface-alt);
+        color: var(--text);
+        font-family: inherit;
+        font-size: 12.5px;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+      }
+      .st-dl-trigger:hover,
+      .st-dl-trigger.open {
+        border-color: var(--accent);
+        background: rgba(255, 107, 61, 0.08);
+        color: var(--accent);
+      }
+      .st-dl-trigger .st-dl-chev {
+        transition: transform 0.18s ease;
+      }
+      .st-dl-trigger.open .st-dl-chev {
+        transform: rotate(180deg);
+      }
+      .st-dl-portal-menu {
+        position: fixed;
+        z-index: 1450;
+        min-width: 235px;
+        padding: 6px;
+        border-radius: 14px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        box-shadow: 0 14px 36px rgba(15, 23, 42, 0.16);
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        animation: stDlPopIn 0.14s ease-out;
+      }
+      body.dark .st-dl-portal-menu {
+        box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+      }
+      @keyframes stDlPopIn {
+        from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+        to { opacity: 1; transform: translateY(0) scale(1); }
+      }
+      .st-dl-menu-item {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        width: 100%;
+        padding: 9px 11px;
+        border: none;
+        border-radius: 10px;
+        background: transparent;
+        color: var(--text);
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        text-align: left;
+        cursor: pointer;
+        transition: background 0.14s ease, color 0.14s ease;
+      }
+      .st-dl-menu-item:hover {
+        background: var(--surface-alt);
+        color: var(--accent);
+      }
+
+      /* Дисклеймер о шифровании и авторских правах над плавающей панелью языка/темы */
+      #appShell:not(.hidden) {
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+      #appShell > main.main-container {
+        flex: 1 0 auto;
+        width: 100%;
+        padding-bottom: 24px;
+      }
+      .portal-legal-footer {
+        width: 100%;
+        padding: 16px 24px 78px 20px;
+        box-sizing: border-box;
+      }
+      .portal-legal-inner {
+        max-width: 680px;
+        padding-top: 14px;
+        border-top: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+      }
+      .portal-legal-row {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        font-size: 11.5px;
+        line-height: 1.48;
+        color: var(--text-muted);
+      }
+      .portal-legal-row svg {
+        flex-shrink: 0;
+        margin-top: 2px;
+        opacity: 0.78;
+      }
+      .portal-legal-row.sec svg {
+        color: #10b981;
+        opacity: 0.95;
+      }
+      @media (max-width: 768px) {
+        .portal-legal-footer {
+          padding: 14px 16px 86px 16px;
+        }
+      }
+
       /* Оформленные пустые состояния (Empty States) */
       .empty-state-rich {
         display: flex;
@@ -399,6 +552,7 @@
     if (resetBtn && studentListFilters.dataGap && studentListFilters.dataGap !== "all") {
       resetBtn.classList.remove("hidden");
     }
+    transformStudentRowActionsToDropdown();
     upgradePlainEmptyStates();
   };
 
@@ -967,16 +1121,182 @@
     upgradePlainEmptyStates();
   };
 
+
+  // ---------- 8. ВЫПАДАЮЩИЙ СПИСОК «СКАЧАТЬ» В ТАБЛИЦЕ СТУДЕНТОВ ----------
+  let _activeStDlBtn = null;
+
+  function closeStudentRowDownloadMenu() {
+    const menu = document.getElementById("stRowDownloadMenu");
+    if (menu) menu.classList.add("hidden");
+    if (_activeStDlBtn) {
+      _activeStDlBtn.classList.remove("open");
+      _activeStDlBtn = null;
+    }
+  }
+
+  function ensureStudentRowDownloadMenu() {
+    let menu = document.getElementById("stRowDownloadMenu");
+    if (menu) return menu;
+    menu = document.createElement("div");
+    menu.id = "stRowDownloadMenu";
+    menu.className = "st-dl-portal-menu hidden";
+    menu.addEventListener("click", (e) => e.stopPropagation());
+    document.body.appendChild(menu);
+
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest("#stRowDownloadMenu") && !e.target.closest(".st-dl-trigger")) {
+        closeStudentRowDownloadMenu();
+      }
+    });
+    window.addEventListener("scroll", closeStudentRowDownloadMenu, true);
+    window.addEventListener("resize", closeStudentRowDownloadMenu);
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeStudentRowDownloadMenu();
+    });
+    return menu;
+  }
+
+  window.toggleStudentRowDownloadMenu = function(e, studentId, btnEl) {
+    if (e) e.stopPropagation();
+    const menu = ensureStudentRowDownloadMenu();
+    if (_activeStDlBtn === btnEl && !menu.classList.contains("hidden")) {
+      closeStudentRowDownloadMenu();
+      return;
+    }
+    closeStudentRowDownloadMenu();
+
+    const safeId = String(studentId || "").replace(/'/g, "\\'");
+    menu.innerHTML = `
+      <button type="button" class="st-dl-menu-item" data-act="card">
+        ${getBrandIconSvg("word", 16, 16)}
+        <span>${t("Карточка студента", "Talaba kartoçkasi")}</span>
+      </button>
+      <button type="button" class="st-dl-menu-item" data-act="docs">
+        ${getBrandIconSvg("word", 16, 16)}
+        <span>${t("Шаблоны документов", "Hujjat şablonlari")}</span>
+      </button>
+      <button type="button" class="st-dl-menu-item" data-act="tg">
+        ${getBrandIconSvg("telegram", 16, 16)}
+        <span>${t("Шаблоны сообщений Telegram", "Telegram xabar şablonlari")}</span>
+      </button>
+    `;
+
+    menu.querySelector('[data-act="card"]').onclick = () => {
+      closeStudentRowDownloadMenu();
+      if (typeof exportStudentCardDocx === "function") exportStudentCardDocx(studentId);
+    };
+    menu.querySelector('[data-act="docs"]').onclick = () => {
+      closeStudentRowDownloadMenu();
+      if (typeof openStudentDocTemplatesModal === "function") openStudentDocTemplatesModal(studentId);
+    };
+    menu.querySelector('[data-act="tg"]').onclick = () => {
+      closeStudentRowDownloadMenu();
+      if (typeof openTgQuickMsgModal === "function") openTgQuickMsgModal(studentId);
+    };
+
+    menu.classList.remove("hidden");
+    const rect = btnEl.getBoundingClientRect();
+    const menuW = menu.offsetWidth || 240;
+    const menuH = menu.offsetHeight || 132;
+    let left = rect.right - menuW;
+    if (left < 12) left = 12;
+    if (left + menuW > window.innerWidth - 12) left = window.innerWidth - menuW - 12;
+
+    let top = rect.bottom + 6;
+    if (top + menuH > window.innerHeight - 12 && rect.top - menuH - 6 > 12) {
+      top = rect.top - menuH - 6;
+    }
+
+    menu.style.left = `${Math.round(left)}px`;
+    menu.style.top = `${Math.round(top)}px`;
+
+    btnEl.classList.add("open");
+    _activeStDlBtn = btnEl;
+  };
+
+  function transformStudentRowActionsToDropdown() {
+    const tableWrap = document.getElementById("studentsAllTableContainer");
+    if (!tableWrap) return;
+    tableWrap.querySelectorAll(".st-row-actions").forEach(box => {
+      if (box.dataset.dlDropdownReady === "1") return;
+      const firstBtn = box.querySelector("button[onclick]");
+      const onclickStr = firstBtn ? (firstBtn.getAttribute("onclick") || "") : "";
+      const m = onclickStr.match(/\(['"]([^'"]+)['"]\)/);
+      if (!m || !m[1]) return;
+      const stId = m[1];
+      const safeId = stId.replace(/'/g, "\\'");
+
+      box.dataset.dlDropdownReady = "1";
+      box.innerHTML = `
+        <button type="button" class="st-dl-trigger" onclick="toggleStudentRowDownloadMenu(event, '${safeId}', this)">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 11l5 5l5 -5"/><path d="M12 4l0 12"/></svg>
+          <span>${t("Скачать", "Yuklab oliş")}</span>
+          <svg class="st-dl-chev" xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6l6 -6"/></svg>
+        </button>
+      `;
+    });
+  }
+
+  // ---------- 9. ДИСКЛЕЙМЕР О ШИФРОВАНИИ И АВТОРСКИХ ПРАВАХ НАД ПАНЕЛЬЮ ЯЗЫКА И ТЕМЫ ----------
+  function renderPortalLegalDisclaimer() {
+    const appShell = document.getElementById("appShell");
+    if (!appShell) return;
+    let footer = document.getElementById("portalLegalDisclaimer");
+    if (!footer) {
+      footer = document.createElement("footer");
+      footer.id = "portalLegalDisclaimer";
+      footer.className = "portal-legal-footer";
+      appShell.appendChild(footer);
+    }
+
+    const secText = t(
+      "Все данные портала защищены и передаются в усиленном режиме шифрования (Ultra Encryption) на базе защищённой облачной инфраструктуры Google Apps Script, Firebase и Cloudflare.",
+      "Portalning barça ma’lumotlari Google Apps Script, Firebase va Cloudflare himoyalangan bulut infratuzilmasi asosida kuçaytirilgan şifrlaş (Ultra Encryption) rejimida himoyalanadi va uzatiladi."
+    );
+    const legalText = t(
+      "Логотипы и иконки Microsoft Office (Excel и Word), Google Drive и Telegram являются собственностью соответствующих правообладателей и используются исключительно для визуального обозначения форматов файлов, облачной синхронизации и способов связи.",
+      "Microsoft Office (Excel va Word), Google Drive hamda Telegram logotiplari va ikonkalari tegişli huquq egalarining mulki bölib, faqat fayl formatlari, bulutli sinxronizatsiya va aloqa usullarini vizual belgilaş maqsadida qöllaniladi."
+    );
+
+    footer.innerHTML = `
+      <div class="portal-legal-inner">
+        <div class="portal-legal-row sec">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3"/><path d="M9 12l2 2l4 -4"/></svg>
+          <span>${secText}</span>
+        </div>
+        <div class="portal-legal-row">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M14 9.75a3.016 3.016 0 0 0 -4.163 .173a2.993 2.993 0 0 0 0 4.154a3.016 3.016 0 0 0 4.163 .173"/></svg>
+          <span>${legalText}</span>
+        </div>
+      </div>
+    `;
+  }
+
+  const _origSetLanguage = window.setLanguage;
+  if (typeof _origSetLanguage === "function") {
+    window.setLanguage = function(lang) {
+      _origSetLanguage.apply(this, arguments);
+      renderPortalLegalDisclaimer();
+    };
+  }
+
   const _origRenderAll = window.renderAllViews;
   window.renderAllViews = function() {
     _origRenderAll.apply(this, arguments);
+    transformStudentRowActionsToDropdown();
+    renderPortalLegalDisclaimer();
     upgradePlainEmptyStates();
   };
 
   ensureEnhancementsStyles();
+  renderPortalLegalDisclaimer();
+  transformStudentRowActionsToDropdown();
   const shellEl = document.getElementById("appShell");
   if (shellEl && typeof MutationObserver !== "undefined") {
-    const emptyObs = new MutationObserver(() => upgradePlainEmptyStates());
+    const emptyObs = new MutationObserver(() => {
+      transformStudentRowActionsToDropdown();
+      upgradePlainEmptyStates();
+    });
     emptyObs.observe(shellEl, { childList: true, subtree: true });
   }
   if (currentUser) tryOpenPendingQrRoom();
