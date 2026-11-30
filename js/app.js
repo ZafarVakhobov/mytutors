@@ -2089,7 +2089,7 @@ function renderCustomSelect(containerId, options, selectedVal, onChange) {
     </div>
     <div class="cs-menu">
       ${options.map(opt => `
-        <div class="cs-option ${String(opt.value) === String(selectedVal) ? 'selected' : ''} ${opt.disabled ? 'disabled' : ''}" data-val="${opt.value}" ${opt.disabled ? 'data-disabled="1"' : ''}>
+        <div class="cs-option ${String(opt.value) === String(selectedVal) ? 'selected' : ''} ${opt.disabled ? 'disabled' : ''}" data-val="${opt.value}" ${opt.disabled ? 'data-disabled="1"' : ''} ${opt.title ? `title="${String(opt.title).replace(/"/g, '&quot;')}"` : ''}>
           <span>${opt.label}</span>
           ${String(opt.value) === String(selectedVal) ? '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12l5 5l10 -10"/></svg>' : ''}
         </div>
@@ -2098,7 +2098,13 @@ function renderCustomSelect(containerId, options, selectedVal, onChange) {
   `;
 
   wrap.querySelectorAll(".cs-option").forEach(el => {
-    if (el.dataset.disabled === "1") return;
+    if (el.dataset.disabled === "1") {
+      el.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      });
+      return;
+    }
     el.addEventListener("click", () => {
       wrap.classList.remove("open");
       onChange(el.dataset.val);
@@ -3992,7 +3998,6 @@ function renderSocialFilterSearchList() {
     listEl.innerHTML = `<div class="st-meta" style="padding:8px 10px;">${t("Категории не найдены", "Toifalar topilmadi")}</div>`;
     return;
   }
-
   listEl.innerHTML = filtered.map(c => {
     const cnt = socList.filter(s => (s.social || []).includes(c.value)).length;
     return `
@@ -5992,7 +5997,6 @@ async function parseTelegramPost() {
       `@studlifeuniv kanalidagi naşr (${url}). Universitet talabalari bilan ma’naviy-ma’rifiy tadbir ötkazildi.`
     );
   }
-
   const chosenAuthorId = getEffectiveNewPostAuthorId();
   const groupTags = selectedPostGroups.map(g => normalizeTagInput(g)).filter(Boolean);
   const mergedTags = [...new Set([...selectedNewPostTags, ...groupTags])];
@@ -7622,6 +7626,69 @@ function renderMonStudentFiltersAndList() {
   renderMonStudentOptions();
 }
 
+function getContractDebtDisabledInfo(studentId) {
+  const st = (appState.students || []).find(s => s.id === studentId);
+  if (!st) return { disabled: false, tooltip: "" };
+  if (st.studyForm === "full_grant") {
+    return {
+      disabled: true,
+      tooltip: t(
+        `${st.name} обучается на основе полного гранта`,
+        `${st.name} töliq grant asosida tahsil oladi`
+      )
+    };
+  }
+  if (st.studyForm === "privileged_grant") {
+    return {
+      disabled: true,
+      tooltip: t(
+        `${st.name} обучается на основе льготного гранта`,
+        `${st.name} imtiyozli grant asosida tahsil oladi`
+      )
+    };
+  }
+  return { disabled: false, tooltip: "" };
+}
+
+function renderMonCategorySelect() {
+  const availableMonCats = MONITORING_CATEGORIES.filter(c => !c.adminOnly || hasAdminPrivileges());
+  const debtLock = getContractDebtDisabledInfo(monModalStudentId);
+  if (debtLock.disabled && monModalCategory === "Долг по контракту") {
+    monModalCategory = "Курение";
+  }
+  const catOpts = availableMonCats.map(c => {
+    const isLocked = c.value === "Долг по контракту" && debtLock.disabled;
+    return {
+      value: c.value,
+      label: currentLang === "oz" ? c.oz : c.ru,
+      disabled: isLocked,
+      title: isLocked ? debtLock.tooltip : ""
+    };
+  });
+  const syncCatVisibility = (v) => {
+    const customWrap = document.getElementById("monCustomCatWrap");
+    if (customWrap) customWrap.classList.toggle("hidden", v !== "Другое...");
+    const partnerWrap = document.getElementById("monPartnerWrap");
+    if (partnerWrap) {
+      partnerWrap.classList.toggle("hidden", v !== "В отношениях с...");
+      if (v === "В отношениях с...") {
+        renderMonPartnerSearchResults();
+      }
+    }
+    const debtWrap = document.getElementById("monDebtWrap");
+    if (debtWrap) {
+      debtWrap.classList.toggle("hidden", v !== "Долг по контракту");
+    }
+  };
+  const onMonCatChange = (v) => {
+    monModalCategory = v;
+    syncCatVisibility(v);
+    renderCustomSelect("monCategorySelectWrap", catOpts, v, onMonCatChange);
+  };
+  syncCatVisibility(monModalCategory);
+  renderCustomSelect("monCategorySelectWrap", catOpts, monModalCategory, onMonCatChange);
+}
+
 function renderMonStudentOptions() {
   const filtered = getFilteredStudentsForDiary(monFilterState);
   if (!filtered.some(s => s.id === monModalStudentId)) {
@@ -7634,8 +7701,10 @@ function renderMonStudentOptions() {
   const onMonStChange = (v) => {
     monModalStudentId = v;
     renderCustomSelect("monStudentSelectWrap", stOpts, v, onMonStChange);
+    renderMonCategorySelect();
   };
   renderCustomSelect("monStudentSelectWrap", stOpts, monModalStudentId, onMonStChange);
+  renderMonCategorySelect();
 }
 
 function openMonitoringModal() {
@@ -7650,28 +7719,8 @@ function openMonitoringModal() {
 
   const searchInp = document.getElementById("monStudentSearchInput");
   if (searchInp) searchInp.value = "";
-  renderMonStudentFiltersAndList();
-
   monSelectedPartnerId = "";
-  const availableMonCats = MONITORING_CATEGORIES.filter(c => !c.adminOnly || hasAdminPrivileges());
-  const catOpts = availableMonCats.map(c => ({ value: c.value, label: currentLang === "oz" ? c.oz : c.ru }));
-  const onMonCatChange = (v) => {
-    monModalCategory = v;
-    document.getElementById("monCustomCatWrap").classList.toggle("hidden", v !== "Другое...");
-    const partnerWrap = document.getElementById("monPartnerWrap");
-    if (partnerWrap) {
-      partnerWrap.classList.toggle("hidden", v !== "В отношениях с...");
-      if (v === "В отношениях с...") {
-        renderMonPartnerSearchResults();
-      }
-    }
-    const debtWrap = document.getElementById("monDebtWrap");
-    if (debtWrap) {
-      debtWrap.classList.toggle("hidden", v !== "Долг по контракту");
-    }
-    renderCustomSelect("monCategorySelectWrap", catOpts, v, onMonCatChange);
-  };
-  renderCustomSelect("monCategorySelectWrap", catOpts, monModalCategory, onMonCatChange);
+  renderMonStudentFiltersAndList();
 
   document.getElementById("monCustomCatWrap").classList.add("hidden");
   const partnerWrap = document.getElementById("monPartnerWrap");
@@ -7998,6 +8047,7 @@ let dormModalState = {
   collabSearch: "",
   conflictStudentId: ""
 };
+
 function getAvailableDormRoomsForCurrentUser(tutorFilterId = "all") {
   let scoped = getRoleScopedStudents();
   if (!isTutorOnly() && tutorFilterId && tutorFilterId !== "all") {
@@ -12997,6 +13047,7 @@ function renderChatDrawerBody() {
     const activeCount = visibleTasks.filter(tk => tk.status === "active").length;
     const overdueCount = visibleTasks.filter(tk => isTaskOverdue(tk)).length;
     const doneCount = visibleTasks.filter(tk => tk.status === "completed").length;
+
     let filtered = visibleTasks;
     if (activeTasksSubtab === "overdue") {
       filtered = visibleTasks.filter(tk => isTaskOverdue(tk));
@@ -16996,6 +17047,7 @@ function generateStudentTemplateDocx(templateKey) {
 
   let pXml = "";
   let filePrefix = "Document";
+
   if (templateKey === "characteristic") {
     filePrefix = isOz ? "Tavsifnoma" : "Xarakteristika";
     pXml += stage1DocxParagraph(univHeader, { align: "center", bold: true, size: 11, after: 180 });
@@ -19944,7 +19996,6 @@ function saveEventAttendance() {
 
 // --- 10. HEMIS Diff предпросмотр перед импортом ---
 let _pendingHemisDiff = null;
-
 const _origHandleHemisExcelFile = typeof handleHemisExcelFile === "function" ? handleHemisExcelFile : null;
 window.handleHemisExcelFile = function(file) {
   if (!file || typeof XLSX === "undefined") {
@@ -19995,6 +20046,7 @@ window.handleHemisExcelFile = function(file) {
           toUpdate.push({ existingId: match.id, name: match.name, oldGroup: match.group, newGroup: group, oldCourse: match.course, newCourse: course });
         }
       });
+
       const scoped = getRoleScopedStudents();
       const missingCount = scoped.filter(s => !incomingKeys.has(s.hemisId || (s.name || "").toLowerCase())).length;
       _pendingHemisDiff = { toAdd, toUpdate };
@@ -21943,7 +21995,6 @@ function getCollapsedWidgetsSet() {
   } catch (_) {}
   return new Set();
 }
-
 function saveCollapsedWidgetsSet(setObj) {
   if (!currentUser) return;
   try {
@@ -21994,6 +22045,7 @@ function toggleAllDashboardWidgets() {
   const visibleCards = [...document.querySelectorAll("#view-dashboard .dash-widget-card[data-widget-id]")];
   const visibleIds = visibleCards.map(c => c.getAttribute("data-widget-id")).filter(Boolean);
   if (!visibleIds.length) return;
+
   const setObj = getCollapsedWidgetsSet();
   const allCollapsed = visibleIds.every(id => setObj.has(id));
   if (allCollapsed) {
@@ -22749,12 +22801,25 @@ let monQuickCollabDraft = {};
 function renderMonQuickControls(rec, keepCollabOpen = false) {
   if (!rec) return;
   const availableCats = MONITORING_CATEGORIES.filter(c => !c.adminOnly || hasAdminPrivileges());
-  const catOpts = availableCats.map(c => ({ value: c.value, label: currentLang === "oz" ? c.oz : c.ru }));
+  const debtLock = getContractDebtDisabledInfo(rec.studentId);
+  const catOpts = availableCats.map(c => {
+    const isLocked = c.value === "Долг по контракту" && debtLock.disabled;
+    return {
+      value: c.value,
+      label: currentLang === "oz" ? c.oz : c.ru,
+      disabled: isLocked,
+      title: isLocked ? debtLock.tooltip : ""
+    };
+  });
   if (rec.category && !catOpts.some(o => o.value === rec.category)) {
     catOpts.unshift({ value: rec.category, label: rec.category });
   }
   if (!monQuickCatDraft[rec.id]) {
     monQuickCatDraft[rec.id] = rec.category || (catOpts[0] ? catOpts[0].value : "");
+  }
+  if (debtLock.disabled && monQuickCatDraft[rec.id] === "Долг по контракту") {
+    const firstEnabled = catOpts.find(o => !o.disabled);
+    monQuickCatDraft[rec.id] = firstEnabled ? firstEnabled.value : "Курение";
   }
 
   renderCustomSelect(`monQuickCatWrap_${rec.id}`, catOpts, monQuickCatDraft[rec.id], (val) => {
@@ -22963,6 +23028,15 @@ function initCompactDiaryCardsSystem() {
   const style = document.createElement("style");
   style.id = "diaryCompactDynamicStyles";
   style.textContent = `
+    .cs-option.disabled[title],
+    .cs-option.disabled[data-smart-title] {
+      pointer-events: auto !important;
+      cursor: not-allowed !important;
+    }
+    .cs-option.disabled[title]:hover,
+    .cs-option.disabled[data-smart-title]:hover {
+      background: transparent !important;
+    }
     .diary-grid {
       align-items: start !important;
     }
