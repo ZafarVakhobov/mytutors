@@ -1582,6 +1582,25 @@
         background: rgba(16, 185, 129, 0.18);
         color: #34d399;
       }
+      .sec-verified-pill.is-decrypting {
+        background: rgba(56, 189, 248, 0.14);
+        color: #0284c7;
+      }
+      body.dark .sec-verified-pill.is-decrypting {
+        background: rgba(56, 189, 248, 0.2);
+        color: #38bdf8;
+      }
+      .sec-verified-pill.is-decrypting svg {
+        animation: toast2Spin 0.85s linear infinite;
+      }
+      .sec-modal-body.is-decrypting .sec-tech-code {
+        border-color: rgba(16, 185, 129, 0.42);
+        color: #059669;
+      }
+      body.dark .sec-modal-body.is-decrypting .sec-tech-code {
+        border-color: rgba(52, 211, 153, 0.42);
+        color: #34d399;
+      }
 
       /* Оформленные пустые состояния (Empty States) */
       .empty-state-rich {
@@ -2506,7 +2525,7 @@
         if (sp) sp.textContent = t("Аудитор дублей", "Dublikatlar auditori");
       }
       updateAccentPickerTitles();
-      if (document.getElementById("securityInfoModal") && !document.getElementById("securityInfoModal").classList.contains("hidden")) renderSecurityInfoModalContent();
+      if (document.getElementById("securityInfoModal") && !document.getElementById("securityInfoModal").classList.contains("hidden")) renderSecurityInfoModalContent(true);
       if (typeof chatDrawerOpen !== "undefined" && chatDrawerOpen && typeof renderChatTabsBar === "function") {
         renderChatTabsBar();
       }
@@ -5449,10 +5468,165 @@ ${docRelsItems}
   }
 
 
-  // ---------- 29. МОДАЛЬНОЕ ОКНО «БЕЗОПАСНОЕ ПОДКЛЮЧЕНИЕ» (ПОЯСНЕНИЕ ШИФРОВАНИЯ) ----------
-  function renderSecurityInfoModalContent() {
+  // ---------- 29. МОДАЛЬНОЕ ОКНО «БЕЗОПАСНОЕ ПОДКЛЮЧЕНИЕ» (ПОЯСНЕНИЕ ШИФРОВАНИЯ + ДЕШИФРОВКА 3 СЕК) ----------
+  const SEC_CIPHER_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz0123456789#$%&*+@?~";
+  let _secDecryptRafId = 0;
+  let _secDecryptRunToken = 0;
+
+  function stopSecurityTextDecryption() {
+    _secDecryptRunToken++;
+    if (_secDecryptRafId) {
+      cancelAnimationFrame(_secDecryptRafId);
+      _secDecryptRafId = 0;
+    }
+  }
+
+  function startSecurityTextDecryption(modal) {
+    stopSecurityTextDecryption();
+    if (!modal) return;
+
+    const bodyEl = modal.querySelector(".sec-modal-body");
+    const pillEl = modal.querySelector(".sec-verified-pill");
+    if (!bodyEl) return;
+
+    const prefersReduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReduced) return;
+
+    const blocks = [...bodyEl.querySelectorAll(".sec-info-lead, .sec-info-p")];
+    if (!blocks.length) return;
+
+    // Фиксируем высоту абзацев на время 3-секундной анимации, чтобы верстка не прыгала
+    blocks.forEach(b => {
+      const h = b.getBoundingClientRect().height;
+      if (h > 0) b.style.minHeight = `${Math.ceil(h)}px`;
+    });
+
+    // Собираем все текстовые узлы строго в порядке чтения (включая strong и .sec-tech-code)
+    const entries = [];
+    let totalChars = 0;
+    blocks.forEach(block => {
+      const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT, null);
+      let node;
+      while ((node = walker.nextNode())) {
+        const text = node.nodeValue || "";
+        if (!text.trim()) continue;
+        entries.push({
+          node,
+          original: text,
+          startIndex: totalChars,
+          len: text.length,
+          scrambled: new Array(text.length)
+        });
+        totalChars += text.length;
+      }
+    });
+
+    if (!totalChars) {
+      blocks.forEach(b => { b.style.minHeight = ""; });
+      return;
+    }
+
+    const pickCipherChar = () => SEC_CIPHER_CHARS[Math.floor(Math.random() * SEC_CIPHER_CHARS.length)];
+
+    // Заполняем стартовый кадр случайными символами, буквами и цифрами (пробелы сохраняем для аккуратных переносов)
+    entries.forEach(ent => {
+      for (let i = 0; i < ent.len; i++) {
+        const ch = ent.original[i];
+        ent.scrambled[i] = /\s/.test(ch) ? ch : pickCipherChar();
+      }
+      ent.node.nodeValue = ent.scrambled.join("");
+    });
+
+    const isOz = currentLang === "oz";
+    const verifiedLabel = isOz ? "Sertifikat haqiqiy" : "Сертификат действителен";
+    const decodingLabel = isOz ? "Deşifrlanmoqda..." : "Расшифровка...";
+
+    bodyEl.classList.add("is-decrypting");
+    if (pillEl) {
+      pillEl.classList.add("is-decrypting");
+      pillEl.innerHTML = `
+        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg>
+        <span>${decodingLabel}</span>
+      `;
+    }
+
+    const runToken = ++_secDecryptRunToken;
+    const durationMs = 3000;
+    const startTs = performance.now();
+    let lastScrambleTick = 0;
+
+    const finishAnimation = () => {
+      entries.forEach(ent => {
+        ent.node.nodeValue = ent.original;
+      });
+      blocks.forEach(b => { b.style.minHeight = ""; });
+      bodyEl.classList.remove("is-decrypting");
+      if (pillEl) {
+        pillEl.classList.remove("is-decrypting");
+        pillEl.innerHTML = `
+          <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5l10 -10"/></svg>
+          <span>${verifiedLabel}</span>
+        `;
+      }
+      _secDecryptRafId = 0;
+    };
+
+    const tick = (now) => {
+      if (runToken !== _secDecryptRunToken || modal.classList.contains("hidden")) {
+        _secDecryptRafId = 0;
+        return;
+      }
+
+      const elapsed = now - startTs;
+      const rawProgress = Math.min(1, elapsed / durationMs);
+      // Плавная волна расшифровки сверху вниз (построчно)
+      const easedProgress = rawProgress < 0.08
+        ? (rawProgress / 0.08) * 0.04
+        : 0.04 + ((rawProgress - 0.08) / 0.92) * 0.96;
+      const revealCount = Math.floor(easedProgress * totalChars);
+
+      // Обновляем случайные символы каждые ~45 мс, чтобы эффект был чётким и читаемым
+      const shouldMutateGlyphs = (now - lastScrambleTick) >= 45;
+      if (shouldMutateGlyphs) lastScrambleTick = now;
+
+      entries.forEach(ent => {
+        const endIndex = ent.startIndex + ent.len;
+        if (revealCount >= endIndex) {
+          if (ent.node.nodeValue !== ent.original) {
+            ent.node.nodeValue = ent.original;
+          }
+          return;
+        }
+        const localReveal = Math.max(0, revealCount - ent.startIndex);
+        let out = localReveal > 0 ? ent.original.slice(0, localReveal) : "";
+        for (let i = localReveal; i < ent.len; i++) {
+          const origCh = ent.original[i];
+          if (/\s/.test(origCh)) {
+            out += origCh;
+          } else {
+            if (shouldMutateGlyphs) {
+              ent.scrambled[i] = pickCipherChar();
+            }
+            out += ent.scrambled[i];
+          }
+        }
+        ent.node.nodeValue = out;
+      });
+
+      if (rawProgress < 1) {
+        _secDecryptRafId = requestAnimationFrame(tick);
+      } else {
+        finishAnimation();
+      }
+    };
+
+    _secDecryptRafId = requestAnimationFrame(tick);
+  }
+
+  function renderSecurityInfoModalContent(withAnimation = false) {
     const modal = document.getElementById("securityInfoModal");
     if (!modal) return;
+    stopSecurityTextDecryption();
     const isOz = currentLang === "oz";
 
     const titleText = isOz ? "Xavfsiz ulaniş" : "Безопасное подключение";
@@ -5519,6 +5693,10 @@ ${docRelsItems}
         </div>
       </div>
     `;
+
+    if (withAnimation) {
+      requestAnimationFrame(() => startSecurityTextDecryption(modal));
+    }
   }
 
   window.openSecurityInfoModal = function() {
@@ -5528,18 +5706,21 @@ ${docRelsItems}
       modal.id = "securityInfoModal";
       modal.className = "modal-backdrop hidden";
       modal.style.zIndex = "1420";
-      modal.addEventListener("click", () => closeModal("securityInfoModal"));
+      modal.addEventListener("click", () => {
+        stopSecurityTextDecryption();
+        closeModal("securityInfoModal");
+      });
       document.body.appendChild(modal);
       document.addEventListener("keydown", (e) => {
         if (e.key === "Escape" && !modal.classList.contains("hidden")) {
+          stopSecurityTextDecryption();
           closeModal("securityInfoModal");
         }
       });
     }
-    renderSecurityInfoModalContent();
     modal.classList.remove("hidden");
+    renderSecurityInfoModalContent(true);
   };
-
   ensureEnhancementsStyles();
   restoreSavedThemePreference();
   ensureAuthMeshAura();
