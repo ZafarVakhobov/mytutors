@@ -23037,10 +23037,11 @@ function initCompactDiaryCardsSystem() {
   `;
   document.head.appendChild(style);
 
-  let _isDecorating = false;
+  let observer = null;
+  const diariesRoot = document.getElementById("diariesContentArea") || document.body;
+
   const decorateDiaryCards = () => {
-    if (_isDecorating) return;
-    _isDecorating = true;
+    if (observer) observer.disconnect();
     try {
       document.querySelectorAll(".diary-grid .diary-card").forEach(card => {
         // Оборачиваем нижние блоки (.mt-10, .st-card-actions) в плавный grid-контейнер один раз
@@ -23088,14 +23089,18 @@ function initCompactDiaryCardsSystem() {
           bar.className = "diary-card-toggle-bar";
           card.appendChild(bar);
         }
-        const nextHtml = `
-          <span>${labelText}</span>
-          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6l6 -6"/></svg>
-        `;
-        if (bar.innerHTML !== nextHtml) bar.innerHTML = nextHtml;
+        if (bar.dataset.labelText !== labelText) {
+          bar.dataset.labelText = labelText;
+          bar.innerHTML = `
+            <span>${labelText}</span>
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6l6 -6"></path></svg>
+          `;
+        }
       });
     } finally {
-      _isDecorating = false;
+      if (observer && diariesRoot) {
+        observer.observe(diariesRoot, { childList: true, subtree: true });
+      }
     }
   };
 
@@ -23122,11 +23127,9 @@ function initCompactDiaryCardsSystem() {
     }
   });
 
-  const observer = new MutationObserver(() => {
+  observer = new MutationObserver(() => {
     decorateDiaryCards();
   });
-  const diariesRoot = document.getElementById("diariesContentArea") || document.body;
-  observer.observe(diariesRoot, { childList: true, subtree: true });
   decorateDiaryCards();
 }
 
