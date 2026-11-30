@@ -8807,12 +8807,6 @@ function renderDormLogsList() {
                       </div>
                     ` : ""}
                     ${(ent.problemResidents || []).length ? `<div class="mon-debt-badge mb-8"><span>${t("Жильцы по вопросу", "Muammoli xonadoşlar")}:</span> <strong>${ent.problemResidents.join(", ")}</strong></div>` : ""}
-                    ${(ent.debtAmount !== undefined && ent.debtAmount !== "") ? `
-                      <div class="mon-debt-badge mb-8" style="${Number(ent.debtAmount) <= 0 ? 'background:rgba(16,185,129,0.1); border-color:rgba(16,185,129,0.28); color:var(--emerald);' : ''}">
-                        <span>${t("Долг за съёмную квартиру", "Ijara xonadon qarzi")}:</span>
-                        <strong>${Number(ent.debtAmount) <= 0 ? t("Долга нет", "Qarz yöq") : formatSalaryUZS(ent.debtAmount)}</strong>
-                      </div>
-                    ` : ""}
                     ${ent.relocationNote ? `<div class="mon-debt-badge mb-8"><span>${t("Переселение", "Köçiriş")}:</span> <strong>${ent.relocationNote}</strong></div>` : ""}
                     ${(ent.collaborators || []).length ? `<div class="st-meta mb-8"><strong>${t("Совместно с", "Hamkorlikda")}:</strong> ${ent.collaborators.map(c => c.name).join(", ")}</div>` : ""}
                     ${ent.conflictStudent ? `
@@ -9449,14 +9443,38 @@ function renderRentLogsList() {
               <div><strong>${t("Владелец", "Uy egasi")}:</strong> ${r.landlord || t("Не указан", "Kiritilmagan")}</div>
             </div>
 
+            ${(() => {
+              const ds = getMonitoringEffectiveDebtState(r);
+              if (!ds.hasDebtRecord) return "";
+              if (ds.amount <= 0) {
+                return `
+                  <div class="mon-debt-badge mb-10" style="background:rgba(16,185,129,0.1); border-color:rgba(16,185,129,0.28); color:var(--emerald);">
+                    <strong>${t("Долга за съёмную квартиру нет", "Ijara xonadon qarzi yöq")}</strong>
+                  </div>
+                `;
+              }
+              return `
+                <div class="mon-debt-badge mb-10">
+                  <span>${t("Долг за съёмную квартиру", "Ijara xonadon qarzi")}:</span>
+                  <strong>${formatSalaryUZS(ds.amount)}</strong>
+                </div>
+              `;
+            })()}
+
             <div class="diary-entries">
               ${entries.map((ent, entIdx) => {
                 const entAuthor = appState.users.find(u => u.id === ent.authorId);
+                const entDebtBadge = (ent.debtAmount !== undefined && ent.debtAmount !== "")
+                  ? (Number(ent.debtAmount) <= 0
+                      ? `<span class="badge-pill work" style="font-size:10.5px; padding:1px 8px;">${t("Долга нет", "Qarz yöq")}</span>`
+                      : `<span class="badge-pill rent" style="font-size:10.5px; padding:1px 8px;">${formatSalaryUZS(ent.debtAmount)}</span>`)
+                  : "";
                 return `
                   <div class="diary-entry-item">
                     <div class="diary-entry-date" style="display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:4px;">
                       <span>${ent.date}${ent.time ? ` ${ent.time}` : ""}</span>
                       <span class="badge-pill rent" style="font-size:10px; padding:2px 8px;">${getLabelFromDict(DORM_CHECK_CATEGORIES, ent.category)}</span>
+                      ${entDebtBadge}
                       ${entAuthor ? renderUserBadgeHtml(entAuthor) : ""}
                     </div>
                     ${ent.relocationNote ? `<div class="mon-debt-badge mb-8"><span>${t("Переселение", "Köçiriş")}:</span> <strong>${ent.relocationNote}</strong></div>` : ""}
@@ -9997,6 +10015,7 @@ function renderSessionStudentFiltersAndList() {
       renderSessionStudentFiltersAndList();
     });
   }
+
   const courseOpts = [
     { value: "all", label: t("Все курсы", "Barça kurslar") },
     { value: "1", label: `1 ${t("курс", "kurs")}` },
@@ -11996,6 +12015,7 @@ function renderUsersAdminTableRows() {
     uPgBar.innerHTML = renderPaginationBar("users", window._lastUsersPg, "goToUsersPage");
   }
 }
+
 function updateUserPassword(userId) {
   if (!isFullAdmin()) return;
   const u = appState.users.find(x => x.id === userId);
@@ -12977,7 +12997,6 @@ function renderChatDrawerBody() {
     const activeCount = visibleTasks.filter(tk => tk.status === "active").length;
     const overdueCount = visibleTasks.filter(tk => isTaskOverdue(tk)).length;
     const doneCount = visibleTasks.filter(tk => tk.status === "completed").length;
-
     let filtered = visibleTasks;
     if (activeTasksSubtab === "overdue") {
       filtered = visibleTasks.filter(tk => isTaskOverdue(tk));
@@ -16977,7 +16996,6 @@ function generateStudentTemplateDocx(templateKey) {
 
   let pXml = "";
   let filePrefix = "Document";
-
   if (templateKey === "characteristic") {
     filePrefix = isOz ? "Tavsifnoma" : "Xarakteristika";
     pXml += stage1DocxParagraph(univHeader, { align: "center", bold: true, size: 11, after: 180 });
@@ -19977,7 +19995,6 @@ window.handleHemisExcelFile = function(file) {
           toUpdate.push({ existingId: match.id, name: match.name, oldGroup: match.group, newGroup: group, oldCourse: match.course, newCourse: course });
         }
       });
-
       const scoped = getRoleScopedStudents();
       const missingCount = scoped.filter(s => !incomingKeys.has(s.hemisId || (s.name || "").toLowerCase())).length;
       _pendingHemisDiff = { toAdd, toUpdate };
@@ -21977,7 +21994,6 @@ function toggleAllDashboardWidgets() {
   const visibleCards = [...document.querySelectorAll("#view-dashboard .dash-widget-card[data-widget-id]")];
   const visibleIds = visibleCards.map(c => c.getAttribute("data-widget-id")).filter(Boolean);
   if (!visibleIds.length) return;
-
   const setObj = getCollapsedWidgetsSet();
   const allCollapsed = visibleIds.every(id => setObj.has(id));
   if (allCollapsed) {
