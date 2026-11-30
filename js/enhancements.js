@@ -5468,10 +5468,25 @@ ${docRelsItems}
   }
 
 
-  // ---------- 29. МОДАЛЬНОЕ ОКНО «БЕЗОПАСНОЕ ПОДКЛЮЧЕНИЕ» (ПОЯСНЕНИЕ ШИФРОВАНИЯ + ДЕШИФРОВКА 3 СЕК) ----------
-  const SEC_CIPHER_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz0123456789#$%&*+@?~";
+  // ---------- 29. МОДАЛЬНОЕ ОКНО «БЕЗОПАСНОЕ ПОДКЛЮЧЕНИЕ» (ПОЯСНЕНИЕ ШИФРОВАНИЯ + ФИКСИРОВАННАЯ ДЕШИФРОВКА 3 СЕК) ----------
+  const SEC_CIPHER_POOLS = {
+    narrow: "il1!|:;/",
+    medium: "abcdefghknopqsuvxyz023456789*+?",
+    wide: "ABCDEFGHKLNOPQRSTUVXYZ0123456789#$&+"
+  };
   let _secDecryptRafId = 0;
   let _secDecryptRunToken = 0;
+
+  function pickMatchedCipherChar(origCh) {
+    if (/\s/.test(origCh)) return origCh;
+    let pool = SEC_CIPHER_POOLS.medium;
+    if (/^[iljtfr1Iıігьъ.,;:()'"`‘’\-–—•]$/.test(origCh)) {
+      pool = SEC_CIPHER_POOLS.narrow;
+    } else if (/^[A-ZА-ЯЁÖĞŞÇmwжшщюфы]$/.test(origCh)) {
+      pool = SEC_CIPHER_POOLS.wide;
+    }
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
 
   function stopSecurityTextDecryption() {
     _secDecryptRunToken++;
@@ -5479,6 +5494,25 @@ ${docRelsItems}
       cancelAnimationFrame(_secDecryptRafId);
       _secDecryptRafId = 0;
     }
+  }
+
+  function unlockSecurityModalDimensions(modal) {
+    if (!modal) return;
+    const bodyEl = modal.querySelector(".sec-modal-body");
+    if (bodyEl) {
+      bodyEl.style.height = "";
+      bodyEl.style.overflow = "";
+      bodyEl.classList.remove("is-decrypting");
+    }
+    modal.querySelectorAll(".sec-info-card, .sec-info-lead, .sec-info-p").forEach(el => {
+      el.style.height = "";
+      el.style.minHeight = "";
+      el.style.overflow = "";
+    });
+    modal.querySelectorAll(".sec-tech-code").forEach(el => {
+      el.style.width = "";
+      el.style.textAlign = "";
+    });
   }
 
   function startSecurityTextDecryption(modal) {
@@ -5492,16 +5526,43 @@ ${docRelsItems}
     const prefersReduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (prefersReduced) return;
 
+    const cards = [...bodyEl.querySelectorAll(".sec-info-card")];
     const blocks = [...bodyEl.querySelectorAll(".sec-info-lead, .sec-info-p")];
+    const badges = [...bodyEl.querySelectorAll(".sec-tech-code")];
     if (!blocks.length) return;
 
-    // Фиксируем высоту абзацев на время 3-секундной анимации, чтобы верстка не прыгала
-    blocks.forEach(b => {
-      const h = b.getBoundingClientRect().height;
-      if (h > 0) b.style.minHeight = `${Math.ceil(h)}px`;
+    // 1. Замеряем точные размеры финальной вёрстки ДО начала подмены символов
+    void bodyEl.offsetHeight;
+    const bodyHeight = Math.ceil(bodyEl.getBoundingClientRect().height);
+    const cardHeights = cards.map(c => Math.ceil(c.getBoundingClientRect().height));
+    const blockHeights = blocks.map(b => Math.ceil(b.getBoundingClientRect().height));
+    const badgeWidths = badges.map(b => Math.ceil(b.getBoundingClientRect().width));
+
+    // 2. Жёстко фиксируем высоты блоков/карточек и ширину бейджей (ноль сдвигов вёрстки)
+    if (bodyHeight > 0) {
+      bodyEl.style.height = `${bodyHeight}px`;
+      bodyEl.style.overflow = "hidden";
+    }
+    cards.forEach((c, idx) => {
+      if (cardHeights[idx] > 0) {
+        c.style.height = `${cardHeights[idx]}px`;
+        c.style.overflow = "hidden";
+      }
+    });
+    blocks.forEach((b, idx) => {
+      if (blockHeights[idx] > 0) {
+        b.style.height = `${blockHeights[idx]}px`;
+        b.style.overflow = "hidden";
+      }
+    });
+    badges.forEach((b, idx) => {
+      if (badgeWidths[idx] > 0) {
+        b.style.width = `${badgeWidths[idx]}px`;
+        b.style.textAlign = "center";
+      }
     });
 
-    // Собираем все текстовые узлы строго в порядке чтения (включая strong и .sec-tech-code)
+    // 3. Собираем все текстовые узлы строго в порядке чтения (включая strong и .sec-tech-code)
     const entries = [];
     let totalChars = 0;
     blocks.forEach(block => {
@@ -5522,17 +5583,14 @@ ${docRelsItems}
     });
 
     if (!totalChars) {
-      blocks.forEach(b => { b.style.minHeight = ""; });
+      unlockSecurityModalDimensions(modal);
       return;
     }
 
-    const pickCipherChar = () => SEC_CIPHER_CHARS[Math.floor(Math.random() * SEC_CIPHER_CHARS.length)];
-
-    // Заполняем стартовый кадр случайными символами, буквами и цифрами (пробелы сохраняем для аккуратных переносов)
+    // Стартовый кадр из соразмерных по ширине символов, букв и цифр
     entries.forEach(ent => {
       for (let i = 0; i < ent.len; i++) {
-        const ch = ent.original[i];
-        ent.scrambled[i] = /\s/.test(ch) ? ch : pickCipherChar();
+        ent.scrambled[i] = pickMatchedCipherChar(ent.original[i]);
       }
       ent.node.nodeValue = ent.scrambled.join("");
     });
@@ -5559,8 +5617,7 @@ ${docRelsItems}
       entries.forEach(ent => {
         ent.node.nodeValue = ent.original;
       });
-      blocks.forEach(b => { b.style.minHeight = ""; });
-      bodyEl.classList.remove("is-decrypting");
+      unlockSecurityModalDimensions(modal);
       if (pillEl) {
         pillEl.classList.remove("is-decrypting");
         pillEl.innerHTML = `
@@ -5585,7 +5642,6 @@ ${docRelsItems}
         : 0.04 + ((rawProgress - 0.08) / 0.92) * 0.96;
       const revealCount = Math.floor(easedProgress * totalChars);
 
-      // Обновляем случайные символы каждые ~45 мс, чтобы эффект был чётким и читаемым
       const shouldMutateGlyphs = (now - lastScrambleTick) >= 45;
       if (shouldMutateGlyphs) lastScrambleTick = now;
 
@@ -5605,7 +5661,7 @@ ${docRelsItems}
             out += origCh;
           } else {
             if (shouldMutateGlyphs) {
-              ent.scrambled[i] = pickCipherChar();
+              ent.scrambled[i] = pickMatchedCipherChar(origCh);
             }
             out += ent.scrambled[i];
           }
@@ -5695,7 +5751,7 @@ ${docRelsItems}
     `;
 
     if (withAnimation) {
-      requestAnimationFrame(() => startSecurityTextDecryption(modal));
+      startSecurityTextDecryption(modal);
     }
   }
 
