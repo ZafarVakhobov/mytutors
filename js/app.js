@@ -4422,6 +4422,106 @@ function renderStudentGroupSelect(tutorId, preferredGroup = "") {
   renderCustomSelect("stGroupSelectWrap", groupOpts, modalStudentState.group, onGroupChange);
 }
 
+let _dismissedDupStudentKey = "";
+
+function findDuplicateStudentsByName(rawName, excludeId = "") {
+  const norm = normalizeSimilarityText(rawName);
+  if (!norm || norm.length < 4) return [];
+  const words = norm.split(" ").filter(w => w.length >= 2);
+  if (!words.length) return [];
+
+  return (appState.students || []).filter(s => {
+    if (!s || (excludeId && s.id === excludeId)) return false;
+    const sNorm = normalizeSimilarityText(s.name || "");
+    if (!sNorm) return false;
+    if (sNorm === norm) return true;
+    const sWords = sNorm.split(" ").filter(Boolean);
+    return words.every(qw => sWords.some(sw => sw.startsWith(qw) || sw === qw));
+  }).slice(0, 3);
+}
+
+function dismissStudentDuplicateWarning() {
+  const inp = document.getElementById("stFullName");
+  _dismissedDupStudentKey = normalizeSimilarityText(inp ? inp.value : "");
+  const box = document.getElementById("stDuplicateWarnBox");
+  if (box) {
+    box.innerHTML = "";
+    box.classList.add("hidden");
+  }
+}
+
+function checkStudentNameDuplicates() {
+  const inp = document.getElementById("stFullName");
+  const editId = document.getElementById("editStudentId") ? document.getElementById("editStudentId").value : "";
+  if (!inp) return;
+
+  // Проверяем только при создании новой карточки студента
+  let box = document.getElementById("stDuplicateWarnBox");
+  if (!box) {
+    const anchor = inp.closest(".form-grid-3") || inp.closest(".form-grid-2") || inp.closest(".form-group") || inp.parentNode;
+    if (anchor && anchor.parentNode) {
+      box = document.createElement("div");
+      box.id = "stDuplicateWarnBox";
+      box.className = "st-dup-warn-box hidden";
+      anchor.insertAdjacentElement("afterend", box);
+    }
+  }
+  if (!box) return;
+
+  if (editId) {
+    box.innerHTML = "";
+    box.classList.add("hidden");
+    return;
+  }
+
+  const normQuery = normalizeSimilarityText(inp.value);
+  if (!normQuery || normQuery.length < 4 || (_dismissedDupStudentKey && _dismissedDupStudentKey === normQuery)) {
+    box.innerHTML = "";
+    box.classList.add("hidden");
+    return;
+  }
+
+  const matches = findDuplicateStudentsByName(inp.value, editId);
+  if (!matches.length) {
+    box.innerHTML = "";
+    box.classList.add("hidden");
+    return;
+  }
+
+  const isExact = matches.some(s => normalizeSimilarityText(s.name || "") === normQuery);
+  const titleText = isExact
+    ? t("Студент с таким Ф.И.О. уже существует в базе", "Bunday F.I.Ş. ga ega talaba bazada mavjud")
+    : t("Похожий студент уже найден в базе", "Bazada öxşaş talaba topildi");
+
+  box.innerHTML = `
+    <div class="st-dup-warn-head">
+      <div class="st-dup-warn-title">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0z"/><path d="M12 16h.01"/></svg>
+        <span>${titleText}</span>
+      </div>
+    </div>
+    <div class="st-dup-warn-list">
+      ${matches.map(m => {
+        const tr = (appState.users || []).find(u => u.id === m.tutorId);
+        return `
+          <div class="st-dup-warn-item">
+            <div>
+              <div style="font-weight:700; font-size:13px;">${m.name}</div>
+              <div class="st-dup-warn-meta">${m.group || "—"} • ${m.course || "—"} ${t("курс", "kurs")} • ${t("Тютор", "Tyutor")}: ${tr ? tr.name : "—"}</div>
+            </div>
+            <button type="button" class="btn-link-orange" onclick="openStudentModal('${m.id}')">${t("Открыть карточку", "Kartani oçiş")}</button>
+          </div>
+        `;
+      }).join("")}
+    </div>
+    <div class="st-dup-warn-actions">
+      <span class="st-dup-warn-meta">${t("Если это полный тёзка, вы можете продолжить создание новой карточки.", "Agar bu töliq adaş bölsa, yangi karta yaratişni davom ettirişingiz mumkin.")}</span>
+      <button type="button" class="btn-export sm" onclick="dismissStudentDuplicateWarning()">${t("Это тёзка — продолжить", "Bu adaş — davom etiş")}</button>
+    </div>
+  `;
+  box.classList.remove("hidden");
+}
+
 function openStudentModal(studentId = null, prefillName = "") {
   const st = studentId ? appState.students.find(s => s.id === studentId) : null;
   document.getElementById("editStudentId").value = st ? st.id : "";
@@ -4429,6 +4529,8 @@ function openStudentModal(studentId = null, prefillName = "") {
     ? t("Редактирование карточки студента", "Talaba kartasini tahrirlaş")
     : t("Новый студент", "Yangi talaba");
   document.getElementById("stFullName").value = st ? st.name : (prefillName || "");
+  _dismissedDupStudentKey = "";
+  checkStudentNameDuplicates();
   document.getElementById("stPhone").value = st ? st.phone : "";
   ensureStudentBirthDateField();
   const bdEl = document.getElementById("stBirthDate");
@@ -9998,6 +10100,7 @@ function renderSessionInlineCollabSelect(recId, keepOpen = false) {
   if (wasOpen) wrap.classList.add("open");
   renderSessionInlineCollabOptions(recId);
 }
+
 function onSessionInlineCollabSearch(recId, val) {
   sessionInlineCollabSearch[recId] = val || "";
   renderSessionInlineCollabOptions(recId);
@@ -12888,6 +12991,9 @@ document.addEventListener("input", (e) => {
       const nextPos = Math.max(0, start - diff);
       el.setSelectionRange(nextPos, nextPos);
     }
+  }
+  if (el.id === "stFullName") {
+    checkStudentNameDuplicates();
   }
 }, true);
 
@@ -15997,6 +16103,7 @@ function renderAttentionAlerts() {
     if (!log || !log.date) return true;
     return (nowMs - new Date(log.date).getTime()) / dayMs > 30;
   });
+
   // Комнаты общежития без проверки > 30 дней
   const dormRooms = [...new Set(students.filter(s => s.housingType === "dorm" && String(s.room || "").trim()).map(s => String(s.room).trim()))];
   const overdueDorm = dormRooms.filter(roomNum => {
@@ -23180,6 +23287,63 @@ function initCompactDiaryCardsSystem() {
     .cs-option.disabled[title]:hover,
     .cs-option.disabled[data-smart-title]:hover {
       background: transparent !important;
+    }
+    .st-dup-warn-box {
+      margin: 10px 0 12px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid rgba(245, 158, 11, 0.38);
+      background: rgba(245, 158, 11, 0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      animation: fadeIn 0.18s ease;
+    }
+    .st-dup-warn-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .st-dup-warn-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #b45309;
+    }
+    body.dark .st-dup-warn-title {
+      color: #fbbf24;
+    }
+    .st-dup-warn-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .st-dup-warn-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    .st-dup-warn-meta {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .st-dup-warn-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding-top: 2px;
     }
     .diary-grid {
       align-items: start !important;
