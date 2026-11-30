@@ -547,6 +547,103 @@
         flex-shrink: 0;
       }
 
+
+      /* ---------- 13. ОФОРМЛЕНИЕ TELEGRAM-ПОСТОВ (MARKDOWN, ЦИТАТЫ, ПЛАШКА ИСТОЧНИКА, КНОПКА WORD) ---------- */
+      .tg-post-body-md {
+        font-size: 14px;
+        line-height: 1.58;
+        color: var(--text);
+        word-break: break-word;
+      }
+      .tg-post-body-md p {
+        margin: 0 0 8px 0;
+      }
+      .tg-post-body-md p:last-child {
+        margin-bottom: 0;
+      }
+      .tg-post-body-md strong {
+        font-weight: 700;
+      }
+      .tg-post-body-md em {
+        font-style: italic;
+      }
+      .tg-post-body-md code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 12.5px;
+        padding: 1px 5px;
+        border-radius: 5px;
+        background: var(--surface-alt);
+        border: 1px solid var(--border);
+      }
+      .tg-md-link {
+        color: #0284c7;
+        font-weight: 600;
+        text-decoration: none;
+        border-bottom: 1px solid rgba(2, 132, 199, 0.28);
+        transition: color 0.15s ease, border-color 0.15s ease;
+      }
+      .tg-md-link:hover {
+        color: #0369a1;
+        border-bottom-color: #0369a1;
+      }
+      body.dark .tg-md-link {
+        color: #38bdf8;
+        border-bottom-color: rgba(56, 189, 248, 0.35);
+      }
+      .tg-md-quote {
+        position: relative;
+        margin: 10px 0;
+        padding: 10px 30px 10px 14px;
+        border-left: 3.5px solid #2AABEE;
+        border-radius: 6px 12px 12px 6px;
+        background: rgba(42, 171, 238, 0.08);
+        color: var(--text);
+        font-size: 13.5px;
+        line-height: 1.55;
+      }
+      body.dark .tg-md-quote {
+        background: rgba(42, 171, 238, 0.13);
+        border-left-color: #38bdf8;
+      }
+      .tg-md-quote::after {
+        content: "”";
+        position: absolute;
+        top: 4px;
+        right: 10px;
+        font-size: 22px;
+        line-height: 1;
+        font-weight: 800;
+        color: rgba(42, 171, 238, 0.45);
+        pointer-events: none;
+      }
+      .tg-md-quote p {
+        margin: 0 0 5px 0;
+      }
+      .tg-md-quote p:last-child {
+        margin-bottom: 0;
+      }
+      .btn-tg-docx {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 32px;
+        height: 32px;
+        border-radius: 10px;
+        border: 1px solid rgba(37, 99, 235, 0.22);
+        background: rgba(37, 99, 235, 0.08);
+        cursor: pointer;
+        transition: background 0.16s ease, border-color 0.16s ease, transform 0.15s ease;
+      }
+      .btn-tg-docx:hover:not(:disabled) {
+        background: rgba(37, 99, 235, 0.16);
+        border-color: rgba(37, 99, 235, 0.42);
+        transform: translateY(-1px);
+      }
+      .btn-tg-docx:disabled {
+        opacity: 0.5;
+        cursor: wait;
+      }
+
       /* Оформленные пустые состояния (Empty States) */
       .empty-state-rich {
         display: flex;
@@ -1748,10 +1845,923 @@
     };
   }
 
+
+  // ---------- 13. TELEGRAM MARKDOWN, ОЧИСТКА ЭМОДЗИ, УМНЫЙ УЗБЕКСКИЙ (CAMBRIDGE EN + RU), ПЛАШКА ИСТОЧНИКА И DOCX ----------
+  const CAMBRIDGE_CACHE_KEY = "mytutors_cambridge_en_cache_v1";
+  let cambridgeWordCache = {};
+  try {
+    cambridgeWordCache = JSON.parse(localStorage.getItem(CAMBRIDGE_CACHE_KEY) || "{}") || {};
+  } catch (_) {
+    cambridgeWordCache = {};
+  }
+
+  // Базовый локальный словарь английских слов с "ch" / "sh" (мгновенный фолбэк + кэш)
+  const LOCAL_ENGLISH_CH_SH = new Set([
+    "english","school","schools","research","researcher","researchers","workshop","workshops",
+    "exchange","exchanges","scholarship","scholarships","championship","championships","champion",
+    "channel","channels","challenge","challenges","challenging","change","changes","changed","changing",
+    "check","checks","checked","checking","checklist","checkpoint","child","children","childhood",
+    "choose","choosing","choice","choices","chosen","church","churches","chair","chairman","chairperson",
+    "chapter","chapters","character","characters","characteristic","charity","chart","charts","chat","chats",
+    "cheap","cheaper","chef","chefs","chemical","chemicals","chemistry","chess","chief","china","chinese",
+    "chocolate","chrome","chronic","chronicle","machine","machines","machinery","match","matches","matched",
+    "march","launch","launched","launching","watch","watches","watched","watching","search","searches","searched",
+    "searching","reach","reaches","reached","reaching","outreach","teach","teaches","teacher","teachers","teaching",
+    "speech","speeches","branch","branches","each","much","such","which","rich","touch","touched","touching",
+    "coach","coaches","coaching","approach","approaches","attach","attached","attachment","catch","catching",
+    "patch","pitch","sketch","switch","stretch","architecture","architect","architectural","archive","archives",
+    "schedule","scheduled","technology","technologies","technical","technique","techniques","psychology",
+    "psychological","psychologist","echo","chaos","mechanic","mechanical","orchestra","scheme","scholar",
+    "scholars","share","shares","shared","sharing","shop","shops","shopping","short","shorter","shortage",
+    "show","shows","showed","shown","showing","showcase","showroom","she","should","shall","shape","shapes",
+    "sharp","sheet","sheets","shelf","shell","shelter","shift","shine","shining","ship","ships","shipping",
+    "shirt","shock","shoe","shoes","shoot","shooting","shore","shot","shoulder","shout","shower","shut",
+    "cash","crash","dash","dashboard","flash","fresh","fish","fishing","dish","dishes","wish","wishes","wished",
+    "wash","washing","push","pushing","rush","bush","brush","crush","finish","finished","finishing","publish",
+    "published","publisher","publishing","establish","established","establishment","british","spanish","turkish",
+    "polish","swedish","danish","finnish","irish","scottish","fashion","hashtag","hashtags","leadership",
+    "partnership","partnerships","fellowship","internship","internships","membership","citizenship","friendship",
+    "relationship","relationships","ownership","sponsorship","mentorship","entrepreneurship","scholarship",
+    "sunshine","handshake","offshore","screenshot","photoshop","spreadsheet","slideshow","refresh","accomplish",
+    "accomplished","distinguish","stylish","bachelor","benchmark","blockchain","brochure","chancellor","charter",
+    "cheer","cheers","cheese","chest","chip","chips","choir","chorus","chunk","detach","dispatch","enrich",
+    "fetch","glitch","inch","kitchen","lunch","merchant","orchard","parachute","peach","punch","purchase",
+    "ranch","sandwich","scratch","stomach","voucher","yacht","anchor","cache","sriutch","oismun","mun"
+  ]);
+
+  // Короткие узбекские корни с ch/sh, которые всегда относятся к узбекскому (защита от редких сленговых совпадений)
+  const UZBEK_FORCE_CH_SH = new Set([
+    "ish","ishlar","ishlari","ishlash","bosh","boshqa","yosh","yoshlar","yoshlari","yoshlarning",
+    "tosh","toshkent","qosh","qoshma","osh","shosh","choy","shoh","sher","shart","shahar","shahri",
+    "uch","uchun","kuch","kuchli","kech","kecha","hech","och","ochish","ich","ichki","tush","qush",
+    "xush","qish","tish","ishtirok","tashkil","tashkilot","tashabbus","mashgulot","mashq","shaxsiy",
+    "sharoit","shakl","shakllantirish","rivojlantirish","oshirish","yashil","yashash","qo'shma","qöshma",
+    "shtat","shtatlari","qizish","chora","choralar","chiqish","chekish","kichik","kechikish","uchrashuv",
+    "ulashib","qilish","bo'lish","bölash","etish","olish","berish","kelish","ketish","yurish","turish",
+    "ko'rish","körish","bilish","topish","qolish","o'qish","öqish","yozish","chizish","yetakchilik",
+    "xizmatchi","o'quvchi","öquvchi","o'qituvchi","öqituvchi","talabalarimiz","barcha","qancha","necha",
+    "shunday","shuningdek","shu","ushbu","mana","chiroyli","ishonch","ishonchli","tinish","tinch","tinchlik"
+  ]);
+
+  function saveCambridgeCache() {
+    try {
+      localStorage.setItem(CAMBRIDGE_CACHE_KEY, JSON.stringify(cambridgeWordCache));
+    } catch (_) {}
+  }
+
+  function stripTelegramEmojis(str) {
+    if (!str || typeof str !== "string") return "";
+    let out = str;
+    try {
+      // Удаляем эмодзи, пиктограммы, флаги, вариационные селекторы, ZWJ и декоративные символы
+      out = out
+        .replace(/[\u{1F1E6}-\u{1F1FF}]{2}/gu, "")
+        .replace(/(?:[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2300}-\u{23FF}\u{2B00}-\u{2BFF}\u{FE0E}\u{FE0F}\u{200D}\u{20E3}]|\p{Extended_Pictographic})+/gu, "");
+    } catch (_) {
+      out = out.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\u2600-\u27BF\uFE0F\u200D]/g, "");
+    }
+    // Аккуратно чистим лишние пробелы по строкам, сохраняя > для цитат и переносы строк
+    return out
+      .split("\n")
+      .map(line => {
+        const isQuote = /^\s*>/.test(line);
+        if (isQuote) {
+          return "> " + line.replace(/^\s*>\s*/, "").replace(/[ \t]{2,}/g, " ").trim();
+        }
+        return line.replace(/[ \t]{2,}/g, " ").trim();
+      })
+      .join("\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+  }
+
+  function decodeHtmlEntitiesClient(str) {
+    const txt = document.createElement("textarea");
+    txt.innerHTML = String(str || "");
+    return txt.value;
+  }
+
+  function tgHtmlToMarkdown(rawHtml) {
+    if (!rawHtml || typeof rawHtml !== "string") return "";
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(`<div>${rawHtml}</div>`, "text/html");
+    const root = doc.body.firstChild;
+    if (!root) return stripTelegramEmojis(rawHtml);
+
+    function walk(node) {
+      if (!node) return "";
+      if (node.nodeType === Node.TEXT_NODE) {
+        return node.nodeValue || "";
+      }
+      if (node.nodeType !== Node.ELEMENT_NODE) return "";
+
+      const tag = node.tagName.toLowerCase();
+      // Пропускаем Telegram-эмодзи контейнеры
+      if (tag === "tg-emoji" || (tag === "i" && (node.className || "").includes("emoji"))) {
+        return "";
+      }
+      if (tag === "br") return "\n";
+
+      let inner = "";
+      node.childNodes.forEach(ch => { inner += walk(ch); });
+
+      if (tag === "b" || tag === "strong") {
+        const cleaned = stripTelegramEmojis(inner);
+        if (!cleaned.trim()) return "";
+        const lead = /^\s/.test(cleaned) ? " " : "";
+        const trail = /\s$/.test(cleaned) ? " " : "";
+        return `${lead}**${cleaned.trim()}**${trail}`;
+      }
+      if (tag === "i" || tag === "em") {
+        const cleaned = stripTelegramEmojis(inner);
+        if (!cleaned.trim()) return "";
+        const lead = /^\s/.test(cleaned) ? " " : "";
+        const trail = /\s$/.test(cleaned) ? " " : "";
+        return `${lead}*${cleaned.trim()}*${trail}`;
+      }
+      if (tag === "code") {
+        const c = inner.trim();
+        return c ? `\`${c}\`` : "";
+      }
+      if (tag === "pre") {
+        const c = inner.trim();
+        return c ? `\n\`\`\`\n${c}\n\`\`\`\n` : "";
+      }
+      if (tag === "blockquote") {
+        const qLines = stripTelegramEmojis(inner)
+          .split("\n")
+          .map(l => l.trim())
+          .filter(Boolean)
+          .map(l => `> ${l}`)
+          .join("\n");
+        return qLines ? `\n${qLines}\n` : "";
+      }
+      if (tag === "a") {
+        const href = (node.getAttribute("href") || "").trim();
+        const label = stripTelegramEmojis(inner).trim();
+        if (!label) return "";
+        // Хэштеги Telegram оставляем обычным текстом (#Tag), не внешней ссылкой ?q=...
+        if (label.startsWith("#") && (!href || href.includes("?q="))) {
+          return label;
+        }
+        // @канал -> [@канал](https://t.me/канал)
+        if (/^@[A-Za-z0-9_]{3,}$/.test(label)) {
+          const uname = label.slice(1);
+          return `[${label}](https://t.me/${uname})`;
+        }
+        if (/^https?:\/\//i.test(href)) {
+          if (label === href) return href;
+          return `[${label}](${href})`;
+        }
+        return label;
+      }
+      if (tag === "p" || tag === "div") {
+        return inner ? `${inner}\n` : "";
+      }
+      return inner;
+    }
+
+    let md = walk(root);
+    md = stripTelegramEmojis(md);
+    md = linkifyTelegramMentionsInMarkdown(md);
+    return md;
+  }
+
+  function linkifyTelegramMentionsInMarkdown(mdText) {
+    if (!mdText) return "";
+    // Защищаем уже существующие Markdown-ссылки [..](..) и сырые URL https://...
+    const guards = [];
+    let safe = String(mdText).replace(/\[[^\]]+\]\([^)]+\)|https?:\/\/[^\s<>"')]+/g, (m) => {
+      const id = `__MGUARD_${guards.length}__`;
+      guards.push(m);
+      return id;
+    });
+    // Переводим @username (не email) в [@username](https://t.me/username)
+    safe = safe.replace(/(^|[^A-Za-z0-9_@])@([A-Za-z][A-Za-z0-9_]{3,31})\b/g, (_, pre, uname) => {
+      return `${pre}[@${uname}](https://t.me/${uname})`;
+    });
+    return safe.replace(/__MGUARD_(\d+)__/g, (_, i) => guards[Number(i)] || "");
+  }
+
+  async function verifyEnglishWordsViaCambridge(words) {
+    const unknown = [];
+    const checked = new Map();
+    words.forEach(w => {
+      const low = w.toLowerCase();
+      if (UZBEK_FORCE_CH_SH.has(low) || /^ishoq/i.test(low)) {
+        checked.set(low, false);
+      } else if (LOCAL_ENGLISH_CH_SH.has(low)) {
+        checked.set(low, true);
+      } else if (Object.prototype.hasOwnProperty.call(cambridgeWordCache, low)) {
+        checked.set(low, Boolean(cambridgeWordCache[low]));
+      } else {
+        unknown.push(low);
+      }
+    });
+
+    const uniqueUnknown = [...new Set(unknown)].slice(0, 25);
+    if (uniqueUnknown.length && typeof TELEGRAM_WORKER_URL === "string" && TELEGRAM_WORKER_URL.startsWith("http")) {
+      try {
+        const endpoint = `${TELEGRAM_WORKER_URL.replace(/\/+$/, "")}/cambridge?words=${encodeURIComponent(uniqueUnknown.join(","))}`;
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 5000);
+        const res = await fetch(endpoint, { method: "GET", signal: ctrl.signal });
+        clearTimeout(timer);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.ok && data.results && typeof data.results === "object") {
+            Object.entries(data.results).forEach(([w, isEn]) => {
+              const low = w.toLowerCase();
+              const val = Boolean(isEn) && !UZBEK_FORCE_CH_SH.has(low);
+              cambridgeWordCache[low] = val;
+              checked.set(low, val);
+            });
+            saveCambridgeCache();
+          }
+        }
+      } catch (err) {
+        console.warn("Cambridge Dictionary check fallback to local dict:", err);
+      }
+    }
+    return checked;
+  }
+
+  function convertSingleUzbekWord(word, englishMap) {
+    if (!word) return word;
+    // Русский / кириллица — не трогаем вообще
+    if (/[А-Яа-яЁё]/.test(word)) return word;
+    // Защита Ishoq*
+    if (/^ishoq/i.test(word)) return word;
+    // Аббревиатуры полностью в верхнем регистре без апострофа (напр. OISMUN, SRIUTCH, UNESCO)
+    if (/^[A-Z0-9-]{2,}$/.test(word) && !/SH|CH/.test(word)) return word;
+    // Проверяем базовую форму слова в Cambridge / локальной базе английских слов
+    const alphaOnly = word.toLowerCase().replace(/[^a-z]/g, "");
+    const isEnglish = englishMap && (
+      englishMap.get(alphaOnly) === true ||
+      (alphaOnly.endsWith("s") && alphaOnly.length > 4 && englishMap.get(alphaOnly.slice(0, -1)) === true) ||
+      (alphaOnly.endsWith("ed") && alphaOnly.length > 5 && englishMap.get(alphaOnly.slice(0, -2)) === true) ||
+      (alphaOnly.endsWith("ing") && alphaOnly.length > 6 && englishMap.get(alphaOnly.slice(0, -3)) === true)
+    );
+    if (isEnglish) return word;
+
+    let res = word;
+    res = res.replace(/O['`‘’ʻʼ]/g, "Ö").replace(/o['`‘’ʻʼ]/g, "ö");
+    res = res.replace(/G['`‘’ʻʼ]/g, "Ğ").replace(/g['`‘’ʻʼ]/g, "ğ");
+    res = res.replace(/SH/g, "Ş").replace(/Sh/g, "Ş").replace(/sh/g, "ş");
+    res = res.replace(/CH/g, "Ç").replace(/Ch/g, "Ç").replace(/ch/g, "ç");
+    return res;
+  }
+
+  function detectIfPredominantlyEnglishSegment(text) {
+    // Если строка/фраза в скобках явно на английском (например "(Model United Nations)")
+    const enStop = /\b(the|and|for|with|from|united|nations|international|university|student|life|hub|model|tourism|cultural|heritage|english|global|event|conference|forum|youth|center|centre)\b/gi;
+    const matches = (text.match(enStop) || []).length;
+    const words = (text.match(/[A-Za-z]+/g) || []).length;
+    return words >= 2 && matches >= 2 && (matches / words) >= 0.4;
+  }
+
+  window.smartConvertPostToNewUzbekAsync = async function(rawText) {
+    if (!rawText || typeof rawText !== "string") return "";
+    let text = stripTelegramEmojis(rawText);
+    text = linkifyTelegramMentionsInMarkdown(text);
+
+    // 1. Временно защищаем URL, @mentions, #теги, код и URL-часть Markdown-ссылок
+    const protectedTokens = [];
+    const protect = (m) => {
+      const key = `__TGPROT_${protectedTokens.length}__`;
+      protectedTokens.push(m);
+      return key;
+    };
+
+    // Защищаем код, URL внутри ](url), сырые URL и #хэштеги
+    let work = text
+      .replace(/```[\s\S]*?```|`[^`\n]+`/g, protect)
+      .replace(/\]\((https?:\/\/[^)]+)\)/g, (full, url) => `](${protect(url)})`)
+      .replace(/https?:\/\/[^\s<>"')]+/g, protect)
+      .replace(/#[A-Za-z0-9_А-Яа-яЁёÖöĞğŞşÇç'‘’\-]+/g, protect)
+      .replace(/@[A-Za-z][A-Za-z0-9_]{2,31}/g, protect);
+
+    // Собираем кандидаты латинских слов с ch/sh для проверки через Cambridge Dictionary
+    const candidates = new Set();
+    const wordRe = /[A-Za-z]+(?:['`‘’ʻʼ][A-Za-z]+)*/g;
+    let m;
+    while ((m = wordRe.exec(work)) !== null) {
+      const w = m[0];
+      if (/ch|sh/i.test(w) && !/['`‘’ʻʼ]/.test(w)) {
+        candidates.add(w.toLowerCase());
+      }
+    }
+
+    const englishMap = await verifyEnglishWordsViaCambridge([...candidates]);
+
+    // Обрабатываем построчно: если строка целиком на русском (кириллица) или чисто английская фраза — не трогаем
+    const lines = work.split("\n").map(line => {
+      const hasCyr = /[А-Яа-яЁё]/.test(line);
+      const hasLat = /[A-Za-z]/.test(line.replace(/__TGPROT_\d+__/g, ""));
+      if (hasCyr && !hasLat) return line;
+      if (!hasCyr && detectIfPredominantlyEnglishSegment(line.replace(/__TGPROT_\d+__/g, ""))) {
+        return line;
+      }
+      return line.replace(/[A-Za-z]+(?:['`‘’ʻʼ][A-Za-z]+)*/g, (w) => {
+        if (w.startsWith("TGPROT")) return w;
+        return convertSingleUzbekWord(w, englishMap);
+      });
+    });
+
+    work = lines.join("\n");
+    work = work.replace(/__TGPROT_(\d+)__/g, (_, i) => protectedTokens[Number(i)] || "");
+    return work;
+  };
+
+  function escapeHtmlFast(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function renderInlineMarkdownToHtml(line) {
+    const tokens = [];
+    const stash = (html) => {
+      const k = `__ILTOK_${tokens.length}__`;
+      tokens.push(html);
+      return k;
+    };
+
+    let s = escapeHtmlFast(line);
+
+    // Inline code
+    s = s.replace(/`([^`\n]+)`/g, (_, code) => stash(`<code>${code}</code>`));
+
+    // Markdown links [label](https://...)
+    s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (_, label, url) => {
+      const innerFormatted = label
+        .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+        .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
+      return stash(`<a href="${url}" target="_blank" rel="noopener noreferrer" class="tg-md-link" title="${url}">${innerFormatted}</a>`);
+    });
+
+    // Сырые URL
+    s = s.replace(/(https?:\/\/[^\s<>"')]+)/g, (url) => {
+      return stash(`<a href="${url}" target="_blank" rel="noopener noreferrer" class="tg-md-link">${url}</a>`);
+    });
+
+    // Необернутые @username -> кликабельная ссылка https://t.me/username
+    s = s.replace(/(^|[^A-Za-z0-9_@])@([A-Za-z][A-Za-z0-9_]{3,31})\b/g, (_, pre, uname) => {
+      const url = `https://t.me/${uname}`;
+      return `${pre}${stash(`<a href="${url}" target="_blank" rel="noopener noreferrer" class="tg-md-link" title="${url}">@${uname}</a>`)}`;
+    });
+
+    // Полужирный + курсив (***text***)
+    s = s.replace(/\*\*\*([^*\n]+?)\*\*\*/g, "<strong><em>$1</em></strong>");
+    // Полужирный (**text**)
+    s = s.replace(/\*\*([^*\n]+?)\*\*/g, "<strong>$1</strong>");
+    // Курсив (*text*)
+    s = s.replace(/(^|[^*])\*([^*\n]+?)\*(?!\*)/g, "$1<em>$2</em>");
+
+    return s.replace(/__ILTOK_(\d+)__/g, (_, i) => tokens[Number(i)] || "");
+  }
+
+  window.renderTelegramMarkdownHtml = function(rawText) {
+    const cleaned = stripTelegramEmojis(rawText || "");
+    if (!cleaned) return "";
+    const lines = cleaned.split("\n");
+    const blocks = [];
+    let quoteBuf = [];
+    let paraBuf = [];
+
+    const flushQuote = () => {
+      if (!quoteBuf.length) return;
+      blocks.push(`<blockquote class="tg-md-quote">${quoteBuf.map(l => `<p>${renderInlineMarkdownToHtml(l)}</p>`).join("")}</blockquote>`);
+      quoteBuf = [];
+    };
+    const flushPara = () => {
+      if (!paraBuf.length) return;
+      blocks.push(`<p>${paraBuf.map(l => renderInlineMarkdownToHtml(l)).join("<br/>")}</p>`);
+      paraBuf = [];
+    };
+
+    lines.forEach(line => {
+      const trimmed = line.trim();
+      if (!trimmed) {
+        flushQuote();
+        flushPara();
+        return;
+      }
+      if (/^>\s?/.test(trimmed)) {
+        flushPara();
+        quoteBuf.push(trimmed.replace(/^>\s?/, ""));
+      } else {
+        flushQuote();
+        paraBuf.push(trimmed);
+      }
+    });
+    flushQuote();
+    flushPara();
+    return blocks.join("");
+  };
+
+  // Перехватываем parseTelegramPost для полного импорта Markdown + очистки эмодзи + умного узбекского
+  window.parseTelegramPost = async function() {
+    const url = document.getElementById("tgUrlInput").value.trim();
+    const dateInput = document.getElementById("tgDateInput");
+    const textInput = document.getElementById("tgTextInput");
+    let postDate = dateInput.value || new Date().toISOString().slice(0, 10);
+    let manualText = textInput.value.trim();
+    let parsedMd = "";
+    let images = [];
+
+    if (!url) {
+      showToast(t("Введите ссылку на публикацию в Telegram", "Telegram post havolasini kiriting"));
+      return;
+    }
+
+    showToast(t("Загрузка и форматирование поста из Telegram...", "Telegram post yuklanmoqda va formatlanmoqda..."));
+
+    try {
+      const endpoint = `${TELEGRAM_WORKER_URL.replace(/\/+$/, "")}/tg?url=${encodeURIComponent(url)}`;
+      const res = await fetch(endpoint, { method: "GET", redirect: "follow" });
+      const data = await res.json();
+
+      if (data && data.ok) {
+        if (!manualText) {
+          if (data.html) {
+            parsedMd = tgHtmlToMarkdown(data.html);
+          } else if (data.markdown) {
+            parsedMd = stripTelegramEmojis(data.markdown);
+          } else if (data.text) {
+            parsedMd = stripTelegramEmojis(data.text);
+          }
+        }
+        if (data.date) postDate = data.date;
+        if (Array.isArray(data.images)) {
+          images = data.images.filter(isRealPostPhoto);
+        }
+      }
+    } catch (err) {
+      console.warn("Ошибка парсинга через Cloudflare Worker:", err);
+    }
+
+    let finalText = manualText || parsedMd;
+    if (!finalText) {
+      finalText = t(
+        `Публикация из канала [@studlifeuniv](https://t.me/studlifeuniv). Проведено воспитательно-просветительское мероприятие со студентами университета.`,
+        `[@studlifeuniv](https://t.me/studlifeuniv) kanalidagi naşr. Universitet talabalari bilan ma’naviy-ma’rifiy tadbir ötkazildi.`
+      );
+    } else {
+      finalText = await smartConvertPostToNewUzbekAsync(finalText);
+    }
+
+    const chosenAuthorId = getEffectiveNewPostAuthorId();
+    const groupTags = selectedPostGroups.map(g => normalizeTagInput(g)).filter(Boolean);
+    const mergedTags = [...new Set([...selectedNewPostTags, ...groupTags])];
+
+    appState.tgPosts.unshift({
+      id: `post_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      authorId: chosenAuthorId,
+      groups: [...selectedPostGroups],
+      collaborators: [...selectedPostCollabs],
+      url,
+      date: postDate,
+      text: finalText,
+      isMarkdown: true,
+      tags: mergedTags,
+      images
+    });
+
+    selectedPostAuthorId = currentUser.id;
+    tgAuthorSearchQuery = "";
+    selectedPostGroups = [];
+    tgGroupsSearchQuery = "";
+    selectedPostCollabs = [];
+    tgCollabSearchQuery = "";
+    recordRecentTags(mergedTags);
+    saveState();
+    syncSpecificTutorFolder(chosenAuthorId);
+    document.getElementById("tgUrlInput").value = "";
+    textInput.value = "";
+    renderTelegramSection();
+    showToast(t("Пост загружен с сохранением оформления и очисткой", "Post formatlaş va tozalangan holda qöşildi"));
+  };
+
+  // ---------- 14. ЭКСПОРТ КОНКРЕТНОГО ПОСТА TELEGRAM В DOCX (СО СТИЛЯМИ, ССЫЛКАМИ, ЦИТАТАМИ И ФОТО В ИСХОДНОМ РАЗМЕРЕ) ----------
+  function parseInlineMdRunsForDocx(line, registerHyperlink) {
+    // Возвращает XML-строку из <w:r> и <w:hyperlink>
+    const segments = [];
+    // Сначала разбиваем на ссылки [label](url), сырые URL и @mentions
+    const linkRe = /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|(https?:\/\/[^\s<>"')]+)|(^|[^A-Za-z0-9_@])(@[A-Za-z][A-Za-z0-9_]{3,31})\b/g;
+    let lastIdx = 0;
+    let m;
+    while ((m = linkRe.exec(line)) !== null) {
+      if (m.index > lastIdx) {
+        segments.push({ type: "text", val: line.slice(lastIdx, m.index) });
+      }
+      if (m[1] && m[2]) {
+        segments.push({ type: "link", label: m[1], url: m[2] });
+      } else if (m[3]) {
+        segments.push({ type: "link", label: m[3], url: m[3] });
+      } else if (m[5]) {
+        if (m[4]) segments.push({ type: "text", val: m[4] });
+        segments.push({ type: "link", label: m[5], url: `https://t.me/${m[5].slice(1)}` });
+      }
+      lastIdx = linkRe.lastIndex;
+    }
+    if (lastIdx < line.length) {
+      segments.push({ type: "text", val: line.slice(lastIdx) });
+    }
+
+    const renderStyledRuns = (str, baseOpts = {}) => {
+      let xml = "";
+      const styleRe = /\*\*\*([^*\n]+?)\*\*\*|\*\*([^*\n]+?)\*\*|\*([^*\n]+?)\*|`([^`\n]+?)`/g;
+      let li = 0;
+      let sm;
+      while ((sm = styleRe.exec(str)) !== null) {
+        if (sm.index > li) {
+          xml += docxRun(str.slice(li, sm.index), baseOpts);
+        }
+        if (sm[1] !== undefined) {
+          xml += docxRun(sm[1], { ...baseOpts, bold: true, italic: true });
+        } else if (sm[2] !== undefined) {
+          xml += docxRun(sm[2], { ...baseOpts, bold: true });
+        } else if (sm[3] !== undefined) {
+          xml += docxRun(sm[3], { ...baseOpts, italic: true });
+        } else if (sm[4] !== undefined) {
+          xml += docxRun(sm[4], { ...baseOpts, color: "334155" });
+        }
+        li = styleRe.lastIndex;
+      }
+      if (li < str.length) {
+        xml += docxRun(str.slice(li), baseOpts);
+      }
+      return xml;
+    };
+
+    return segments.map(seg => {
+      if (seg.type === "link") {
+        const rId = registerHyperlink(seg.url);
+        const runXml = renderStyledRuns(seg.label, { sz: 24, color: "2563EB" })
+          .replace(/<w:rPr>/g, `<w:rPr><w:u w:val="single"/>`);
+        return `<w:hyperlink r:id="${rId}" w:history="1">${runXml}</w:hyperlink>`;
+      }
+      return renderStyledRuns(seg.val, { sz: 24 });
+    }).join("");
+  }
+
+  function docxQuotePara(runsXml) {
+    return `<w:p><w:pPr><w:pBdr><w:left w:val="single" w:sz="18" w:space="10" w:color="2AABEE"/></w:pBdr><w:shd w:val="clear" w:color="auto" w:fill="F0F8FF"/><w:spacing w:before="60" w:after="60" w:line="260" w:lineRule="auto"/><w:ind w:left="360" w:right="180"/></w:pPr>${runsXml}</w:p>`;
+  }
+
+  function detectImageDimensionsFromBytes(bytes, mime) {
+    return new Promise((resolve) => {
+      try {
+        const blob = new Blob([bytes], { type: mime || "image/jpeg" });
+        const objUrl = URL.createObjectURL(blob);
+        const img = new Image();
+        img.onload = () => {
+          const w = img.naturalWidth || img.width || 800;
+          const h = img.naturalHeight || img.height || 600;
+          URL.revokeObjectURL(objUrl);
+          resolve({ width: w, height: h });
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(objUrl);
+          resolve({ width: 800, height: 600 });
+        };
+        img.src = objUrl;
+      } catch (_) {
+        resolve({ width: 800, height: 600 });
+      }
+    });
+  }
+
+  async function fetchOriginalImageBytesForDocx(imgUrl) {
+    const urlsToTry = [];
+    if (typeof TELEGRAM_WORKER_URL === "string" && TELEGRAM_WORKER_URL.startsWith("http") && /^https?:\/\//i.test(imgUrl)) {
+      urlsToTry.push(`${TELEGRAM_WORKER_URL.replace(/\/+$/, "")}/img?url=${encodeURIComponent(imgUrl)}`);
+    }
+    urlsToTry.push(imgUrl);
+
+    for (const target of urlsToTry) {
+      try {
+        const res = await fetch(target, { method: "GET", mode: "cors" });
+        if (!res.ok) continue;
+        const ct = (res.headers.get("content-type") || "").toLowerCase();
+        const buf = await res.arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        if (bytes.length < 100) continue;
+
+        let ext = "jpg";
+        let mime = "image/jpeg";
+        if (ct.includes("png") || (bytes[0] === 0x89 && bytes[1] === 0x50)) {
+          ext = "png"; mime = "image/png";
+        } else if (ct.includes("webp") || (bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[8] === 0x57)) {
+          // Word старых версий не любит webp — конвертируем lossless в PNG в исходном разрешении!
+          const converted = await convertWebpBytesToPngOriginalSize(bytes);
+          if (converted) return converted;
+          continue;
+        }
+        const dims = await detectImageDimensionsFromBytes(bytes, mime);
+        return { bytes, ext, mime, width: dims.width, height: dims.height };
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  function convertWebpBytesToPngOriginalSize(webpBytes) {
+    return new Promise((resolve) => {
+      try {
+        const blob = new Blob([webpBytes], { type: "image/webp" });
+        const url = URL.createObjectURL(blob);
+        const img = new Image();
+        img.onload = () => {
+          const w = img.naturalWidth || img.width;
+          const h = img.naturalHeight || img.height;
+          const c = document.createElement("canvas");
+          c.width = w;
+          c.height = h;
+          const ctx = c.getContext("2d");
+          ctx.drawImage(img, 0, 0, w, h);
+          URL.revokeObjectURL(url);
+          c.toBlob(async (pngBlob) => {
+            if (!pngBlob) { resolve(null); return; }
+            const ab = await pngBlob.arrayBuffer();
+            resolve({ bytes: new Uint8Array(ab), ext: "png", mime: "image/png", width: w, height: h });
+          }, "image/png");
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
+        img.src = url;
+      } catch (_) {
+        resolve(null);
+      }
+    });
+  }
+
+  window.exportTelegramPostDocx = async function(postId, btnEl) {
+    const post = (appState.tgPosts || []).find(p => p.id === postId);
+    if (!post) return;
+
+    if (btnEl) btnEl.disabled = true;
+    showToast(t("Формирование DOCX документа с изображениями...", "Rasmlar bilan DOCX hujjat tayyorlanmoqda..."));
+
+    try {
+      const rels = [];
+      let nextRelNum = 1;
+      const registerHyperlink = (url) => {
+        const existing = rels.find(r => r.type === "hyperlink" && r.target === url);
+        if (existing) return existing.id;
+        const id = `rId${nextRelNum++}`;
+        rels.push({ id, type: "hyperlink", target: url });
+        return id;
+      };
+
+      const authorUser = (appState.users || []).find(u => u.id === post.authorId);
+      const authorName = authorUser ? authorUser.name : t("Неизвестный автор", "Noma’lum muallif");
+      const collabs = Array.isArray(post.collaborators) ? post.collaborators.map(c => c.name).filter(Boolean) : [];
+      const tagsStr = Array.isArray(post.tags) && post.tags.length ? post.tags.join("  ") : "";
+
+      const bodyParts = [];
+
+      // Шапка документа: Источник (кликабельная ссылка), дата, автор
+      if (post.url) {
+        const srcRid = registerHyperlink(post.url);
+        const srcLinkXml = `<w:hyperlink r:id="${srcRid}" w:history="1">${docxRun(post.url, { sz: 22, color: "2563EB" }).replace(/<w:rPr>/g, `<w:rPr><w:u w:val="single"/>`)}</w:hyperlink>`;
+        bodyParts.push(docxPara(
+          docxRun(`${t("Источник", "Manba")}: `, { bold: true, sz: 22, color: "475569" }) + srcLinkXml +
+          docxRun(`   |   ${t("Дата", "Sana")}: ${post.date || "—"}`, { sz: 22, color: "475569" }),
+          { after: 60 }
+        ));
+      }
+      bodyParts.push(docxPara(
+        docxRun(`${t("Автор", "Muallif")}: `, { bold: true, sz: 22, color: "475569" }) +
+        docxRun(authorName + (collabs.length ? ` (${t("совместно с", "hamkorlikda")}: ${collabs.join(", ")})` : ""), { sz: 22, color: "475569" }),
+        { after: tagsStr ? 60 : 140, borderBottom: !tagsStr }
+      ));
+      if (tagsStr) {
+        bodyParts.push(docxPara(docxRun(tagsStr, { italic: true, sz: 20, color: "2563EB" }), { after: 140, borderBottom: true }));
+      }
+
+      // Очищенный и нормализованный текст поста (Markdown -> OOXML)
+      const cleanMd = await smartConvertPostToNewUzbekAsync(post.text || "");
+      const lines = cleanMd.split("\n");
+      lines.forEach(line => {
+        const trimmed = line.trim();
+        if (!trimmed) {
+          bodyParts.push(docxPara(docxRun("", { sz: 12 }), { before: 0, after: 60 }));
+          return;
+        }
+        if (/^>\s?/.test(trimmed)) {
+          const qText = trimmed.replace(/^>\s?/, "");
+          const runsXml = parseInlineMdRunsForDocx(qText, registerHyperlink);
+          bodyParts.push(docxQuotePara(runsXml));
+        } else {
+          const runsXml = parseInlineMdRunsForDocx(trimmed, registerHyperlink);
+          bodyParts.push(docxPara(runsXml, { before: 20, after: 80, line: 276 }));
+        }
+      });
+
+      // Скачиваем и прикрепляем изображения в конце документа (оригинальные байты без сжатия!)
+      const rawImgs = (post.images || []).filter(isRealPostPhoto);
+      const mediaEntries = [];
+      const extsUsed = new Set();
+      let docPrId = 10;
+
+      if (rawImgs.length) {
+        const loadedImgs = [];
+        for (const imgUrl of rawImgs) {
+          const obj = await fetchOriginalImageBytesForDocx(imgUrl);
+          if (obj) loadedImgs.push(obj);
+        }
+
+        if (loadedImgs.length) {
+          bodyParts.push(docxPara(
+            docxRun(t("Прикреплённые изображения", "Biriktirilgan rasmlar"), { bold: true, sz: 24, color: "334155" }),
+            { before: 200, after: 120, borderBottom: true }
+          ));
+
+          // Рабочая ширина листа A4 с полями 2см слева/справа: 17 см ≈ 6120000 EMU
+          const maxPageWidthEmu = 6050000;
+          const maxPageHeightEmu = 8200000;
+
+          loadedImgs.forEach((im, idx) => {
+            const imgNum = idx + 1;
+            const fileName = `media/tg_img_${imgNum}.${im.ext}`;
+            const rId = `rId${nextRelNum++}`;
+            rels.push({ id: rId, type: "image", target: fileName });
+            mediaEntries.push({ name: `word/${fileName}`, data: im.bytes });
+            extsUsed.add(im.ext);
+
+            // Исконный размер в EMU (1px @ 96dpi = 9525 EMU), с аккуратным вписыванием в лист A4 если оригинал шире страницы
+            let cx = Math.round(im.width * 9525);
+            let cy = Math.round(im.height * 9525);
+            if (cx > maxPageWidthEmu) {
+              const k = maxPageWidthEmu / cx;
+              cx = Math.round(cx * k);
+              cy = Math.round(cy * k);
+            }
+            if (cy > maxPageHeightEmu) {
+              const k = maxPageHeightEmu / cy;
+              cx = Math.round(cx * k);
+              cy = Math.round(cy * k);
+            }
+
+            const curId = docPrId++;
+            const drawingXml = `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:docPr id="${curId}" name="PostImage${imgNum}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${curId}" name="tg_img_${imgNum}.${im.ext}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${rId}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+
+            bodyParts.push(docxPara(drawingXml, { align: "center", before: 80, after: 140 }));
+          });
+        }
+      }
+
+      const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing">
+  <w:body>
+    ${bodyParts.join("")}
+    <w:sectPr>
+      <w:pgSz w:w="11906" w:h="16838"/>
+      <w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="708" w:footer="708" w:gutter="0"/>
+    </w:sectPr>
+  </w:body>
+</w:document>`;
+
+      const extTypesXml = [...extsUsed].map(ext => {
+        const mime = ext === "png" ? "image/png" : "image/jpeg";
+        return `  <Default Extension="${ext}" ContentType="${mime}"/>`;
+      }).join("\n");
+
+      const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+${extTypesXml}
+  <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+</Types>`;
+
+      const rootRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+</Relationships>`;
+
+      const docRelsItems = rels.map(r => {
+        if (r.type === "hyperlink") {
+          return `  <Relationship Id="${r.id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${docxXmlEsc(r.target)}" TargetMode="External"/>`;
+        }
+        return `  <Relationship Id="${r.id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="${r.target}"/>`;
+      }).join("\n");
+
+      const docRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+${docRelsItems}
+</Relationships>`;
+
+      const zipEntries = [
+        { name: "[Content_Types].xml", data: contentTypesXml },
+        { name: "_rels/.rels", data: rootRelsXml },
+        { name: "word/_rels/document.xml.rels", data: docRelsXml },
+        { name: "word/document.xml", data: documentXml },
+        ...mediaEntries
+      ];
+
+      const blob = buildDocxZipBlob(zipEntries);
+      const idSlug = (post.url || "").split("/").filter(Boolean).slice(-2).join("_").replace(/[^A-Za-z0-9_-]/g, "") || post.id;
+      const dlUrl = URL.createObjectURL(blob);
+      triggerDownload(dlUrl, `Telegram_Post_${idSlug}_${post.date || "doc"}.docx`);
+      setTimeout(() => URL.revokeObjectURL(dlUrl), 5000);
+      showToast(t("Пост выгружен в Word (DOCX)", "Post Word (DOCX) formatida yuklab olindi"));
+    } catch (err) {
+      console.error("Ошибка экспорта поста в DOCX:", err);
+      showToast(t("Не удалось сформировать DOCX", "DOCX faylni yaratib bölmadi"));
+    } finally {
+      if (btnEl) btnEl.disabled = false;
+    }
+  };
+
+  // Апгрейд карточек Telegram-постов после renderTelegramSection():
+  // 1) Ссылка -> красивая Telegram-плашка «Открыть источник» с тултипом URL
+  // 2) Кнопка MS Word рядом с удалением
+  // 3) Рендер Markdown (полужирный, курсив, ссылки, @каналы, цитаты, без эмодзи)
+  function enhanceRenderedTelegramPosts() {
+    const listEl = document.getElementById("tgPostsList");
+    if (!listEl) return;
+
+    listEl.querySelectorAll(".post-card").forEach(card => {
+      if (card.dataset.tgEnhanced === "1") return;
+      card.dataset.tgEnhanced = "1";
+
+      // Определяем ID поста по кнопкам edit/delete или по data-post-id у .post-images или по URL
+      let postId = "";
+      const imgBox = card.querySelector(".post-images[data-post-id]");
+      if (imgBox) postId = imgBox.getAttribute("data-post-id") || "";
+      if (!postId) {
+        const actBtn = card.querySelector("button[onclick*='openEditTgPostModal'], button[onclick*='deleteTgPost']");
+        const oc = actBtn ? (actBtn.getAttribute("onclick") || "") : "";
+        const m = oc.match(/\(['"]([^'"]+)['"]/);
+        if (m && m[1]) postId = m[1];
+      }
+      const headLink = card.querySelector(".post-head a[href]");
+      const postUrl = headLink ? (headLink.getAttribute("href") || "").trim() : "";
+
+      const postObj = postId
+        ? (appState.tgPosts || []).find(p => p.id === postId)
+        : (appState.tgPosts || []).find(p => p.url === postUrl);
+      if (!postObj) return;
+      postId = postObj.id;
+
+      // 1. Заменяем ссылку в шапке на Telegram-плашку «Открыть источник» (в стиле .phone-tg-pill)
+      const headLeft = card.querySelector(".post-head > div:first-child");
+      if (headLeft && postObj.url) {
+        const safeUrl = postObj.url.replace(/"/g, "&quot;");
+        headLeft.innerHTML = `
+          <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="phone-tg-pill" title="${safeUrl}">
+            ${getBrandIconSvg("telegram", 14, 14)}
+            <span>${t("Открыть источник", "Manbani oçiş")}</span>
+          </a>
+          <span class="st-meta">• ${postObj.date || ""}</span>
+        `;
+      }
+
+      // 2. Добавляем кнопку скачивания DOCX с иконкой MS Word рядом с кнопкой удаления
+      const actionsBox = card.querySelector(".post-head-actions");
+      if (actionsBox && !actionsBox.querySelector(".btn-tg-docx")) {
+        const docBtn = document.createElement("button");
+        docBtn.type = "button";
+        docBtn.className = "btn-tg-docx";
+        docBtn.setAttribute("title", t("Скачать пост в Word (DOCX)", "Postni Word (DOCX) formatida yuklab oliş"));
+        docBtn.innerHTML = getBrandIconSvg("word", 16, 16);
+        docBtn.onclick = () => exportTelegramPostDocx(postId, docBtn);
+
+        const delBtn = actionsBox.querySelector(".btn-del-icon");
+        if (delBtn) {
+          actionsBox.insertBefore(docBtn, delBtn);
+        } else {
+          actionsBox.appendChild(docBtn);
+        }
+      }
+
+      // 3. Преобразуем текст поста в оформленный Markdown HTML (без эмодзи, с цитатами, ссылками и @каналами)
+      const bodyP = card.querySelector(":scope > p");
+      if (bodyP) {
+        const mdWrap = document.createElement("div");
+        mdWrap.className = "tg-post-body-md";
+        mdWrap.innerHTML = renderTelegramMarkdownHtml(postObj.text || "");
+        bodyP.replaceWith(mdWrap);
+      }
+    });
+  }
+
+  const _origRenderTgSection = window.renderTelegramSection;
+  if (typeof _origRenderTgSection === "function") {
+    window.renderTelegramSection = function() {
+      _origRenderTgSection.apply(this, arguments);
+      enhanceRenderedTelegramPosts();
+    };
+  }
+
   const _origRenderAll = window.renderAllViews;
   window.renderAllViews = function() {
     _origRenderAll.apply(this, arguments);
     transformStudentRowActionsToDropdown();
+    enhanceRenderedTelegramPosts();
     renderPortalLegalDisclaimer();
     updateDynamicPortalLogo();
     upgradePlainEmptyStates();
@@ -1762,6 +2772,7 @@
   renderPortalLegalDisclaimer();
   updateDynamicPortalLogo();
   transformStudentRowActionsToDropdown();
+  enhanceRenderedTelegramPosts();
   if (typeof updateChatIndicators === "function") updateChatIndicators();
   requestAnimationFrame(fitTutorKpiTableHeight);
   window.addEventListener("resize", fitTutorKpiTableHeight);
@@ -1769,6 +2780,7 @@
   if (shellEl && typeof MutationObserver !== "undefined") {
     const emptyObs = new MutationObserver(() => {
       transformStudentRowActionsToDropdown();
+      enhanceRenderedTelegramPosts();
       upgradePlainEmptyStates();
       fitTutorKpiTableHeight();
     });
