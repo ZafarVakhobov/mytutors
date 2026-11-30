@@ -712,6 +712,40 @@ function getWorldCountriesList() {
   return _cachedCountries;
 }
 
+function renderStudentOriginAddressField() {
+  const regWrap = document.getElementById("stRegionSelectWrap");
+  if (!regWrap) return;
+  const parentGroup = regWrap.closest(".form-group") || regWrap.parentNode;
+  if (!parentGroup || !parentGroup.parentNode) return;
+
+  let addrWrap = document.getElementById("stOriginAddressWrap");
+  if (!addrWrap) {
+    addrWrap = document.createElement("div");
+    addrWrap.id = "stOriginAddressWrap";
+    addrWrap.className = "form-group mt-10 hidden";
+    addrWrap.style.marginBottom = "0";
+    addrWrap.innerHTML = `
+      <label class="form-label" id="stHomeAddressLabel"></label>
+      <input type="text" id="stHomeAddressInput" class="form-input" oninput="modalStudentState.homeAddress = this.value" />
+    `;
+    parentGroup.insertAdjacentElement("afterend", addrWrap);
+  }
+
+  const hasRegion = Boolean(modalStudentState && modalStudentState.region && String(modalStudentState.region).trim());
+  addrWrap.classList.toggle("hidden", !hasRegion);
+
+  const lbl = document.getElementById("stHomeAddressLabel");
+  if (lbl) {
+    lbl.textContent = t("Домашний адрес (по прописке)", "Doimiy yaşaş manzili (propiska böyiça)");
+  }
+  const inp = document.getElementById("stHomeAddressInput");
+  if (inp) {
+    inp.placeholder = t("Район, махалля, улица, дом...", "Tuman, mahalla, köça, uy raqami...");
+    const targetVal = (modalStudentState && modalStudentState.homeAddress) ? modalStudentState.homeAddress : "";
+    if (inp.value !== targetVal) inp.value = targetVal;
+  }
+}
+
 function renderStudentRegionSelect() {
   const wrap = document.getElementById("stRegionSelectWrap");
   if (!wrap) return;
@@ -728,6 +762,7 @@ function renderStudentRegionSelect() {
     </div>
   `;
   renderRegionOptionsList();
+  renderStudentOriginAddressField();
 }
 
 function renderRegionOptionsList() {
@@ -1341,7 +1376,7 @@ let distSelectedGroup = "all";
 let blogActiveMode = "note";
 
 let dashFilters = { tutor: "all", course: "all", group: "all", gender: "all" };
-let studentListFilters = { search: "", leadersOnly: false, qalqonOnly: false, tutors: [], course: "all", group: "all", gender: "all", risk: "all" };
+let studentListFilters = { search: "", leadersOnly: false, qalqonOnly: false, tutors: [], course: "all", group: "all", gender: "all", marital: "all", risk: "all" };
 let stFilterTutorSearch = "";
 const _initToday = new Date();
 let calYear = _initToday.getFullYear();
@@ -2738,11 +2773,8 @@ function renderStudentsSection() {
           <div class="custom-select" id="stFilterCourseWrap"></div>
           <div class="custom-select" id="stFilterGroupWrap"></div>
           <div class="custom-select" id="stFilterGenderWrap"></div>
+          <div class="custom-select" id="stFilterMaritalWrap"></div>
           <button type="button" id="stFilterResetBtn" class="btn-export sm hidden" onclick="resetStudentListFilters()">${t("Сбросить", "Tozalaş")}</button>
-          <button type="button" id="stExportVcfBtn" class="btn-export" style="height:40px;" onclick="exportStudentsVcf(false)" title="${t("Скачать контакты списка для телефона (.vcf)", "Röyxat kontaktlarini telefon uçun yuklab oliş (.vcf)")}">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6v12a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2z"/><path d="M10 16h6"/><path d="M13 11m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M4 8h3"/><path d="M4 12h3"/><path d="M4 16h3"/></svg>
-            <span>${t("Контакты .vcf", "Kontaktlar .vcf")}</span>
-          </button>
           <button type="button" id="stExportCsvBtn" class="btn-export btn-export-excel" style="height:40px;" onclick="exportFilteredStudentsToCsv()" title="${t("Скачать текущий отфильтрованный список в CSV для Excel", "Filtrlangan röyxatni Excel uçun CSV formatida yuklab oliş")}">
             ${getBrandIconSvg("excel", 18, 18)}
             <span>${t("Excel / CSV", "Excel / CSV")}</span>
@@ -3264,7 +3296,7 @@ function toggleStudentLeadersFilter() {
 }
 
 function resetStudentListFilters() {
-  studentListFilters = { search: "", leadersOnly: false, qalqonOnly: false, tutors: [], course: "all", group: "all", gender: "all", risk: "all" };
+  studentListFilters = { search: "", leadersOnly: false, qalqonOnly: false, tutors: [], course: "all", group: "all", gender: "all", marital: "all", risk: "all" };
   const qBtn = document.getElementById("stQalqonOnlyBtn"); if (qBtn) qBtn.classList.remove("active");
   selectedStudentIds.clear();
   stFilterTutorSearch = "";
@@ -3528,6 +3560,37 @@ function renderStudentListFilterControls(keepTutorOpen = false) {
     renderStudentListFilterControls();
     renderStudentsAllTable();
   });
+
+  // 5. Фильтр по семейному положению (подписи зависят от выбранного пола)
+  let maritalOpts;
+  if (studentListFilters.gender === "М") {
+    maritalOpts = [
+      { value: "all", label: t("Семейный статус: Все", "Oilaviy holat: Barça") },
+      { value: "married", label: t("Женатые", "Uylanganlar") },
+      { value: "single", label: t("Холостые", "Böydoqlar") },
+      { value: "divorced", label: t("Разведённые", "Ajraşganlar") }
+    ];
+  } else if (studentListFilters.gender === "Ж") {
+    maritalOpts = [
+      { value: "all", label: t("Семейный статус: Все", "Oilaviy holat: Barça") },
+      { value: "married", label: t("Замужние", "Turmuşga çiqqanlar") },
+      { value: "single", label: t("Незамужние", "Turmuşga çiqmaganlar") },
+      { value: "divorced", label: t("Разведённые", "Ajraşganlar") }
+    ];
+  } else {
+    maritalOpts = [
+      { value: "all", label: t("Семейный статус: Все", "Oilaviy holat: Barça") },
+      { value: "married", label: t("Женатые / Замужние", "Oilalilar") },
+      { value: "single", label: t("Холостые / Незамужние", "Turmuş qurmaganlar") },
+      { value: "divorced", label: t("Разведённые", "Ajraşganlar") }
+    ];
+  }
+  renderCustomSelect("stFilterMaritalWrap", maritalOpts, studentListFilters.marital || "all", (val) => {
+    studentListFilters.marital = val;
+    paginationState.students = 1;
+    renderStudentListFilterControls();
+    renderStudentsAllTable();
+  });
 }
 
 function renderStudentMonitoringBadgesHtml(studentId) {
@@ -3627,6 +3690,9 @@ function getFilteredStudentsForTable() {
   }
   if (studentListFilters.gender !== "all") {
     list = list.filter(s => s.gender === studentListFilters.gender);
+  }
+  if (studentListFilters.marital && studentListFilters.marital !== "all") {
+    list = list.filter(s => (s.maritalStatus || "single") === studentListFilters.marital);
   }
   if (studentListFilters.risk && studentListFilters.risk !== "all") {
     list = list.filter(s => computeStudentRisk(s).level === studentListFilters.risk);
@@ -3742,6 +3808,7 @@ function exportStudentsListToCsv(list, fileSuffix = "students") {
     t("ПИНФЛ", "JŞŞIR"),
     "HEMIS ID",
     t("Регион", "Hudud"),
+    t("Домашний адрес (по прописке)", "Doimiy yaşaş manzili (propiska)"),
     t("Тип жилья", "Turar joy turi"),
     t("Комната / Адрес", "Xona / Manzil"),
     t("Учет в мониторинге", "Monitoring hisobi"),
@@ -3775,6 +3842,7 @@ function exportStudentsListToCsv(list, fileSuffix = "students") {
       s.pinfl || "",
       s.hemisId || "",
       s.region || "",
+      s.homeAddress || "",
       housingLabel(s.housingType),
       addr,
       getMonStatusText(s.id),
@@ -3815,6 +3883,7 @@ function renderStudentsAllTable() {
     (studentListFilters.course !== "all" && !(isTutorOnly() && currentUser && currentUser.course)) ||
     studentListFilters.group !== "all" ||
     studentListFilters.gender !== "all" ||
+    (studentListFilters.marital && studentListFilters.marital !== "all") ||
     (studentListFilters.risk && studentListFilters.risk !== "all")
   );
   if (resetBtn) {
@@ -3998,6 +4067,7 @@ function renderSocialFilterSearchList() {
     listEl.innerHTML = `<div class="st-meta" style="padding:8px 10px;">${t("Категории не найдены", "Toifalar topilmadi")}</div>`;
     return;
   }
+
   listEl.innerHTML = filtered.map(c => {
     const cnt = socList.filter(s => (s.social || []).includes(c.value)).length;
     return `
@@ -4188,6 +4258,7 @@ let modalStudentState = {
   tutorId: "",
   studyForm: "contract",
   region: "",
+  homeAddress: "",
   housingType: "dorm",
   volunteers: [],
   languages: [],
@@ -4386,6 +4457,7 @@ function openStudentModal(studentId = null, prefillName = "") {
     tutorId: defaultTutorId,
     studyForm: st && st.studyForm ? st.studyForm : "contract",
     region: st && st.region ? st.region : "",
+    homeAddress: st && st.homeAddress ? st.homeAddress : "",
     housingType: st ? st.housingType : "dorm",
     volunteers: st ? getStudentVolunteers(st) : [],
     languages: st ? getStudentLanguages(st) : [],
@@ -4862,7 +4934,7 @@ function renderFamilyMembersRows() {
         <div class="custom-select" id="famRelSelect_${idx}"></div>
         ${mem.relation === "Другое..." ? `<input type="text" class="form-input mt-6" placeholder="${t("Кто именно...", "Kim ekanligi...")}" value="${mem.customRelation || ''}" onchange="tempFamilyMembers[${idx}].customRelation = this.value" />` : ""}
       </div>
-      <input type="text" class="form-input" placeholder="${t("Ф.И.О.", "F.I.Ş.")}" value="${mem.name || ''}" onchange="tempFamilyMembers[${idx}].name = this.value" />
+      <input type="text" class="form-input" data-caps-name="1" placeholder="${t("Ф.И.О.", "F.I.Ş.")}" value="${mem.name || ''}" oninput="tempFamilyMembers[${idx}].name = this.value" onchange="tempFamilyMembers[${idx}].name = this.value" />
       <input type="text" class="form-input" placeholder="${t("Телефон", "Telefon")}" value="${mem.phone || ''}" onchange="tempFamilyMembers[${idx}].phone = this.value" />
       <input type="text" class="form-input" placeholder="${t("Место работы", "Iş joyi")}" value="${mem.work || ''}" onchange="tempFamilyMembers[${idx}].work = this.value" />
       ${canDeleteData(modalStudentState.tutorId) ? `<button type="button" class="btn-del-icon" data-del-trigger="1" onclick="removeFamilyMemberRow(${idx}, this)" title="${t("Удалить", "Öçiriş")}">
@@ -4925,6 +4997,9 @@ function saveStudent() {
     pinfl: document.getElementById("stPinfl") ? document.getElementById("stPinfl").value.trim() : "",
     hemisId: document.getElementById("stHemisId") ? document.getElementById("stHemisId").value.trim() : "",
     region: modalStudentState.region || "",
+    homeAddress: modalStudentState.region
+      ? (document.getElementById("stHomeAddressInput") ? document.getElementById("stHomeAddressInput").value.trim() : (modalStudentState.homeAddress || ""))
+      : "",
     phone: document.getElementById("stPhone").value.trim(),
     birthDate: document.getElementById("stBirthDate") ? document.getElementById("stBirthDate").value : "",
     tutorId: modalStudentState.tutorId,
@@ -5997,6 +6072,7 @@ async function parseTelegramPost() {
       `@studlifeuniv kanalidagi naşr (${url}). Universitet talabalari bilan ma’naviy-ma’rifiy tadbir ötkazildi.`
     );
   }
+
   const chosenAuthorId = getEffectiveNewPostAuthorId();
   const groupTags = selectedPostGroups.map(g => normalizeTagInput(g)).filter(Boolean);
   const mergedTags = [...new Set([...selectedNewPostTags, ...groupTags])];
@@ -9922,7 +9998,6 @@ function renderSessionInlineCollabSelect(recId, keepOpen = false) {
   if (wasOpen) wrap.classList.add("open");
   renderSessionInlineCollabOptions(recId);
 }
-
 function onSessionInlineCollabSearch(recId, val) {
   sessionInlineCollabSearch[recId] = val || "";
   renderSessionInlineCollabOptions(recId);
@@ -12730,13 +12805,81 @@ function shouldAutoConvertField(el) {
   return true;
 }
 
+const STUDENT_PURE_NAME_IDS = new Set(["stFullName", "stSpouseName", "stEmpBossName"]);
+const STUDENT_MIXED_NAME_IDS = new Set(["stLandlordInput", "stRelativeHostInput"]);
+
+function getStudentNameCapsMode(el) {
+  if (!el || el.tagName !== "INPUT") return null;
+  if (STUDENT_PURE_NAME_IDS.has(el.id) || el.dataset.capsName === "1") return "pure";
+  if (STUDENT_MIXED_NAME_IDS.has(el.id)) return "mixed";
+  return null;
+}
+
+function normalizeCapsNameText(str, mode = "pure") {
+  if (!str || typeof str !== "string") return str;
+  let text = str;
+
+  // 1. Все варианты o'g'li / öğli / o‘g‘li / o`g`li и др. -> строго строчными «öğli»
+  text = text.replace(/(^|[\s,(«"'-])([oö]['`‘’ʻʼ]?[gğ]['`‘’ʻʼ]?li)(?=$|[\s,.)»"'-])/gi, "$1öğli");
+  // 2. Все варианты qizi -> строго строчными «qizi»
+  text = text.replace(/(^|[\s,(«"'-])(qizi)(?=$|[\s,.)»"'-])/gi, "$1qizi");
+
+  // 3. Преобразование слов, написанных КАПСОМ, в формат «Заглавная + строчные»
+  const isUpperWord = (w) => {
+    const letters = w.replace(/[^A-Za-zÖöĞğŞşÇçА-Яа-яЁё]/g, "");
+    return letters.length >= 2 && letters === letters.toUpperCase() && letters !== letters.toLowerCase();
+  };
+
+  text = text.replace(/([A-Za-zÖöĞğŞşÇçА-Яа-яЁё'‘’`ʻʼ-]+)(\s*\d+)?/g, (full, word, trailingDigits) => {
+    // Не трогаем серию паспорта (например AA1234567 или AD 1234567) в смешанных полях
+    if (mode === "mixed" && trailingDigits && word.length <= 2) return full;
+
+    const lowerWord = word.toLowerCase();
+    if (lowerWord === "öğli" || lowerWord === "qizi") {
+      return lowerWord + (trailingDigits || "");
+    }
+
+    if (word.includes("-")) {
+      const converted = word.split("-").map(part => {
+        if (!part) return part;
+        const lp = part.toLowerCase();
+        if (lp === "öğli" || lp === "qizi") return lp;
+        if (isUpperWord(part)) {
+          return part.charAt(0).toUpperCase() + part.slice(1).toLowerCase();
+        }
+        return part;
+      }).join("-");
+      return converted + (trailingDigits || "");
+    }
+
+    if (isUpperWord(word)) {
+      return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase() + (trailingDigits || "");
+    }
+    return full;
+  });
+
+  // Повторно гарантируем строчное написание öğli и qizi
+  text = text.replace(/(^|[\s,(«"'-])(öğli|qizi)(?=$|[\s,.)»"'-])/gi, (_, p1, p2) => p1 + p2.toLowerCase());
+  return text;
+}
+
 document.addEventListener("input", (e) => {
   const el = e.target;
-  if (!shouldAutoConvertField(el)) return;
+  const shouldConvertUz = shouldAutoConvertField(el);
+  const nameCapsMode = getStudentNameCapsMode(el);
+  if (!shouldConvertUz && !nameCapsMode) return;
+
   const oldVal = el.value;
-  const newVal = el.id === "stEmpOrg"
-    ? convertUzbekLatinTextPreservingQuotes(oldVal)
-    : convertUzbekLatinText(oldVal);
+  let newVal = oldVal;
+  if (shouldConvertUz) {
+    newVal = el.id === "stEmpOrg"
+      ? convertUzbekLatinTextPreservingQuotes(newVal)
+      : convertUzbekLatinText(newVal);
+  }
+  if (nameCapsMode) {
+    newVal = normalizeCapsNameText(newVal, nameCapsMode);
+  }
+
   if (newVal !== oldVal) {
     const start = el.selectionStart;
     const diff = oldVal.length - newVal.length;
@@ -15854,7 +15997,6 @@ function renderAttentionAlerts() {
     if (!log || !log.date) return true;
     return (nowMs - new Date(log.date).getTime()) / dayMs > 30;
   });
-
   // Комнаты общежития без проверки > 30 дней
   const dormRooms = [...new Set(students.filter(s => s.housingType === "dorm" && String(s.room || "").trim()).map(s => String(s.room).trim()))];
   const overdueDorm = dormRooms.filter(roomNum => {
@@ -19996,6 +20138,7 @@ function saveEventAttendance() {
 
 // --- 10. HEMIS Diff предпросмотр перед импортом ---
 let _pendingHemisDiff = null;
+
 const _origHandleHemisExcelFile = typeof handleHemisExcelFile === "function" ? handleHemisExcelFile : null;
 window.handleHemisExcelFile = function(file) {
   if (!file || typeof XLSX === "undefined") {
@@ -21995,6 +22138,7 @@ function getCollapsedWidgetsSet() {
   } catch (_) {}
   return new Set();
 }
+
 function saveCollapsedWidgetsSet(setObj) {
   if (!currentUser) return;
   try {
