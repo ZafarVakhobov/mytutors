@@ -5802,19 +5802,53 @@ ${docRelsItems}
     renderSecurityInfoModalContent(true);
   };
 
-  // ---------- 30. CLOUDFLARE R2 MEDIA UPLOAD + CORS-SAFE DOCX + УМНЫЙ КЭШ ДЛЯ 5 000+ СТУДЕНТОВ ----------
+  // ---------- 30. CLOUDFLARE R2 (ФОТО + ДОКУМЕНТЫ PDF/DOCX/XLSX) + CORS-SAFE DOCX + УМНЫЙ КЭШ ДЛЯ 5 000+ СТУДЕНТОВ ----------
+  const R2_MAX_DOC_BYTES = 15 * 1024 * 1024; // 15 МБ (согласовано с Worker v5)
+  const R2_MAX_LOCAL_FALLBACK_BYTES = 1.5 * 1024 * 1024; // В локальный base64 допускаются только мелкие файлы <= 1.5 МБ
+  const R2_DOC_EXT_TO_MIME = {
+    pdf: "application/pdf",
+    doc: "application/msword",
+    docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    xls: "application/vnd.ms-excel",
+    xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ppt: "application/vnd.ms-powerpoint",
+    pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    txt: "text/plain",
+    csv: "text/csv"
+  };
+
+  function getWorkerBaseUrl() {
+    if (typeof TELEGRAM_WORKER_URL !== "string" || !TELEGRAM_WORKER_URL.startsWith("http")) return "";
+    return TELEGRAM_WORKER_URL.replace(/\/+$/, "");
+  }
+
+  function normalizeDocDataUrlMime(rawDataUrl, ext) {
+    const canonicalMime = R2_DOC_EXT_TO_MIME[ext];
+    if (!rawDataUrl || !canonicalMime) return rawDataUrl;
+    const commaIdx = rawDataUrl.indexOf(",");
+    if (commaIdx === -1) return rawDataUrl;
+    const header = rawDataUrl.slice(0, commaIdx);
+    const payload = rawDataUrl.slice(commaIdx + 1);
+    // На Windows браузеры часто отдают пустой MIME или application/octet-stream для .docx/.xlsx/.csv — нормализуем под Worker v5
+    const curMimeMatch = header.match(/^data:([^;]+);base64$/i);
+    const curMime = curMimeMatch ? curMimeMatch[1].toLowerCase() : "";
+    if (!curMime || curMime === "application/octet-stream" || !Object.values(R2_DOC_EXT_TO_MIME).includes(curMime)) {
+      return `data:${canonicalMime};base64,${payload}`;
+    }
+    return rawDataUrl;
+  }
+
   window.uploadImageToR2 = async function(dataUrl, folder = "misc") {
     if (!dataUrl || typeof dataUrl !== "string") return "";
     if (!dataUrl.startsWith("data:image/")) return dataUrl;
-    if (typeof TELEGRAM_WORKER_URL !== "string" || !TELEGRAM_WORKER_URL.startsWith("http")) {
-      return dataUrl;
-    }
+    const workerBase = getWorkerBaseUrl();
+    if (!workerBase) return dataUrl;
 
-    const endpoint = `${TELEGRAM_WORKER_URL.replace(/\/+$/, "")}/upload`;
+    const endpoint = `${workerBase}/upload`;
     try {
       if (window.portalProgressBar) window.portalProgressBar.start();
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 15000);
+      const timer = setTimeout(() => ctrl.abort(), 25000);
       const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -5830,12 +5864,61 @@ ${docRelsItems}
         }
       }
     } catch (err) {
-      console.warn("R2 upload fallback to base64:", err);
+      console.warn("R2 image upload fallback to base64:", err);
     } finally {
       if (window.portalProgressBar) window.portalProgressBar.done();
     }
-    // Безопасный фолбэк: если R2 еще не привязан или нет сети — сохраняем локально в base64
+    // Безопасный фолбэк: если R2 временно недоступен — сохраняем сжатое фото локально в base64
     return dataUrl;
+  };
+
+  window.uploadDocumentToR2 = async function(file, rawDataUrl, folder = "docs") {
+    if (!rawDataUrl || typeof rawDataUrl !== "string") return null;
+    const workerBase = getWorkerBaseUrl();
+    if (!workerBase) return null;
+
+    const fileName = file && file.name ? String(file.name) : "document.pdf";
+    const ext = (fileName.split(".").pop() || "").toLowerCase();
+    const normalizedDataUrl = normalizeDocDataUrlMime(rawDataUrl, ext);
+    const endpoint = `${workerBase}/upload-file`;
+
+    try {
+      if (window.portalProgressBar) window.portalProgressBar.start();
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 60000);
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          dataUrl: normalizedDataUrl,
+          folder,
+          fileName
+        }),
+        signal: ctrl.signal
+      });
+      clearTimeout(timer);
+
+      if (res.ok) {
+        const json = await res.json();
+        if (json && json.ok && json.url) {
+          return {
+            name: json.name || fileName,
+            size: json.size || (file ? file.size : 0),
+            type: json.mime || R2_DOC_EXT_TO_MIME[ext] || (file ? file.type : ""),
+            url: json.url,
+            dataUrl: json.url,
+            data: json.url
+          };
+        }
+      } else {
+        console.warn("R2 document upload HTTP error:", res.status);
+      }
+    } catch (err) {
+      console.warn("R2 document upload error:", err);
+    } finally {
+      if (window.portalProgressBar) window.portalProgressBar.done();
+    }
+    return null;
   };
 
   // 30.1. Загрузка фото студента (3:4) в R2
@@ -5894,16 +5977,79 @@ ${docRelsItems}
     reader.readAsDataURL(file);
   };
 
-  // 30.3. Загрузка фото в дневники (обходы, мониторинг, психолог, инспектор и т.д.) в R2
+  // 30.3. Загрузка фото и документов (PDF, DOCX, XLSX и др.) в дневники и мониторинг через R2
   const _origHandleDiaryMediaUpload = window.handleDiaryMediaUpload;
   window.handleDiaryMediaUpload = function(e, scope, mediaType) {
-    if (mediaType !== "photos") {
-      return _origHandleDiaryMediaUpload.apply(this, arguments);
-    }
     const files = Array.from(e.target.files || []);
     e.target.value = "";
     if (!files.length) return;
     if (!_diaryMediaDraft[scope]) _diaryMediaDraft[scope] = { photos: [], files: [] };
+
+    if (mediaType !== "photos") {
+      const remain = Math.max(0, 10 - _diaryMediaDraft[scope].files.length);
+      const slice = files.slice(0, remain);
+      if (!slice.length) {
+        showToast(t("Максимум 10 файлов на запись", "Har bir qaydga maksimal 10 ta fayl"));
+        return;
+      }
+
+      slice.forEach(file => {
+        const ext = (String(file.name || "").split(".").pop() || "").toLowerCase();
+        if (!Object.prototype.hasOwnProperty.call(R2_DOC_EXT_TO_MIME, ext)) {
+          showToast(
+            t(
+              `Формат .${ext || "?"} не поддерживается (разрешены: PDF, DOC/DOCX, XLS/XLSX, PPT/PPTX, TXT, CSV)`,
+              `.${ext || "?"} formati qöllab-quvvatlanmaydi (ruxsat etilgan: PDF, DOCX, XLSX, PPTX, TXT, CSV)`
+            ),
+            { type: "warning" }
+          );
+          return;
+        }
+        if (file.size > R2_MAX_DOC_BYTES) {
+          const mb = (file.size / (1024 * 1024)).toFixed(1);
+          showToast(
+            t(`Файл «${file.name}» (${mb} МБ) превышает лимит 15 МБ`, `«${file.name}» fayli (${mb} MB) 15 MB limitidan oşdi`),
+            { type: "error" }
+          );
+          return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = async () => {
+          const rawDataUrl = reader.result;
+          showToast(t(`Загрузка «${file.name}» в облако...`, `«${file.name}» bulutga yuklanmoqda...`));
+          const uploaded = await uploadDocumentToR2(file, rawDataUrl, `diary_${scope}`);
+          if (uploaded && uploaded.url) {
+            _diaryMediaDraft[scope].files.push(uploaded);
+            showToast(t(`Файл «${uploaded.name}» сохранён в Cloudflare R2`, `«${uploaded.name}» Cloudflare R2 ga saqlandi`));
+          } else if (file.size <= R2_MAX_LOCAL_FALLBACK_BYTES) {
+            const safeDataUrl = normalizeDocDataUrlMime(rawDataUrl, ext);
+            _diaryMediaDraft[scope].files.push({
+              name: file.name,
+              size: file.size,
+              type: R2_DOC_EXT_TO_MIME[ext] || file.type || "",
+              dataUrl: safeDataUrl,
+              data: safeDataUrl
+            });
+            showToast(t(`Файл «${file.name}» прикреплён локально`, `«${file.name}» lokal biriktirildi`), { type: "warning" });
+          } else {
+            showToast(
+              t(
+                `Не удалось загрузить «${file.name}» в Cloudflare R2. Проверьте Worker v5 и повторите попытку`,
+                `«${file.name}» faylini Cloudflare R2 ga yuklab bölmadi. Worker v5 ni tekşirib qayta urining`
+              ),
+              { type: "error" }
+            );
+            return;
+          }
+          if (typeof updateDiaryMediaStatusLabel === "function") {
+            updateDiaryMediaStatusLabel(scope);
+          }
+        };
+        reader.readAsDataURL(file);
+      });
+      return;
+    }
 
     const remain = Math.max(0, 10 - _diaryMediaDraft[scope].photos.length);
     const slice = files.slice(0, remain);
@@ -5937,7 +6083,31 @@ ${docRelsItems}
     });
   };
 
-  // 30.4. Загрузка аватара профиля пользователя в R2
+  // 30.4. Корректное открытие R2-документов (PDF в новой вкладке, Office-файлы — скачивание без ухода со страницы)
+  const _origRenderDiaryEntryMediaHtml = window.renderDiaryEntryMediaHtml;
+  if (typeof _origRenderDiaryEntryMediaHtml === "function") {
+    window.renderDiaryEntryMediaHtml = function() {
+      let html = _origRenderDiaryEntryMediaHtml.apply(this, arguments);
+      if (typeof html === "string" && html.includes("/file/")) {
+        html = html.replace(/<a\b([^>]*href=["']https?:\/\/[^"']*\/file\/[^"']*["'][^>]*)>/gi, (full, attrs) => {
+          let nextAttrs = attrs;
+          if (/\.pdf(?:["']|\?)/i.test(attrs)) {
+            nextAttrs = nextAttrs.replace(/\s+download(?:=(["'])[^"']*\1)?/gi, "");
+          }
+          if (!/\btarget=/i.test(nextAttrs)) {
+            nextAttrs += ' target="_blank"';
+          }
+          if (!/\brel=/i.test(nextAttrs)) {
+            nextAttrs += ' rel="noopener noreferrer"';
+          }
+          return `<a${nextAttrs}>`;
+        });
+      }
+      return html;
+    };
+  }
+
+  // 30.5. Загрузка аватара профиля пользователя в R2
   window.handleProfilePhotoUpload = function(e) {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
@@ -5959,7 +6129,7 @@ ${docRelsItems}
     reader.readAsDataURL(file);
   };
 
-  // 30.5. Безопасная подгрузка HTTPS-фото (R2) при экспорте карточки студента в DOCX (без ошибок CORS canvas)
+  // 30.6. Безопасная подгрузка HTTPS-фото (R2) при экспорте карточки студента в DOCX (без ошибок CORS canvas)
   const _origPrepareDocxPhotoBytes = window.prepareDocxPhotoBytes;
   if (typeof _origPrepareDocxPhotoBytes === "function") {
     window.prepareDocxPhotoBytes = async function(photoDataUrl) {
@@ -5986,30 +6156,56 @@ ${docRelsItems}
     };
   }
 
-  // 30.6. Умное кэширование localStorage для баз на 1 300 – 5 000+ студентов
+  // 30.7. Умное кэширование localStorage для баз на 1 300 – 5 000+ студентов (очистка тяжёлых base64 во всех дневниках, сохранение ссылок R2)
   window.safeSaveLocalState = function() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
     } catch (e) {
-      // Уровень 1: сохраняем всю базу, но вырезаем тяжёлые base64-фото (короткие ссылки R2 https:// остаются!)
+      // Уровень 1: сохраняем всю базу, вырезая тяжёлые base64-данные, но оставляя все короткие ссылки R2 (https://)
       try {
         const stripBase64 = (val) => (typeof val === "string" && val.startsWith("data:") ? "" : val);
-        const stripArr = (arr) => Array.isArray(arr) ? arr.filter(x => typeof x === "string" && !x.startsWith("data:")) : [];
+        const stripPhotosArr = (arr) => Array.isArray(arr) ? arr.filter(x => typeof x === "string" && !x.startsWith("data:")) : arr;
+        const stripFilesArr = (arr) => Array.isArray(arr)
+          ? arr.filter(f => {
+              if (!f) return false;
+              const link = String(f.url || f.dataUrl || f.data || "");
+              return !link.startsWith("data:");
+            })
+          : arr;
+        const stripEntry = (en) => {
+          if (!en || typeof en !== "object") return en;
+          return {
+            ...en,
+            photo: stripBase64(en.photo),
+            photos: stripPhotosArr(en.photos),
+            files: stripFilesArr(en.files)
+          };
+        };
+        const stripLogList = (list) => Array.isArray(list)
+          ? list.map(item => {
+              if (!item || typeof item !== "object") return item;
+              return {
+                ...item,
+                photo: stripBase64(item.photo),
+                photos: stripPhotosArr(item.photos),
+                files: stripFilesArr(item.files),
+                entries: Array.isArray(item.entries) ? item.entries.map(stripEntry) : item.entries
+              };
+            })
+          : list;
+
         const lite = {
           ...appState,
           students: (appState.students || []).map(s => ({ ...s, photo: stripBase64(s.photo) })),
-          dormLogs: (appState.dormLogs || []).map(d => ({
-            ...d,
-            photo: stripBase64(d.photo),
-            photos: stripArr(d.photos),
-            entries: Array.isArray(d.entries) ? d.entries.map(en => ({ ...en, photo: stripBase64(en.photo), photos: stripArr(en.photos) })) : d.entries
-          })),
-          rentLogs: (appState.rentLogs || []).map(r => ({
-            ...r,
-            photo: stripBase64(r.photo),
-            photos: stripArr(r.photos),
-            entries: Array.isArray(r.entries) ? r.entries.map(en => ({ ...en, photo: stripBase64(en.photo), photos: stripArr(en.photos) })) : r.entries
-          })),
+          dormLogs: stripLogList(appState.dormLogs),
+          rentLogs: stripLogList(appState.rentLogs),
+          monitoring: stripLogList(appState.monitoring),
+          psychLogs: stripLogList(appState.psychLogs),
+          preventiveLogs: stripLogList(appState.preventiveLogs),
+          parentMeetings: stripLogList(appState.parentMeetings),
+          sportLogs: stripLogList(appState.sportLogs),
+          dormPedagogueLogs: stripLogList(appState.dormPedagogueLogs),
+          womensCouncilLogs: stripLogList(appState.womensCouncilLogs),
           chats: (appState.chats || []).map(c => ({
             ...c,
             messages: (c.messages || []).slice(-30).map(m => ({ ...m, images: [], files: [] }))
