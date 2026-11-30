@@ -1,4 +1,7 @@
-// ==================== ПАКЕТ УЛУЧШЕНИЙ: ПАСПОРТ ГРУППЫ, DATA HEALTH, QR КОМНАТ, ИСТОРИЯ, STICKY THEAD, СКЕЛЕТОНЫ, EMPTY STATES ====================
+// ==================== MYTUTORS ENHANCEMENTS MODULE (js/enhancements.js) ====================
+// Подключается в index.html сразу после <script src="js/app.js"></script>
+// Все новые функции и UI-улучшения выносятся сюда, чтобы не перегружать js/app.js
+
 (function initPortalEnhancementsPack() {
   if (window.__portalEnhancementsLoaded) return;
   window.__portalEnhancementsLoaded = true;
@@ -9,7 +12,7 @@
     const style = document.createElement("style");
     style.id = "portalEnhancementsStyles";
     style.textContent = `
-      /* 5. Закреплённая шапка таблиц (sticky thead) */
+      /* Закреплённая шапка таблиц (sticky thead) */
       .table-responsive {
         max-height: 68vh;
         overflow: auto;
@@ -27,7 +30,7 @@
         box-shadow: inset 0 -1px 0 var(--border);
       }
 
-      /* 2. Шкала заполненности базы (Data Health) */
+      /* Шкала заполненности базы (Data Health) */
       .data-health-bar {
         display: flex;
         align-items: center;
@@ -110,7 +113,7 @@
         color: #10b981;
       }
 
-      /* 1. Паспорт группы */
+      /* Паспорт группы */
       .gp-kpi-grid {
         display: grid;
         grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -148,7 +151,7 @@
         margin-bottom: 8px;
       }
 
-      /* 3. QR-коды комнат общежития */
+      /* QR-коды комнат общежития */
       .qr-grid-sheet {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
@@ -182,7 +185,7 @@
         display: block;
       }
 
-      /* 6. Скелетоны загрузки при синхронизации с Google Drive */
+      /* Скелетоны загрузки при синхронизации с Google Drive */
       @keyframes shimmerWave {
         0% { background-position: -240% 0; }
         100% { background-position: 240% 0; }
@@ -213,7 +216,7 @@
         opacity: 0 !important;
       }
 
-      /* 7. Оформленные пустые состояния (Empty States) */
+      /* Оформленные пустые состояния (Empty States) */
       .empty-state-rich {
         display: flex;
         flex-direction: column;
@@ -260,7 +263,7 @@
     document.head.appendChild(style);
   }
 
-  // ---------- 7. ХЕЛПЕР ОФОРМЛЕННЫХ ПУСТЫХ СОСТОЯНИЙ ----------
+  // ---------- 2. ОФОРМЛЕННЫЕ ПУСТЫЕ СОСТОЯНИЯ (EMPTY STATES) ----------
   const EMPTY_ICONS = {
     search: `<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></svg>`,
     diary: `<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-11a1 1 0 0 1 -1 -1v-14a1 1 0 0 1 1 -1m3 0v18"/><path d="M13 8l2 0"/><path d="M13 12l2 0"/></svg>`,
@@ -278,7 +281,6 @@
     `;
   };
 
-  // Автоматическое улучшение всех стандартных .empty-state при рендере
   function upgradePlainEmptyStates() {
     document.querySelectorAll(".empty-state:not([data-upgraded='1'])").forEach(el => {
       const txt = (el.textContent || "").trim();
@@ -310,7 +312,7 @@
     });
   }
 
-  // ---------- 2. ШКАЛА ЗАПОЛНЕННОСТИ БАЗЫ (DATA HEALTH) ----------
+  // ---------- 3. ШКАЛА ЗАПОЛНЕННОСТИ БАЗЫ (DATA HEALTH) ----------
   function hasParentContacts(s) {
     return Array.isArray(s.family) && s.family.some(m => m && (String(m.phone || "").trim() || String(m.name || "").trim()));
   }
@@ -379,7 +381,6 @@
     `;
   };
 
-  // Расширяем getFilteredStudentsForTable и resetStudentListFilters для поддержки dataGap
   const _origGetFilteredSt = window.getFilteredStudentsForTable;
   window.getFilteredStudentsForTable = function() {
     let list = _origGetFilteredSt.apply(this, arguments);
@@ -391,6 +392,16 @@
     return list;
   };
 
+  const _origRenderStTable = window.renderStudentsAllTable;
+  window.renderStudentsAllTable = function() {
+    _origRenderStTable.apply(this, arguments);
+    const resetBtn = document.getElementById("stFilterResetBtn");
+    if (resetBtn && studentListFilters.dataGap && studentListFilters.dataGap !== "all") {
+      resetBtn.classList.remove("hidden");
+    }
+    upgradePlainEmptyStates();
+  };
+
   const _origResetStFilters = window.resetStudentListFilters;
   window.resetStudentListFilters = function() {
     studentListFilters.dataGap = "all";
@@ -398,7 +409,7 @@
     renderDataHealthBar();
   };
 
-  // ---------- 1. ПАСПОРТ ГРУППЫ (МОДАЛКА + DOCX) ----------
+  // ---------- 4. ПАСПОРТ ГРУППЫ (МОДАЛКА + DOCX) ----------
   let _activePassportGroup = "";
 
   function getAvailablePassportGroups() {
@@ -574,7 +585,7 @@
     showToast(t("Паспорт группы выгружен в DOCX", "Guruh pasporti DOCX formatida yuklab olindi"));
   };
 
-  // ---------- 3. АВТОНОМНЫЙ ГЕНЕРАТОР QR-КОДОВ КОМНАТ ОБЩЕЖИТИЯ (ISO 18004, V1–V6, ECC-L) ----------
+  // ---------- 5. АВТОНОМНЫЙ ГЕНЕРАТОР QR-КОДОВ КОМНАТ ОБЩЕЖИТИЯ (ISO 18004, V1–V6, ECC-L) ----------
   const QR_VER_L = [
     null,
     [21, 19, 7, 1, []],
@@ -728,7 +739,9 @@
         <div class="modal-box lg">
           <div class="modal-head">
             <h3 class="modal-title">${t("QR-коды комнат общежития", "Yotoqxona xonalari QR-kodlari")}</h3>
-            <button type="button" class="icon-circle-btn sm" onclick="closeModal('dormQrSheetModal')">×</button>
+            <button type="button" class="icon-circle-btn sm" onclick="closeModal('dormQrSheetModal')">
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>
+            </button>
           </div>
           <div class="modal-body">
             <p class="card-sub mb-12">${t("Отсканируйте QR-код камерой телефона — откроется сразу дневник выбранной комнаты.", "QR-kodni telefon kamerasi bilan skanerlang — tanlangan xona kundaligi darhol oçiladi.")}</p>
@@ -773,7 +786,6 @@
     w.document.close();
   };
 
-  // Переход по QR-ссылке ?dormRoom=...
   const _qrRoomParam = new URLSearchParams(window.location.search).get("dormRoom");
   if (_qrRoomParam) window._pendingQrDormRoom = _qrRoomParam.trim();
 
@@ -799,7 +811,6 @@
     }, 150);
   }
 
-  // Добавляем кнопку «QR-коды комнат» в Шахматку
   const _origChess = window.renderDormChessboardHtml;
   window.renderDormChessboardHtml = function(list) {
     const html = _origChess.apply(this, arguments);
@@ -810,7 +821,7 @@
     return html.replace("</span>\n    </div>", `</span>${qrBtn}\n    </div>`);
   };
 
-  // ---------- 4. АВТОМАТИЧЕСКИЙ ЖУРНАЛ ИЗМЕНЕНИЙ В ИСТОРИИ СТУДЕНТА ----------
+  // ---------- 6. АВТОМАТИЧЕСКИЙ ЖУРНАЛ ИЗМЕНЕНИЙ В ИСТОРИИ СТУДЕНТА ----------
   function formatHousingShort(s, lang) {
     const oz = lang === "oz";
     if (s.housingType === "dorm") return `${oz ? "Yotoqxona, xona" : "Общежитие, комн."} ${s.room || "—"}`;
@@ -821,6 +832,7 @@
 
   function appendStudentChangeEntries(oldSt, newSt) {
     const existing = Array.isArray(oldSt.changeLog) ? [...oldSt.changeLog] : [];
+    const startLen = existing.length;
     const nowDate = new Date().toISOString().slice(0, 10);
     const nowTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     const pushLog = (textRu, textOz) => {
@@ -859,6 +871,7 @@
       );
     }
     newSt.changeLog = existing.slice(0, 60);
+    return existing.length > startLen;
   }
 
   const _origSaveStudent = window.saveStudent;
@@ -869,9 +882,11 @@
     if (oldCopy) {
       const updated = (appState.students || []).find(s => s.id === editId);
       if (updated) {
-        appendStudentChangeEntries(oldCopy, updated);
-        saveState();
-        syncSpecificTutorFolder(updated.tutorId);
+        const added = appendStudentChangeEntries(oldCopy, updated);
+        if (added) {
+          saveState();
+          syncSpecificTutorFolder(updated.tutorId);
+        }
       }
     }
   };
@@ -914,7 +929,7 @@
     }
   };
 
-  // ---------- 6. СКЕЛЕТОНЫ ЗАГРУЗКИ ПРИ СИНХРОНИЗАЦИИ С GOOGLE DRIVE ----------
+  // ---------- 7. СКЕЛЕТОНЫ ЗАГРУЗКИ ПРИ СИНХРОНИЗАЦИИ С GOOGLE DRIVE ----------
   function setDriveSyncSkeleton(isLoading) {
     const shell = document.getElementById("appShell");
     if (shell) shell.classList.toggle("drive-sync-skeleton", Boolean(isLoading));
@@ -931,7 +946,7 @@
     }
   };
 
-  // Встраиваем кнопку «Паспорт группы» и шкалу Data Health во вкладку «Все студенты»
+  // Интеграция в раздел «Студенты» и наблюдение за пустыми состояниями
   const _origRenderStudentsSection = window.renderStudentsSection;
   window.renderStudentsSection = function() {
     _origRenderStudentsSection.apply(this, arguments);
@@ -959,5 +974,10 @@
   };
 
   ensureEnhancementsStyles();
+  const shellEl = document.getElementById("appShell");
+  if (shellEl && typeof MutationObserver !== "undefined") {
+    const emptyObs = new MutationObserver(() => upgradePlainEmptyStates());
+    emptyObs.observe(shellEl, { childList: true, subtree: true });
+  }
   if (currentUser) tryOpenPendingQrRoom();
 })();
