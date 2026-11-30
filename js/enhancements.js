@@ -5461,8 +5461,8 @@ ${docRelsItems}
       : "mytutors.uz • Сертификат SSL/TLS подтверждён";
 
     const p1 = isOz
-      ? "Uşbu saytga kiritayotgan ma’lumotlaringiz (masalan, parollar va bank kartalari) himoyalangan."
-      : "Информация, которую вы сообщаете этому сайту (например, пароли и банковские карты), защищена.";
+      ? "Uşbu saytga kiritayotgan ma’lumotlaringiz (masalan, rasmlar, parollar va telefon raqamlari) himoyalangan."
+      : "Информация, которую вы сообщаете этому сайту (например, фотографии, пароли и номера телефонов), защищена.";
 
     const p2 = isOz
       ? `Tizim <span class="sec-tech-code">YR1</span> uşbu sertifikatni haqiqatan ham berganligini tekşirdi. Sertifikatning ommaviy audit ma’lumotlari server tomonidan taqdim etilgan va haqiqiy hisoblanadi.`
