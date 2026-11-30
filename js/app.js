@@ -21814,6 +21814,18 @@ function renderStudentTimeline(studentId) {
 
 // ==================== 2. ПЛАН-ГРАФИК ОБХОДОВ (КОНТРОЛЬ 30 ДНЕЙ) ====================
 let inspectionPlanFilter = "all"; // all | dorm | rent
+let inspectionPlanPage = 0;
+
+function changeInspectionPlanPage(delta) {
+  inspectionPlanPage = Math.max(0, inspectionPlanPage + delta);
+  renderInspectionPlanWidget();
+}
+
+function setInspectionPlanFilter(filterVal) {
+  inspectionPlanFilter = filterVal;
+  inspectionPlanPage = 0;
+  renderInspectionPlanWidget();
+}
 
 function renderInspectionPlanWidget() {
   const container = document.getElementById("inspectionPlanContainer");
@@ -21897,6 +21909,12 @@ function renderInspectionPlanWidget() {
       .map(ev => ev.inspectionKey)
   );
 
+  const perPage = 8; // Строго 2 ряда по 4 карточки на странице
+  const totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
+  if (inspectionPlanPage >= totalPages) inspectionPlanPage = totalPages - 1;
+  if (inspectionPlanPage < 0) inspectionPlanPage = 0;
+  const pageItems = filtered.slice(inspectionPlanPage * perPage, (inspectionPlanPage + 1) * perPage);
+
   container.innerHTML = `
     <div class="bento-card">
       <div class="card-head" style="margin-bottom:6px; align-items:center;">
@@ -21905,13 +21923,13 @@ function renderInspectionPlanWidget() {
           <p class="card-sub">${t("Комнаты общежития и съёмные квартиры, не проверявшиеся более 30 дней", "30 kundan ortiq tekşirilmagan yotoqxona xonalari va ijara xonadonlar")}</p>
         </div>
         <div class="pill-tabs-sm" style="margin-top:0;">
-          <button type="button" class="pill-sm ${inspectionPlanFilter === 'all' ? 'active' : ''}" onclick="inspectionPlanFilter='all'; renderInspectionPlanWidget()">${t("Все", "Barçasi")} (${overdueItems.length})</button>
-          <button type="button" class="pill-sm ${inspectionPlanFilter === 'dorm' ? 'active' : ''}" onclick="inspectionPlanFilter='dorm'; renderInspectionPlanWidget()">${t("Общежитие", "Yotoqxona")} (${dormCnt})</button>
-          <button type="button" class="pill-sm ${inspectionPlanFilter === 'rent' ? 'active' : ''}" onclick="inspectionPlanFilter='rent'; renderInspectionPlanWidget()">${t("Съемные кв.", "Ijara")} (${rentCnt})</button>
+          <button type="button" class="pill-sm ${inspectionPlanFilter === 'all' ? 'active' : ''}" onclick="setInspectionPlanFilter('all')">${t("Все", "Barçasi")} (${overdueItems.length})</button>
+          <button type="button" class="pill-sm ${inspectionPlanFilter === 'dorm' ? 'active' : ''}" onclick="setInspectionPlanFilter('dorm')">${t("Общежитие", "Yotoqxona")} (${dormCnt})</button>
+          <button type="button" class="pill-sm ${inspectionPlanFilter === 'rent' ? 'active' : ''}" onclick="setInspectionPlanFilter('rent')">${t("Съемные кв.", "Ijara")} (${rentCnt})</button>
         </div>
       </div>
       <div class="inspection-plan-grid">
-        ${filtered.slice(0, 12).map(it => {
+        ${pageItems.map(it => {
           const isSched = scheduledKeys.has(it.targetKey);
           const statusTxt = it.daysSince === null
             ? t("Не проверялось", "Tekşirilmagan")
@@ -21935,6 +21953,17 @@ function renderInspectionPlanWidget() {
           `;
         }).join("")}
       </div>
+      ${totalPages > 1 ? `
+        <div class="inspection-plan-nav">
+          <button type="button" class="inspection-plan-arrow" onclick="changeInspectionPlanPage(-1)" ${inspectionPlanPage === 0 ? "disabled" : ""} title="${t("Предыдущая страница", "Oldingi sahifa")}">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6l6 6"/></svg>
+          </button>
+          <span class="inspection-plan-page-info">${inspectionPlanPage + 1} / ${totalPages}</span>
+          <button type="button" class="inspection-plan-arrow" onclick="changeInspectionPlanPage(1)" ${inspectionPlanPage >= totalPages - 1 ? "disabled" : ""} title="${t("Следующая страница", "Keyingi sahifa")}">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6l-6 6"/></svg>
+          </button>
+        </div>
+      ` : ""}
     </div>
   `;
 }
@@ -23287,6 +23316,65 @@ function initCompactDiaryCardsSystem() {
     .cs-option.disabled[title]:hover,
     .cs-option.disabled[data-smart-title]:hover {
       background: transparent !important;
+    }
+    .inspection-plan-nav {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    .inspection-plan-page-info {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      min-width: 44px;
+      text-align: center;
+    }
+    .inspection-plan-arrow {
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+    }
+    .inspection-plan-arrow:hover:not(:disabled) {
+      background: var(--surface-alt);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .inspection-plan-arrow:disabled {
+      opacity: 0.38;
+      cursor: not-allowed;
+    }
+    .social-check-option input[type="radio"] {
+      position: absolute;
+      opacity: 0;
+      width: 0;
+      height: 0;
+      pointer-events: none;
+    }
+    .social-check-option:has(input[type="radio"]:checked) {
+      color: var(--accent);
+      font-weight: 600;
+      background: rgba(255, 107, 61, 0.08);
+    }
+    .social-check-option:has(input[type="radio"]:checked)::after {
+      content: "";
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+      background-color: var(--accent);
+      -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5l10 -10'/%3E%3C/svg%3E") no-repeat center / contain;
+      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5l10 -10'/%3E%3C/svg%3E") no-repeat center / contain;
     }
     .st-dup-warn-box {
       margin: 10px 0 12px;
