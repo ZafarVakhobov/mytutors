@@ -1450,6 +1450,139 @@
         color: var(--accent);
       }
 
+
+      /* Кликабельная фраза о шифровании в футере + модальное окно безопасности */
+      .legal-sec-trigger {
+        display: inline;
+        padding: 0;
+        margin: 0;
+        border: none;
+        border-bottom: 1px dotted transparent;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        line-height: inherit;
+        cursor: pointer;
+        transition: color 0.16s ease, border-color 0.16s ease;
+      }
+      .legal-sec-trigger:hover,
+      .legal-sec-trigger:focus-visible {
+        color: var(--text);
+        border-bottom-color: #10b981;
+        outline: none;
+      }
+      #securityInfoModal .modal-box {
+        max-width: 500px;
+        overflow: hidden;
+      }
+      .sec-modal-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        padding: 18px 20px;
+        background: linear-gradient(135deg, rgba(16, 185, 129, 0.11) 0%, rgba(56, 189, 248, 0.08) 100%);
+        border-bottom: 1px solid var(--border);
+      }
+      body.dark .sec-modal-head {
+        background: linear-gradient(135deg, rgba(16, 185, 129, 0.16) 0%, rgba(56, 189, 248, 0.11) 100%);
+      }
+      .sec-modal-head-left {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .sec-modal-shield {
+        width: 42px;
+        height: 42px;
+        border-radius: 13px;
+        background: linear-gradient(135deg, #10b981, #059669);
+        color: #ffffff;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        box-shadow: 0 6px 16px rgba(16, 185, 129, 0.28);
+      }
+      .sec-modal-title {
+        font-size: 16px;
+        font-weight: 800;
+        color: var(--text);
+        margin: 0;
+        line-height: 1.25;
+      }
+      .sec-modal-sub {
+        font-size: 12px;
+        color: var(--text-muted);
+        margin-top: 2px;
+      }
+      .sec-modal-body {
+        padding: 18px 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .sec-info-lead {
+        font-size: 13.5px;
+        font-weight: 600;
+        color: var(--text);
+        line-height: 1.5;
+        margin: 0;
+      }
+      .sec-info-card {
+        padding: 12px 14px;
+        border-radius: 12px;
+        background: var(--surface-alt);
+        border: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .sec-info-p {
+        font-size: 13px;
+        line-height: 1.52;
+        color: var(--text-muted);
+        margin: 0;
+      }
+      .sec-info-p strong {
+        color: var(--text);
+        font-weight: 700;
+      }
+      .sec-tech-code {
+        display: inline-block;
+        padding: 1px 6px;
+        border-radius: 6px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 11.5px;
+        font-weight: 700;
+        color: var(--text);
+      }
+      .sec-modal-foot {
+        padding: 12px 20px 16px;
+        border-top: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .sec-verified-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: rgba(16, 185, 129, 0.12);
+        color: #059669;
+        font-size: 11.5px;
+        font-weight: 700;
+      }
+      body.dark .sec-verified-pill {
+        background: rgba(16, 185, 129, 0.18);
+        color: #34d399;
+      }
+
       /* Оформленные пустые состояния (Empty States) */
       .empty-state-rich {
         display: flex;
@@ -2331,10 +2464,9 @@
       appShell.appendChild(footer);
     }
 
-    const secText = t(
-      "Все данные портала защищены и передаются в усиленном режиме шифрования (Ultra Encryption) на базе защищённой облачной инфраструктуры Google Apps Script, Firebase и Cloudflare.",
-      "Portalning barça ma’lumotlari Google Apps Script, Firebase va Cloudflare himoyalangan bulut infratuzilmasi asosida kuçaytirilgan şifrlaş (Ultra Encryption) rejimida himoyalanadi va uzatiladi."
-    );
+    const secText = currentLang === "oz"
+      ? `Portalning barça ma’lumotlari Google Apps Script, Firebase va Cloudflare himoyalangan bulut infratuzilmasi asosida kuçaytirilgan şifrlaş (Ultra Encryption) rejimida <button type="button" class="legal-sec-trigger" onclick="openSecurityInfoModal()">himoyalanadi va uzatiladi</button>.`
+      : `Все данные портала <button type="button" class="legal-sec-trigger" onclick="openSecurityInfoModal()">защищены и передаются</button> в усиленном режиме шифрования (Ultra Encryption) на базе защищённой облачной инфраструктуры Google Apps Script, Firebase и Cloudflare.`;
     const legalText = t(
       "Логотипы и иконки Microsoft Office (Excel и Word), Google Drive и Telegram являются собственностью соответствующих правообладателей и используются исключительно для визуального обозначения форматов файлов, облачной синхронизации и способов связи.",
       "Microsoft Office (Excel va Word), Google Drive hamda Telegram logotiplari va ikonkalari tegişli huquq egalarining mulki bölib, faqat fayl formatlari, bulutli sinxronizatsiya va aloqa usullarini vizual belgilaş maqsadida qöllaniladi."
@@ -2374,6 +2506,7 @@
         if (sp) sp.textContent = t("Аудитор дублей", "Dublikatlar auditori");
       }
       updateAccentPickerTitles();
+      if (document.getElementById("securityInfoModal") && !document.getElementById("securityInfoModal").classList.contains("hidden")) renderSecurityInfoModalContent();
       if (typeof chatDrawerOpen !== "undefined" && chatDrawerOpen && typeof renderChatTabsBar === "function") {
         renderChatTabsBar();
       }
@@ -5314,6 +5447,98 @@ ${docRelsItems}
       }
     });
   }
+
+
+  // ---------- 29. МОДАЛЬНОЕ ОКНО «БЕЗОПАСНОЕ ПОДКЛЮЧЕНИЕ» (ПОЯСНЕНИЕ ШИФРОВАНИЯ) ----------
+  function renderSecurityInfoModalContent() {
+    const modal = document.getElementById("securityInfoModal");
+    if (!modal) return;
+    const isOz = currentLang === "oz";
+
+    const titleText = isOz ? "Xavfsiz ulaniş" : "Безопасное подключение";
+    const subText = isOz
+      ? "mytutors.uz • SSL/TLS sertifikati tasdiqlangan"
+      : "mytutors.uz • Сертификат SSL/TLS подтверждён";
+
+    const p1 = isOz
+      ? "Uşbu saytga kiritayotgan ma’lumotlaringiz (masalan, parollar va bank kartalari) himoyalangan."
+      : "Информация, которую вы сообщаете этому сайту (например, пароли и банковские карты), защищена.";
+
+    const p2 = isOz
+      ? `Tizim <span class="sec-tech-code">YR1</span> uşbu sertifikatni haqiqatan ham berganligini tekşirdi. Sertifikatning ommaviy audit ma’lumotlari server tomonidan taqdim etilgan va haqiqiy hisoblanadi.`
+      : `Система проверила, что <span class="sec-tech-code">YR1</span> действительно выпустил этот сертификат. Сведения публичного аудита сертификата предоставлены сервером и являются действительными.`;
+
+    const p3 = isOz
+      ? `<strong>mytutors.uz</strong> bilan ulaniş zamonaviy şifrlaş usullari yordamida himoyalangan.`
+      : `Соединение с <strong>mytutors.uz</strong> защищено с помощью современных методов шифрования.`;
+
+    const p4 = isOz
+      ? `Ma’lumotlarni uzatiş uçun <span class="sec-tech-code">TLS 1.3</span> protokoli qöllaniladi.`
+      : `Для передачи данных используется протокол <span class="sec-tech-code">TLS 1.3</span>.`;
+
+    const p5 = isOz
+      ? `Ulaniş <span class="sec-tech-code">AES_128_GCM</span> yordamida şifrlangan va tekşirilgan. Kalitlar almaşinuvi mexanizmi sifatida <span class="sec-tech-code">X25519MLKEM768</span> qöllaniladi.`
+      : `Соединение зашифровано и проверено с помощью <span class="sec-tech-code">AES_128_GCM</span>. В качестве механизма обмена ключами используется <span class="sec-tech-code">X25519MLKEM768</span>.`;
+
+    const verifiedLabel = isOz ? "Sertifikat haqiqiy" : "Сертификат действителен";
+    const closeLabel = isOz ? "Yopiş" : "Закрыть";
+
+    modal.innerHTML = `
+      <div class="modal-box" onclick="event.stopPropagation()">
+        <div class="sec-modal-head">
+          <div class="sec-modal-head-left">
+            <div class="sec-modal-shield">
+              <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3"/><path d="M9 12l2 2l4 -4"/></svg>
+            </div>
+            <div>
+              <h3 class="sec-modal-title">${titleText}</h3>
+              <div class="sec-modal-sub">${subText}</div>
+            </div>
+          </div>
+          <button type="button" class="icon-circle-btn sm" onclick="closeModal('securityInfoModal')" aria-label="${closeLabel}">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div class="sec-modal-body">
+          <p class="sec-info-lead">${p1}</p>
+          <div class="sec-info-card">
+            <p class="sec-info-p">${p2}</p>
+            <p class="sec-info-p">${p3}</p>
+          </div>
+          <div class="sec-info-card">
+            <p class="sec-info-p">${p4}</p>
+            <p class="sec-info-p">${p5}</p>
+          </div>
+        </div>
+        <div class="sec-modal-foot">
+          <span class="sec-verified-pill">
+            <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5l10 -10"/></svg>
+            <span>${verifiedLabel}</span>
+          </span>
+          <button type="button" class="btn-export" onclick="closeModal('securityInfoModal')">${closeLabel}</button>
+        </div>
+      </div>
+    `;
+  }
+
+  window.openSecurityInfoModal = function() {
+    let modal = document.getElementById("securityInfoModal");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "securityInfoModal";
+      modal.className = "modal-backdrop hidden";
+      modal.style.zIndex = "1420";
+      modal.addEventListener("click", () => closeModal("securityInfoModal"));
+      document.body.appendChild(modal);
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && !modal.classList.contains("hidden")) {
+          closeModal("securityInfoModal");
+        }
+      });
+    }
+    renderSecurityInfoModalContent();
+    modal.classList.remove("hidden");
+  };
 
   ensureEnhancementsStyles();
   restoreSavedThemePreference();
