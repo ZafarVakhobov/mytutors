@@ -351,8 +351,70 @@
         padding-top: 14px;
         border-top: 1px solid var(--border);
         display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+      }
+      .portal-legal-texts {
+        display: flex;
         flex-direction: column;
         gap: 7px;
+        flex: 1;
+        min-width: 0;
+      }
+      .portal-author-sig-wrap {
+        flex-shrink: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 4px 6px;
+        border-radius: 10px;
+        cursor: pointer;
+        user-select: none;
+        transition: background 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .portal-author-sig-wrap:hover {
+        background: rgba(var(--accent-rgb, 255, 107, 61), 0.06);
+        transform: translateY(-2px) scale(1.04);
+      }
+      .portal-author-sig-img {
+        display: block;
+        height: 40px;
+        width: auto;
+        aspect-ratio: 256 / 158.47;
+        opacity: 0.8;
+        transition: opacity 0.22s ease, filter 0.22s ease;
+        pointer-events: none;
+      }
+      .portal-author-sig-wrap:hover .portal-author-sig-img {
+        opacity: 1;
+        filter: drop-shadow(0 4px 10px rgba(var(--accent-rgb, 255, 107, 61), 0.24));
+      }
+      body.dark .portal-author-sig-wrap:hover .portal-author-sig-img {
+        filter: brightness(1.18) drop-shadow(0 4px 12px rgba(var(--accent-rgb, 255, 107, 61), 0.3));
+      }
+      @media (max-width: 768px) {
+        .portal-legal-inner {
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 12px;
+        }
+        .portal-author-sig-img {
+          height: 36px;
+        }
+      }
+      .author-hc-name-row {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .author-verified-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--accent, #ff6b3d);
+        flex-shrink: 0;
+        transition: color 0.2s ease;
       }
       .portal-legal-row {
         display: flex;
@@ -2280,16 +2342,22 @@
 
     footer.innerHTML = `
       <div class="portal-legal-inner">
-        <div class="portal-legal-row sec">
-          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3"/><path d="M9 12l2 2l4 -4"/></svg>
-          <span>${secText}</span>
+        <div class="portal-legal-texts">
+          <div class="portal-legal-row sec">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3"/><path d="M9 12l2 2l4 -4"/></svg>
+            <span>${secText}</span>
+          </div>
+          <div class="portal-legal-row">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M14 9.75a3.016 3.016 0 0 0 -4.163 .173a2.993 2.993 0 0 0 0 4.154a3.016 3.016 0 0 0 4.163 .173"/></svg>
+            <span>${legalText}</span>
+          </div>
         </div>
-        <div class="portal-legal-row">
-          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M14 9.75a3.016 3.016 0 0 0 -4.163 .173a2.993 2.993 0 0 0 0 4.154a3.016 3.016 0 0 0 4.163 .173"/></svg>
-          <span>${legalText}</span>
+        <div class="portal-author-sig-wrap" id="portalAuthorSigTrigger" role="button" tabindex="0" aria-label="Zafarjon Vaxobov — Admin &amp; Developer">
+          <img src="signature.svg" alt="LANIGIRO DESIGN" class="portal-author-sig-img" />
         </div>
       </div>
     `;
+    bindAuthorSignatureHoverCard();
   }
 
   const _origSetLanguage = window.setLanguage;
@@ -5119,6 +5187,130 @@ ${docRelsItems}
     document.addEventListener("mousedown", (e) => {
       if (!e.target.closest("#studentMiniHoverCard")) {
         hideStudentHoverCardNow();
+      }
+    });
+  }
+
+
+  // ---------- 28. ЛИЧНЫЙ ЛОГОТИП АВТОРА В ФУТЕРЕ + ВСПЛЫВАЮЩАЯ КАРТОЧКА ----------
+  const AUTHOR_VERIFIED_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" class="icon icon-tabler icons-tabler-filled icon-tabler-rosette-discount-check"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M12.01 2.011a3.2 3.2 0 0 1 2.113 .797l.154 .145l.698 .698a1.2 1.2 0 0 0 .71 .341l.135 .008h1a3.2 3.2 0 0 1 3.195 3.018l.005 .182v1c0 .27 .092 .533 .258 .743l.09 .1l.697 .698a3.2 3.2 0 0 1 .147 4.382l-.145 .154l-.698 .698a1.2 1.2 0 0 0 -.341 .71l-.008 .135v1a3.2 3.2 0 0 1 -3.018 3.195l-.182 .005h-1a1.2 1.2 0 0 0 -.743 .258l-.1 .09l-.698 .697a3.2 3.2 0 0 1 -4.382 .147l-.154 -.145l-.698 -.698a1.2 1.2 0 0 0 -.71 -.341l-.135 -.008h-1a3.2 3.2 0 0 1 -3.195 -3.018l-.005 -.182v-1a1.2 1.2 0 0 0 -.258 -.743l-.09 -.1l-.697 -.698a3.2 3.2 0 0 1 -.147 -4.382l.145 -.154l.698 -.698a1.2 1.2 0 0 0 .341 -.71l.008 -.135v-1l.005 -.182a3.2 3.2 0 0 1 3.013 -3.013l.182 -.005h1a1.2 1.2 0 0 0 .743 -.258l.1 -.09l.698 -.697a3.2 3.2 0 0 1 2.269 -.944zm3.697 7.282a1 1 0 0 0 -1.414 0l-3.293 3.292l-1.293 -1.292l-.094 -.083a1 1 0 0 0 -1.32 1.497l2 2l.094 .083a1 1 0 0 0 1.32 -.083l4 -4l.083 -.094a1 1 0 0 0 -.083 -1.32z"/></svg>`;
+
+  let _authorHcShowTimer = null;
+  let _authorHcHideTimer = null;
+
+  function ensureAuthorHoverCardEl() {
+    let card = document.getElementById("authorMiniHoverCard");
+    if (card) return card;
+    card = document.createElement("div");
+    card.id = "authorMiniHoverCard";
+    card.className = "st-hover-card hidden";
+    card.addEventListener("mouseenter", () => {
+      clearTimeout(_authorHcHideTimer);
+    });
+    card.addEventListener("mouseleave", () => {
+      scheduleHideAuthorHoverCard();
+    });
+    document.body.appendChild(card);
+
+    window.addEventListener("scroll", hideAuthorHoverCardNow, true);
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") hideAuthorHoverCardNow();
+    });
+    document.addEventListener("mousedown", (e) => {
+      if (!e.target.closest("#authorMiniHoverCard") && !e.target.closest("#portalAuthorSigTrigger")) {
+        hideAuthorHoverCardNow();
+      }
+    });
+    return card;
+  }
+
+  function hideAuthorHoverCardNow() {
+    clearTimeout(_authorHcShowTimer);
+    clearTimeout(_authorHcHideTimer);
+    const card = document.getElementById("authorMiniHoverCard");
+    if (card) card.classList.add("hidden");
+  }
+
+  function scheduleHideAuthorHoverCard() {
+    clearTimeout(_authorHcShowTimer);
+    clearTimeout(_authorHcHideTimer);
+    _authorHcHideTimer = setTimeout(() => {
+      hideAuthorHoverCardNow();
+    }, 220);
+  }
+
+  function showAuthorHoverCard(anchorEl) {
+    if (!anchorEl) return;
+    hideStudentHoverCardNow();
+    const card = ensureAuthorHoverCardEl();
+    const roleDesc = t(
+      "Создатель, дизайнер, кодер и тестировщик портала MyTutors",
+      "MyTutors portalining yaratuvçisi, dizayneri, dasturçisi va testlovçisi"
+    );
+
+    card.innerHTML = `
+      <div class="st-hc-top">
+        <div class="st-hc-photo">
+          <img src="LANIGIRO5.jpeg" alt="Zafarjon Vaxobov" onerror="this.parentNode.textContent='ZV'" />
+        </div>
+        <div class="st-hc-info">
+          <div class="st-hc-name">
+            <span class="author-hc-name-row">
+              <span>Zafarjon Vaxobov</span>
+              <span class="author-verified-badge">${AUTHOR_VERIFIED_SVG}</span>
+            </span>
+          </div>
+          <div class="st-hc-meta">Admin &amp; Developer</div>
+          <div class="st-hc-housing">${roleDesc}</div>
+        </div>
+      </div>
+      <div class="st-hc-foot">
+        <a href="https://t.me/lanigiromusic" target="_blank" rel="noopener noreferrer" class="phone-tg-pill">
+          ${getBrandIconSvg("telegram", 14, 14)}
+          <span>@lanigiromusic</span>
+        </a>
+      </div>
+    `;
+
+    card.classList.remove("hidden");
+    const rect = anchorEl.getBoundingClientRect();
+    const cw = card.offsetWidth || 326;
+    const ch = card.offsetHeight || 168;
+    const pad = 12;
+
+    let left = rect.right - cw;
+    if (left < pad) left = pad;
+    if (left + cw + pad > window.innerWidth) left = window.innerWidth - cw - pad;
+
+    let top = rect.top - ch - 10;
+    if (top < pad) top = rect.bottom + 10;
+
+    card.style.left = `${Math.round(left)}px`;
+    card.style.top = `${Math.round(top)}px`;
+  }
+
+  function bindAuthorSignatureHoverCard() {
+    const trigger = document.getElementById("portalAuthorSigTrigger");
+    if (!trigger || trigger.dataset.hcBound === "1") return;
+    trigger.dataset.hcBound = "1";
+
+    trigger.addEventListener("mouseenter", () => {
+      clearTimeout(_authorHcHideTimer);
+      clearTimeout(_authorHcShowTimer);
+      _authorHcShowTimer = setTimeout(() => {
+        showAuthorHoverCard(trigger);
+      }, 160);
+    });
+    trigger.addEventListener("mouseleave", () => {
+      scheduleHideAuthorHoverCard();
+    });
+    trigger.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const card = document.getElementById("authorMiniHoverCard");
+      if (card && !card.classList.contains("hidden")) {
+        hideAuthorHoverCardNow();
+      } else {
+        showAuthorHoverCard(trigger);
       }
     });
   }
