@@ -644,6 +644,314 @@
         cursor: wait;
       }
 
+
+      /* ---------- 15. КОМАНДНАЯ ПАЛИТРА CTRL+K ---------- */
+      .cmd-hints-bar {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 14px 6px 6px;
+      }
+      .cmd-hints-title {
+        font-size: 11px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--text-muted);
+      }
+      .cmd-hints-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 7px;
+      }
+      .cmd-hint-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 11px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--surface-alt);
+        color: var(--text);
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease, transform 0.15s ease;
+      }
+      .cmd-hint-chip:hover {
+        border-color: var(--accent);
+        color: var(--accent);
+        background: rgba(255, 107, 61, 0.08);
+        transform: translateY(-1px);
+      }
+      .cmd-hint-chip code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 11.5px;
+        color: var(--accent);
+        font-weight: 700;
+      }
+      .gs-item.gs-kbd-active {
+        background: rgba(255, 107, 61, 0.1) !important;
+        border-color: rgba(255, 107, 61, 0.42) !important;
+        box-shadow: 0 0 0 1px rgba(255, 107, 61, 0.18);
+      }
+      .gs-cmd-icon {
+        width: 32px;
+        height: 32px;
+        border-radius: 9px;
+        background: var(--surface-alt);
+        border: 1px solid var(--border);
+        color: var(--accent);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+
+      /* ---------- 16. LIGHTBOX PRO (ЗУМ, ПОВОРОТ 90°, СКАЧИВАНИЕ, СТРЕЛКИ) ---------- */
+      #lightboxModal {
+        user-select: none;
+      }
+      #lightboxModal #lightboxImg {
+        transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+        transform-origin: center center;
+        will-change: transform;
+        cursor: zoom-in;
+      }
+      #lightboxModal #lightboxImg.lb-zoomed {
+        cursor: grab;
+      }
+      #lightboxModal #lightboxImg.lb-dragging {
+        transition: none !important;
+        cursor: grabbing;
+      }
+      .lb-pro-toolbar {
+        position: fixed;
+        top: 18px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 2100;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 10px;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.72);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+        color: #ffffff;
+      }
+      .lb-pro-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        height: 32px;
+        min-width: 32px;
+        padding: 0 8px;
+        border: none;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.08);
+        color: #ffffff;
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 0.15s ease, transform 0.15s ease;
+      }
+      .lb-pro-btn:hover {
+        background: rgba(255, 255, 255, 0.22);
+        transform: translateY(-1px);
+      }
+      .lb-pro-sep {
+        width: 1px;
+        height: 18px;
+        background: rgba(255, 255, 255, 0.18);
+        margin: 0 2px;
+      }
+      .lb-pro-counter {
+        font-size: 12px;
+        font-weight: 700;
+        padding: 0 6px;
+        color: rgba(255, 255, 255, 0.92);
+        white-space: nowrap;
+      }
+      .lb-pro-nav {
+        position: fixed;
+        top: 50%;
+        transform: translateY(-50%);
+        z-index: 2100;
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        background: rgba(15, 23, 42, 0.65);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        color: #ffffff;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: background 0.16s ease, transform 0.16s ease;
+      }
+      .lb-pro-nav:hover {
+        background: rgba(255, 107, 61, 0.88);
+        border-color: transparent;
+        transform: translateY(-50%) scale(1.06);
+      }
+      .lb-pro-nav.prev { left: 22px; }
+      .lb-pro-nav.next { right: 22px; }
+      @media (max-width: 640px) {
+        .lb-pro-nav.prev { left: 10px; width: 38px; height: 38px; }
+        .lb-pro-nav.next { right: 10px; width: 38px; height: 38px; }
+        .lb-pro-toolbar { top: 12px; padding: 5px 8px; gap: 4px; }
+      }
+
+      /* ---------- 17. АУДИТОР ДУБЛЕЙ ---------- */
+      .dup-group-card {
+        padding: 13px 15px;
+        border-radius: 14px;
+        background: var(--surface-alt);
+        border: 1px solid var(--border);
+        margin-bottom: 10px;
+      }
+      .dup-group-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-bottom: 10px;
+      }
+      .dup-group-key {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+        font-weight: 800;
+        color: var(--text);
+      }
+      .dup-item-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        padding: 9px 11px;
+        border-radius: 10px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        margin-bottom: 6px;
+      }
+      .dup-item-row:last-child {
+        margin-bottom: 0;
+      }
+      .dup-item-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        flex-shrink: 0;
+      }
+
+      /* ---------- 18. МАТОВОЕ СТЕКЛО (BACKDROP-FILTER BLUR) + ДИНАМИЧЕСКАЯ ТЕНЬ ШАПКИ ---------- */
+      header.topbar {
+        background: rgba(255, 255, 255, 0.8) !important;
+        backdrop-filter: blur(14px) saturate(165%);
+        -webkit-backdrop-filter: blur(14px) saturate(165%);
+        transition: box-shadow 0.25s ease, background-color 0.25s ease, border-color 0.25s ease;
+      }
+      body.dark header.topbar {
+        background: rgba(24, 27, 35, 0.78) !important;
+      }
+      header.topbar.topbar-scrolled {
+        box-shadow: 0 10px 28px rgba(15, 23, 42, 0.085);
+        border-bottom-color: rgba(148, 163, 184, 0.28);
+      }
+      body.dark header.topbar.topbar-scrolled {
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+        border-bottom-color: rgba(148, 163, 184, 0.16);
+      }
+      .modal-backdrop {
+        backdrop-filter: blur(6px);
+        -webkit-backdrop-filter: blur(6px);
+      }
+
+      /* ---------- 19. КНОПКА «НАВЕРХ» С КОЛЬЦОМ ПРОГРЕССА ПРОКРУТКИ ---------- */
+      .scroll-top-progress-btn {
+        position: fixed;
+        right: 22px;
+        bottom: 78px;
+        z-index: 880;
+        width: 44px;
+        height: 44px;
+        padding: 0;
+        border: none;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.88);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        color: var(--text);
+        box-shadow: 0 8px 22px rgba(15, 23, 42, 0.14);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        opacity: 0;
+        pointer-events: none;
+        transform: translateY(12px) scale(0.92);
+        transition: opacity 0.22s ease, transform 0.22s ease, color 0.16s ease, box-shadow 0.16s ease;
+      }
+      body.dark .scroll-top-progress-btn {
+        background: rgba(24, 27, 35, 0.88);
+        box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+      }
+      .scroll-top-progress-btn.visible {
+        opacity: 1;
+        pointer-events: auto;
+        transform: translateY(0) scale(1);
+      }
+      .scroll-top-progress-btn:hover {
+        color: var(--accent);
+        transform: translateY(-2px) scale(1.04);
+        box-shadow: 0 12px 26px rgba(255, 107, 61, 0.24);
+      }
+      .scroll-top-ring {
+        position: absolute;
+        inset: 0;
+        width: 44px;
+        height: 44px;
+        transform: rotate(-90deg);
+        pointer-events: none;
+      }
+      .scroll-top-ring-track {
+        fill: none;
+        stroke: var(--border);
+        stroke-width: 2.6;
+      }
+      .scroll-top-ring-fill {
+        fill: none;
+        stroke: var(--accent, #ff6b3d);
+        stroke-width: 2.6;
+        stroke-linecap: round;
+        transition: stroke-dashoffset 0.08s linear;
+      }
+      @media (max-width: 768px) {
+        .scroll-top-progress-btn {
+          right: 14px;
+          bottom: 76px;
+          width: 40px;
+          height: 40px;
+        }
+        .scroll-top-ring {
+          width: 40px;
+          height: 40px;
+        }
+      }
+
       /* Оформленные пустые состояния (Empty States) */
       .empty-state-rich {
         display: flex;
@@ -1392,6 +1700,7 @@
         gpBtn.innerHTML = `${getBrandIconSvg("word", 16, 16)}<span>${t("Паспорт группы", "Guruh pasporti")}</span>`;
         filtersBar.insertBefore(gpBtn, document.getElementById("stExportCsvBtn"));
       }
+      injectDuplicateAuditorButtons();
     }
     upgradePlainEmptyStates();
   };
@@ -1553,6 +1862,13 @@
       _origSetLanguage.apply(this, arguments);
       renderPortalLegalDisclaimer();
       updateDynamicPortalLogo();
+      const stBtn = document.getElementById("scrollTopProgressBtn");
+      if (stBtn) stBtn.setAttribute(stBtn.hasAttribute("data-smart-title") ? "data-smart-title" : "title", t("Наверх", "Yuqoriga"));
+      const uDupBtn = document.getElementById("usersDupAuditorBtn");
+      if (uDupBtn) {
+        const sp = uDupBtn.querySelector("span");
+        if (sp) sp.textContent = t("Аудитор дублей", "Dublikatlar auditori");
+      }
       if (typeof chatDrawerOpen !== "undefined" && chatDrawerOpen && typeof renderChatTabsBar === "function") {
         renderChatTabsBar();
       }
@@ -2757,22 +3073,1020 @@ ${docRelsItems}
     };
   }
 
+
+  // ---------- 15. КОМАНДНАЯ ПАЛИТРА CTRL+K С БЫСТРЫМИ КОМАНДАМИ (/) ----------
+  window.exportQuickInspectionActDocx = function(dateFilter = "") {
+    const cleanDate = String(dateFilter || "").trim();
+    const dormLogs = isLeadershipRole()
+      ? (appState.dormLogs || [])
+      : (appState.dormLogs || []).filter(d => isUserInvolvedInLog(d, currentUser.id));
+    const rentLogs = isLeadershipRole()
+      ? (appState.rentLogs || [])
+      : (appState.rentLogs || []).filter(r => isUserInvolvedInLog(r, currentUser.id));
+
+    const cutoffMs = Date.now() - 30 * 86400000;
+    const rows = [];
+
+    const collectEntries = (list, kind) => {
+      list.forEach(rec => {
+        const entries = Array.isArray(rec.entries) && rec.entries.length
+          ? rec.entries
+          : [{ date: rec.date || "", category: rec.category || "", text: rec.notes || "", authorId: rec.tutorId }];
+        entries.forEach(ent => {
+          const d = String(ent.date || "").slice(0, 10);
+          if (cleanDate) {
+            if (!d.startsWith(cleanDate)) return;
+          } else if (d) {
+            const ts = new Date(d).getTime();
+            if (!isNaN(ts) && ts < cutoffMs) return;
+          }
+          const author = (appState.users || []).find(u => u.id === (ent.authorId || rec.tutorId));
+          rows.push({
+            date: d || "—",
+            kind: kind === "dorm" ? t("Общежитие", "Yotoqxona") : t("Аренда", "Ijara"),
+            place: kind === "dorm"
+              ? `${t("Комн. №", "Xona №")} ${rec.room || "—"}`
+              : `${rec.studentName || "—"}${rec.address ? ` (${rec.address})` : ""}`,
+            category: getLabelFromDict(DORM_CHECK_CATEGORIES, ent.category || rec.category || ""),
+            text: ent.text || "",
+            author: author ? author.name : "—"
+          });
+        });
+      });
+    };
+
+    collectEntries(dormLogs, "dorm");
+    collectEntries(rentLogs, "rent");
+    rows.sort((a, b) => b.date.localeCompare(a.date));
+
+    if (!rows.length) {
+      if (typeof exportMonthlyTutorReportDocx === "function") {
+        showToast(t("Записей обхода за период нет — формируем ежемесячный отчёт DOCX...", "Davr böyiça obxod qaydlari yöq — oylik DOCX hisobot tayyorlanmoqda..."));
+        exportMonthlyTutorReportDocx();
+      } else {
+        showToast(t("Записей проверок жилья за выбранный период не найдено", "Tanlangan davrda turar joy tekşiruvlari topilmadi"));
+      }
+      return;
+    }
+
+    const todayStr = new Date().toLocaleDateString("ru-RU");
+    const periodLabel = cleanDate || t("последние 30 дней", "oxirgi 30 kun");
+    const parts = [];
+    parts.push(docxPara(docxRun(t("СВОДНЫЙ АКТ ОБХОДА ЖИЛЬЯ СТУДЕНТОВ", "TALABALAR TURAR JOYINI ÖRGANIŞ YIĞMA DALOLATNOMASI"), { bold: true, sz: 28 }), { align: "center", after: 60 }));
+    parts.push(docxPara(docxRun(`${t("Период", "Davr")}: ${periodLabel}  |  ${t("Сформировано", "Tuzilgan sana")}: ${todayStr}  |  ${t("Всего проверок", "Jami tekşiruvlar")}: ${rows.length}`, { sz: 22, color: "475569" }), { align: "center", after: 180 }));
+
+    rows.forEach((r, i) => {
+      parts.push(docxPara(
+        docxRun(`${i + 1}. [${r.date}] ${r.kind} — ${r.place}`, { bold: true, sz: 24 }) +
+        (r.category ? docxRun(` (${r.category})`, { italic: true, sz: 22, color: "2563EB" }) : ""),
+        { before: 60, after: 30 }
+      ));
+      parts.push(docxPara(
+        docxRun(`${r.text || "—"} `, { sz: 22 }) +
+        docxRun(`(${t("Проверил", "Tekşiruvçi")}: ${r.author})`, { italic: true, sz: 20, color: "64748B" }),
+        { left: 260, after: 80 }
+      ));
+    });
+
+    parts.push(docxPara(docxRun("", { sz: 20 }), { before: 180, after: 80 }));
+    parts.push(docxPara(docxRun(`${t("Тютор / Ответственный", "Tyutor / Mas’ul")}: ______________________   (${currentUser ? currentUser.name : ""})`, { sz: 24 }), { after: 80 }));
+    parts.push(docxPara(docxRun(`${t("Комендант / Руководитель", "Komendant / Rahbar")}: ______________________`, { sz: 24 }), { after: 60 }));
+
+    const blob = buildSimpleTemplateDocxBlob(parts.join(""));
+    triggerDownload(URL.createObjectURL(blob), `Akt_obhoda_${cleanDate || new Date().toISOString().slice(0, 10)}.docx`);
+    showToast(`${t("Акт обхода выгружен в DOCX", "Örganiş dalolatnomasi DOCX da yuklandi")} (${rows.length})`);
+  };
+
+  function getCommandPaletteCatalog() {
+    const cmds = [
+      {
+        cmd: "/паспорт",
+        aliases: ["/паспорт", "/pasport", "/passport"],
+        title: t("Паспорт группы (сводка и DOCX)", "Guruh pasporti (hisobot va DOCX)"),
+        hint: t("Пример: /паспорт FLG-125", "Masalan: /pasport FLG-125"),
+        badge: "DOCX",
+        icon: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z"/><path d="M9 13l6 0"/><path d="M9 17l6 0"/></svg>`,
+        run: (arg) => {
+          const groups = getAvailablePassportGroups();
+          const a = (arg || "").trim().toLowerCase();
+          const matched = a ? groups.find(g => g.toLowerCase().includes(a)) : "";
+          openGroupPassportModal(matched || "");
+        }
+      },
+      {
+        cmd: "/qr",
+        aliases: ["/qr", "/кьюар", "/комнаты", "/xonalar"],
+        title: t("QR-коды комнат общежития", "Yotoqxona xonalari QR-kodlari"),
+        hint: t("Генерация листа A4 с QR-кодами комнат", "Xonalar QR-kodlari A4 varaqini yaratiş"),
+        badge: "QR",
+        icon: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/><path d="M14 4m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/><path d="M4 14m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/><path d="M14 14h3v3h-3z"/><path d="M14 20h3"/><path d="M20 17v3"/></svg>`,
+        run: () => openDormQrCodesModal()
+      },
+      {
+        cmd: "/тема",
+        aliases: ["/тема", "/mavzu", "/theme", "/dark", "/light"],
+        title: t("Переключить светлую / тёмную тему", "Yoruğ / qoronği mavzuni almaştiriş"),
+        hint: t("Мгновенная смена оформления", "Mavzuni darhol özgartiriş"),
+        badge: "UI",
+        icon: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z"/></svg>`,
+        run: () => toggleTheme()
+      },
+      {
+        cmd: "/акт",
+        aliases: ["/акт", "/akt", "/act", "/обход"],
+        title: t("Сводный акт обхода жилья (DOCX)", "Turar joy örganiş dalolatnomasi (DOCX)"),
+        hint: t("Пример: /акт или /акт 2026-11-30", "Masalan: /akt yoki /akt 2026-11-30"),
+        badge: "DOCX",
+        icon: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2h-2"/><path d="M9 3m0 2a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v0a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2z"/><path d="M9 12l2 2l4 -4"/></svg>`,
+        run: (arg) => exportQuickInspectionActDocx(arg)
+      },
+      {
+        cmd: "/новый студент",
+        aliases: ["/новый студент", "/новый", "/yangi talaba", "/yangi", "/new"],
+        title: t("Создать карточку нового студента", "Yangi talaba kartasini yaratiş"),
+        hint: t("Пример: /новый студент Каримов А.", "Masalan: /yangi talaba Karimov A."),
+        badge: "+",
+        icon: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0"/><path d="M16 19h6"/><path d="M19 16v6"/><path d="M6 21v-2a4 4 0 0 1 4 -4h4"/></svg>`,
+        run: (arg) => openStudentModal(null, arg || "")
+      },
+      {
+        cmd: "/язык",
+        aliases: ["/язык", "/til", "/lang"],
+        title: t("Переключить язык (RU ↔ ÖZ)", "Tilni almaştiriş (RU ↔ ÖZ)"),
+        hint: t("Смена языка интерфейса", "Interfeys tilini özgartiriş"),
+        badge: "RU/ÖZ",
+        icon: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h7"/><path d="M9 3v2c0 4.418 -2.239 8 -5 8"/><path d="M5 9c0 2.144 2.952 3.908 6.7 4"/><path d="M12 20l4 -9l4 9"/><path d="M19.1 18h-6.2"/></svg>`,
+        run: () => setLanguage(currentLang === "oz" ? "ru" : "oz")
+      },
+      {
+        cmd: "/синхрон",
+        aliases: ["/синхрон", "/sync", "/обновить", "/yangilaş"],
+        title: t("Синхронизировать базу с Google Drive", "Bazani Google Drive dan yangilaş"),
+        hint: t("Принудительная загрузка актуальной базы", "Baza ma’lumotlarini qayta yuklaş"),
+        badge: "Drive",
+        icon: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg>`,
+        run: () => manualRefreshFromDrive()
+      }
+    ];
+
+    if (hasAdminPrivileges()) {
+      cmds.splice(5, 0, {
+        cmd: "/дубли",
+        aliases: ["/дубли", "/дубликаты", "/dublikat", "/dupes"],
+        title: t("Аудитор дублей (ПИНФЛ, Телефон, HEMIS ID)", "Dublikatlar auditori (JŞŞIR, Telefon, HEMIS ID)"),
+        hint: t("Поиск и чистка дублирующихся студентов", "Takroriy talabalarni topiş va tozalaş"),
+        badge: "Admin",
+        icon: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 8m0 2a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2z"/><path d="M16 8v-2a2 2 0 0 0 -2 -2h-8a2 2 0 0 0 -2 2v8a2 2 0 0 0 2 2h2"/></svg>`,
+        run: () => openDuplicateAuditorModal()
+      });
+    }
+    return cmds;
+  }
+
+  let _cmdPaletteExecMap = [];
+  let _gsActiveIndex = 0;
+
+  window.execCommandPaletteItem = function(idx) {
+    const fn = _cmdPaletteExecMap[idx];
+    closeModal("globalSearchModal");
+    if (typeof fn === "function") fn();
+  };
+
+  window.fillGlobalSearchCommand = function(cmdText) {
+    const inp = document.getElementById("globalSearchInput");
+    if (!inp) return;
+    inp.value = cmdText;
+    inp.focus();
+    renderGlobalSearchResults(cmdText);
+  };
+
+  function updateGlobalSearchHighlight() {
+    const items = document.querySelectorAll("#globalSearchResults .gs-item");
+    if (!items.length) return;
+    _gsActiveIndex = ((_gsActiveIndex % items.length) + items.length) % items.length;
+    items.forEach((el, i) => {
+      const isAct = i === _gsActiveIndex;
+      el.classList.toggle("gs-kbd-active", isAct);
+      if (isAct) el.scrollIntoView({ block: "nearest" });
+    });
+  }
+
+  function bindGlobalSearchKeyboardNav() {
+    const inp = document.getElementById("globalSearchInput");
+    if (!inp || inp.dataset.cmdKbdBound === "1") return;
+    inp.dataset.cmdKbdBound = "1";
+    inp.addEventListener("keydown", (e) => {
+      const items = document.querySelectorAll("#globalSearchResults .gs-item");
+      if (e.key === "ArrowDown") {
+        if (!items.length) return;
+        e.preventDefault();
+        _gsActiveIndex = (_gsActiveIndex + 1) % items.length;
+        updateGlobalSearchHighlight();
+      } else if (e.key === "ArrowUp") {
+        if (!items.length) return;
+        e.preventDefault();
+        _gsActiveIndex = (_gsActiveIndex - 1 + items.length) % items.length;
+        updateGlobalSearchHighlight();
+      } else if (e.key === "Enter") {
+        if (!items.length) return;
+        e.preventDefault();
+        const target = items[_gsActiveIndex] || items[0];
+        if (target) target.click();
+      } else if (e.key === "Escape") {
+        closeModal("globalSearchModal");
+      }
+    });
+  }
+
+  const _origOpenGlobalSearch = window.openGlobalSearchModal;
+  if (typeof _origOpenGlobalSearch === "function") {
+    window.openGlobalSearchModal = function() {
+      _origOpenGlobalSearch.apply(this, arguments);
+      bindGlobalSearchKeyboardNav();
+      const inp = document.getElementById("globalSearchInput");
+      if (inp) {
+        inp.placeholder = t(
+          "Поиск или быстрая команда (/паспорт, /qr, /тема, /акт, /новый студент)...",
+          "Qidiriş yoki tezkor buyruq (/pasport, /qr, /mavzu, /akt, /yangi talaba)..."
+        );
+      }
+    };
+  }
+
+  const _origRenderGlobalSearch = window.renderGlobalSearchResults;
+  if (typeof _origRenderGlobalSearch === "function") {
+    window.renderGlobalSearchResults = function(rawQuery) {
+      const box = document.getElementById("globalSearchResults");
+      if (!box) return;
+      _cmdPaletteExecMap = [];
+      _gsActiveIndex = 0;
+
+      const trimmed = String(rawQuery || "").trim();
+      const catalog = getCommandPaletteCatalog();
+
+      // Пустой запрос — показываем кликабельные чипы быстрых команд
+      if (!trimmed) {
+        box.innerHTML = `
+          <div class="cmd-hints-bar">
+            <div class="cmd-hints-title">${t("Быстрые команды (начните с /)", "Tezkor buyruqlar (/ bilan boşlang)")}</div>
+            <div class="cmd-hints-pills">
+              ${catalog.map(c => `
+                <button type="button" class="cmd-hint-chip" onclick="fillGlobalSearchCommand('${c.cmd}${c.cmd === '/паспорт' || c.cmd === '/новый студент' ? ' ' : ''}')">
+                  <code>${c.cmd}</code>
+                  <span>${c.title.split(" (")[0]}</span>
+                </button>
+              `).join("")}
+            </div>
+          </div>
+          <div class="st-meta" style="text-align:center; padding:14px 10px;">
+            ${t("Или введите ФИО студента, группу, комнату, тег или задачу • ↑↓ выбор, Enter — запуск", "Yoki talaba F.I.Ş., guruh, xona, teg yoki vazifa kiriting • ↑↓ tanlaş, Enter — işga tuşiriş")}
+          </div>
+        `;
+        return;
+      }
+
+      // Режим команд (начинается с "/")
+      if (trimmed.startsWith("/")) {
+        const lower = trimmed.toLowerCase();
+        const itemsHtml = [];
+
+        // Спец-обработка "/паспорт [группа]" — сразу выводим подходящие группы списком
+        const passMatch = lower.match(/^\/(?:паспорт|pasport|passport)(?:\s+(.*))?$/);
+        if (passMatch) {
+          const grpQuery = (passMatch[1] || "").trim().toLowerCase();
+          const groups = getAvailablePassportGroups().filter(g => !grpQuery || g.toLowerCase().includes(grpQuery)).slice(0, 8);
+          if (groups.length) {
+            groups.forEach(g => {
+              const idx = _cmdPaletteExecMap.length;
+              _cmdPaletteExecMap.push(() => openGroupPassportModal(g));
+              itemsHtml.push(`
+                <div class="gs-item" onclick="execCommandPaletteItem(${idx})">
+                  <div style="display:flex; align-items:center; gap:10px;">
+                    <span class="gs-cmd-icon">${getBrandIconSvg("word", 16, 16)}</span>
+                    <div>
+                      <div class="gs-item-title">${t("Паспорт группы", "Guruh pasporti")} <strong>${g}</strong></div>
+                      <div class="gs-item-sub">${t("Открыть сводку и экспорт DOCX", "Yiğma ma’lumot va DOCX yuklaş")}</div>
+                    </div>
+                  </div>
+                  <span class="badge-pill">Enter ↵</span>
+                </div>
+              `);
+            });
+          }
+        }
+
+        // Поиск подходящих команд из каталога
+        const matchedCmds = catalog.filter(c => {
+          return c.aliases.some(al => {
+            const alLow = al.toLowerCase();
+            return alLow.startsWith(lower) || lower.startsWith(alLow + " ") || lower === alLow || alLow.includes(lower);
+          });
+        });
+
+        matchedCmds.forEach(c => {
+          if (passMatch && c.cmd === "/паспорт" && itemsHtml.length > 0) return;
+          // Вычисляем аргумент после совпавшего алиаса
+          let arg = "";
+          const sortedAliases = [...c.aliases].sort((a, b) => b.length - a.length);
+          for (const al of sortedAliases) {
+            if (lower.startsWith(al.toLowerCase() + " ")) {
+              arg = trimmed.slice(al.length).trim();
+              break;
+            }
+          }
+          const idx = _cmdPaletteExecMap.length;
+          _cmdPaletteExecMap.push(() => c.run(arg));
+          itemsHtml.push(`
+            <div class="gs-item" onclick="execCommandPaletteItem(${idx})">
+              <div style="display:flex; align-items:center; gap:10px;">
+                <span class="gs-cmd-icon">${c.icon}</span>
+                <div>
+                  <div class="gs-item-title"><code style="color:var(--accent); font-weight:700;">${c.cmd}</code> ${arg ? `<strong>${escapeHtmlFast(arg)}</strong> — ` : "— "}${c.title}</div>
+                  <div class="gs-item-sub">${c.hint}</div>
+                </div>
+              </div>
+              <span class="badge-pill">${c.badge}</span>
+            </div>
+          `);
+        });
+
+        if (itemsHtml.length) {
+          box.innerHTML = `<div class="gs-group-title">${t("Быстрые команды", "Tezkor buyruqlar")} (${itemsHtml.length})</div>` + itemsHtml.join("");
+          updateGlobalSearchHighlight();
+        } else {
+          box.innerHTML = `<div class="empty-state" style="padding:26px;">${t("Команда не распознана. Доступно: /паспорт, /qr, /тема, /акт, /новый студент", "Buyruq topilmadi. Mavjud: /pasport, /qr, /mavzu, /akt, /yangi talaba")}</div>`;
+        }
+        return;
+      }
+
+      // Обычный глобальный поиск + подсветка клавиатурой
+      _origRenderGlobalSearch.apply(this, arguments);
+      updateGlobalSearchHighlight();
+    };
+  }
+
+  // ---------- 16. LIGHTBOX PRO (АЛЬБОМЫ ← →, ЗУМ КОЛЁСИКОМ, ПОВОРОТ 90°, СКАЧИВАНИЕ ОРИГИНАЛА) ----------
+  const lbProState = {
+    photos: [],
+    index: 0,
+    zoom: 1,
+    rotate: 0,
+    tx: 0,
+    ty: 0,
+    dragging: false,
+    dragStartX: 0,
+    dragStartY: 0,
+    lastCapturedAlbum: null,
+    lastCapturedAt: 0
+  };
+
+  // Автоперехват альбома до срабатывания onclick="openLightbox(...)"
+  document.addEventListener("click", (e) => {
+    const img = e.target.closest("img");
+    if (!img || img.id === "lightboxImg") return;
+    const container = img.closest(".post-images, .diary-media-gallery, .chat-msg-images, .visit-photos-grid, .visit-collage-grid");
+    if (!container) {
+      lbProState.lastCapturedAlbum = null;
+      return;
+    }
+    const imgs = [...container.querySelectorAll("img")].map(el => el.getAttribute("src") || el.src).filter(Boolean);
+    if (imgs.length > 1) {
+      const clickedSrc = img.getAttribute("src") || img.src;
+      const idx = imgs.indexOf(clickedSrc);
+      lbProState.lastCapturedAlbum = { photos: imgs, index: idx >= 0 ? idx : 0 };
+      lbProState.lastCapturedAt = Date.now();
+    } else {
+      lbProState.lastCapturedAlbum = null;
+    }
+  }, true);
+
+  function applyLightboxProTransform() {
+    const imgEl = document.getElementById("lightboxImg");
+    if (!imgEl) return;
+    if (lbProState.zoom <= 1) {
+      lbProState.tx = 0;
+      lbProState.ty = 0;
+    }
+    imgEl.style.transform = `translate3d(${Math.round(lbProState.tx)}px, ${Math.round(lbProState.ty)}px, 0) scale(${lbProState.zoom}) rotate(${lbProState.rotate}deg)`;
+    imgEl.classList.toggle("lb-zoomed", lbProState.zoom > 1);
+    const zLbl = document.getElementById("lbProZoomVal");
+    if (zLbl) zLbl.textContent = `${Math.round(lbProState.zoom * 100)}%`;
+  }
+
+  function resetLightboxProView() {
+    lbProState.zoom = 1;
+    lbProState.rotate = 0;
+    lbProState.tx = 0;
+    lbProState.ty = 0;
+    applyLightboxProTransform();
+  }
+
+  function updateLightboxProChrome() {
+    const total = lbProState.photos.length;
+    const hasMulti = total > 1;
+    const prevBtn = document.getElementById("lbProPrevBtn");
+    const nextBtn = document.getElementById("lbProNextBtn");
+    const cntEl = document.getElementById("lbProCounter");
+    const sepEl = document.getElementById("lbProCntSep");
+
+    if (prevBtn) prevBtn.classList.toggle("hidden", !hasMulti);
+    if (nextBtn) nextBtn.classList.toggle("hidden", !hasMulti);
+    if (cntEl) {
+      cntEl.classList.toggle("hidden", !hasMulti);
+      cntEl.textContent = `${lbProState.index + 1} / ${total}`;
+    }
+    if (sepEl) sepEl.classList.toggle("hidden", !hasMulti);
+  }
+
+  function navigateLightboxPro(delta) {
+    if (lbProState.photos.length <= 1) return;
+    const total = lbProState.photos.length;
+    lbProState.index = ((lbProState.index + delta) % total + total) % total;
+
+    // Если активна галерея визитов из app.js — синхронизируем и её счётчик/миниатюры
+    if (typeof _lbGalleryPhotos !== "undefined" && Array.isArray(_lbGalleryPhotos) && _lbGalleryPhotos.length === total && _lbGalleryPhotos[0] === lbProState.photos[0]) {
+      if (typeof selectLightboxGalleryPhoto === "function") {
+        selectLightboxGalleryPhoto(lbProState.index);
+      }
+    } else {
+      const imgEl = document.getElementById("lightboxImg");
+      if (imgEl) imgEl.src = lbProState.photos[lbProState.index];
+    }
+    resetLightboxProView();
+    updateLightboxProChrome();
+  }
+
+  async function downloadCurrentLightboxPhoto() {
+    const imgEl = document.getElementById("lightboxImg");
+    const src = (lbProState.photos[lbProState.index]) || (imgEl ? imgEl.src : "");
+    if (!src) return;
+
+    const ts = new Date().toISOString().slice(0, 10);
+    if (src.startsWith("data:")) {
+      const ext = src.includes("image/png") ? "png" : "jpg";
+      triggerDownload(src, `MyTutors_photo_${ts}.${ext}`);
+      showToast(t("Оригинал изображения скачан", "Rasmning asl nusxasi yuklab olindi"));
+      return;
+    }
+
+    showToast(t("Скачивание оригинала фото...", "Asl rasm yuklab olinmoqda..."));
+    const tryUrls = [];
+    if (typeof TELEGRAM_WORKER_URL === "string" && TELEGRAM_WORKER_URL.startsWith("http") && /^https?:\/\//i.test(src)) {
+      tryUrls.push(`${TELEGRAM_WORKER_URL.replace(/\/+$/, "")}/img?url=${encodeURIComponent(src)}`);
+    }
+    tryUrls.push(src);
+
+    for (const u of tryUrls) {
+      try {
+        const res = await fetch(u, { method: "GET", mode: "cors" });
+        if (!res.ok) continue;
+        const blob = await res.blob();
+        if (blob.size < 50) continue;
+        const ext = (blob.type || "").includes("png") ? "png" : ((blob.type || "").includes("webp") ? "webp" : "jpg");
+        const objUrl = URL.createObjectURL(blob);
+        triggerDownload(objUrl, `MyTutors_photo_${ts}_${lbProState.index + 1}.${ext}`);
+        setTimeout(() => URL.revokeObjectURL(objUrl), 5000);
+        showToast(t("Оригинал изображения скачан", "Rasmning asl nusxasi yuklab olindi"));
+        return;
+      } catch (_) {}
+    }
+
+    // Фолбэк: открыть в новой вкладке
+    window.open(src, "_blank", "noopener,noreferrer");
+  }
+
+  function ensureLightboxProControls() {
+    const modal = document.getElementById("lightboxModal");
+    if (!modal || modal.dataset.lbProReady === "1") return;
+    modal.dataset.lbProReady = "1";
+
+    const toolbar = document.createElement("div");
+    toolbar.className = "lb-pro-toolbar";
+    toolbar.addEventListener("click", (e) => e.stopPropagation());
+    toolbar.innerHTML = `
+      <span class="lb-pro-counter hidden" id="lbProCounter">1 / 1</span>
+      <span class="lb-pro-sep hidden" id="lbProCntSep"></span>
+      <button type="button" class="lb-pro-btn" id="lbProZoomOut" title="${t("Уменьшить (-)", "Kiçiklaştiriş (-)")}">
+        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l14 0"/></svg>
+      </button>
+      <button type="button" class="lb-pro-btn" id="lbProZoomReset" title="${t("Сбросить масштаб (0)", "Masshtabni tiklaş (0)")}">
+        <span id="lbProZoomVal">100%</span>
+      </button>
+      <button type="button" class="lb-pro-btn" id="lbProZoomIn" title="${t("Увеличить (+)", "Kattalaştiriş (+)")}">
+        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5l0 14"/><path d="M5 12l14 0"/></svg>
+      </button>
+      <span class="lb-pro-sep"></span>
+      <button type="button" class="lb-pro-btn" id="lbProRotateBtn" title="${t("Повернуть на 90° (R)", "90° ga buriş (R)")}">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19.95 11a8 8 0 1 0 -.5 4m.5 5v-5h-5"/></svg>
+        <span>90°</span>
+      </button>
+      <button type="button" class="lb-pro-btn" id="lbProDownloadBtn" title="${t("Скачать оригинал", "Asl nusxani yuklab oliş")}">
+        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 11l5 5l5 -5"/><path d="M12 4l0 12"/></svg>
+        <span>${t("Скачать", "Yuklaş")}</span>
+      </button>
+    `;
+
+    const prevBtn = document.createElement("button");
+    prevBtn.type = "button";
+    prevBtn.id = "lbProPrevBtn";
+    prevBtn.className = "lb-pro-nav prev hidden";
+    prevBtn.setAttribute("title", t("Предыдущее фото (←)", "Oldingi rasm (←)"));
+    prevBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M15 6l-6 6l6 6"/></svg>`;
+    prevBtn.addEventListener("click", (e) => { e.stopPropagation(); navigateLightboxPro(-1); });
+
+    const nextBtn = document.createElement("button");
+    nextBtn.type = "button";
+    nextBtn.id = "lbProNextBtn";
+    nextBtn.className = "lb-pro-nav next hidden";
+    nextBtn.setAttribute("title", t("Следующее фото (→)", "Keyingi rasm (→)"));
+    nextBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M9 6l6 6l-6 6"/></svg>`;
+    nextBtn.addEventListener("click", (e) => { e.stopPropagation(); navigateLightboxPro(1); });
+
+    modal.appendChild(toolbar);
+    modal.appendChild(prevBtn);
+    modal.appendChild(nextBtn);
+
+    document.getElementById("lbProZoomIn").onclick = () => {
+      lbProState.zoom = Math.min(4, +(lbProState.zoom + 0.35).toFixed(2));
+      applyLightboxProTransform();
+    };
+    document.getElementById("lbProZoomOut").onclick = () => {
+      lbProState.zoom = Math.max(0.5, +(lbProState.zoom - 0.35).toFixed(2));
+      applyLightboxProTransform();
+    };
+    document.getElementById("lbProZoomReset").onclick = resetLightboxProView;
+    document.getElementById("lbProRotateBtn").onclick = () => {
+      lbProState.rotate = (lbProState.rotate + 90) % 360;
+      applyLightboxProTransform();
+    };
+    document.getElementById("lbProDownloadBtn").onclick = downloadCurrentLightboxPhoto;
+
+    // Зум колёсиком мыши
+    modal.addEventListener("wheel", (e) => {
+      if (modal.classList.contains("hidden")) return;
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? 0.2 : -0.2;
+      lbProState.zoom = Math.max(0.5, Math.min(4, +(lbProState.zoom + delta).toFixed(2)));
+      applyLightboxProTransform();
+    }, { passive: false });
+
+    // Перетаскивание увеличенного фото и двойной клик для зума
+    const imgEl = document.getElementById("lightboxImg");
+    if (imgEl) {
+      imgEl.addEventListener("click", (e) => e.stopPropagation());
+      imgEl.addEventListener("dblclick", (e) => {
+        e.stopPropagation();
+        if (lbProState.zoom > 1.05) {
+          resetLightboxProView();
+        } else {
+          lbProState.zoom = 2;
+          applyLightboxProTransform();
+        }
+      });
+      imgEl.addEventListener("mousedown", (e) => {
+        if (lbProState.zoom <= 1) return;
+        e.preventDefault();
+        e.stopPropagation();
+        lbProState.dragging = true;
+        lbProState.dragStartX = e.clientX - lbProState.tx;
+        lbProState.dragStartY = e.clientY - lbProState.ty;
+        imgEl.classList.add("lb-dragging");
+      });
+      window.addEventListener("mousemove", (e) => {
+        if (!lbProState.dragging) return;
+        lbProState.tx = e.clientX - lbProState.dragStartX;
+        lbProState.ty = e.clientY - lbProState.dragStartY;
+        applyLightboxProTransform();
+      });
+      window.addEventListener("mouseup", () => {
+        if (!lbProState.dragging) return;
+        lbProState.dragging = false;
+        imgEl.classList.remove("lb-dragging");
+      });
+    }
+
+    // Управление с клавиатуры (← →, +, -, 0, R, Escape)
+    document.addEventListener("keydown", (e) => {
+      if (modal.classList.contains("hidden")) return;
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        navigateLightboxPro(-1);
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        navigateLightboxPro(1);
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        modal.classList.add("hidden");
+        resetLightboxProView();
+      } else if (e.key === "+" || e.key === "=") {
+        lbProState.zoom = Math.min(4, +(lbProState.zoom + 0.35).toFixed(2));
+        applyLightboxProTransform();
+      } else if (e.key === "-") {
+        lbProState.zoom = Math.max(0.5, +(lbProState.zoom - 0.35).toFixed(2));
+        applyLightboxProTransform();
+      } else if (e.key === "0") {
+        resetLightboxProView();
+      } else if (e.key === "r" || e.key === "R" || e.key === "к" || e.key === "К") {
+        lbProState.rotate = (lbProState.rotate + 90) % 360;
+        applyLightboxProTransform();
+      }
+    });
+  }
+
+  const _origOpenLightbox = window.openLightbox;
+  if (typeof _origOpenLightbox === "function") {
+    window.openLightbox = function(src, captionHtml = "") {
+      ensureLightboxProControls();
+      _origOpenLightbox.apply(this, arguments);
+
+      // Определяем альбом: 1) из кликнутой галереи DOM, 2) из галереи визитов _lbGalleryPhotos, 3) одиночное фото
+      const isFreshCapture = lbProState.lastCapturedAlbum && (Date.now() - lbProState.lastCapturedAt) < 400;
+      if (isFreshCapture && lbProState.lastCapturedAlbum.photos.includes(src)) {
+        lbProState.photos = [...lbProState.lastCapturedAlbum.photos];
+        lbProState.index = lbProState.lastCapturedAlbum.index;
+      } else if (typeof _lbGalleryPhotos !== "undefined" && Array.isArray(_lbGalleryPhotos) && _lbGalleryPhotos.length > 1 && _lbGalleryPhotos.includes(src)) {
+        lbProState.photos = [..._lbGalleryPhotos];
+        lbProState.index = _lbGalleryPhotos.indexOf(src);
+      } else {
+        lbProState.photos = src ? [src] : [];
+        lbProState.index = 0;
+      }
+
+      resetLightboxProView();
+      updateLightboxProChrome();
+    };
+  }
+
+  // ---------- 17. АУДИТОР ДУБЛЕЙ (ДЛЯ АДМИНА: ПИНФЛ, ТЕЛЕФОН, HEMIS ID) ----------
+  let _dupAuditFilter = "all";
+
+  function collectStudentDuplicates() {
+    const students = appState.students || [];
+    const groups = [];
+
+    const scanByField = (type, labelRu, labelOz, extractor) => {
+      const map = new Map();
+      students.forEach(s => {
+        const key = extractor(s);
+        if (!key) return;
+        if (!map.has(key)) map.set(key, []);
+        map.get(key).push(s);
+      });
+      map.forEach((arr, key) => {
+        if (arr.length > 1) {
+          groups.push({ type, label: t(labelRu, labelOz), key, students: arr });
+        }
+      });
+    };
+
+    scanByField("pinfl", "ПИНФЛ", "JŞŞIR", (s) => {
+      const d = String(s.pinfl || "").replace(/\D/g, "");
+      return d.length >= 6 ? d : "";
+    });
+    scanByField("phone", "Телефон", "Telefon", (s) => {
+      const d = String(s.phone || "").replace(/\D/g, "");
+      return d.length >= 9 ? d.slice(-9) : "";
+    });
+    scanByField("hemis", "HEMIS ID", "HEMIS ID", (s) => {
+      const v = String(s.hemisId || "").trim().toLowerCase();
+      return v.length >= 4 ? v : "";
+    });
+
+    return groups;
+  }
+
+  function ensureDuplicateAuditorModal() {
+    let modal = document.getElementById("duplicateAuditorModal");
+    if (modal) return modal;
+    modal = document.createElement("div");
+    modal.id = "duplicateAuditorModal";
+    modal.className = "modal-backdrop hidden";
+    modal.style.zIndex = "1390";
+    modal.innerHTML = `
+      <div class="modal-box lg">
+        <div class="modal-head">
+          <div>
+            <h3 class="modal-title">${t("Аудитор дублей студентов", "Talabalar dublikatlari auditori")}</h3>
+            <div class="st-meta">${t("Мгновенный поиск совпадений по ПИНФЛ, номеру телефона и HEMIS ID", "JŞŞIR, telefon raqami va HEMIS ID böyiça tezkor tekşiruv")}</div>
+          </div>
+          <button type="button" class="icon-circle-btn sm" onclick="closeModal('duplicateAuditorModal')">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div class="modal-body" id="dupAuditorBody"></div>
+        <div class="modal-foot">
+          <button type="button" class="btn-export" onclick="closeModal('duplicateAuditorModal')">${t("Закрыть", "Yopiş")}</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+    return modal;
+  }
+
+  window.renderDuplicateAuditorBody = function() {
+    const body = document.getElementById("dupAuditorBody");
+    if (!body) return;
+
+    const allGroups = collectStudentDuplicates();
+    const pinflCnt = allGroups.filter(g => g.type === "pinfl").length;
+    const phoneCnt = allGroups.filter(g => g.type === "phone").length;
+    const hemisCnt = allGroups.filter(g => g.type === "hemis").length;
+
+    const filtered = _dupAuditFilter === "all"
+      ? allGroups
+      : allGroups.filter(g => g.type === _dupAuditFilter);
+
+    const filterHtml = `
+      <div class="subtabs-pills mb-14" style="padding-bottom:0;">
+        <button type="button" class="subtab-btn ${_dupAuditFilter === 'all' ? 'active' : ''}" onclick="setDupAuditorFilter('all')">${t("Все", "Barçasi")} (${allGroups.length})</button>
+        <button type="button" class="subtab-btn ${_dupAuditFilter === 'pinfl' ? 'active' : ''}" onclick="setDupAuditorFilter('pinfl')">${t("ПИНФЛ", "JŞŞIR")} (${pinflCnt})</button>
+        <button type="button" class="subtab-btn ${_dupAuditFilter === 'phone' ? 'active' : ''}" onclick="setDupAuditorFilter('phone')">${t("Телефон", "Telefon")} (${phoneCnt})</button>
+        <button type="button" class="subtab-btn ${_dupAuditFilter === 'hemis' ? 'active' : ''}" onclick="setDupAuditorFilter('hemis')">HEMIS ID (${hemisCnt})</button>
+      </div>
+    `;
+
+    if (!filtered.length) {
+      body.innerHTML = filterHtml + renderEmptyStateHtml({
+        icon: "users",
+        title: t("Дубликатов не найдено", "Dublikatlar topilmadi"),
+        desc: t("База чиста: совпадений по выбранному критерию нет.", "Baza toza: tanlangan mezon böyiça takroriy yozuvlar yöq.")
+      });
+      return;
+    }
+
+    body.innerHTML = filterHtml + filtered.map(g => {
+      const displayKey = g.type === "phone" ? `+998...${g.key}` : g.key;
+      const badgeCls = g.type === "pinfl" ? "rent" : (g.type === "hemis" ? "rel" : "");
+      return `
+        <div class="dup-group-card">
+          <div class="dup-group-head">
+            <div class="dup-group-key">
+              <span class="badge-pill ${badgeCls}">${g.label}</span>
+              <span>${escapeHtmlFast(displayKey)}</span>
+            </div>
+            <span class="st-meta">${t("Совпадений", "Mosliklar")}: <strong>${g.students.length}</strong></span>
+          </div>
+          ${g.students.map(s => {
+            const tr = (appState.users || []).find(u => u.id === s.tutorId);
+            const missingCnt = getMissingStudentTextFields(s).length;
+            return `
+              <div class="dup-item-row">
+                <div>
+                  <div style="font-weight:700; font-size:13.5px;">${escapeHtmlFast(s.name || "—")}</div>
+                  <div class="st-meta">
+                    ${s.group || "—"} • ${s.course || "—"} ${t("курс", "kurs")} • ${t("Тютор", "Tyutor")}: ${tr ? tr.name : "—"}
+                    ${s.phone ? ` • ${s.phone}` : ""}
+                    ${missingCnt ? ` • ${t("пробелов", "böş maydon")}: ${missingCnt}` : ` • ${t("анкета полная", "anketa töliq")}`}
+                  </div>
+                </div>
+                <div class="dup-item-actions">
+                  <button type="button" class="btn-export sm" onclick="closeModal('duplicateAuditorModal'); openStudentModal('${s.id}')">${t("Открыть", "Oçiş")}</button>
+                  <button type="button" class="btn-del-icon" data-del-trigger="1" onclick="deleteStudent('${s.id}', this, () => renderDuplicateAuditorBody())" title="${t("Удалить дубликат", "Dublikatni öçiriş")}">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg>
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+    }).join("");
+  };
+
+  window.setDupAuditorFilter = function(f) {
+    _dupAuditFilter = f;
+    renderDuplicateAuditorBody();
+  };
+
+  window.openDuplicateAuditorModal = function() {
+    if (!hasAdminPrivileges()) {
+      showToast(t("Доступно только администраторам", "Faqat administratorlar uçun"));
+      return;
+    }
+    _dupAuditFilter = "all";
+    const modal = ensureDuplicateAuditorModal();
+    renderDuplicateAuditorBody();
+    modal.classList.remove("hidden");
+  };
+
+  function injectDuplicateAuditorButtons() {
+    if (!hasAdminPrivileges()) return;
+    const dupIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8m0 2a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2z"/><path d="M16 8v-2a2 2 0 0 0 -2 -2h-8a2 2 0 0 0 -2 2v8a2 2 0 0 0 2 2h2"/></svg>`;
+
+    // 1. Вкладка «Студенты» (рядом с Паспортом группы)
+    const stFiltersBar = document.querySelector("#studentsAllToolbar .st-all-filters");
+    if (stFiltersBar && !document.getElementById("stDupAuditorBtn")) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.id = "stDupAuditorBtn";
+      btn.className = "btn-export";
+      btn.style.height = "40px";
+      btn.onclick = openDuplicateAuditorModal;
+      btn.innerHTML = `${dupIconSvg}<span>${t("Дубли", "Dublikatlar")}</span>`;
+      stFiltersBar.insertBefore(btn, document.getElementById("stExportCsvBtn"));
+    }
+
+    // 2. Вкладка «Пользователи» (в шапке рядом с «Открыть новый профиль»)
+    const usersHead = document.querySelector("#view-users .page-header");
+    if (usersHead && !document.getElementById("usersDupAuditorBtn")) {
+      const existingAction = usersHead.querySelector("button");
+      let actionsWrap = usersHead.querySelector(".users-head-actions");
+      if (!actionsWrap && existingAction) {
+        actionsWrap = document.createElement("div");
+        actionsWrap.className = "users-head-actions";
+        actionsWrap.style.cssText = "display:flex; align-items:center; gap:8px; flex-wrap:wrap;";
+        existingAction.parentNode.insertBefore(actionsWrap, existingAction);
+        actionsWrap.appendChild(existingAction);
+      }
+      if (actionsWrap) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.id = "usersDupAuditorBtn";
+        btn.className = "btn-export";
+        btn.style.height = "42px";
+        btn.onclick = openDuplicateAuditorModal;
+        btn.innerHTML = `${dupIconSvg}<span>${t("Аудитор дублей", "Dublikatlar auditori")}</span>`;
+        actionsWrap.insertBefore(btn, actionsWrap.firstChild);
+      }
+    }
+  }
+
+  // ---------- 18 & 19. ДИНАМИЧЕСКАЯ ТЕНЬ ШАПКИ + КНОПКА «НАВЕРХ» С КОЛЬЦОМ ПРОГРЕССА ----------
+  const SCROLL_RING_R = 19;
+  const SCROLL_RING_C = 2 * Math.PI * SCROLL_RING_R;
+
+  function ensureScrollTopProgressBtn() {
+    let btn = document.getElementById("scrollTopProgressBtn");
+    if (btn) return btn;
+    btn = document.createElement("button");
+    btn.type = "button";
+    btn.id = "scrollTopProgressBtn";
+    btn.className = "scroll-top-progress-btn";
+    btn.setAttribute("title", t("Наверх", "Yuqoriga"));
+    btn.innerHTML = `
+      <svg class="scroll-top-ring" viewBox="0 0 44 44" aria-hidden="true">
+        <circle class="scroll-top-ring-track" cx="22" cy="22" r="${SCROLL_RING_R}"></circle>
+        <circle class="scroll-top-ring-fill" id="scrollTopRingFill" cx="22" cy="22" r="${SCROLL_RING_R}" stroke-dasharray="${SCROLL_RING_C.toFixed(2)}" stroke-dashoffset="${SCROLL_RING_C.toFixed(2)}"></circle>
+      </svg>
+      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l0 -14"/><path d="M6 11l6 -6l6 6"/></svg>
+    `;
+    btn.addEventListener("click", () => {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    document.body.appendChild(btn);
+    return btn;
+  }
+
+  let _scrollRafPending = false;
+  function syncScrollVisuals() {
+    _scrollRafPending = false;
+    const scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
+    const docH = Math.max(
+      document.documentElement.scrollHeight,
+      document.body.scrollHeight
+    ) - window.innerHeight;
+
+    // Динамическая тень шапки только при прокрутке
+    const topbar = document.querySelector("header.topbar");
+    if (topbar) {
+      topbar.classList.toggle("topbar-scrolled", scrollTop > 8);
+    }
+
+    // Кнопка «Наверх» с SVG-кольцом прогресса
+    const btn = ensureScrollTopProgressBtn();
+    const isAuthed = currentUser && !document.getElementById("appShell")?.classList.contains("hidden");
+    const show = Boolean(isAuthed && scrollTop > 260 && docH > 120);
+    btn.classList.toggle("visible", show);
+
+    const fill = document.getElementById("scrollTopRingFill");
+    if (fill && docH > 0) {
+      const progress = Math.max(0, Math.min(1, scrollTop / docH));
+      fill.style.strokeDashoffset = (SCROLL_RING_C * (1 - progress)).toFixed(2);
+    }
+  }
+
+  window.addEventListener("scroll", () => {
+    if (!_scrollRafPending) {
+      _scrollRafPending = true;
+      requestAnimationFrame(syncScrollVisuals);
+    }
+  }, { passive: true });
+  window.addEventListener("resize", syncScrollVisuals, { passive: true });
+
+  // ---------- 20. ПЛАВНЫЙ СЧЁТЧИК ЦИФР (COUNT-UP) НА KPI-КАРТОЧКАХ ДАШБОРДА (350 МС) ----------
+  const _kpiPrevValues = {};
+  const _kpiRafHandles = {};
+
+  function animateSingleKpiNumber(elId, targetNum) {
+    const el = document.getElementById(elId);
+    if (!el || isNaN(targetNum)) return;
+    if (_kpiRafHandles[elId]) cancelAnimationFrame(_kpiRafHandles[elId]);
+
+    const fromNum = Number.isFinite(_kpiPrevValues[elId]) ? _kpiPrevValues[elId] : 0;
+    _kpiPrevValues[elId] = targetNum;
+
+    if (fromNum === targetNum || document.getElementById("appShell")?.classList.contains("drive-sync-skeleton")) {
+      el.textContent = String(targetNum);
+      return;
+    }
+
+    const duration = 350;
+    const startTs = performance.now();
+    const step = (now) => {
+      const tNorm = Math.min(1, (now - startTs) / duration);
+      const eased = 1 - Math.pow(1 - tNorm, 3);
+      const val = Math.round(fromNum + (targetNum - fromNum) * eased);
+      el.textContent = String(val);
+      if (tNorm < 1) {
+        _kpiRafHandles[elId] = requestAnimationFrame(step);
+      } else {
+        el.textContent = String(targetNum);
+        delete _kpiRafHandles[elId];
+      }
+    };
+    _kpiRafHandles[elId] = requestAnimationFrame(step);
+  }
+
+  function animatePairKpiNumbers(elId, targetA, targetB) {
+    const el = document.getElementById(elId);
+    if (!el || isNaN(targetA) || isNaN(targetB)) return;
+    if (_kpiRafHandles[elId]) cancelAnimationFrame(_kpiRafHandles[elId]);
+
+    const prev = _kpiPrevValues[elId] || { a: 0, b: 0 };
+    _kpiPrevValues[elId] = { a: targetA, b: targetB };
+
+    if ((prev.a === targetA && prev.b === targetB) || document.getElementById("appShell")?.classList.contains("drive-sync-skeleton")) {
+      el.textContent = `${targetA} / ${targetB}`;
+      return;
+    }
+
+    const duration = 350;
+    const startTs = performance.now();
+    const step = (now) => {
+      const tNorm = Math.min(1, (now - startTs) / duration);
+      const eased = 1 - Math.pow(1 - tNorm, 3);
+      const curA = Math.round(prev.a + (targetA - prev.a) * eased);
+      const curB = Math.round(prev.b + (targetB - prev.b) * eased);
+      el.textContent = `${curA} / ${curB}`;
+      if (tNorm < 1) {
+        _kpiRafHandles[elId] = requestAnimationFrame(step);
+      } else {
+        el.textContent = `${targetA} / ${targetB}`;
+        delete _kpiRafHandles[elId];
+      }
+    };
+    _kpiRafHandles[elId] = requestAnimationFrame(step);
+  }
+
+  function runDashboardKpiCountUp() {
+    ["kpiTotalStudents", "kpiTotalPosts", "kpiTotalVolunteers"].forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const num = parseInt(String(el.textContent || "").replace(/\D/g, ""), 10);
+      if (!isNaN(num)) animateSingleKpiNumber(id, num);
+    });
+    const pairEl = document.getElementById("kpiMonSocValue");
+    if (pairEl) {
+      const parts = String(pairEl.textContent || "").split("/");
+      if (parts.length === 2) {
+        const a = parseInt(parts[0].trim(), 10);
+        const b = parseInt(parts[1].trim(), 10);
+        if (!isNaN(a) && !isNaN(b)) animatePairKpiNumbers("kpiMonSocValue", a, b);
+      }
+    }
+  }
+
+  const _origRenderDashboard = window.renderDashboard;
+  if (typeof _origRenderDashboard === "function") {
+    window.renderDashboard = function() {
+      _origRenderDashboard.apply(this, arguments);
+      runDashboardKpiCountUp();
+    };
+  }
+
   const _origRenderAll = window.renderAllViews;
   window.renderAllViews = function() {
     _origRenderAll.apply(this, arguments);
     transformStudentRowActionsToDropdown();
     enhanceRenderedTelegramPosts();
+    injectDuplicateAuditorButtons();
     renderPortalLegalDisclaimer();
     updateDynamicPortalLogo();
     upgradePlainEmptyStates();
+    syncScrollVisuals();
     requestAnimationFrame(fitTutorKpiTableHeight);
   };
 
   ensureEnhancementsStyles();
+  ensureScrollTopProgressBtn();
+  ensureLightboxProControls();
+  bindGlobalSearchKeyboardNav();
   renderPortalLegalDisclaimer();
   updateDynamicPortalLogo();
   transformStudentRowActionsToDropdown();
   enhanceRenderedTelegramPosts();
+  injectDuplicateAuditorButtons();
+  syncScrollVisuals();
   if (typeof updateChatIndicators === "function") updateChatIndicators();
   requestAnimationFrame(fitTutorKpiTableHeight);
   window.addEventListener("resize", fitTutorKpiTableHeight);
