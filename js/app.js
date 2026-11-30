@@ -3590,6 +3590,7 @@ function jumpToDiaryRecord(tabKey, recId) {
   setTimeout(() => {
     const card = document.querySelector(`.diary-card[data-diary-rec-id="${recId}"]`);
     if (card) {
+      if (typeof expandDiaryCardById === "function") expandDiaryCardById(recId);
       card.scrollIntoView({ behavior: "smooth", block: "center" });
       card.classList.remove("diary-card-highlight");
       void card.offsetWidth;
@@ -7997,7 +7998,6 @@ let dormModalState = {
   collabSearch: "",
   conflictStudentId: ""
 };
-
 function getAvailableDormRoomsForCurrentUser(tutorFilterId = "all") {
   let scoped = getRoleScopedStudents();
   if (!isTutorOnly() && tutorFilterId && tutorFilterId !== "all") {
@@ -8807,6 +8807,12 @@ function renderDormLogsList() {
                       </div>
                     ` : ""}
                     ${(ent.problemResidents || []).length ? `<div class="mon-debt-badge mb-8"><span>${t("Жильцы по вопросу", "Muammoli xonadoşlar")}:</span> <strong>${ent.problemResidents.join(", ")}</strong></div>` : ""}
+                    ${(ent.debtAmount !== undefined && ent.debtAmount !== "") ? `
+                      <div class="mon-debt-badge mb-8" style="${Number(ent.debtAmount) <= 0 ? 'background:rgba(16,185,129,0.1); border-color:rgba(16,185,129,0.28); color:var(--emerald);' : ''}">
+                        <span>${t("Долг за съёмную квартиру", "Ijara xonadon qarzi")}:</span>
+                        <strong>${Number(ent.debtAmount) <= 0 ? t("Долга нет", "Qarz yöq") : formatSalaryUZS(ent.debtAmount)}</strong>
+                      </div>
+                    ` : ""}
                     ${ent.relocationNote ? `<div class="mon-debt-badge mb-8"><span>${t("Переселение", "Köçiriş")}:</span> <strong>${ent.relocationNote}</strong></div>` : ""}
                     ${(ent.collaborators || []).length ? `<div class="st-meta mb-8"><strong>${t("Совместно с", "Hamkorlikda")}:</strong> ${ent.collaborators.map(c => c.name).join(", ")}</div>` : ""}
                     ${ent.conflictStudent ? `
@@ -9991,7 +9997,6 @@ function renderSessionStudentFiltersAndList() {
       renderSessionStudentFiltersAndList();
     });
   }
-
   const courseOpts = [
     { value: "all", label: t("Все курсы", "Barça kurslar") },
     { value: "1", label: `1 ${t("курс", "kurs")}` },
@@ -11991,7 +11996,6 @@ function renderUsersAdminTableRows() {
     uPgBar.innerHTML = renderPaginationBar("users", window._lastUsersPg, "goToUsersPage");
   }
 }
-
 function updateUserPassword(userId) {
   if (!isFullAdmin()) return;
   const u = appState.users.find(x => x.id === userId);
@@ -22869,4 +22873,152 @@ function renderSearchableCustomSelect(containerId, options, selectedVal, searchP
     inp.addEventListener("input", () => renderList(inp.value));
   }
   renderList("");
+}
+
+
+// ==================== КОМПАКТНЫЕ РАСКРЫВАЮЩИЕСЯ КАРТОЧКИ ДНЕВНИКОВ (ВСЕ ВИДЫ МОНИТОРИНГА) ====================
+const _expandedDiaryCardIds = new Set();
+
+function expandDiaryCardById(recId) {
+  if (!recId) return;
+  _expandedDiaryCardIds.add(String(recId));
+  const card = document.querySelector(`.diary-card[data-diary-rec-id="${recId}"]`);
+  if (card) card.classList.add("diary-expanded");
+}
+
+function initCompactDiaryCardsSystem() {
+  if (document.getElementById("diaryCompactDynamicStyles")) return;
+  const style = document.createElement("style");
+  style.id = "diaryCompactDynamicStyles";
+  style.textContent = `
+    .diary-grid {
+      align-items: start !important;
+      transition: all 0.25s ease;
+    }
+    .diary-card {
+      position: relative;
+      transition: box-shadow 0.25s ease, border-color 0.25s ease, transform 0.2s ease;
+      cursor: pointer;
+    }
+    .diary-card:not(.diary-expanded):hover {
+      border-color: rgba(255, 107, 61, 0.35);
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+    }
+    .diary-card.diary-expanded {
+      cursor: default;
+      border-color: rgba(255, 107, 61, 0.42);
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
+    }
+    .diary-card.diary-expanded > .st-card-top {
+      cursor: pointer;
+    }
+    .diary-card:not(.diary-expanded) .diary-entries {
+      max-height: 112px;
+      overflow: hidden;
+      position: relative;
+      margin-bottom: 6px;
+    }
+    .diary-card:not(.diary-expanded) .diary-entries::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 36px;
+      background: linear-gradient(to bottom, transparent, var(--surface));
+      pointer-events: none;
+    }
+    .diary-card:not(.diary-expanded) > .mt-10,
+    .diary-card:not(.diary-expanded) > .st-card-actions {
+      display: none !important;
+    }
+    .diary-card-toggle-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      user-select: none;
+      transition: color 0.2s ease;
+    }
+    .diary-card:hover .diary-card-toggle-bar {
+      color: var(--accent);
+    }
+    .diary-card-toggle-bar svg {
+      transition: transform 0.25s ease;
+    }
+    .diary-card.diary-expanded .diary-card-toggle-bar svg {
+      transform: rotate(180deg);
+    }
+  `;
+  document.head.appendChild(style);
+
+  const decorateDiaryCards = () => {
+    document.querySelectorAll(".diary-grid .diary-card").forEach(card => {
+      const recId = card.getAttribute("data-diary-rec-id") || "";
+      if (recId && _expandedDiaryCardIds.has(recId)) {
+        card.classList.add("diary-expanded");
+      }
+      let bar = card.querySelector(":scope > .diary-card-toggle-bar");
+      const entriesCount = card.querySelectorAll(".diary-entry-item").length;
+      const isExp = card.classList.contains("diary-expanded");
+      const labelText = isExp
+        ? t("Свернуть карточку", "Kartani yiğib qöyiş")
+        : (entriesCount > 1
+            ? `${t("Раскрыть все записи", "Barça qaydlarni oçiş")} (${entriesCount})`
+            : t("Раскрыть карточку", "Kartani oçiş"));
+
+      if (!bar) {
+        bar = document.createElement("div");
+        bar.className = "diary-card-toggle-bar";
+        card.appendChild(bar);
+      }
+      bar.innerHTML = `
+        <span>${labelText}</span>
+        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6l6 -6"/></svg>
+      `;
+    });
+  };
+
+  document.addEventListener("click", (e) => {
+    const card = e.target.closest(".diary-grid .diary-card");
+    if (!card) return;
+
+    const isToggleBar = !!e.target.closest(".diary-card-toggle-bar");
+    const isInteractive = !!e.target.closest("button, a, input, textarea, select, label, .custom-select, img, .visit-photo-thumb, .diary-media-thumb");
+    if (isInteractive && !isToggleBar) return;
+
+    const isExpanded = card.classList.contains("diary-expanded");
+    const isHeaderClick = !!e.target.closest(".st-card-top");
+    // Если карточка свёрнута — раскрываем по клику в любом месте карточки;
+    // если раскрыта — сворачиваем по клику на шапку или нижнюю полосу «Свернуть»
+    if (!isExpanded || isToggleBar || isHeaderClick) {
+      const nextExp = !isExpanded;
+      card.classList.toggle("diary-expanded", nextExp);
+      const recId = card.getAttribute("data-diary-rec-id") || "";
+      if (recId) {
+        if (nextExp) _expandedDiaryCardIds.add(recId);
+        else _expandedDiaryCardIds.delete(recId);
+      }
+      decorateDiaryCards();
+    }
+  });
+
+  const observer = new MutationObserver(() => {
+    decorateDiaryCards();
+  });
+  const diariesRoot = document.getElementById("diariesContentArea") || document.body;
+  observer.observe(diariesRoot, { childList: true, subtree: true });
+  decorateDiaryCards();
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initCompactDiaryCardsSystem);
+} else {
+  initCompactDiaryCardsSystem();
 }
