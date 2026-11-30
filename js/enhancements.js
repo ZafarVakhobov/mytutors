@@ -5801,6 +5801,227 @@ ${docRelsItems}
     modal.classList.remove("hidden");
     renderSecurityInfoModalContent(true);
   };
+
+  // ---------- 30. CLOUDFLARE R2 MEDIA UPLOAD + CORS-SAFE DOCX + УМНЫЙ КЭШ ДЛЯ 5 000+ СТУДЕНТОВ ----------
+  window.uploadImageToR2 = async function(dataUrl, folder = "misc") {
+    if (!dataUrl || typeof dataUrl !== "string") return "";
+    if (!dataUrl.startsWith("data:image/")) return dataUrl;
+    if (typeof TELEGRAM_WORKER_URL !== "string" || !TELEGRAM_WORKER_URL.startsWith("http")) {
+      return dataUrl;
+    }
+
+    const endpoint = `${TELEGRAM_WORKER_URL.replace(/\/+$/, "")}/upload`;
+    try {
+      if (window.portalProgressBar) window.portalProgressBar.start();
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 15000);
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dataUrl, folder }),
+        signal: ctrl.signal
+      });
+      clearTimeout(timer);
+
+      if (res.ok) {
+        const json = await res.json();
+        if (json && json.ok && json.url) {
+          return json.url;
+        }
+      }
+    } catch (err) {
+      console.warn("R2 upload fallback to base64:", err);
+    } finally {
+      if (window.portalProgressBar) window.portalProgressBar.done();
+    }
+    // Безопасный фолбэк: если R2 еще не привязан или нет сети — сохраняем локально в base64
+    return dataUrl;
+  };
+
+  // 30.1. Загрузка фото студента (3:4) в R2
+  window.handleStudentPhotoUpload = function(e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async () => {
+      showToast(t("Обработка и загрузка фото в облако...", "Rasm qayta işlanmoqda va bulutga yuklanmoqda..."));
+      const processed = await processStudentPhoto3x4(reader.result, 360, 480);
+      const finalUrl = await uploadImageToR2(processed, "students");
+      modalStudentState.photo = finalUrl;
+      renderStudentPhotoPreview();
+      const isCloud = finalUrl.startsWith("http");
+      showToast(
+        isCloud
+          ? t("Фото студента сохранено в Cloudflare R2 (3:4)", "Talaba rasmi Cloudflare R2 ga saqlandi (3:4)")
+          : t("Фото студента загружено (формат 3:4, 360×480)", "Talaba rasmi yuklandi (3:4 format, 360×480)")
+      );
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
+  };
+
+  // 30.2. Загрузка фото обходов общежития / съёмных квартир в R2
+  window.handleFieldVisitPhoto = function(e, kind) {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = async () => {
+        const maxW = 1080;
+        const scale = Math.min(1, maxW / img.width);
+        const c = document.createElement("canvas");
+        c.width = Math.round(img.width * scale);
+        c.height = Math.round(img.height * scale);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        const compressed = c.toDataURL("image/jpeg", 0.78);
+
+        const statusId = kind === "dorm" ? "dormVisitPhotoStatus" : "rentVisitPhotoStatus";
+        const statusEl = document.getElementById(statusId);
+        if (statusEl) statusEl.textContent = t("Загрузка фото...", "Rasm yuklanmoqda...");
+
+        const finalUrl = await uploadImageToR2(compressed, kind === "dorm" ? "dorm" : "rent");
+        if (kind === "dorm") {
+          _pendingDormVisitPhoto = finalUrl;
+        } else {
+          _pendingRentVisitPhoto = finalUrl;
+        }
+        if (statusEl) statusEl.textContent = t("Фото прикреплено ✓", "Rasm biriktirildi ✓");
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // 30.3. Загрузка фото в дневники (обходы, мониторинг, психолог, инспектор и т.д.) в R2
+  const _origHandleDiaryMediaUpload = window.handleDiaryMediaUpload;
+  window.handleDiaryMediaUpload = function(e, scope, mediaType) {
+    if (mediaType !== "photos") {
+      return _origHandleDiaryMediaUpload.apply(this, arguments);
+    }
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (!files.length) return;
+    if (!_diaryMediaDraft[scope]) _diaryMediaDraft[scope] = { photos: [], files: [] };
+
+    const remain = Math.max(0, 10 - _diaryMediaDraft[scope].photos.length);
+    const slice = files.slice(0, remain);
+    if (!slice.length) {
+      showToast(t("Максимум 10 фото на запись", "Har bir qaydga maksimal 10 ta rasm"));
+      return;
+    }
+
+    showToast(t("Загрузка фото в облако...", "Rasmlar bulutga yuklanmoqda..."));
+    slice.forEach(file => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = async () => {
+          const maxW = 1080;
+          const scale = Math.min(1, maxW / img.width);
+          const c = document.createElement("canvas");
+          c.width = Math.round(img.width * scale);
+          c.height = Math.round(img.height * scale);
+          c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+          const compressed = c.toDataURL("image/jpeg", 0.76);
+          const finalUrl = await uploadImageToR2(compressed, `diary_${scope}`);
+          _diaryMediaDraft[scope].photos.push(finalUrl);
+          if (typeof updateDiaryMediaStatusLabel === "function") {
+            updateDiaryMediaStatusLabel(scope);
+          }
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  };
+
+  // 30.4. Загрузка аватара профиля пользователя в R2
+  window.handleProfilePhotoUpload = function(e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      compressAvatarDataUrl(reader.result, async (compressed) => {
+        const finalUrl = await uploadImageToR2(compressed, "avatars");
+        currentUser.photo = finalUrl;
+        const idx = appState.users.findIndex(u => u.id === currentUser.id);
+        if (idx !== -1) appState.users[idx].photo = finalUrl;
+
+        saveState();
+        syncUsersToGoogleDrive();
+        updateHeaderAndGreeting();
+        syncProfileCV(true);
+        showToast(t("Фото обновлено в профиле, CV и верхнем меню", "Rasm profil, CV va yuqori menyuda yangilandi"));
+      });
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // 30.5. Безопасная подгрузка HTTPS-фото (R2) при экспорте карточки студента в DOCX (без ошибок CORS canvas)
+  const _origPrepareDocxPhotoBytes = window.prepareDocxPhotoBytes;
+  if (typeof _origPrepareDocxPhotoBytes === "function") {
+    window.prepareDocxPhotoBytes = async function(photoDataUrl) {
+      if (photoDataUrl && /^https?:\/\//i.test(photoDataUrl)) {
+        try {
+          const res = await fetch(photoDataUrl, { method: "GET", mode: "cors" });
+          if (res.ok) {
+            const blob = await res.blob();
+            const localDataUrl = await new Promise((resolve) => {
+              const fr = new FileReader();
+              fr.onload = () => resolve(fr.result || "");
+              fr.onerror = () => resolve("");
+              fr.readAsDataURL(blob);
+            });
+            if (localDataUrl) {
+              return _origPrepareDocxPhotoBytes.call(this, localDataUrl);
+            }
+          }
+        } catch (err) {
+          console.warn("DOCX R2 photo fetch fallback:", err);
+        }
+      }
+      return _origPrepareDocxPhotoBytes.apply(this, arguments);
+    };
+  }
+
+  // 30.6. Умное кэширование localStorage для баз на 1 300 – 5 000+ студентов
+  window.safeSaveLocalState = function() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+    } catch (e) {
+      // Уровень 1: сохраняем всю базу, но вырезаем тяжёлые base64-фото (короткие ссылки R2 https:// остаются!)
+      try {
+        const stripBase64 = (val) => (typeof val === "string" && val.startsWith("data:") ? "" : val);
+        const stripArr = (arr) => Array.isArray(arr) ? arr.filter(x => typeof x === "string" && !x.startsWith("data:")) : [];
+        const lite = {
+          ...appState,
+          students: (appState.students || []).map(s => ({ ...s, photo: stripBase64(s.photo) })),
+          dormLogs: (appState.dormLogs || []).map(d => ({
+            ...d,
+            photo: stripBase64(d.photo),
+            photos: stripArr(d.photos),
+            entries: Array.isArray(d.entries) ? d.entries.map(en => ({ ...en, photo: stripBase64(en.photo), photos: stripArr(en.photos) })) : d.entries
+          })),
+          rentLogs: (appState.rentLogs || []).map(r => ({
+            ...r,
+            photo: stripBase64(r.photo),
+            photos: stripArr(r.photos),
+            entries: Array.isArray(r.entries) ? r.entries.map(en => ({ ...en, photo: stripBase64(en.photo), photos: stripArr(en.photos) })) : r.entries
+          })),
+          chats: (appState.chats || []).map(c => ({
+            ...c,
+            messages: (c.messages || []).slice(-30).map(m => ({ ...m, images: [], files: [] }))
+          }))
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(lite));
+      } catch (_) {
+        // Уровень 2 (5000+ студентов): не блокируем работу, данные всегда подтянутся из Google Drive
+      }
+    }
+  };
+
   ensureEnhancementsStyles();
   restoreSavedThemePreference();
   ensureAuthMeshAura();
