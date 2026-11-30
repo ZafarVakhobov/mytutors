@@ -222,11 +222,11 @@
       }
 
 
-      /* Фикс панели фильтров и поиска во вкладке «Все студенты» (без наложения кнопок) */
+      /* Фикс панели фильтров и поиска во вкладке «Все студенты» (ровная 2-строчная сетка для всех ролей, включая тюторов) */
       .st-all-toolbar {
         display: flex;
         flex-wrap: wrap;
-        align-items: center;
+        align-items: flex-start;
         gap: 10px;
       }
       .st-search-group {
@@ -234,7 +234,7 @@
         flex-wrap: wrap;
         align-items: center;
         gap: 8px;
-        flex: 1 1 380px;
+        flex: 1 1 360px;
         min-width: 0;
       }
       .st-search-box {
@@ -252,6 +252,30 @@
         align-items: center;
         gap: 8px;
         flex: 1 1 auto;
+      }
+      #studentsAllToolbar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+      }
+      #studentsAllToolbar .st-search-group {
+        flex: 0 0 auto;
+        width: 100%;
+      }
+      #studentsAllToolbar .st-search-box {
+        flex: 1 1 280px;
+      }
+      #studentsAllToolbar .st-all-filters {
+        flex: 0 0 auto;
+        width: 100%;
+      }
+      #studentsAllToolbar #stGroupPassportBtn {
+        margin-left: auto;
+      }
+      @media (max-width: 1120px) {
+        #studentsAllToolbar #stGroupPassportBtn {
+          margin-left: 0;
+        }
       }
 
       /* Выпадающий список «Скачать» в строках списка студентов */
