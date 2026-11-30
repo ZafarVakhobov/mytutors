@@ -382,6 +382,171 @@
         }
       }
 
+
+      /* ---------- 11. ДИНАМИЧНЫЙ ЛОГОТИП (HOVER OUTLINED -> FILLED, ДЕНЬ РОЖДЕНИЯ, НОВЫЙ ГОД) ---------- */
+      .brand-logo {
+        position: relative;
+        transition: background-color 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+                    background 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+                    box-shadow 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+                    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1) !important;
+      }
+      .topbar-brand:hover .brand-logo,
+      .brand-logo:hover {
+        background: #2563eb !important;
+        background-color: #2563eb !important;
+        box-shadow: 0 6px 18px rgba(37, 99, 235, 0.34);
+        transform: translateY(-1px) scale(1.03);
+      }
+      .brand-logo .logo-svg-stack {
+        position: relative;
+        width: 20px;
+        height: 20px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .brand-logo:not(.sm) .logo-svg-stack {
+        width: 26px;
+        height: 26px;
+      }
+      .brand-logo .logo-svg-layer {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .brand-logo .logo-svg-layer.is-outlined {
+        opacity: 1;
+        transform: scale(1);
+      }
+      .brand-logo .logo-svg-layer.is-filled {
+        opacity: 0;
+        transform: scale(0.88);
+      }
+      .topbar-brand:hover .brand-logo .logo-svg-layer.is-outlined,
+      .brand-logo:hover .logo-svg-layer.is-outlined {
+        opacity: 0;
+        transform: scale(0.88);
+      }
+      .topbar-brand:hover .brand-logo .logo-svg-layer.is-filled,
+      .brand-logo:hover .logo-svg-layer.is-filled {
+        opacity: 1;
+        transform: scale(1);
+      }
+      .brand-logo.logo-mode-birthday .logo-svg-layer.is-single-filled {
+        opacity: 1;
+        transform: scale(1);
+      }
+      .topbar-brand:hover .brand-logo.logo-mode-birthday .logo-svg-layer.is-single-filled,
+      .brand-logo.logo-mode-birthday:hover .logo-svg-layer.is-single-filled {
+        transform: scale(1.1) rotate(-6deg);
+      }
+
+      /* ---------- 12. ОБНОВЛЁННЫЕ ПЛАШКИ ЧАТОВ И СЧЁТЧИКИ НЕПРОЧИТАННЫХ ---------- */
+      #chatTabsBar .chat-tab-pill.chat-type-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 8px 4px 10px;
+      }
+      .chat-type-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+      .chat-type-active-name {
+        max-width: 92px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 12px;
+        font-weight: 700;
+      }
+      /* Счётчик количества чат-комнат в стиле виджета Google Drive */
+      .chat-room-cnt-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 22px;
+        height: 20px;
+        padding: 0 7px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 700;
+        line-height: 1;
+        background: var(--surface);
+        color: var(--text);
+        border: 1px solid var(--border);
+        transition: all 0.16s ease;
+      }
+      .chat-tab-pill.chat-type-pill.active .chat-room-cnt-pill {
+        background: rgba(255, 255, 255, 0.22);
+        color: #ffffff;
+        border-color: rgba(255, 255, 255, 0.35);
+      }
+      .chat-tab-pill.chat-type-pill.direct-pill:not(.active) .chat-room-cnt-pill {
+        background: rgba(37, 99, 235, 0.1);
+        color: #2563eb;
+        border-color: rgba(37, 99, 235, 0.24);
+      }
+      .chat-tab-pill.chat-type-pill.group-pill:not(.active) .chat-room-cnt-pill {
+        background: rgba(16, 185, 129, 0.12);
+        color: #059669;
+        border-color: rgba(16, 185, 129, 0.28);
+      }
+      body.dark .chat-tab-pill.chat-type-pill.direct-pill:not(.active) .chat-room-cnt-pill {
+        background: rgba(59, 130, 246, 0.18);
+        color: #60a5fa;
+        border-color: rgba(59, 130, 246, 0.34);
+      }
+      body.dark .chat-tab-pill.chat-type-pill.group-pill:not(.active) .chat-room-cnt-pill {
+        background: rgba(16, 185, 129, 0.18);
+        color: #34d399;
+        border-color: rgba(16, 185, 129, 0.34);
+      }
+      /* Плашка с количеством непрочитанных сообщений */
+      .chat-unread-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 20px;
+        height: 20px;
+        padding: 0 6px;
+        border-radius: 999px;
+        background: var(--accent, #ff6b3d);
+        color: #ffffff;
+        font-size: 11px;
+        font-weight: 800;
+        line-height: 1;
+        box-shadow: 0 2px 8px rgba(255, 107, 61, 0.35);
+        flex-shrink: 0;
+        cursor: help;
+      }
+      .chat-unread-pill.in-tab {
+        min-width: 18px;
+        height: 18px;
+        padding: 0 5px;
+        font-size: 10.5px;
+        background: #ef4444;
+        box-shadow: 0 2px 6px rgba(239, 68, 68, 0.35);
+      }
+      .chat-tab-pill.active .chat-unread-pill.in-tab {
+        background: #ffffff;
+        color: var(--accent, #ff6b3d);
+        box-shadow: none;
+      }
+      .chat-dd-item-right {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-left: auto;
+        flex-shrink: 0;
+      }
+
       /* Оформленные пустые состояния (Empty States) */
       .empty-state-rich {
         display: flex;
@@ -1290,6 +1455,10 @@
     window.setLanguage = function(lang) {
       _origSetLanguage.apply(this, arguments);
       renderPortalLegalDisclaimer();
+      updateDynamicPortalLogo();
+      if (typeof chatDrawerOpen !== "undefined" && chatDrawerOpen && typeof renderChatTabsBar === "function") {
+        renderChatTabsBar();
+      }
     };
   }
 
@@ -1326,18 +1495,274 @@
     };
   }
 
+
+  // ---------- 11. ДИНАМИЧНЫЙ ЛОГОТИП (HOVER, ДЕНЬ РОЖДЕНИЯ ПОЛЬЗОВАТЕЛЯ, НОВЫЙ ГОД) ----------
+  const LOGO_SVGS = {
+    schoolOutlined: `<svg class="logo-svg-layer is-outlined" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 9l-10 -4l-10 4l10 4l10 -4v6"/><path d="M6 10.6v5.4a6 3 0 0 0 12 0v-5.4"/></svg>`,
+    schoolFilled: `<svg class="logo-svg-layer is-filled" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M12.37 4.07l10 4a1 1 0 0 1 0 1.86l-10 4a1 1 0 0 1 -.74 0l-10 -4a1 1 0 0 1 0 -1.86l10 -4a1 1 0 0 1 .74 0z"/><path d="M21 10.6v4.4a1 1 0 1 0 2 0v-5.2l-2 .8z"/><path d="M5.2 12.35l6.43 2.57a1 1 0 0 0 .74 0l6.43 -2.57v3.65c0 2.28 -3.02 3.8 -6.8 3.8s-6.8 -1.52 -6.8 -3.8v-3.65z"/></svg>`,
+    giftFilled: `<svg class="logo-svg-layer is-single-filled icon icon-tabler icons-tabler-filled icon-tabler-gift" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path stroke="none" d="M0 0h24v24H0z" fill="none" /><path d="M11 14v8h-4a3 3 0 0 1 -3 -3v-4a1 1 0 0 1 1 -1h6zm8 0a1 1 0 0 1 1 1v4a3 3 0 0 1 -3 3h-4v-8h6zm-2.5 -12a3.5 3.5 0 0 1 3.163 5h.337a2 2 0 0 1 2 2v1a2 2 0 0 1 -2 2h-7v-5h-2v5h-7a2 2 0 0 1 -2 -2v-1a2 2 0 0 1 2 -2h.337a3.486 3.486 0 0 1 -.337 -1.5c0 -1.933 1.567 -3.5 3.483 -3.5c1.755 -.03 3.312 1.092 4.381 2.934l.136 .243c1.033 -1.914 2.56 -3.114 4.291 -3.175l.209 -.002zm-9 2a1.5 1.5 0 0 0 0 3h3.143c-.741 -1.905 -1.949 -3.02 -3.143 -3zm8.983 0c-1.18 -.02 -2.385 1.096 -3.126 3h3.143a1.5 1.5 0 1 0 -.017 -3z" /></svg>`,
+    treeOutlined: `<svg class="logo-svg-layer is-outlined" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l4 4l-2 1l4 4l-3 1l4 4h-14l4 -4l-3 -1l4 -4l-2 -1z"/><path d="M14 17v3a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1v-3"/></svg>`,
+    treeFilled: `<svg class="logo-svg-layer is-filled" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.2a1 1 0 0 1 .71 .29l4 4a1 1 0 0 1 -.26 1.6l-.84 .42l3.1 3.1a1 1 0 0 1 -.39 1.66l-1.26 .42l2.65 2.65a1 1 0 0 1 -.71 1.71h-4v2a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2v-2h-4a1 1 0 0 1 -.71 -1.71l2.65 -2.65l-1.26 -.42a1 1 0 0 1 -.39 -1.66l3.1 -3.1l-.84 -.42a1 1 0 0 1 -.26 -1.6l4 -4a1 1 0 0 1 .71 -.29z"/></svg>`
+  };
+
+  function isCurrentUserBirthdayToday() {
+    if (window.__FORCE_USER_BIRTHDAY === true) return true;
+    if (window.__FORCE_USER_BIRTHDAY === false) return false;
+    if (!currentUser || !currentUser.birthDate) return false;
+    return typeof getDaysUntilBirthday === "function" && getDaysUntilBirthday(currentUser.birthDate) === 0;
+  }
+
+  window.updateDynamicPortalLogo = function() {
+    const isBday = isCurrentUserBirthdayToday();
+    const isNY = typeof isNewYearGarlandPeriod === "function" && isNewYearGarlandPeriod();
+    const mode = isBday ? "birthday" : (isNY ? "newyear" : "default");
+
+    let innerHtml = "";
+    let tipText = "";
+    if (mode === "birthday") {
+      innerHtml = `<span class="logo-svg-stack">${LOGO_SVGS.giftFilled}</span>`;
+      const uName = (currentUser && currentUser.name) ? currentUser.name : "";
+      tipText = uName
+        ? t(`С Днём рождения, ${uName}!`, `Tuğilgan kuningiz bilan, ${uName}!`)
+        : t("С Днём рождения!", "Tuğilgan kun muborak!");
+    } else if (mode === "newyear") {
+      innerHtml = `<span class="logo-svg-stack">${LOGO_SVGS.treeOutlined}${LOGO_SVGS.treeFilled}</span>`;
+      tipText = t("С Новым годом!", "Yangi yil muborak!");
+    } else {
+      innerHtml = `<span class="logo-svg-stack">${LOGO_SVGS.schoolOutlined}${LOGO_SVGS.schoolFilled}</span>`;
+    }
+
+    document.querySelectorAll(".brand-logo").forEach(logoEl => {
+      if (logoEl.dataset.logoMode !== mode) {
+        logoEl.dataset.logoMode = mode;
+        logoEl.classList.toggle("logo-mode-birthday", mode === "birthday");
+        logoEl.classList.toggle("logo-mode-newyear", mode === "newyear");
+        logoEl.innerHTML = innerHtml;
+      }
+      const brandWrap = logoEl.closest(".topbar-brand") || logoEl;
+      if (tipText) {
+        if (brandWrap.hasAttribute("data-smart-title")) {
+          brandWrap.setAttribute("data-smart-title", tipText);
+        } else {
+          brandWrap.setAttribute("title", tipText);
+        }
+      } else {
+        brandWrap.removeAttribute("title");
+        brandWrap.removeAttribute("data-smart-title");
+      }
+    });
+  };
+
+  window.testUserBirthdayLogo = function(state = true) {
+    window.__FORCE_USER_BIRTHDAY = state; // true | false | null (авто по дате)
+    updateDynamicPortalLogo();
+    return state ? "User birthday gift logo enabled" : "User birthday gift logo reset";
+  };
+
+  const _origUpdateHeaderGreeting = window.updateHeaderAndGreeting;
+  if (typeof _origUpdateHeaderGreeting === "function") {
+    window.updateHeaderAndGreeting = function() {
+      _origUpdateHeaderGreeting.apply(this, arguments);
+      updateDynamicPortalLogo();
+    };
+  }
+
+  const _origTestNyGarland = window.testNewYearGarland;
+  if (typeof _origTestNyGarland === "function") {
+    window.testNewYearGarland = function(state = true) {
+      const res = _origTestNyGarland.apply(this, arguments);
+      updateDynamicPortalLogo();
+      return res;
+    };
+  }
+
+  const _origSetTestFestiveDate = window.setTestFestiveDate;
+  if (typeof _origSetTestFestiveDate === "function") {
+    window.setTestFestiveDate = function(isoDate = null) {
+      window.__FORCE_USER_BIRTHDAY = null;
+      const res = _origSetTestFestiveDate.apply(this, arguments);
+      updateDynamicPortalLogo();
+      return res;
+    };
+  }
+
+  // ---------- 12. ИКОНКИ И СЧЁТЧИКИ ЧАТОВ + ПЛАШКИ НЕПРОЧИТАННЫХ СООБЩЕНИЙ ----------
+  const CHAT_DIRECT_ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0"/><path d="M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/></svg>`;
+  const CHAT_GROUP_ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M8 21v-1a2 2 0 0 1 2 -2h4a2 2 0 0 1 2 2v1"/><path d="M15 5a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M17 10h2a2 2 0 0 1 2 2v1"/><path d="M5 5a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M3 13v-1a2 2 0 0 1 2 -2h2"/></svg>`;
+
+  function getMsgNumericTs(m) {
+    if (!m) return 0;
+    if (m.ts) return Number(m.ts) || 0;
+    const match = String(m.id || "").match(/msg_(\d+)/);
+    return match ? Number(match[1]) || 0 : 0;
+  }
+
+  window.getChatUnreadCount = function(chat) {
+    if (!chat || !currentUser) return 0;
+    if (typeof chatDrawerOpen !== "undefined" && chatDrawerOpen && activeChatTabId === chat.id) {
+      return 0;
+    }
+    const msgs = Array.isArray(chat.messages) ? chat.messages : [];
+    if (!msgs.length) return 0;
+    const receipts = (chat.readReceipts && typeof chat.readReceipts === "object") ? chat.readReceipts : {};
+    const lastReadTs = Number(receipts[currentUser.id]) || 0;
+    return msgs.filter(m => m && m.senderId !== currentUser.id && getMsgNumericTs(m) > lastReadTs).length;
+  };
+
+  function getTotalUnreadChatMessages() {
+    if (!currentUser || typeof getVisibleChatsForMe !== "function") return 0;
+    return getVisibleChatsForMe().reduce((sum, c) => sum + getChatUnreadCount(c), 0);
+  }
+
+  const _origUpdateChatIndicators = window.updateChatIndicators;
+  if (typeof _origUpdateChatIndicators === "function") {
+    window.updateChatIndicators = function() {
+      _origUpdateChatIndicators.apply(this, arguments);
+      if (!currentUser) return;
+      const myActiveTasks = typeof getMyActiveAssignedTasks === "function" ? getMyActiveAssignedTasks() : [];
+      const unreadNotifs = (appState.notifications || []).filter(n => n.userId === currentUser.id && !n.read);
+      const unreadMsgs = getTotalUnreadChatMessages();
+      const totalCount = unreadNotifs.length + myActiveTasks.length + unreadMsgs;
+
+      const badgeEl = document.getElementById("chatLauncherBadge");
+      if (badgeEl) {
+        badgeEl.textContent = totalCount;
+        badgeEl.classList.toggle("hidden", totalCount === 0);
+      }
+      const mBadge = document.getElementById("mobileChatBadge");
+      if (mBadge) {
+        mBadge.textContent = totalCount;
+        mBadge.classList.toggle("hidden", totalCount === 0);
+      }
+      const pulseEl = document.getElementById("chatLauncherPulse");
+      if (pulseEl && unreadMsgs > 0) pulseEl.classList.remove("hidden");
+      const mPulse = document.getElementById("mobileChatPulse");
+      if (mPulse && unreadMsgs > 0) mPulse.classList.remove("hidden");
+    };
+  }
+
+  window.renderChatTabsBar = function() {
+    const bar = document.getElementById("chatTabsBar");
+    if (!bar || !currentUser) return;
+
+    const myActiveTasks = getMyActiveAssignedTasks();
+    const chats = getVisibleChatsForMe();
+    const directChats = chats
+      .filter(c => c.type !== "group")
+      .sort((a, b) => getChatLastActivity(b) - getChatLastActivity(a));
+    const groupChats = chats
+      .filter(c => c.type === "group")
+      .sort((a, b) => getChatLastActivity(b) - getChatLastActivity(a));
+
+    const activeChat = chats.find(c => c.id === activeChatTabId);
+    const isDirectActive = Boolean(activeChat && activeChat.type !== "group");
+    const isGroupActive = Boolean(activeChat && activeChat.type === "group");
+
+    const directUnreadTotal = directChats.reduce((sum, c) => sum + getChatUnreadCount(c), 0);
+    const groupUnreadTotal = groupChats.reduce((sum, c) => sum + getChatUnreadCount(c), 0);
+
+    const directTip = directUnreadTotal > 0
+      ? `${t("Личные чаты", "Şaxsiy çatlar")} • ${t("Новых сообщений", "Yangi xabarlar")}: ${directUnreadTotal}`
+      : `${t("Личные чаты", "Şaxsiy çatlar")} (${directChats.length})`;
+    const groupTip = groupUnreadTotal > 0
+      ? `${t("Групповые чаты", "Guruh çatlari")} • ${t("Новых сообщений", "Yangi xabarlar")}: ${groupUnreadTotal}`
+      : `${t("Групповые чаты", "Guruh çatlari")} (${groupChats.length})`;
+
+    const renderMenuItems = (list, emptyText) => {
+      if (!list.length) {
+        return `<div class="st-meta" style="padding:8px 10px; text-align:center;">${emptyText}</div>`;
+      }
+      return list.map(c => {
+        const otherId = c.type !== "group" ? (c.members || []).find(id => id !== currentUser.id) : null;
+        const otherUser = otherId ? appState.users.find(u => u.id === otherId) : null;
+        const labelHtml = otherUser
+          ? renderUserBadgeHtml(otherUser)
+          : `<span class="chat-dd-item-name">${getChatDisplayName(c)}</span>`;
+        const unread = getChatUnreadCount(c);
+        const unreadTip = t(
+          `Новых непрочитанных сообщений: ${unread}`,
+          `Öqilmagan yangi xabarlar soni: ${unread}`
+        );
+        const unreadBadgeHtml = unread > 0
+          ? `<span class="chat-unread-pill" title="${unreadTip}">${unread}</span>`
+          : "";
+        return `
+          <div class="chat-dd-item ${activeChatTabId === c.id ? 'active' : ''}" onclick="selectChatTab('${c.id}')">
+            ${labelHtml}
+            <span class="chat-dd-item-right">
+              ${unreadBadgeHtml}
+              <button type="button" class="chat-tab-del" data-del-trigger="1" onclick="event.stopPropagation(); deleteChatById('${c.id}', this)" title="${t("Удалить чат", "Çatni öçiriş")}">×</button>
+            </span>
+          </div>
+        `;
+      }).join("");
+    };
+
+    bar.innerHTML = `
+      <div class="chat-tab-pill tasks-tab ${activeChatTabId === 'tasks' ? 'active' : ''}" onclick="selectChatTab('tasks')">
+        ${myActiveTasks.length > 0 ? '<span class="chat-pulse-dot"></span>' : ''}
+        <span>${t("Задания", "Vazifalar")}</span>
+      </div>
+
+      <div class="chat-dd-wrap">
+        <button type="button" class="chat-tab-pill chat-type-pill direct-pill ${isDirectActive ? 'active' : ''}" title="${directTip}" onclick="toggleChatHeaderDropdown('chatDirectDdMenu', event)">
+          <span class="chat-type-icon">${CHAT_DIRECT_ICON_SVG}</span>
+          ${isDirectActive ? `<span class="chat-type-active-name">${getChatDisplayName(activeChat)}</span>` : ""}
+          <span class="chat-room-cnt-pill" title="${t("Количество личных чатов", "Şaxsiy çatlar soni")}">${directChats.length}</span>
+          ${directUnreadTotal > 0 ? `<span class="chat-unread-pill in-tab" title="${t(`Новых непрочитанных сообщений: ${directUnreadTotal}`, `Öqilmagan yangi xabarlar: ${directUnreadTotal}`)}">${directUnreadTotal}</span>` : ""}
+          <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 9l6 6l6 -6"/></svg>
+        </button>
+        <div class="chat-dd-menu hidden" id="chatDirectDdMenu" onclick="event.stopPropagation()">
+          ${renderMenuItems(directChats, t("Нет личных чатов", "Şaxsiy çatlar yöq"))}
+        </div>
+      </div>
+
+      <div class="chat-dd-wrap">
+        <button type="button" class="chat-tab-pill chat-type-pill group-pill ${isGroupActive ? 'active' : ''}" title="${groupTip}" onclick="toggleChatHeaderDropdown('chatGroupDdMenu', event)">
+          <span class="chat-type-icon">${CHAT_GROUP_ICON_SVG}</span>
+          ${isGroupActive ? `<span class="chat-type-active-name">${getChatDisplayName(activeChat)}</span>` : ""}
+          <span class="chat-room-cnt-pill" title="${t("Количество групповых чатов", "Guruh çatlari soni")}">${groupChats.length}</span>
+          ${groupUnreadTotal > 0 ? `<span class="chat-unread-pill in-tab" title="${t(`Новых непрочитанных сообщений: ${groupUnreadTotal}`, `Öqilmagan yangi xabarlar: ${groupUnreadTotal}`)}">${groupUnreadTotal}</span>` : ""}
+          <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 9l6 6l6 -6"/></svg>
+        </button>
+        <div class="chat-dd-menu hidden" id="chatGroupDdMenu" onclick="event.stopPropagation()">
+          ${renderMenuItems(groupChats, t("Нет групп", "Guruhlar yöq"))}
+        </div>
+      </div>
+    `;
+  };
+
+  const _origMarkChatRead = window.markChatContainerRead;
+  if (typeof _origMarkChatRead === "function") {
+    window.markChatContainerRead = function(scopeType, container) {
+      const prevTs = (container && currentUser && container.readReceipts)
+        ? (Number(container.readReceipts[currentUser.id]) || 0)
+        : 0;
+      _origMarkChatRead.apply(this, arguments);
+      const nextTs = (container && currentUser && container.readReceipts)
+        ? (Number(container.readReceipts[currentUser.id]) || 0)
+        : 0;
+      if (nextTs > prevTs && typeof updateChatIndicators === "function") {
+        updateChatIndicators();
+      }
+    };
+  }
+
   const _origRenderAll = window.renderAllViews;
   window.renderAllViews = function() {
     _origRenderAll.apply(this, arguments);
     transformStudentRowActionsToDropdown();
     renderPortalLegalDisclaimer();
+    updateDynamicPortalLogo();
     upgradePlainEmptyStates();
     requestAnimationFrame(fitTutorKpiTableHeight);
   };
 
   ensureEnhancementsStyles();
   renderPortalLegalDisclaimer();
+  updateDynamicPortalLogo();
   transformStudentRowActionsToDropdown();
+  if (typeof updateChatIndicators === "function") updateChatIndicators();
   requestAnimationFrame(fitTutorKpiTableHeight);
   window.addEventListener("resize", fitTutorKpiTableHeight);
   const shellEl = document.getElementById("appShell");
