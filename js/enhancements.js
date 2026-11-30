@@ -371,10 +371,10 @@
         border-radius: 10px;
         cursor: pointer;
         user-select: none;
-        transition: background 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+        transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
       }
       .portal-author-sig-wrap:hover {
-        background: rgba(var(--accent-rgb, 255, 107, 61), 0.06);
+        background: transparent;
         transform: translateY(-2px) scale(1.04);
       }
       .portal-author-sig-img {
@@ -388,10 +388,10 @@
       }
       .portal-author-sig-wrap:hover .portal-author-sig-img {
         opacity: 1;
-        filter: drop-shadow(0 4px 10px rgba(var(--accent-rgb, 255, 107, 61), 0.24));
+        filter: none;
       }
       body.dark .portal-author-sig-wrap:hover .portal-author-sig-img {
-        filter: brightness(1.18) drop-shadow(0 4px 12px rgba(var(--accent-rgb, 255, 107, 61), 0.3));
+        filter: brightness(1.15);
       }
       @media (max-width: 768px) {
         .portal-legal-inner {
