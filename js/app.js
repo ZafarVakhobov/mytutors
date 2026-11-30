@@ -1102,7 +1102,7 @@ function canDeleteData(ownerId) {
 
 // ==================== ПАГИНАЦИЯ (СТРАНИЦЫ ДЛЯ ТАБЛИЦ И ЛЕНТ) ====================
 const PAGE_LIMITS = {
-  students: 30,
+  students: 20,
   telegram: 10,
   monitoring: 10,
   users: 20
@@ -2725,7 +2725,16 @@ function formatPhoneTgLink(phone) {
   if (!raw) return "—";
   const digits = raw.replace(/\D/g, "");
   if (!digits) return raw;
-  return `<a href="https://t.me/+${digits}" target="_blank" rel="noopener noreferrer" class="phone-tg-link" title="${t("Открыть в Telegram", "Telegram da oçiş")}">${raw}</a>`;
+  return `<a href="https://t.me/+${digits}" target="_blank" rel="noopener noreferrer" class="phone-tg-pill" title="${t("Написать в Telegram", "Telegram da yoziş")}">${getBrandIconSvg("telegram", 14, 14)}<span>${raw}</span></a>`;
+}
+
+function renderGenderIconHtml(g) {
+  const isFemale = g === "Ж";
+  const label = isFemale ? t("Женский", "Ayol") : t("Мужской", "Erkak");
+  const svg = isFemale
+    ? `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9m-5 0a5 5 0 1 0 10 0a5 5 0 1 0 -10 0"/><path d="M12 14l0 7"/><path d="M9 18l6 0"/></svg>`
+    : `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14m-5 0a5 5 0 1 0 10 0a5 5 0 1 0 -10 0"/><path d="M19 5l-5.4 5.4"/><path d="M19 5h-5"/><path d="M19 5v5"/></svg>`;
+  return `<span class="gender-icon-pill ${isFemale ? 'female' : 'male'}" title="${label}">${svg}</span>`;
 }
 
 
@@ -3974,7 +3983,7 @@ function renderStudentsAllTable() {
                     </div>
                   </td>
                   <td>${s.group} • ${s.course} ${t("курс", "kurs")}</td>
-                  <td>${formatGenderShort(s.gender)}</td>
+                  <td>${renderGenderIconHtml(s.gender)}</td>
                   <td>${formatHousingBadge(s)}</td>
                   <td>${renderStudentMonitoringBadgesHtml(s.id)}</td>
                   <td>${tutorCellHtml}</td>
@@ -8843,6 +8852,23 @@ function addDormQuickEntry(logId) {
     photos: qMedia.photos,
     files: qMedia.files
   };
+  if (cat === "Проблема с конкретными жильцами") {
+    const draft = (window._dormQuickConflictDraft && window._dormQuickConflictDraft[logId]) || { sideA: [], sideB: [] };
+    const formatNames = (ids) => ids.map(id => {
+      const st = (appState.students || []).find(s => s.id === id);
+      return st ? `${st.name} (${st.group})` : "";
+    }).filter(Boolean);
+    const namesA = formatNames(draft.sideA || []);
+    const namesB = formatNames(draft.sideB || []);
+    if (namesA.length && namesB.length) {
+      newDormEnt.conflictSideA = namesA;
+      newDormEnt.conflictSideB = namesB;
+      newDormEnt.problemResidents = [...new Set([...namesA, ...namesB])];
+    } else if (namesA.length || namesB.length) {
+      newDormEnt.problemResidents = [...new Set([...namesA, ...namesB])];
+    }
+    if (window._dormQuickConflictDraft) window._dormQuickConflictDraft[logId] = { sideA: [], sideB: [] };
+  }
   if (cat === "Неуплата за жильё") {
     const pickedStId = (document.getElementById(`dormQuickDebtStudent_${logId}`)?.value || "").trim();
     const roomSplit = getDormRoomResidentsSplit(rec.room);
@@ -9034,7 +9060,9 @@ function renderDormLogsList() {
                           : ""}
                       </div>
                     ` : ""}
-                    ${(ent.problemResidents || []).length ? `<div class="mon-debt-badge mb-8"><span>${t("Жильцы по вопросу", "Muammoli xonadoşlar")}:</span> <strong>${ent.problemResidents.join(", ")}</strong></div>` : ""}
+                    ${((ent.conflictSideA || []).length && (ent.conflictSideB || []).length)
+                      ? `<div class="mon-debt-badge mb-8"><span>${t("В комнате наблюдается конфликт между", "Xonada nizo kuzatilmoqda")}:</span> <strong>${ent.conflictSideA.join(", ")}</strong> <span>${t("и", "va")}</span> <strong>${ent.conflictSideB.join(", ")}</strong></div>`
+                      : ((ent.problemResidents || []).length ? `<div class="mon-debt-badge mb-8"><span>${t("Жильцы по вопросу", "Muammoli xonadoşlar")}:</span> <strong>${ent.problemResidents.join(", ")}</strong></div>` : "")}
                     ${ent.relocationNote ? `<div class="mon-debt-badge mb-8"><span>${t("Переселение", "Köçiriş")}:</span> <strong>${ent.relocationNote}</strong></div>` : ""}
                     ${(ent.collaborators || []).length ? `<div class="st-meta mb-8"><strong>${t("Совместно с", "Hamkorlikda")}:</strong> ${ent.collaborators.map(c => c.name).join(", ")}</div>` : ""}
                     ${ent.conflictStudent ? `
@@ -9058,6 +9086,10 @@ function renderDormLogsList() {
                 <input type="hidden" id="dormQuickDebtStudent_${d.id}" value="" />
                 <div class="custom-select" id="dormQuickDebtStudentWrap_${d.id}"></div>
                 <input type="number" id="dormQuickDebtInput_${d.id}" class="form-input" style="height:36px; padding:6px 10px; font-size:12px;" min="0" step="50000" placeholder="${t("Сумма долга (UZS), 0 — нет долга", "Qarz summasi (UZS), 0 — qarz yöq")}" />
+              </div>
+              <div id="dormQuickConflictWrap_${d.id}" class="session-inline-controls mb-8 hidden">
+                <div class="custom-select" id="dormQuickSideAWrap_${d.id}"></div>
+                <div class="custom-select" id="dormQuickSideBWrap_${d.id}"></div>
               </div>
               <textarea id="dormQuickNote_${d.id}" class="form-textarea" rows="2" style="min-height:66px;" placeholder="${t("Продолжить дневник проверки комнаты...", "Xona tekşiruvi kundaligini davom ettiriş...")}"></textarea>
               ${renderQuickMediaBarHtml("dorm_q_" + d.id)}
@@ -9094,9 +9126,51 @@ function renderDormLogsList() {
     };
     renderCustomSelect(`dormQuickDebtStudentWrap_${d.id}`, qResOpts, initDebtSt, onDebtStChg);
 
+    if (!window._dormQuickConflictDraft) window._dormQuickConflictDraft = {};
+    if (!window._dormQuickConflictDraft[d.id]) window._dormQuickConflictDraft[d.id] = { sideA: [], sideB: [] };
+
+    const sideACands = isTutorOnly() ? roomResSplit.mine : roomResSplit.all;
+    const sideBCands = roomResSplit.all;
+    const fmtStOpt = (s) => {
+      const tr = (appState.users || []).find(u => u.id === s.tutorId);
+      return { value: s.id, label: `${s.name} (${s.group}${tr ? ` • ${tr.name}` : ""})` };
+    };
+    const renderDormQuickConflictPickers = (keepOpenId = null) => {
+      const draft = window._dormQuickConflictDraft[d.id];
+      const optsA = sideACands.map(fmtStOpt);
+      const optsB = sideBCands.filter(s => !draft.sideA.includes(s.id)).map(fmtStOpt);
+      draft.sideB = draft.sideB.filter(id => !draft.sideA.includes(id));
+
+      renderDiaryMultiSelect(
+        `dormQuickSideAWrap_${d.id}`,
+        t("Сторона 1 (ваши студенты)", "1-tomon (sizning talabalaringiz)"),
+        optsA,
+        draft.sideA,
+        (stId) => {
+          draft.sideA = draft.sideA.includes(stId) ? draft.sideA.filter(x => x !== stId) : [...draft.sideA, stId];
+          renderDormQuickConflictPickers(`dormQuickSideAWrap_${d.id}`);
+        },
+        keepOpenId === `dormQuickSideAWrap_${d.id}`
+      );
+      renderDiaryMultiSelect(
+        `dormQuickSideBWrap_${d.id}`,
+        t("Сторона 2 (соседи по комнате)", "2-tomon (xonadoşlar)"),
+        optsB,
+        draft.sideB,
+        (stId) => {
+          draft.sideB = draft.sideB.includes(stId) ? draft.sideB.filter(x => x !== stId) : [...draft.sideB, stId];
+          renderDormQuickConflictPickers(`dormQuickSideBWrap_${d.id}`);
+        },
+        keepOpenId === `dormQuickSideBWrap_${d.id}`
+      );
+    };
+    renderDormQuickConflictPickers();
+
     const syncDormQuickDebtVis = (val) => {
       const debtWrap = document.getElementById(`dormQuickDebtWrap_${d.id}`);
       if (debtWrap) debtWrap.classList.toggle("hidden", val !== "Неуплата за жильё");
+      const confWrap = document.getElementById(`dormQuickConflictWrap_${d.id}`);
+      if (confWrap) confWrap.classList.toggle("hidden", val !== "Проблема с конкретными жильцами");
     };
     const onCatChg = (val) => {
       if (inpEl) inpEl.value = val;
@@ -23316,6 +23390,138 @@ function initCompactDiaryCardsSystem() {
     .cs-option.disabled[title]:hover,
     .cs-option.disabled[data-smart-title]:hover {
       background: transparent !important;
+    }
+    /* Фикс выхода текста за рамку выпадающего списка */
+    .custom-select {
+      max-width: 100%;
+    }
+    .custom-select .cs-trigger > span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+    }
+    .custom-select .cs-menu {
+      max-width: 100%;
+      box-sizing: border-box;
+      overflow-x: hidden;
+    }
+    .custom-select .cs-option {
+      min-width: 0;
+      max-width: 100%;
+      box-sizing: border-box;
+    }
+    .custom-select .cs-option > span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+      flex: 1;
+    }
+    .custom-select .social-check-option {
+      min-width: 0;
+      max-width: 100%;
+      box-sizing: border-box;
+    }
+    .custom-select .social-check-option > span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+      flex: 1;
+    }
+    /* Красивая Telegram-плашка для телефона */
+    .phone-tg-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px 4px 7px;
+      border-radius: 999px;
+      background: rgba(42, 171, 238, 0.1);
+      border: 1px solid rgba(42, 171, 238, 0.25);
+      color: #0284c7;
+      font-size: 12.5px;
+      font-weight: 600;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease, color 0.16s ease;
+    }
+    .phone-tg-pill:hover {
+      background: #2AABEE;
+      border-color: #229ED9;
+      color: #ffffff;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(42, 171, 238, 0.28);
+    }
+    body.dark .phone-tg-pill {
+      background: rgba(42, 171, 238, 0.14);
+      border-color: rgba(42, 171, 238, 0.32);
+      color: #38bdf8;
+    }
+    body.dark .phone-tg-pill:hover {
+      background: #2AABEE;
+      border-color: #2AABEE;
+      color: #ffffff;
+    }
+    /* Иконки пола (Марс / Венера) с курсором-вопросом */
+    .gender-icon-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      cursor: help;
+      transition: transform 0.15s ease;
+    }
+    .gender-icon-pill:hover {
+      transform: scale(1.08);
+    }
+    .gender-icon-pill.male {
+      background: rgba(37, 99, 235, 0.1);
+      color: #2563eb;
+    }
+    .gender-icon-pill.female {
+      background: rgba(219, 39, 119, 0.1);
+      color: #db2777;
+    }
+    body.dark .gender-icon-pill.male {
+      background: rgba(59, 130, 246, 0.18);
+      color: #60a5fa;
+    }
+    body.dark .gender-icon-pill.female {
+      background: rgba(236, 72, 153, 0.18);
+      color: #f472b6;
+    }
+    /* Белая галочка в чекбоксах (светлая тема) и темная (темная тема) */
+    input[type="checkbox"]:not(.social-check-option input[type="checkbox"]) {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 17px;
+      height: 17px;
+      min-width: 17px;
+      border-radius: 5px;
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      cursor: pointer;
+      display: inline-grid;
+      place-content: center;
+      vertical-align: middle;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    input[type="checkbox"]:not(.social-check-option input[type="checkbox"]):hover {
+      border-color: var(--accent);
+    }
+    input[type="checkbox"]:not(.social-check-option input[type="checkbox"]):checked {
+      background: var(--accent);
+      border-color: var(--accent);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5l10 -10'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: center;
+      background-size: 12px 12px;
+    }
+    body.dark input[type="checkbox"]:not(.social-check-option input[type="checkbox"]):checked {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2314171f' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5l10 -10'/%3E%3C/svg%3E");
     }
     .inspection-plan-nav {
       display: flex;
