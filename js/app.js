@@ -6827,6 +6827,17 @@ let monListFilters = { search: "", tutors: [], groups: [], categories: [], dateF
 let pmListFilters = { search: "", tutors: [], groups: [], dateFrom: "", dateTo: "" };
 let diaryMultiSearchMap = {};
 
+function sortDiaryEntriesNewestFirst(entriesArr) {
+  return (entriesArr || [])
+    .map((ent, origIdx) => ({ ent, origIdx }))
+    .sort((a, b) => {
+      const ka = `${a.ent.date || ""} ${a.ent.time || ""}`.trim();
+      const kb = `${b.ent.date || ""} ${b.ent.time || ""}`.trim();
+      if (ka !== kb) return kb.localeCompare(ka);
+      return b.origIdx - a.origIdx;
+    });
+}
+
 function renderDiarySectionSelect() {
   const opts = [
     { value: "monitoring", label: t("Мониторинг студентов", "Talabalar monitoringi") },
@@ -7286,7 +7297,7 @@ function renderMonitoringCardsList() {
             })()}
 
             <div class="diary-entries">
-              ${(rec.entries || []).map(ent => {
+              ${sortDiaryEntriesNewestFirst(rec.entries).map(({ ent }) => {
                 const entCatBadge = ent.category ? `<span class="badge-pill" style="font-size:10.5px; padding:1px 8px;">${getLabelFromDict(MONITORING_CATEGORIES, ent.category)}</span>` : "";
                 const entDebtBadge = (ent.debtAmount !== undefined && ent.debtAmount !== "")
                   ? (Number(ent.debtAmount) <= 0
@@ -7597,7 +7608,7 @@ function renderParentMeetingsCardsList() {
             </div>
 
             <div class="diary-entries">
-              ${entries.map(ent => `
+              ${sortDiaryEntriesNewestFirst(entries).map(({ ent }) => `
                 <div class="diary-entry-item">
                   <div class="diary-entry-date" style="display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:4px;">
                     <span>${ent.date}</span>
@@ -9041,7 +9052,7 @@ function renderDormLogsList() {
             ${resNames ? `<div class="st-meta mb-8"><strong>${t("Жильцы", "Xonadoşlar")}:</strong> ${resNames}</div>` : ""}
 
             <div class="diary-entries">
-              ${entries.map((ent, entIdx) => {
+              ${sortDiaryEntriesNewestFirst(entries).map(({ ent, origIdx: entIdx }) => {
                 const entAuthor = appState.users.find(u => u.id === ent.authorId);
                 return `
                   <div class="diary-entry-item">
@@ -9764,7 +9775,7 @@ function renderRentLogsList() {
             })()}
 
             <div class="diary-entries">
-              ${entries.map((ent, entIdx) => {
+              ${sortDiaryEntriesNewestFirst(entries).map(({ ent, origIdx: entIdx }) => {
                 const entAuthor = appState.users.find(u => u.id === ent.authorId);
                 const entDebtBadge = (ent.debtAmount !== undefined && ent.debtAmount !== "")
                   ? (Number(ent.debtAmount) <= 0
@@ -10096,7 +10107,7 @@ function renderSessionLogsList(kind) {
             ${activeMonHtml ? `<div class="session-active-mon-alert mt-10">${activeMonHtml}</div>` : ""}
 
             <div class="diary-entries">
-              ${entries.map(ent => `
+              ${sortDiaryEntriesNewestFirst(entries).map(({ ent }) => `
                 <div class="diary-entry-item ${ent.outcome || ''}">
                   <div class="diary-entry-date" style="display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:4px;">
                     <span>${ent.date}${ent.time ? ` ${ent.time}` : ""}</span>
@@ -21049,7 +21060,7 @@ function renderSpecialDiaryCards(kind) {
             ${targets ? `<div class="roommates-panel mb-8">${targets}</div>` : ""}
             ${(rec.collaborators || []).length ? `<div class="st-meta mb-8"><strong>${t("Партнёры", "Hamkorlar")}:</strong> ${rec.collaborators.map(c => c.name).join(", ")}</div>` : ""}
             <div class="diary-entries">
-              ${(rec.entries || []).map(ent => `
+              ${sortDiaryEntriesNewestFirst(rec.entries).map(({ ent }) => `
                 <div class="diary-entry-item">
                   <div class="diary-entry-date">${ent.date || ""}${ent.parentWho ? ` • ${ent.parentWho} (${ent.parentMode === "phone" ? t("По телефону", "Telefon orqali") : t("Очно", "Yuzma-yuz")})` : ""}</div>
                   <div style="white-space:pre-line;">${ent.notes || ""}</div>
