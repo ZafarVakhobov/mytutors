@@ -952,6 +952,442 @@
         }
       }
 
+
+      /* ---------- 21. КРУГОВОЙ ПЕРЕХОД ТЕМЫ (VIEW TRANSITIONS API + FALLBACK) ---------- */
+      ::view-transition-old(root),
+      ::view-transition-new(root) {
+        animation: none;
+        mix-blend-mode: normal;
+      }
+      ::view-transition-old(root) {
+        z-index: 1;
+      }
+      ::view-transition-new(root) {
+        z-index: 9999;
+      }
+      html.theme-smooth-fade,
+      html.theme-smooth-fade body,
+      html.theme-smooth-fade .bento-card,
+      html.theme-smooth-fade header.topbar,
+      html.theme-smooth-fade .modal-box {
+        transition: background-color 0.32s ease, color 0.32s ease, border-color 0.32s ease !important;
+      }
+
+      /* ---------- 22. ТОСТЫ 2.0 СО СТАТУСАМИ И ТАЙМЕРОМ (ПО ЦЕНТРУ ВНИЗУ) ---------- */
+      #toastMsg {
+        position: fixed !important;
+        left: 50% !important;
+        right: auto !important;
+        bottom: 22px !important;
+        transform: translateX(-50%) !important;
+        z-index: 2600 !important;
+        min-width: 240px;
+        max-width: min(92vw, 480px);
+        padding: 11px 16px 14px !important;
+        border-radius: 14px !important;
+        background: rgba(20, 23, 31, 0.86) !important;
+        backdrop-filter: blur(14px) saturate(160%);
+        -webkit-backdrop-filter: blur(14px) saturate(160%);
+        border: 1px solid rgba(255, 255, 255, 0.14) !important;
+        color: #f8fafc !important;
+        box-shadow: 0 14px 36px rgba(15, 23, 42, 0.26) !important;
+        overflow: hidden !important;
+        pointer-events: auto;
+        align-items: center;
+        gap: 10px;
+        font-size: 13px !important;
+        font-weight: 600 !important;
+        line-height: 1.4;
+      }
+      body.dark #toastMsg {
+        background: rgba(24, 28, 39, 0.9) !important;
+        border-color: rgba(148, 163, 184, 0.22) !important;
+        box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5) !important;
+      }
+      #toastMsg:not(.hidden) {
+        display: inline-flex !important;
+        animation: toast2PopIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      @keyframes toast2PopIn {
+        from { opacity: 0; transform: translate(-50%, 10px) scale(0.96); }
+        to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+      }
+      .toast2-icon {
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+      .toast2-icon.success { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+      .toast2-icon.warning { background: rgba(245, 158, 11, 0.22); color: #fbbf24; }
+      .toast2-icon.error   { background: rgba(239, 68, 68, 0.22); color: #f87171; }
+      .toast2-icon.loading { background: rgba(56, 189, 248, 0.2); color: #38bdf8; }
+      .toast2-icon.loading svg { animation: toast2Spin 0.9s linear infinite; }
+      @keyframes toast2Spin {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+      }
+      .toast2-text {
+        flex: 1;
+        word-break: break-word;
+      }
+      .toast2-progress {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 3px;
+        transform-origin: left center;
+        animation: toast2Shrink var(--toast-dur, 3200ms) linear forwards;
+      }
+      .toast2-progress.success { background: linear-gradient(90deg, #10b981, #34d399); }
+      .toast2-progress.warning { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+      .toast2-progress.error   { background: linear-gradient(90deg, #ef4444, #f87171); }
+      .toast2-progress.loading { background: linear-gradient(90deg, #38bdf8, var(--accent, #ff6b3d)); }
+      @keyframes toast2Shrink {
+        from { transform: scaleX(1); }
+        to { transform: scaleX(0); }
+      }
+
+      /* ---------- 23. ПОЛОСА СЕТЕВОЙ АКТИВНОСТИ ПО ВЕРХНЕМУ КРАЮ (TOP PROGRESS BAR) ---------- */
+      .portal-top-progress {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 2px;
+        z-index: 2700;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.22s ease;
+      }
+      .portal-top-progress.active {
+        opacity: 1;
+      }
+      .portal-top-progress-fill {
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, var(--accent, #ff6b3d), #38bdf8, var(--accent, #ff6b3d));
+        background-size: 200% 100%;
+        box-shadow: 0 0 10px rgba(var(--accent-rgb, 255, 107, 61), 0.7);
+        transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+        animation: topBarShimmer 1.4s linear infinite;
+      }
+      @keyframes topBarShimmer {
+        0% { background-position: 0% 50%; }
+        100% { background-position: 200% 50%; }
+      }
+
+      /* ---------- 24. ПАЛИТРА АКЦЕНТНОГО ЦВЕТА (ACCENT PICKER) ---------- */
+      :root {
+        --accent-rgb: 255, 107, 61;
+      }
+      .accent-picker-wrap {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .accent-picker-btn {
+        position: relative;
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        border: 1px solid var(--border);
+        background: var(--surface-alt);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: border-color 0.18s ease, transform 0.18s ease, background 0.18s ease;
+      }
+      .accent-picker-btn:hover,
+      .accent-picker-btn.open {
+        border-color: var(--accent);
+        transform: scale(1.04);
+      }
+      .accent-picker-dot {
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: var(--accent, #ff6b3d);
+        box-shadow: 0 0 0 2.5px var(--surface), 0 0 0 4px rgba(var(--accent-rgb, 255, 107, 61), 0.35);
+        transition: background 0.2s ease, box-shadow 0.2s ease;
+      }
+      .accent-picker-tray {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        max-width: 0;
+        opacity: 0;
+        overflow: hidden;
+        padding: 0;
+        pointer-events: none;
+        transition: max-width 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, padding 0.25s ease;
+      }
+      .accent-picker-tray.open {
+        max-width: 170px;
+        opacity: 1;
+        padding: 0 4px 0 4px;
+        pointer-events: auto;
+      }
+      .accent-swatch {
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        border: 2px solid transparent;
+        cursor: pointer;
+        flex-shrink: 0;
+        transition: transform 0.16s ease, box-shadow 0.16s ease;
+      }
+      .accent-swatch:hover {
+        transform: scale(1.16);
+      }
+      .accent-swatch.active {
+        box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--sw-c);
+        transform: scale(1.08);
+      }
+      /* Аккуратная привязка кастомного акцента к ключевым элементам при выборе не-дефолтного цвета */
+      html[data-portal-accent]:not([data-portal-accent="orange"]) .btn-orange {
+        background: var(--accent) !important;
+        box-shadow: 0 6px 16px rgba(var(--accent-rgb), 0.28);
+      }
+      html[data-portal-accent]:not([data-portal-accent="orange"]) .btn-orange:hover {
+        background: var(--accent-hover, var(--accent)) !important;
+      }
+      html[data-portal-accent]:not([data-portal-accent="orange"]) .brand-logo {
+        background: var(--accent) !important;
+      }
+      html[data-portal-accent="blue"] .topbar-brand:hover .brand-logo,
+      html[data-portal-accent="blue"] .brand-logo:hover {
+        background: #4f46e5 !important;
+        box-shadow: 0 6px 18px rgba(79, 70, 229, 0.36);
+      }
+      html[data-portal-accent]:not([data-portal-accent="orange"]) .chat-tab-pill.active,
+      html[data-portal-accent]:not([data-portal-accent="orange"]) .page-btn.active {
+        background: var(--accent) !important;
+        border-color: var(--accent) !important;
+      }
+      html[data-portal-accent]:not([data-portal-accent="orange"]) .dh-chip.active {
+        background: rgba(var(--accent-rgb), 0.14);
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+
+      /* ---------- 25. МЯГКИЙ ГРАДИЕНТНЫЙ ФОН (MESH AURA) НА ЭКРАНЕ ВХОДА ---------- */
+      #authScreen {
+        position: relative;
+        overflow: hidden;
+      }
+      #authScreen > :not(.auth-mesh-aura) {
+        position: relative;
+        z-index: 2;
+      }
+      .auth-mesh-aura {
+        position: absolute;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
+        overflow: hidden;
+      }
+      .auth-mesh-aura span {
+        position: absolute;
+        border-radius: 50%;
+        filter: blur(76px);
+        opacity: 0.42;
+        will-change: transform;
+      }
+      body.dark .auth-mesh-aura span {
+        opacity: 0.22;
+      }
+      .auth-mesh-aura span:nth-child(1) {
+        width: 46vw;
+        height: 46vw;
+        max-width: 560px;
+        max-height: 560px;
+        top: -14%;
+        left: -8%;
+        background: radial-gradient(circle, rgba(var(--accent-rgb, 255, 107, 61), 0.65) 0%, rgba(255, 180, 120, 0) 72%);
+        animation: meshDriftA 19s ease-in-out infinite alternate;
+      }
+      .auth-mesh-aura span:nth-child(2) {
+        width: 44vw;
+        height: 44vw;
+        max-width: 540px;
+        max-height: 540px;
+        bottom: -16%;
+        right: -6%;
+        background: radial-gradient(circle, rgba(56, 189, 248, 0.58) 0%, rgba(37, 99, 235, 0) 72%);
+        animation: meshDriftB 23s ease-in-out infinite alternate;
+      }
+      .auth-mesh-aura span:nth-child(3) {
+        width: 36vw;
+        height: 36vw;
+        max-width: 440px;
+        max-height: 440px;
+        top: 38%;
+        left: 44%;
+        background: radial-gradient(circle, rgba(168, 85, 247, 0.44) 0%, rgba(168, 85, 247, 0) 72%);
+        animation: meshDriftC 27s ease-in-out infinite alternate;
+      }
+      @keyframes meshDriftA {
+        0% { transform: translate3d(0, 0, 0) scale(1); }
+        100% { transform: translate3d(9%, 11%, 0) scale(1.12); }
+      }
+      @keyframes meshDriftB {
+        0% { transform: translate3d(0, 0, 0) scale(1); }
+        100% { transform: translate3d(-10%, -8%, 0) scale(1.14); }
+      }
+      @keyframes meshDriftC {
+        0% { transform: translate3d(0, 0, 0) scale(0.95); }
+        100% { transform: translate3d(-12%, 8%, 0) scale(1.1); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .auth-mesh-aura span { animation: none !important; }
+      }
+
+      /* ---------- 26. СТЕКЛЯННЫЕ СКРОЛЛБАРЫ (CUSTOM THIN SCROLLBARS) ---------- */
+      * {
+        scrollbar-width: thin;
+        scrollbar-color: rgba(100, 116, 139, 0.34) transparent;
+      }
+      body.dark * {
+        scrollbar-color: rgba(148, 163, 184, 0.28) transparent;
+      }
+      ::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+      }
+      ::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: rgba(100, 116, 139, 0.28);
+        border-radius: 999px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: rgba(var(--accent-rgb, 255, 107, 61), 0.62);
+      }
+      body.dark ::-webkit-scrollbar-thumb {
+        background: rgba(148, 163, 184, 0.24);
+      }
+      body.dark ::-webkit-scrollbar-thumb:hover {
+        background: rgba(var(--accent-rgb, 255, 107, 61), 0.72);
+      }
+      .top-nav::-webkit-scrollbar {
+        display: none;
+      }
+
+      /* ---------- 27. ВСПЛЫВАЮЩАЯ МИНИ-КАРТОЧКА СТУДЕНТА (HOVER CARD) ---------- */
+      .st-hover-card {
+        position: fixed;
+        z-index: 1520;
+        width: 326px;
+        max-width: calc(100vw - 24px);
+        padding: 13px;
+        border-radius: 16px;
+        background: rgba(255, 255, 255, 0.94);
+        backdrop-filter: blur(16px) saturate(165%);
+        -webkit-backdrop-filter: blur(16px) saturate(165%);
+        border: 1px solid var(--border);
+        box-shadow: 0 18px 44px rgba(15, 23, 42, 0.16);
+        color: var(--text);
+        animation: stHoverCardIn 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      body.dark .st-hover-card {
+        background: rgba(24, 27, 35, 0.94);
+        box-shadow: 0 20px 48px rgba(0, 0, 0, 0.52);
+      }
+      @keyframes stHoverCardIn {
+        from { opacity: 0; transform: translateY(5px) scale(0.97); }
+        to { opacity: 1; transform: translateY(0) scale(1); }
+      }
+      .st-hc-top {
+        display: flex;
+        align-items: flex-start;
+        gap: 11px;
+      }
+      .st-hc-photo {
+        width: 54px;
+        height: 72px;
+        border-radius: 10px;
+        overflow: hidden;
+        flex-shrink: 0;
+        background: var(--surface-alt);
+        border: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 16px;
+        font-weight: 800;
+        color: var(--text-muted);
+      }
+      .st-hc-photo img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+      .st-hc-info {
+        flex: 1;
+        min-width: 0;
+      }
+      .st-hc-name {
+        font-size: 13.5px;
+        font-weight: 800;
+        line-height: 1.3;
+        color: var(--text);
+        margin-bottom: 3px;
+      }
+      .st-hc-meta {
+        font-size: 12px;
+        color: var(--text-muted);
+        line-height: 1.4;
+      }
+      .st-hc-housing {
+        margin-top: 6px;
+        font-size: 12px;
+        color: var(--text);
+        padding: 5px 8px;
+        border-radius: 8px;
+        background: var(--surface-alt);
+        border: 1px solid var(--border);
+        line-height: 1.35;
+      }
+      .st-hc-badges {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+        margin-top: 9px;
+      }
+      .st-hc-foot {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: 10px;
+        padding-top: 9px;
+        border-top: 1px solid var(--border);
+      }
+      .st-hc-open-btn {
+        padding: 5px 10px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--surface-alt);
+        color: var(--text);
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: border-color 0.15s ease, color 0.15s ease;
+      }
+      .st-hc-open-btn:hover {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+
       /* Оформленные пустые состояния (Empty States) */
       .empty-state-rich {
         display: flex;
@@ -1869,6 +2305,7 @@
         const sp = uDupBtn.querySelector("span");
         if (sp) sp.textContent = t("Аудитор дублей", "Dublikatlar auditori");
       }
+      updateAccentPickerTitles();
       if (typeof chatDrawerOpen !== "undefined" && chatDrawerOpen && typeof renderChatTabsBar === "function") {
         renderChatTabsBar();
       }
@@ -4077,7 +4514,622 @@ ${docRelsItems}
     requestAnimationFrame(fitTutorKpiTableHeight);
   };
 
+
+  // ---------- 21. КРУГОВОЙ ПЕРЕХОД ТЕМЫ (VIEW TRANSITIONS API + FALLBACK) ----------
+  const THEME_STORAGE_KEY = "mytutors_theme_v1";
+  let _lastThemeClick = { x: null, y: null, ts: 0 };
+  let _isThemeTransitioning = false;
+
+  document.addEventListener("pointerdown", (e) => {
+    const btn = e.target.closest("#themeToggleBtn, #mobileThemeToggleBtn");
+    if (btn) {
+      _lastThemeClick = { x: e.clientX, y: e.clientY, ts: Date.now() };
+    }
+  }, true);
+
+  function getThemeOriginCoords() {
+    if (_lastThemeClick.x !== null && (Date.now() - _lastThemeClick.ts) < 500) {
+      return { x: _lastThemeClick.x, y: _lastThemeClick.y };
+    }
+    const btn = document.getElementById("themeToggleBtn") || document.getElementById("mobileThemeToggleBtn");
+    if (btn) {
+      const r = btn.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      }
+    }
+    return { x: 80, y: window.innerHeight - 40 };
+  }
+
+  const _origToggleTheme = window.toggleTheme;
+  if (typeof _origToggleTheme === "function") {
+    window.toggleTheme = function() {
+      const performSwitch = () => {
+        _origToggleTheme.apply(this, arguments);
+        const isDark = document.body.classList.contains("dark");
+        try { localStorage.setItem(THEME_STORAGE_KEY, isDark ? "dark" : "light"); } catch (_) {}
+        applyPortalAccent(getSavedPortalAccent(), false);
+      };
+
+      const prefersReduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (_isThemeTransitioning || prefersReduced || typeof document.startViewTransition !== "function") {
+        document.documentElement.classList.add("theme-smooth-fade");
+        performSwitch();
+        setTimeout(() => document.documentElement.classList.remove("theme-smooth-fade"), 350);
+        return;
+      }
+
+      const { x, y } = getThemeOriginCoords();
+      const endRadius = Math.hypot(
+        Math.max(x, window.innerWidth - x),
+        Math.max(y, window.innerHeight - y)
+      );
+
+      _isThemeTransitioning = true;
+      try {
+        const vt = document.startViewTransition(() => {
+          performSwitch();
+        });
+        vt.ready.then(() => {
+          document.documentElement.animate(
+            {
+              clipPath: [
+                `circle(0px at ${Math.round(x)}px ${Math.round(y)}px)`,
+                `circle(${Math.ceil(endRadius)}px at ${Math.round(x)}px ${Math.round(y)}px)`
+              ]
+            },
+            {
+              duration: 460,
+              easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+              pseudoElement: "::view-transition-new(root)"
+            }
+          );
+        }).catch(() => {});
+        vt.finished.finally(() => { _isThemeTransitioning = false; });
+      } catch (_) {
+        _isThemeTransitioning = false;
+        performSwitch();
+      }
+    };
+  }
+
+  function restoreSavedThemePreference() {
+    try {
+      const saved = localStorage.getItem(THEME_STORAGE_KEY);
+      if (saved === "dark" && !document.body.classList.contains("dark") && typeof _origToggleTheme === "function") {
+        _origToggleTheme();
+      }
+    } catch (_) {}
+  }
+
+  // ---------- 22. ТОСТЫ 2.0 СО СТАТУСАМИ И ТАЙМЕРОМ (ПО ЦЕНТРУ ВНИЗУ) ----------
+  const TOAST2_ICONS = {
+    success: `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5l10 -10"/></svg>`,
+    warning: `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0z"/><path d="M12 16h.01"/></svg>`,
+    error: `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>`,
+    loading: `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg>`
+  };
+
+  function detectToast2Status(msg) {
+    const s = String(msg || "").toLowerCase();
+    if (/ошибк|xato|не удалось|bölmadi|некорректн|notöğri|неверн|истекла|tugadi|нет прав|ruxsat|недостаточно/.test(s)) {
+      return "error";
+    }
+    if (/загруз|yuklanmoq|формир|tayyorlanmoq|отправка|yuborilmoq|подсчёт|hisoblanmoq|скачиван|oçilmoqda|\.\.\.$/.test(s)) {
+      return "loading";
+    }
+    if (/укажите|введите|kiriting|сначала|avval|не найден|topilmadi|нет |yöq|пуст|böş|локальн|lokal|подождит|kuting/.test(s)) {
+      return "warning";
+    }
+    return "success";
+  }
+
+  window.showToast = function(msg, opts = {}) {
+    const toast = document.getElementById("toastMsg");
+    if (!toast) return;
+    const type = (opts && opts.type) || detectToast2Status(msg);
+    const dur = (opts && opts.duration) || (type === "loading" ? 4500 : 3200);
+
+    toast.style.setProperty("--toast-dur", `${dur}ms`);
+    toast.innerHTML = `
+      <span class="toast2-icon ${type}">${TOAST2_ICONS[type] || TOAST2_ICONS.success}</span>
+      <span class="toast2-text">${escapeHtmlFast(String(msg || ""))}</span>
+      <span class="toast2-progress ${type}"></span>
+    `;
+
+    // Перезапускаем анимацию появления и таймера при повторном вызове
+    toast.classList.add("hidden");
+    void toast.offsetWidth;
+    toast.classList.remove("hidden");
+
+    clearTimeout(window._toastTimer);
+    window._toastTimer = setTimeout(() => {
+      toast.classList.add("hidden");
+    }, dur);
+  };
+
+  // ---------- 23. ПОЛОСА СЕТЕВОЙ АКТИВНОСТИ ПО ВЕРХНЕМУ КРАЮ (TOP PROGRESS BAR) ----------
+  const topBarState = {
+    activeCount: 0,
+    pct: 0,
+    trickleTimer: null,
+    hideTimer: null,
+    failsafeTimer: null
+  };
+
+  function ensureTopProgressBar() {
+    let wrap = document.getElementById("portalTopProgressBar");
+    if (wrap) return wrap;
+    wrap = document.createElement("div");
+    wrap.id = "portalTopProgressBar";
+    wrap.className = "portal-top-progress";
+    wrap.setAttribute("aria-hidden", "true");
+    wrap.innerHTML = `<div class="portal-top-progress-fill" id="portalTopProgressFill"></div>`;
+    document.body.appendChild(wrap);
+    return wrap;
+  }
+
+  function setTopBarWidth(val) {
+    topBarState.pct = Math.max(0, Math.min(100, val));
+    const fill = document.getElementById("portalTopProgressFill");
+    if (fill) fill.style.width = `${topBarState.pct}%`;
+  }
+
+  window.portalProgressBar = {
+    start() {
+      const wrap = ensureTopProgressBar();
+      clearTimeout(topBarState.hideTimer);
+      clearTimeout(topBarState.failsafeTimer);
+      topBarState.activeCount++;
+
+      if (topBarState.activeCount === 1) {
+        setTopBarWidth(14);
+        wrap.classList.add("active");
+        clearInterval(topBarState.trickleTimer);
+        topBarState.trickleTimer = setInterval(() => {
+          if (topBarState.pct < 86) {
+            const step = (90 - topBarState.pct) * 0.14;
+            setTopBarWidth(topBarState.pct + Math.max(1.2, step));
+          }
+        }, 260);
+      }
+
+      // Предохранитель на случай обрыва сети (никогда не зависнет)
+      topBarState.failsafeTimer = setTimeout(() => {
+        topBarState.activeCount = 0;
+        window.portalProgressBar.done(true);
+      }, 18000);
+    },
+    done(force = false) {
+      if (force) topBarState.activeCount = 0;
+      else topBarState.activeCount = Math.max(0, topBarState.activeCount - 1);
+      if (topBarState.activeCount > 0) return;
+
+      clearInterval(topBarState.trickleTimer);
+      clearTimeout(topBarState.failsafeTimer);
+      const wrap = document.getElementById("portalTopProgressBar");
+      if (!wrap) return;
+      setTopBarWidth(100);
+      clearTimeout(topBarState.hideTimer);
+      topBarState.hideTimer = setTimeout(() => {
+        wrap.classList.remove("active");
+        setTimeout(() => {
+          if (topBarState.activeCount === 0) setTopBarWidth(0);
+        }, 240);
+      }, 220);
+    },
+    pulse() {
+      this.start();
+      setTimeout(() => this.done(), 420);
+    }
+  };
+
+  function wrapAsyncWithProgressBar(fnName) {
+    const orig = window[fnName];
+    if (typeof orig !== "function" || orig.__pbWrapped) return;
+    const wrapped = async function() {
+      window.portalProgressBar.start();
+      try {
+        return await orig.apply(this, arguments);
+      } finally {
+        window.portalProgressBar.done();
+      }
+    };
+    wrapped.__pbWrapped = true;
+    window[fnName] = wrapped;
+  }
+
+  function wrapSyncWithProgressPulse(fnName) {
+    const orig = window[fnName];
+    if (typeof orig !== "function" || orig.__pbWrapped) return;
+    const wrapped = function() {
+      window.portalProgressBar.pulse();
+      return orig.apply(this, arguments);
+    };
+    wrapped.__pbWrapped = true;
+    window[fnName] = wrapped;
+  }
+
+  [
+    "loadFromGoogleDrive",
+    "parseTelegramPost",
+    "exportTelegramPostDocx",
+    "exportStudentCardDocx",
+    "exportToGoogleDoc"
+  ].forEach(wrapAsyncWithProgressBar);
+
+  [
+    "exportGroupPassportDocx",
+    "exportQuickInspectionActDocx",
+    "exportMonthlyTutorReportDocx",
+    "generateStudentTemplateDocx",
+    "exportSummaryExcelReport",
+    "exportTutorKpiRatingExcel",
+    "exportFilteredStudentsToCsv",
+    "exportSubtabStudentsToCsv",
+    "exportDebtorsToCsv",
+    "exportManagementSummaryCsv"
+  ].forEach(wrapSyncWithProgressPulse);
+
+  // ---------- 24. ПАЛИТРА АКЦЕНТНОГО ЦВЕТА (ACCENT PICKER) ----------
+  const ACCENT_STORAGE_KEY = "mytutors_accent_v1";
+  const PORTAL_ACCENTS = [
+    { key: "orange",  hex: "#ff6b3d", darkHex: "#ff6b3d", hover: "#e8592c", rgb: "255, 107, 61", ru: "Фирменный оранжевый", oz: "Asosiy töq sariq" },
+    { key: "blue",    hex: "#2563eb", darkHex: "#3b82f6", hover: "#1d4ed8", rgb: "37, 99, 235",  ru: "Синий",               oz: "Kök" },
+    { key: "emerald", hex: "#10b981", darkHex: "#10b981", hover: "#059669", rgb: "16, 185, 129", ru: "Изумрудный",          oz: "Zumrad" },
+    { key: "indigo",  hex: "#6366f1", darkHex: "#818cf8", hover: "#4f46e5", rgb: "99, 102, 241", ru: "Индиго",              oz: "Indigo" },
+    { key: "slate",   hex: "#334155", darkHex: "#64748b", hover: "#1e293b", rgb: "51, 65, 85",   ru: "Графитовый",          oz: "Grafit" }
+  ];
+
+  function getSavedPortalAccent() {
+    try {
+      const v = localStorage.getItem(ACCENT_STORAGE_KEY);
+      if (PORTAL_ACCENTS.some(a => a.key === v)) return v;
+    } catch (_) {}
+    return "orange";
+  }
+
+  window.applyPortalAccent = function(key, persist = true) {
+    const preset = PORTAL_ACCENTS.find(a => a.key === key) || PORTAL_ACCENTS[0];
+    const isDark = document.body.classList.contains("dark");
+    const activeHex = isDark ? preset.darkHex : preset.hex;
+
+    document.documentElement.setAttribute("data-portal-accent", preset.key);
+    document.documentElement.style.setProperty("--accent", activeHex);
+    document.documentElement.style.setProperty("--accent-hover", preset.hover);
+    document.documentElement.style.setProperty("--accent-rgb", preset.rgb);
+
+    if (persist) {
+      try { localStorage.setItem(ACCENT_STORAGE_KEY, preset.key); } catch (_) {}
+    }
+
+    document.querySelectorAll(".accent-swatch").forEach(el => {
+      el.classList.toggle("active", el.dataset.accentKey === preset.key);
+    });
+  };
+
+  function ensureAccentPickerControl() {
+    const fc = document.getElementById("floatingControls");
+    if (!fc || document.getElementById("accentPickerWrap")) return;
+
+    const wrap = document.createElement("div");
+    wrap.id = "accentPickerWrap";
+    wrap.className = "accent-picker-wrap";
+    wrap.innerHTML = `
+      <button type="button" class="accent-picker-btn" id="accentPickerBtn" title="${t("Акцентный цвет", "Asosiy rang")}">
+        <span class="accent-picker-dot"></span>
+      </button>
+      <div class="accent-picker-tray" id="accentPickerTray">
+        ${PORTAL_ACCENTS.map(a => `
+          <button type="button" class="accent-swatch" data-accent-key="${a.key}" style="background:${a.hex}; --sw-c:${a.hex};" title="${t(a.ru, a.oz)}"></button>
+        `).join("")}
+      </div>
+    `;
+    fc.appendChild(wrap);
+
+    const btn = document.getElementById("accentPickerBtn");
+    const tray = document.getElementById("accentPickerTray");
+
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const willOpen = !tray.classList.contains("open");
+      tray.classList.toggle("open", willOpen);
+      btn.classList.toggle("open", willOpen);
+    });
+
+    tray.querySelectorAll(".accent-swatch").forEach(sw => {
+      sw.addEventListener("click", (e) => {
+        e.stopPropagation();
+        applyPortalAccent(sw.dataset.accentKey, true);
+        tray.classList.remove("open");
+        btn.classList.remove("open");
+      });
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest("#accentPickerWrap")) {
+        tray.classList.remove("open");
+        btn.classList.remove("open");
+      }
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        tray.classList.remove("open");
+        btn.classList.remove("open");
+      }
+    });
+  }
+
+  function updateAccentPickerTitles() {
+    const btn = document.getElementById("accentPickerBtn");
+    if (btn) {
+      const tip = t("Акцентный цвет", "Asosiy rang");
+      btn.setAttribute(btn.hasAttribute("data-smart-title") ? "data-smart-title" : "title", tip);
+    }
+    document.querySelectorAll(".accent-swatch").forEach(sw => {
+      const preset = PORTAL_ACCENTS.find(a => a.key === sw.dataset.accentKey);
+      if (preset) {
+        const tip = t(preset.ru, preset.oz);
+        sw.setAttribute(sw.hasAttribute("data-smart-title") ? "data-smart-title" : "title", tip);
+      }
+    });
+  }
+
+  // ---------- 25. МЯГКИЙ ГРАДИЕНТНЫЙ ФОН (MESH AURA) НА ЭКРАНЕ ВХОДА ----------
+  function ensureAuthMeshAura() {
+    const auth = document.getElementById("authScreen");
+    if (!auth || auth.querySelector(".auth-mesh-aura")) return;
+    const aura = document.createElement("div");
+    aura.className = "auth-mesh-aura";
+    aura.setAttribute("aria-hidden", "true");
+    aura.innerHTML = `<span></span><span></span><span></span>`;
+    auth.insertBefore(aura, auth.firstChild);
+  }
+
+  // ---------- 27. ВСПЛЫВАЮЩАЯ МИНИ-КАРТОЧКА СТУДЕНТА (HOVER CARD, ЗАДЕРЖКА 350 МС) ----------
+  let _hcShowTimer = null;
+  let _hcHideTimer = null;
+  let _hcActiveEl = null;
+
+  function ensureStudentHoverCardEl() {
+    let card = document.getElementById("studentMiniHoverCard");
+    if (card) return card;
+    card = document.createElement("div");
+    card.id = "studentMiniHoverCard";
+    card.className = "st-hover-card hidden";
+    card.addEventListener("mouseenter", () => {
+      clearTimeout(_hcHideTimer);
+    });
+    card.addEventListener("mouseleave", () => {
+      scheduleHideStudentHoverCard();
+    });
+    document.body.appendChild(card);
+    return card;
+  }
+
+  function hideStudentHoverCardNow() {
+    clearTimeout(_hcShowTimer);
+    clearTimeout(_hcHideTimer);
+    _hcActiveEl = null;
+    const card = document.getElementById("studentMiniHoverCard");
+    if (card) card.classList.add("hidden");
+  }
+
+  function scheduleHideStudentHoverCard() {
+    clearTimeout(_hcShowTimer);
+    clearTimeout(_hcHideTimer);
+    _hcHideTimer = setTimeout(() => {
+      hideStudentHoverCardNow();
+    }, 220);
+  }
+
+  function findStudentByIdOrName(idHint, nameHint) {
+    const students = appState.students || [];
+    if (idHint) {
+      const byId = students.find(s => s.id === idHint);
+      if (byId) return byId;
+    }
+    const raw = String(nameHint || "").trim();
+    if (!raw || raw.length < 3) return null;
+    // Убираем суффикс группы вида "Имя (FLG-125)"
+    const clean = raw.replace(/\s*\([^)]+\)\s*$/, "").trim().toLowerCase();
+    return (
+      students.find(s => String(s.name || "").trim().toLowerCase() === clean) ||
+      students.find(s => String(s.name || "").trim().toLowerCase() === raw.toLowerCase()) ||
+      null
+    );
+  }
+
+  function resolveStudentFromHoverTarget(el) {
+    if (!el || !currentUser) return null;
+
+    // 1. Прямой onclick="openStudentModal('st_...')"
+    const oc = el.getAttribute("onclick") || "";
+    const m = oc.match(/openStudentModal\(['"]([^'"]+)['"]\)/);
+    if (m && m[1]) {
+      return findStudentByIdOrName(m[1], el.textContent);
+    }
+
+    // 2. Внутри карточки дневника (.diary-card[data-diary-rec-id])
+    const diaryCard = el.closest(".diary-card");
+    if (diaryCard) {
+      const recId = diaryCard.getAttribute("data-diary-rec-id") || "";
+      if (recId) {
+        const pools = [
+          appState.monitoring,
+          appState.psychLogs,
+          appState.preventiveLogs,
+          appState.rentLogs,
+          appState.parentMeetings,
+          appState.sportLogs,
+          appState.dormPedagogueLogs,
+          appState.womensCouncilLogs
+        ];
+        for (const pool of pools) {
+          const rec = (pool || []).find(r => r && r.id === recId);
+          if (rec && (rec.studentId || rec.studentName)) {
+            const st = findStudentByIdOrName(rec.studentId, rec.studentName);
+            if (st) return st;
+          }
+        }
+      }
+      return findStudentByIdOrName("", el.textContent);
+    }
+
+    // 3. Виджет ближайших дней рождения (.bday-chip-card)
+    const bdayCard = el.closest(".bday-chip-card");
+    if (bdayCard) {
+      const nameDiv = bdayCard.querySelector("div > div:first-child");
+      const nameTxt = nameDiv ? nameDiv.textContent.trim() : "";
+      return findStudentByIdOrName("", nameTxt);
+    }
+
+    // 4. Таблица должников или карточка студента
+    return findStudentByIdOrName("", el.textContent);
+  }
+
+  function renderStudentHoverCardContent(s) {
+    const initials = (s.name || "ST").split(" ").map(p => p[0]).join("").slice(0, 2).toUpperCase() || "ST";
+    const photoHtml = s.photo
+      ? `<img src="${s.photo}" alt="${escapeHtmlFast(s.name)}" />`
+      : initials;
+
+    let housingLine = "";
+    if (s.housingType === "dorm") {
+      housingLine = `${t("Общежитие, комн. №", "Yotoqxona, xona №")} ${s.room || "—"}`;
+    } else if (s.housingType === "rent") {
+      housingLine = `${t("Съёмная кв.", "Ijara xonadon")}${s.address ? `: ${escapeHtmlFast(s.address)}` : ""}`;
+    } else if (s.housingType === "relatives") {
+      housingLine = `${t("У родственников", "Qarindoşinikida")}${s.address ? `: ${escapeHtmlFast(s.address)}` : ""}`;
+    } else {
+      housingLine = `${t("Свой дом", "Öz uyi")}${s.address ? `: ${escapeHtmlFast(s.address)}` : ""}`;
+    }
+
+    const monBadges = [];
+    if ((appState.monitoring || []).some(m => m.studentId === s.id && m.status === "active")) {
+      monBadges.push(`<span class="user-role-pill role-tutor" style="font-size:11px;">${t("Учет у тютора", "Tyutor nazoratida")}</span>`);
+    }
+    if ((appState.psychLogs || []).some(x => x.studentId === s.id && x.status !== "archived")) {
+      monBadges.push(`<span class="user-role-pill role-psychologist" style="font-size:11px;">${t("Учет у психолога", "Psixolog nazoratida")}</span>`);
+    }
+    if ((appState.preventiveLogs || []).some(x => x.studentId === s.id && x.status !== "archived")) {
+      monBadges.push(`<span class="user-role-pill role-inspector" style="font-size:11px;">${t("Учет у инспектора", "Inspektor nazoratida")}</span>`);
+    }
+    if (!monBadges.length) {
+      monBadges.push(`<span class="badge-pill work" style="font-size:11px;">${t("На учете не состоит", "Nazoratda emas")}</span>`);
+    }
+
+    const digits = String(s.phone || "").replace(/\D/g, "");
+    const tgHtml = digits
+      ? `<a href="https://t.me/+${digits}" target="_blank" rel="noopener noreferrer" class="phone-tg-pill">${getBrandIconSvg("telegram", 14, 14)}<span>${escapeHtmlFast(s.phone)}</span></a>`
+      : `<span class="st-meta">${t("Телефон не указан", "Telefon yöq")}</span>`;
+
+    const safeId = String(s.id || "").replace(/'/g, "\\'");
+
+    return `
+      <div class="st-hc-top">
+        <div class="st-hc-photo">${photoHtml}</div>
+        <div class="st-hc-info">
+          <div class="st-hc-name">${escapeHtmlFast(s.name)}</div>
+          <div class="st-hc-meta">${escapeHtmlFast(s.group || "—")} • ${escapeHtmlFast(s.course || "—")} ${t("курс", "kurs")}</div>
+          <div class="st-hc-housing">${housingLine}</div>
+        </div>
+      </div>
+      <div class="st-hc-badges">${monBadges.join("")}</div>
+      <div class="st-hc-foot">
+        ${tgHtml}
+        <button type="button" class="st-hc-open-btn" onclick="document.getElementById('studentMiniHoverCard')?.classList.add('hidden'); openStudentModal('${safeId}')">${t("Анкета", "Anketa")}</button>
+      </div>
+    `;
+  }
+
+  function showStudentHoverCardFor(anchorEl, student) {
+    const card = ensureStudentHoverCardEl();
+    card.innerHTML = renderStudentHoverCardContent(student);
+    card.classList.remove("hidden");
+
+    const rect = anchorEl.getBoundingClientRect();
+    const cw = card.offsetWidth || 326;
+    const ch = card.offsetHeight || 190;
+    const pad = 12;
+
+    let left = rect.left;
+    if (left + cw + pad > window.innerWidth) {
+      left = window.innerWidth - cw - pad;
+    }
+    if (left < pad) left = pad;
+
+    let top = rect.bottom + 8;
+    if (top + ch + pad > window.innerHeight && rect.top - ch - 8 > pad) {
+      top = rect.top - ch - 8;
+    }
+    if (top < pad) top = pad;
+
+    card.style.left = `${Math.round(left)}px`;
+    card.style.top = `${Math.round(top)}px`;
+  }
+
+  function initStudentHoverCardListeners() {
+    if (window.__stHoverCardListenersBound) return;
+    window.__stHoverCardListenersBound = true;
+
+    const MATCH_SELECTOR = [
+      "#diariesContentArea .diary-card .st-name",
+      "#birthdaysWidgetContainer .bday-chip-card",
+      "#studentsContentArea .data-table .st-name-clickable",
+      "#studentsContentArea .data-table tbody td:first-child strong",
+      "#studentsContentArea .student-card .st-name"
+    ].join(", ");
+
+    document.addEventListener("mouseover", (e) => {
+      if (!currentUser) return;
+      const target = e.target.closest(MATCH_SELECTOR);
+      if (!target) return;
+      if (target === _hcActiveEl) {
+        clearTimeout(_hcHideTimer);
+        return;
+      }
+      clearTimeout(_hcShowTimer);
+      clearTimeout(_hcHideTimer);
+      _hcActiveEl = target;
+
+      _hcShowTimer = setTimeout(() => {
+        if (_hcActiveEl !== target || !document.body.contains(target)) return;
+        const st = resolveStudentFromHoverTarget(target);
+        if (st) {
+          showStudentHoverCardFor(target, st);
+        }
+      }, 350);
+    }, true);
+
+    document.addEventListener("mouseout", (e) => {
+      if (!_hcActiveEl) return;
+      const related = e.relatedTarget;
+      const card = document.getElementById("studentMiniHoverCard");
+      if (related && (_hcActiveEl.contains(related) || (card && card.contains(related)))) {
+        return;
+      }
+      scheduleHideStudentHoverCard();
+    }, true);
+
+    window.addEventListener("scroll", hideStudentHoverCardNow, true);
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") hideStudentHoverCardNow();
+    });
+    document.addEventListener("mousedown", (e) => {
+      if (!e.target.closest("#studentMiniHoverCard")) {
+        hideStudentHoverCardNow();
+      }
+    });
+  }
+
   ensureEnhancementsStyles();
+  restoreSavedThemePreference();
+  ensureAuthMeshAura();
+  ensureTopProgressBar();
+  ensureAccentPickerControl();
+  applyPortalAccent(getSavedPortalAccent(), false);
+  initStudentHoverCardListeners();
   ensureScrollTopProgressBtn();
   ensureLightboxProControls();
   bindGlobalSearchKeyboardNav();
