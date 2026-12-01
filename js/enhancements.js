@@ -1885,16 +1885,20 @@
         flex-wrap: wrap !important;
         gap: 10px !important;
         width: 100% !important;
+        max-width: none !important;
+        box-sizing: border-box !important;
       }
       .st-stretch-search-box {
-        flex: 1 1 280px !important;
+        flex: 1 1 260px !important;
         max-width: none !important;
         width: auto !important;
-        min-width: 220px !important;
+        min-width: 240px !important;
       }
-      .st-stretch-search-box input {
+      .st-stretch-search-box input,
+      .st-stretch-search-inner {
         width: 100% !important;
         max-width: none !important;
+        box-sizing: border-box !important;
       }
 
       /* Скрытие бесполезной вкладки «Расписание (HEMIS)» */
@@ -7210,7 +7214,7 @@ ${docRelsItems}
 
   // ---------- 33. УМНЫЙ ПОИСК И ДИЗАЙНЕРСКИЕ ФИЛЬТРЫ В ПОДВКЛАДКАХ (ЖИЛЬЁ, СОЦРЕЕСТР, ВОЛОНТЁРЫ, ЗАНЯТОСТЬ) ----------
   const SUBTAB_SMART_ALLOWED = new Set(["housing", "social", "volunteers", "employment"]);
-  const SUBTAB_SMART_EXCLUDED = new Set(["all", "schedule", "debtors", "graduates"]);
+  const SUBTAB_SMART_EXCLUDED = new Set(["all", "schedule", "debtors", "debt", "graduates", "alumni"]);
   const _subtabSmartFilters = {};
   let _smartGridCounter = 1;
 
@@ -7225,6 +7229,13 @@ ${docRelsItems}
     if (!area || typeof activeStudentSubtab !== "string") return false;
     if (SUBTAB_SMART_EXCLUDED.has(activeStudentSubtab)) return false;
     if (SUBTAB_SMART_ALLOWED.has(activeStudentSubtab)) return true;
+    // Если в подвкладке уже есть собственное поле поиска — не добавляем вторую панель
+    const hasNativeSearch = Array.from(area.querySelectorAll("input")).some(inp => {
+      if (inp.id === "stSubtabSearchInput") return false;
+      const itype = String(inp.getAttribute("type") || inp.type || "text").toLowerCase();
+      return (itype === "text" || itype === "search") && !inp.closest(".custom-select, .student-card, table");
+    });
+    if (hasNativeSearch) return false;
     return Boolean(area.querySelector(".student-card"));
   }
 
@@ -8679,19 +8690,95 @@ ${docRelsItems}
     }
   };
 
+  function isSearchBoxAccessoryNode(el) {
+    if (!el) return true;
+    const tag = el.tagName;
+    if (tag === "SVG" || tag === "LABEL" || tag === "I") return true;
+    const cls = typeof el.className === "string" ? el.className : "";
+    if (/icon|clear|reset/i.test(cls) && !/btn-export|btn-orange|custom-select/i.test(cls)) return true;
+    if (tag === "BUTTON" && (el.textContent || "").trim().length <= 2) return true;
+    return false;
+  }
+
   window.stretchSubtabSearchInputs = function() {
     const area = document.getElementById("studentsContentArea");
     if (!area || activeStudentSubtab === "all") return;
-    if (activeStudentSubtab !== "debtors" && activeStudentSubtab !== "graduates") return;
 
-    area.querySelectorAll('input[type="text"], input[type="search"]').forEach(inp => {
-      if (inp.id === "stSubtabSearchInput") return;
-      const box = inp.closest(".st-search-box, .search-box, .search-wrap, .input-search") || inp;
-      const row = box.parentElement;
-      if (row && row !== area) {
-        row.classList.add("st-stretch-search-row");
+    area.querySelectorAll("input").forEach(inp => {
+      if (!inp || inp.id === "stSubtabSearchInput") return;
+      const itype = String(inp.getAttribute("type") || inp.type || "text").toLowerCase();
+      if (itype !== "text" && itype !== "search") return;
+      if (inp.closest(".custom-select, .cs-menu, .student-card, table, .modal-box, #stSubtabSmartToolbar")) return;
+      if (inp.dataset.stretchedReady === "1") return;
+      inp.dataset.stretchedReady = "1";
+
+      // Поднимаемся вверх от input, пока не дойдём до строки тулбара с соседними фильтрами (.custom-select / кнопками)
+      const chain = [inp];
+      let searchSlot = inp;
+      let cur = inp.parentElement;
+
+      while (cur && cur !== area && cur !== document.body) {
+        const kids = Array.from(cur.children);
+        const hasOtherControls = Boolean(
+          cur.querySelector(".custom-select, select") ||
+          cur.querySelectorAll("input").length > 1 ||
+          kids.some(ch => ch !== searchSlot && !isSearchBoxAccessoryNode(ch))
+        );
+        if (hasOtherControls) break;
+        searchSlot = cur;
+        chain.push(cur);
+        cur = cur.parentElement;
       }
-      box.classList.add("st-stretch-search-box");
+
+      const row = (cur && cur !== document.body) ? cur : searchSlot.parentElement;
+      if (!row || row === area) {
+        chain.forEach(node => {
+          node.classList.add("st-stretch-search-inner");
+          node.style.setProperty("width", "100%", "important");
+          node.style.setProperty("max-width", "none", "important");
+        });
+        return;
+      }
+
+      // Растягиваем саму строку тулбара и все обёртки до #studentsContentArea на 100%
+      row.classList.add("st-stretch-search-row");
+      row.style.setProperty("display", "flex", "important");
+      row.style.setProperty("flex-wrap", "wrap", "important");
+      row.style.setProperty("align-items", "center", "important");
+      row.style.setProperty("gap", "10px", "important");
+      row.style.setProperty("width", "100%", "important");
+      row.style.setProperty("max-width", "none", "important");
+      row.style.setProperty("box-sizing", "border-box", "important");
+
+      let parentUp = row.parentElement;
+      while (parentUp && parentUp !== area && parentUp !== document.body) {
+        parentUp.style.setProperty("width", "100%", "important");
+        parentUp.style.setProperty("max-width", "none", "important");
+        parentUp = parentUp.parentElement;
+      }
+
+      // Растягиваем слот поиска на всё свободное пространство до выпадающего фильтра справа
+      searchSlot.classList.add("st-stretch-search-box");
+      searchSlot.style.setProperty("flex", "1 1 260px", "important");
+      searchSlot.style.setProperty("min-width", "240px", "important");
+      searchSlot.style.setProperty("max-width", "none", "important");
+      searchSlot.style.setProperty("width", "auto", "important");
+
+      // Вложенные элементы внутри слота (включая сам <input>) — строго 100% ширины слота
+      chain.forEach(node => {
+        if (node === searchSlot) return;
+        node.classList.add("st-stretch-search-inner");
+        node.style.setProperty("width", "100%", "important");
+        node.style.setProperty("max-width", "none", "important");
+        node.style.setProperty("flex", "1 1 auto", "important");
+      });
+
+      // Соседние фильтры (.custom-select и др.) не сжимаются и аккуратно прижимаются к правому краю
+      Array.from(row.children).forEach(sib => {
+        if (sib !== searchSlot) {
+          sib.style.setProperty("flex-shrink", "0", "important");
+        }
+      });
     });
   };
 
