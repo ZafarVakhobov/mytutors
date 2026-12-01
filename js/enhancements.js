@@ -1626,6 +1626,28 @@
         color: #34d399;
       }
 
+      /* Пункт Mindmap в меню профиля и скрытие плашки синхронизации Google Drive */
+      .portal-drive-pill-hidden {
+        display: none !important;
+      }
+      .profile-mindmap-menu-item {
+        text-decoration: none !important;
+      }
+      .profile-mindmap-menu-item .pm-mind-label {
+        flex: 1;
+        text-align: left;
+      }
+      .profile-mindmap-menu-item .pm-ext-icon {
+        margin-left: auto;
+        opacity: 0.48;
+        flex-shrink: 0;
+        transition: opacity 0.16s ease, transform 0.16s ease;
+      }
+      .profile-mindmap-menu-item:hover .pm-ext-icon {
+        opacity: 0.95;
+        transform: translate(1px, -1px);
+      }
+
       /* Оформленные пустые состояния (Empty States) */
       .empty-state-rich {
         display: flex;
@@ -2541,6 +2563,7 @@
       _origSetLanguage.apply(this, arguments);
       renderPortalLegalDisclaimer();
       updateDynamicPortalLogo();
+      if (typeof syncProfileMenuMindmapAndDrive === "function") syncProfileMenuMindmapAndDrive();
       const stBtn = document.getElementById("scrollTopProgressBtn");
       if (stBtn) stBtn.setAttribute(stBtn.hasAttribute("data-smart-title") ? "data-smart-title" : "title", t("Наверх", "Yuqoriga"));
       const uDupBtn = document.getElementById("usersDupAuditorBtn");
@@ -2658,6 +2681,7 @@
     window.updateHeaderAndGreeting = function() {
       _origUpdateHeaderGreeting.apply(this, arguments);
       updateDynamicPortalLogo();
+      if (typeof syncProfileMenuMindmapAndDrive === "function") syncProfileMenuMindmapAndDrive();
     };
   }
 
@@ -4753,6 +4777,7 @@ ${docRelsItems}
     injectDuplicateAuditorButtons();
     renderPortalLegalDisclaimer();
     updateDynamicPortalLogo();
+    if (typeof syncProfileMenuMindmapAndDrive === "function") syncProfileMenuMindmapAndDrive();
     upgradePlainEmptyStates();
     syncScrollVisuals();
     requestAnimationFrame(fitTutorKpiTableHeight);
@@ -6218,6 +6243,158 @@ ${docRelsItems}
     }
   };
 
+
+  // ---------- 31. МЕНЮ ПРОФИЛЯ: КНОПКА КАРТЫ ПОРТАЛА (MINDMAP) + СКРЫТИЕ ПЛАШКИ GOOGLE DRIVE ----------
+  const MINDMAP_PORTAL_URL = "https://mytutors.uz/mind";
+  const MINDMAP_ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15m0 2a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2z"/><path d="M15 15m0 2a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2z"/><path d="M9 3m0 2a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2z"/><path d="M6 15v-1a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v1"/><path d="M12 9l0 3"/></svg>`;
+  const MINDMAP_EXT_SVG = `<svg class="pm-ext-icon" xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6h-6a2 2 0 0 0 -2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-6"/><path d="M11 13l9 -9"/><path d="M15 4h5v5"/></svg>`;
+
+  function isProfileLogoutElement(el) {
+    if (!el) return false;
+    const oc = String(el.getAttribute("onclick") || "");
+    const txt = String(el.textContent || "").trim();
+    const idCls = `${el.id || ""} ${typeof el.className === "string" ? el.className : ""}`;
+    return /logout|signout/i.test(oc) || /logout/i.test(idCls) || /выйти|выход|çiqiş|chiqish|profildan\s+çiq/i.test(txt);
+  }
+
+  function isProfileEditCvElement(el) {
+    if (!el || el.classList.contains("profile-mindmap-menu-item")) return false;
+    const txt = String(el.textContent || "").trim();
+    const oc = String(el.getAttribute("onclick") || "");
+    if (/cv/i.test(txt) && /профил|profil/i.test(txt)) return true;
+    if (/openProfile|editProfile|openMyProfile|openProfileModal/i.test(oc)) return true;
+    return false;
+  }
+
+  function isProfileMenuDividerEl(el) {
+    if (!el || el.nodeType !== 1) return false;
+    if (el.tagName === "HR") return true;
+    const cls = typeof el.className === "string" ? el.className : "";
+    const hasContent = Boolean((el.textContent || "").trim()) || Boolean(el.querySelector("svg, img, button, a, input"));
+    if (hasContent) return false;
+    if (/divid|sep|line|hr/i.test(cls)) return true;
+    if (el.tagName === "DIV" && el.children.length === 0) return true;
+    return false;
+  }
+
+  function hideGoogleDriveSyncCardInContainer(menuEl, editBtn, logoutBtn) {
+    if (!menuEl) return;
+    const candidates = new Set();
+    menuEl.querySelectorAll("div, section, aside, p, span").forEach(node => {
+      if (node === menuEl || node === editBtn || node === logoutBtn) return;
+      if (node.classList.contains("profile-mindmap-menu-item")) return;
+      if (editBtn && node.contains(editBtn)) return;
+      if (logoutBtn && node.contains(logoutBtn)) return;
+      if (node.querySelector('a[href*=".pdf"]')) return;
+
+      const txt = String(node.textContent || "").trim();
+      const idCls = `${node.id || ""} ${typeof node.className === "string" ? node.className : ""}`;
+      const matchesDrive =
+        /google\s*drive/i.test(txt) ||
+        /mytutors_root/i.test(txt) ||
+        /drive.*(sync|sinxron|status|badge|pill|card|box)|sync.*(drive|status|badge|pill|card|box)/i.test(idCls);
+
+      if (!matchesDrive) return;
+
+      // Поднимаемся до контейнера самой плашки Google Drive внутри меню профиля
+      let box = node;
+      while (box.parentElement && box.parentElement !== menuEl) {
+        const p = box.parentElement;
+        if (editBtn && p.contains(editBtn)) break;
+        if (logoutBtn && p.contains(logoutBtn)) break;
+        if (p.querySelector('a[href*=".pdf"]')) break;
+        if (p.tagName === "HEADER" || p.id === "appShell" || p === document.body) break;
+        box = p;
+      }
+      if (box && box !== menuEl && (!editBtn || !box.contains(editBtn)) && (!logoutBtn || !box.contains(logoutBtn))) {
+        candidates.add(box);
+      }
+    });
+
+    candidates.forEach(box => {
+      if (!box.classList.contains("portal-drive-pill-hidden")) {
+        box.classList.add("portal-drive-pill-hidden");
+      }
+      // Если сверху и снизу от скрытой плашки остались два разделителя подряд — скрываем верхний
+      const prev = box.previousElementSibling;
+      const next = box.nextElementSibling;
+      if (isProfileMenuDividerEl(prev) && isProfileMenuDividerEl(next)) {
+        prev.classList.add("portal-drive-pill-hidden");
+      }
+    });
+  }
+
+  window.syncProfileMenuMindmapAndDrive = function() {
+    const scopeRoot = document.getElementById("appShell") || document;
+    const allBtns = Array.from(scopeRoot.querySelectorAll("button, a, [role='button']"));
+    const editButtons = allBtns.filter(isProfileEditCvElement);
+
+    const mindLabel = t("Карта портала (Mindmap)", "Portal xaritasi (Mindmap)");
+    const mindTitle = t(
+      "Открыть интерактивную схему архитектуры портала в новом окне",
+      "Portal arxitekturasi interaktiv xaritasini yangi oynada oçiş"
+    );
+
+    editButtons.forEach((editBtn, idx) => {
+      // Находим контейнер меню профиля, в котором есть и кнопка редактирования профиля, и кнопка выхода
+      let menuEl = null;
+      let logoutBtn = null;
+      let cur = editBtn.parentElement;
+      for (let depth = 0; depth < 5 && cur && cur !== document.body; depth++) {
+        if (cur.tagName === "HEADER" || cur.id === "appShell") break;
+        const foundLogout = Array.from(cur.querySelectorAll("button, a, [role='button']")).find(isProfileLogoutElement);
+        if (foundLogout) {
+          menuEl = cur;
+          logoutBtn = foundLogout;
+          break;
+        }
+        cur = cur.parentElement;
+      }
+      if (!menuEl) return;
+
+      // 1. Вставляем пункт перехода на https://mytutors.uz/mind прямо над кнопкой редактирования профиля и CV
+      const parent = editBtn.parentElement;
+      let mindBtn = parent ? parent.querySelector(".profile-mindmap-menu-item") : null;
+      if (!mindBtn && parent) {
+        mindBtn = document.createElement("button");
+        mindBtn.type = "button";
+        if (idx === 0 && !document.getElementById("profileMindmapMenuItem")) {
+          mindBtn.id = "profileMindmapMenuItem";
+        }
+        // Наследуем точные классы кнопки «Редактировать профиль и CV» для 100% визуального совпадения
+        mindBtn.className = `${editBtn.className || ""} profile-mindmap-menu-item`.trim();
+
+        const refSvg = editBtn.querySelector("svg");
+        const iconW = refSvg ? (refSvg.getAttribute("width") || "18") : "18";
+        const iconH = refSvg ? (refSvg.getAttribute("height") || "18") : "18";
+        const sizedIcon = MINDMAP_ICON_SVG.replace('width="18" height="18"', `width="${iconW}" height="${iconH}"`);
+
+        mindBtn.innerHTML = `${sizedIcon}<span class="pm-mind-label"></span>${MINDMAP_EXT_SVG}`;
+        mindBtn.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          window.open(MINDMAP_PORTAL_URL, "_blank", "noopener,noreferrer");
+          setTimeout(() => {
+            try { document.body.click(); } catch (_) {}
+          }, 20);
+        });
+
+        parent.insertBefore(mindBtn, editBtn);
+      }
+
+      if (mindBtn) {
+        const lblEl = mindBtn.querySelector(".pm-mind-label");
+        if (lblEl && lblEl.textContent !== mindLabel) {
+          lblEl.textContent = mindLabel;
+        }
+        mindBtn.setAttribute(mindBtn.hasAttribute("data-smart-title") ? "data-smart-title" : "title", mindTitle);
+      }
+
+      // 2. Полностью скрываем плашку статуса синхронизации Google Drive в меню профиля (без удаления из DOM, чтобы не ломать app.js)
+      hideGoogleDriveSyncCardInContainer(menuEl, editBtn, logoutBtn);
+    });
+  };
+
   ensureEnhancementsStyles();
   restoreSavedThemePreference();
   ensureAuthMeshAura();
@@ -6230,6 +6407,7 @@ ${docRelsItems}
   bindGlobalSearchKeyboardNav();
   renderPortalLegalDisclaimer();
   updateDynamicPortalLogo();
+  syncProfileMenuMindmapAndDrive();
   transformStudentRowActionsToDropdown();
   enhanceRenderedTelegramPosts();
   injectDuplicateAuditorButtons();
@@ -6242,10 +6420,18 @@ ${docRelsItems}
     const emptyObs = new MutationObserver(() => {
       transformStudentRowActionsToDropdown();
       enhanceRenderedTelegramPosts();
+      syncProfileMenuMindmapAndDrive();
       upgradePlainEmptyStates();
       fitTutorKpiTableHeight();
     });
     emptyObs.observe(shellEl, { childList: true, subtree: true });
   }
+  document.addEventListener("click", (e) => {
+    if (e.target && e.target.closest && e.target.closest("header.topbar")) {
+      setTimeout(() => {
+        if (typeof syncProfileMenuMindmapAndDrive === "function") syncProfileMenuMindmapAndDrive();
+      }, 0);
+    }
+  });
   if (currentUser) tryOpenPendingQrRoom();
 })();
