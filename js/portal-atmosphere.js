@@ -5,6 +5,8 @@
 //   2. Мини-лента «Мой день» на дашборде (дни рождения, дедлайны, обходы, непрочитанные)
 //   3. Опциональные микро-звуки интерфейса (Web Audio API, выкл. по умолчанию, тумблер в профиле)
 //   4. Тихая геймификация и векторные бейджи достижений в профиле
+//   5. Динамичный информер курса валют (свайп каждые 7 сек) + конвертер ЦБ РУз
+//   6. Бегущая строка новостей (RSS) с управлением лентами и hover-предпросмотром статей
 
 (function initPortalAtmospherePack() {
   if (window.__portalAtmosphereLoaded) return;
@@ -945,6 +947,673 @@
         color: var(--text-muted);
         white-space: nowrap;
       }
+
+      /* ===== 5. ДИНАМИЧНЫЙ ИНФОРМЕР КУРСА ВАЛЮТ (СВАЙП КАЖДЫЕ 7 СЕК) + КОНВЕРТЕР ===== */
+      .atm-fx-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        height: 30px;
+        padding: 0 11px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: rgba(255, 255, 255, 0.72);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        color: var(--text);
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.15s ease;
+      }
+      body.dark .atm-fx-pill {
+        background: rgba(30, 35, 48, 0.76);
+      }
+      .atm-fx-pill:hover {
+        border-color: var(--accent, #ff6b3d);
+        transform: translateY(-1px);
+      }
+      .atm-fx-ico {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: #10b981;
+        flex-shrink: 0;
+      }
+      .atm-fx-viewport {
+        position: relative;
+        height: 20px;
+        min-width: 156px;
+        overflow: hidden;
+        display: inline-flex;
+        align-items: center;
+      }
+      .atm-fx-slide {
+        position: absolute;
+        inset: 0;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        white-space: nowrap;
+        will-change: transform, opacity;
+      }
+      .atm-fx-slide.enter {
+        animation: atmFxSwipeIn 0.44s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+      .atm-fx-slide.leave {
+        animation: atmFxSwipeOut 0.44s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        pointer-events: none;
+      }
+      @keyframes atmFxSwipeIn {
+        from { transform: translateY(115%); opacity: 0; }
+        to   { transform: translateY(0%); opacity: 1; }
+      }
+      @keyframes atmFxSwipeOut {
+        from { transform: translateY(0%); opacity: 1; }
+        to   { transform: translateY(-115%); opacity: 0; }
+      }
+      .atm-fx-code {
+        font-weight: 800;
+        color: var(--text);
+        letter-spacing: 0.01em;
+      }
+      .atm-fx-val {
+        font-weight: 700;
+        color: var(--text);
+        font-variant-numeric: tabular-nums;
+      }
+      .atm-fx-diff {
+        font-size: 10.5px;
+        font-weight: 800;
+        padding: 1px 5px;
+        border-radius: 999px;
+        font-variant-numeric: tabular-nums;
+      }
+      .atm-fx-diff.up {
+        background: rgba(16, 185, 129, 0.14);
+        color: #059669;
+      }
+      .atm-fx-diff.down {
+        background: rgba(239, 68, 68, 0.14);
+        color: #dc2626;
+      }
+      body.dark .atm-fx-diff.up {
+        background: rgba(16, 185, 129, 0.22);
+        color: #34d399;
+      }
+      body.dark .atm-fx-diff.down {
+        background: rgba(239, 68, 68, 0.22);
+        color: #f87171;
+      }
+      .atm-fx-popover {
+        position: fixed;
+        z-index: 1570;
+        width: 348px;
+        max-width: calc(100vw - 24px);
+        padding: 15px 16px;
+        border-radius: 16px;
+        background: rgba(255, 255, 255, 0.97);
+        backdrop-filter: blur(18px) saturate(170%);
+        -webkit-backdrop-filter: blur(18px) saturate(170%);
+        border: 1px solid var(--border);
+        box-shadow: 0 18px 46px rgba(15, 23, 42, 0.2);
+        color: var(--text);
+        animation: atmPopIn 0.15s ease-out;
+      }
+      body.dark .atm-fx-popover {
+        background: rgba(24, 27, 35, 0.97);
+        box-shadow: 0 20px 52px rgba(0, 0, 0, 0.56);
+      }
+      .atm-fx-conv-box {
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+      }
+      .atm-fx-input-group {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .atm-fx-num-input {
+        flex: 1;
+        min-width: 0;
+        height: 40px;
+        padding: 0 12px;
+        border-radius: 11px;
+        border: 1px solid var(--border);
+        background: var(--surface-alt);
+        color: var(--text);
+        font-family: inherit;
+        font-size: 15px;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        outline: none;
+        transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+      }
+      .atm-fx-num-input:focus {
+        border-color: var(--accent, #ff6b3d);
+        background: var(--surface);
+        box-shadow: 0 0 0 3px rgba(var(--accent-rgb, 255, 107, 61), 0.14);
+      }
+      .atm-fx-cur-dd {
+        position: relative;
+        flex-shrink: 0;
+      }
+      .atm-fx-cur-trigger {
+        display: inline-flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        min-width: 90px;
+        height: 40px;
+        padding: 0 10px;
+        border-radius: 11px;
+        border: 1px solid var(--border);
+        background: var(--surface-alt);
+        color: var(--text);
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 800;
+        cursor: pointer;
+        transition: border-color 0.15s ease, color 0.15s ease;
+      }
+      .atm-fx-cur-trigger:hover,
+      .atm-fx-cur-trigger.open {
+        border-color: var(--accent, #ff6b3d);
+        color: var(--accent, #ff6b3d);
+      }
+      .atm-fx-cur-menu {
+        position: absolute;
+        right: 0;
+        top: calc(100% + 5px);
+        z-index: 40;
+        width: 196px;
+        max-height: 224px;
+        overflow-y: auto;
+        padding: 5px;
+        border-radius: 12px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        box-shadow: 0 14px 34px rgba(15, 23, 42, 0.22);
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .atm-fx-cur-menu.hidden {
+        display: none !important;
+      }
+      .atm-fx-cur-opt {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        width: 100%;
+        padding: 7px 9px;
+        border: none;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--text);
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        text-align: left;
+      }
+      .atm-fx-cur-opt:hover {
+        background: var(--surface-alt);
+        color: var(--accent, #ff6b3d);
+      }
+      .atm-fx-cur-opt.active {
+        background: rgba(var(--accent-rgb, 255, 107, 61), 0.12);
+        color: var(--accent, #ff6b3d);
+        font-weight: 800;
+      }
+      .atm-fx-cur-opt-sub {
+        font-size: 10.5px;
+        color: var(--text-muted);
+        font-weight: 500;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .atm-fx-mid-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .atm-fx-presets {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        flex-wrap: wrap;
+      }
+      .atm-fx-preset-chip {
+        height: 24px;
+        padding: 0 8px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: var(--surface-alt);
+        color: var(--text-muted);
+        font-family: inherit;
+        font-size: 11px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.14s ease;
+      }
+      .atm-fx-preset-chip:hover {
+        border-color: var(--accent, #ff6b3d);
+        color: var(--accent, #ff6b3d);
+      }
+      .atm-fx-swap-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 30px;
+        height: 30px;
+        border-radius: 9px;
+        border: 1px solid var(--border);
+        background: var(--surface-alt);
+        color: var(--text);
+        cursor: pointer;
+        flex-shrink: 0;
+        transition: all 0.16s ease;
+      }
+      .atm-fx-swap-btn:hover {
+        border-color: var(--accent, #ff6b3d);
+        color: var(--accent, #ff6b3d);
+        transform: rotate(180deg);
+      }
+      .atm-fx-result-box {
+        padding: 10px 12px;
+        border-radius: 12px;
+        background: rgba(16, 185, 129, 0.08);
+        border: 1px solid rgba(16, 185, 129, 0.24);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .atm-fx-result-val {
+        font-size: 17px;
+        font-weight: 800;
+        color: var(--text);
+        font-variant-numeric: tabular-nums;
+        line-height: 1.2;
+        word-break: break-word;
+      }
+      .atm-fx-result-rate {
+        font-size: 11px;
+        color: var(--text-muted);
+        margin-top: 2px;
+      }
+      .atm-fx-mini-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+        margin-top: 10px;
+        padding-top: 10px;
+        border-top: 1px solid var(--border);
+      }
+      .atm-fx-mini-card {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        padding: 6px 8px;
+        border-radius: 9px;
+        background: var(--surface-alt);
+        border: 1px solid var(--border);
+        font-size: 11.5px;
+        cursor: pointer;
+        transition: border-color 0.14s ease;
+      }
+      .atm-fx-mini-card:hover {
+        border-color: var(--accent, #ff6b3d);
+      }
+
+      /* ===== 6. БЕГУЩАЯ СТРОКА НОВОСТЕЙ (RSS) + HOVER-ПРЕДПРОСМОТР + МЕНЕДЖЕР RSS ===== */
+      .atm-news-ticker-bar {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        height: 44px;
+        padding: 0 10px 0 12px;
+        margin-bottom: 14px;
+        border-radius: 14px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+      }
+      .atm-news-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 26px;
+        padding: 0 10px;
+        border-radius: 999px;
+        background: rgba(var(--accent-rgb, 255, 107, 61), 0.12);
+        color: var(--accent, #ff6b3d);
+        font-size: 11px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+      .atm-news-live-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--accent, #ff6b3d);
+        box-shadow: 0 0 0 3px rgba(var(--accent-rgb, 255, 107, 61), 0.22);
+        animation: atmNewsPulse 2s ease-in-out infinite;
+      }
+      @keyframes atmNewsPulse {
+        0%, 100% { opacity: 1; transform: scale(1); }
+        50% { opacity: 0.45; transform: scale(0.82); }
+      }
+      .atm-news-marquee-wrap {
+        position: relative;
+        flex: 1;
+        min-width: 0;
+        height: 100%;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 3%, #000 97%, transparent 100%);
+        mask-image: linear-gradient(90deg, transparent 0%, #000 3%, #000 97%, transparent 100%);
+      }
+      .atm-news-track {
+        display: inline-flex;
+        align-items: center;
+        gap: 0;
+        white-space: nowrap;
+        will-change: transform;
+        animation: atmMarqueeScroll var(--atm-marquee-dur, 90s) linear infinite;
+      }
+      .atm-news-ticker-bar.is-paused .atm-news-track,
+      .atm-news-marquee-wrap:hover .atm-news-track {
+        animation-play-state: paused !important;
+      }
+      @keyframes atmMarqueeScroll {
+        0%   { transform: translate3d(0, 0, 0); }
+        100% { transform: translate3d(-50%, 0, 0); }
+      }
+      .atm-news-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 4px 12px;
+        margin-right: 12px;
+        border-radius: 999px;
+        color: var(--text);
+        text-decoration: none;
+        font-size: 12.5px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background-color 0.14s ease, color 0.14s ease;
+      }
+      .atm-news-item:hover {
+        background: var(--surface-alt);
+        color: var(--accent, #ff6b3d);
+      }
+      .atm-news-src-pill {
+        display: inline-flex;
+        align-items: center;
+        height: 20px;
+        padding: 0 7px;
+        border-radius: 999px;
+        background: var(--surface-alt);
+        border: 1px solid var(--border);
+        color: var(--text-muted);
+        font-size: 10.5px;
+        font-weight: 800;
+        flex-shrink: 0;
+      }
+      .atm-news-time {
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--text-muted);
+        opacity: 0.85;
+      }
+      .atm-news-sep {
+        display: inline-block;
+        width: 4px;
+        height: 4px;
+        border-radius: 50%;
+        background: var(--border);
+        margin-right: 12px;
+        flex-shrink: 0;
+      }
+      .atm-news-controls {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        flex-shrink: 0;
+      }
+      .atm-news-ctrl-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--surface-alt);
+        color: var(--text-muted);
+        cursor: pointer;
+        transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+      }
+      .atm-news-ctrl-btn:hover,
+      .atm-news-ctrl-btn.active {
+        border-color: var(--accent, #ff6b3d);
+        color: var(--accent, #ff6b3d);
+      }
+      .atm-news-ctrl-btn.spinning svg {
+        animation: atmNewsSpin 0.85s linear infinite;
+      }
+      @keyframes atmNewsSpin {
+        from { transform: rotate(0deg); }
+        to   { transform: rotate(360deg); }
+      }
+
+      /* Всплывающее окно предпросмотра статьи при наведении */
+      .atm-news-preview-card {
+        position: fixed;
+        z-index: 1590;
+        width: 400px;
+        max-width: calc(100vw - 24px);
+        border-radius: 16px;
+        overflow: hidden;
+        background: rgba(255, 255, 255, 0.98);
+        backdrop-filter: blur(18px) saturate(170%);
+        -webkit-backdrop-filter: blur(18px) saturate(170%);
+        border: 1px solid var(--border);
+        box-shadow: 0 22px 54px rgba(15, 23, 42, 0.24);
+        color: var(--text);
+        animation: atmPopIn 0.15s ease-out;
+      }
+      body.dark .atm-news-preview-card {
+        background: rgba(24, 27, 35, 0.98);
+        box-shadow: 0 24px 58px rgba(0, 0, 0, 0.62);
+      }
+      .atm-news-preview-card.hidden {
+        display: none !important;
+      }
+      .atm-np-img-wrap {
+        position: relative;
+        width: 100%;
+        height: 176px;
+        background: var(--surface-alt);
+        overflow: hidden;
+        border-bottom: 1px solid var(--border);
+      }
+      .atm-np-img-wrap img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+      .atm-np-img-wrap.hidden {
+        display: none;
+      }
+      .atm-np-body {
+        padding: 13px 15px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .atm-np-meta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 11px;
+        color: var(--text-muted);
+        font-weight: 600;
+      }
+      .atm-np-title {
+        font-size: 14px;
+        font-weight: 800;
+        line-height: 1.35;
+        color: var(--text);
+        margin: 0;
+      }
+      .atm-np-excerpt {
+        font-size: 12.5px;
+        line-height: 1.5;
+        color: var(--text-muted);
+        max-height: 148px;
+        overflow-y: auto;
+        padding-right: 4px;
+        white-space: pre-line;
+      }
+      .atm-np-loading {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 11.5px;
+        color: var(--accent, #ff6b3d);
+        font-weight: 600;
+      }
+      .atm-np-foot {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding-top: 8px;
+        border-top: 1px solid var(--border);
+      }
+      .atm-np-open-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 32px;
+        padding: 0 12px;
+        border-radius: 10px;
+        background: var(--accent, #ff6b3d);
+        color: #ffffff !important;
+        text-decoration: none;
+        font-size: 12px;
+        font-weight: 700;
+        transition: opacity 0.15s ease, transform 0.14s ease;
+      }
+      .atm-np-open-link:hover {
+        opacity: 0.92;
+        transform: translateY(-1px);
+      }
+
+      /* Модалка управления RSS-лентами */
+      #atmRssManagerModal .modal-box {
+        max-width: 680px;
+      }
+      .atm-rss-add-form {
+        display: grid;
+        grid-template-columns: 165px 1fr auto;
+        gap: 8px;
+        margin-bottom: 14px;
+      }
+      @media (max-width: 620px) {
+        .atm-rss-add-form { grid-template-columns: 1fr; }
+      }
+      .atm-rss-input {
+        height: 38px;
+        padding: 0 12px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--surface-alt);
+        color: var(--text);
+        font-family: inherit;
+        font-size: 13px;
+        outline: none;
+        width: 100%;
+        box-sizing: border-box;
+      }
+      .atm-rss-input:focus {
+        border-color: var(--accent, #ff6b3d);
+        background: var(--surface);
+      }
+      .atm-rss-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        max-height: 50vh;
+        overflow-y: auto;
+      }
+      .atm-rss-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 10px 12px;
+        border-radius: 12px;
+        background: var(--surface-alt);
+        border: 1px solid var(--border);
+      }
+      .atm-rss-row.disabled {
+        opacity: 0.58;
+      }
+      .atm-rss-row-info {
+        flex: 1;
+        min-width: 0;
+      }
+      .atm-rss-row-name {
+        font-size: 13px;
+        font-weight: 800;
+        color: var(--text);
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        flex-wrap: wrap;
+      }
+      .atm-rss-row-url {
+        font-size: 11.5px;
+        color: var(--text-muted);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        margin-top: 2px;
+      }
+      .atm-rss-row-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+      }
+      .atm-rss-edit-grid {
+        display: grid;
+        grid-template-columns: 145px 1fr auto auto;
+        gap: 6px;
+        width: 100%;
+        align-items: center;
+      }
+      @media (max-width: 600px) {
+        .atm-rss-edit-grid { grid-template-columns: 1fr; }
+      }
     `;
     document.head.appendChild(style);
   }
@@ -1467,7 +2136,10 @@
       card = document.createElement("section");
       card.id = "atmMyDaySection";
       card.className = "atm-myday-card";
-      if (head && head.parentElement) {
+      const newsBar = document.getElementById("atmNewsTickerBar");
+      if (newsBar && newsBar.parentElement) {
+        newsBar.insertAdjacentElement("afterend", card);
+      } else if (head && head.parentElement) {
         head.insertAdjacentElement("afterend", card);
       } else {
         dash.insertBefore(card, dash.firstChild);
@@ -2085,12 +2757,1268 @@
     }
   };
 
+
+  // ---------- 5B. ДИНАМИЧНЫЙ ИНФОРМЕР КУРСА ВАЛЮТ (СВАЙП КАЖДЫЕ 7 СЕК) + КОНВЕРТЕР ----------
+  const FX_CACHE_KEY = "mytutors_fx_rates_v1";
+  const FX_ROTATE_CODES = ["USD", "EUR", "RUB", "CNY"];
+  const FX_CURRENCY_CATALOG = [
+    { code: "UZS", ru: "Узбекский сум", oz: "Özbek sömi" },
+    { code: "USD", ru: "Доллар США", oz: "AQŞ dollari" },
+    { code: "EUR", ru: "Евро", oz: "Yevro" },
+    { code: "RUB", ru: "Российский рубль", oz: "Rossiya rubli" },
+    { code: "CNY", ru: "Китайский юань", oz: "Xitoy yuani" },
+    { code: "GBP", ru: "Фунт стерлингов", oz: "Funt sterling" },
+    { code: "KZT", ru: "Казахский тенге", oz: "Qozoğiston tengesi" },
+    { code: "TRY", ru: "Турецкая лира", oz: "Turk lirasi" },
+    { code: "AED", ru: "Дирхам ОАЭ", oz: "BAA dirhami" },
+    { code: "JPY", ru: "Японская иена", oz: "Yaponiya iyenasi" },
+    { code: "KRW", ru: "Корейская вона", oz: "Koreya voni" },
+    { code: "CHF", ru: "Швейцарский франк", oz: "Şveysariya franki" }
+  ];
+
+  let _fxState = null; // { date, source, ts, rates: { USD: { rate, diff }, ... } } (rate = UZS per 1 unit)
+  let _fxFetching = false;
+  let _fxRotateIdx = 0;
+  let _fxRotateTimer = null;
+  let _fxPillHovering = false;
+  const _fxConv = { amount: "100", from: "USD", to: "UZS", openMenu: "" };
+
+  function getWorkerOriginSafe() {
+    try {
+      if (typeof TELEGRAM_WORKER_URL === "string" && TELEGRAM_WORKER_URL.startsWith("http")) {
+        return TELEGRAM_WORKER_URL.replace(/\/+$/, "");
+      }
+    } catch (_) {}
+    return "";
+  }
+
+  function formatFxNumber(num, maxFrac = 2) {
+    if (!Number.isFinite(num)) return "—";
+    try {
+      return new Intl.NumberFormat("ru-RU", {
+        minimumFractionDigits: maxFrac === 0 ? 0 : (Math.abs(num) < 10 ? 2 : 2),
+        maximumFractionDigits: Math.abs(num) < 1 ? 4 : maxFrac
+      }).format(num);
+    } catch (_) {
+      return String(Math.round(num * 100) / 100);
+    }
+  }
+
+  function parseCbuJsonToFxState(arr) {
+    if (!Array.isArray(arr) || !arr.length) return null;
+    const rates = { UZS: { rate: 1, diff: 0 } };
+    let dateStr = "";
+    arr.forEach(item => {
+      if (!item || !item.Ccy) return;
+      const code = String(item.Ccy).toUpperCase();
+      const nominal = parseFloat(item.Nominal) || 1;
+      const rateVal = parseFloat(item.Rate);
+      const diffVal = parseFloat(item.Diff) || 0;
+      if (!isNaN(rateVal) && rateVal > 0) {
+        rates[code] = { rate: rateVal / nominal, diff: diffVal / nominal };
+      }
+      if (!dateStr && item.Date) dateStr = String(item.Date);
+    });
+    if (!rates.USD) return null;
+    return { date: dateStr || new Date().toLocaleDateString("ru-RU"), source: "cbu.uz", ts: Date.now(), rates };
+  }
+
+  function loadCachedFxRates() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(FX_CACHE_KEY) || "null");
+      if (raw && raw.ts && (Date.now() - raw.ts) < 60 * 60 * 1000 && raw.rates && raw.rates.USD) {
+        return raw;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  async function fetchCurrencyRates(force = false) {
+    if (_fxFetching) return;
+    if (!force) {
+      const cached = loadCachedFxRates();
+      if (cached) {
+        _fxState = cached;
+        renderFxTickerPill(false);
+        return;
+      }
+    }
+    _fxFetching = true;
+    try {
+      let parsed = null;
+      const workerBase = getWorkerOriginSafe();
+
+      // 1. Попытка через наш Cloudflare Worker /cbu (если обновлён до v6)
+      if (workerBase) {
+        try {
+          const ctrl = new AbortController();
+          const tmr = setTimeout(() => ctrl.abort(), 5000);
+          const r = await fetch(`${workerBase}/cbu`, { signal: ctrl.signal });
+          clearTimeout(tmr);
+          if (r.ok) {
+            const j = await r.json();
+            if (j && j.ok && Array.isArray(j.rates)) {
+              parsed = parseCbuJsonToFxState(j.rates);
+            }
+          }
+        } catch (_) {}
+      }
+
+      // 2. Прямой официальный JSON ЦБ РУз (cbu.uz)
+      if (!parsed) {
+        try {
+          const ctrl = new AbortController();
+          const tmr = setTimeout(() => ctrl.abort(), 6000);
+          const r = await fetch("https://cbu.uz/ru/arkhiv-kursov-valyut/json/", { signal: ctrl.signal });
+          clearTimeout(tmr);
+          if (r.ok) {
+            const arr = await r.json();
+            parsed = parseCbuJsonToFxState(arr);
+          }
+        } catch (_) {}
+      }
+
+      // 3. Резервный открытый CORS API (open.er-api.com)
+      if (!parsed) {
+        try {
+          const ctrl = new AbortController();
+          const tmr = setTimeout(() => ctrl.abort(), 7000);
+          const r = await fetch("https://open.er-api.com/v6/latest/USD", { signal: ctrl.signal });
+          clearTimeout(tmr);
+          if (r.ok) {
+            const j = await r.json();
+            if (j && j.rates && j.rates.UZS) {
+              const uzsPerUsd = Number(j.rates.UZS);
+              const rates = { UZS: { rate: 1, diff: 0 }, USD: { rate: uzsPerUsd, diff: 0 } };
+              FX_CURRENCY_CATALOG.forEach(c => {
+                if (c.code !== "UZS" && c.code !== "USD" && j.rates[c.code]) {
+                  rates[c.code] = { rate: uzsPerUsd / Number(j.rates[c.code]), diff: 0 };
+                }
+              });
+              parsed = {
+                date: new Date().toLocaleDateString("ru-RU"),
+                source: "er-api",
+                ts: Date.now(),
+                rates
+              };
+            }
+          }
+        } catch (_) {}
+      }
+
+      if (parsed) {
+        _fxState = parsed;
+        try { localStorage.setItem(FX_CACHE_KEY, JSON.stringify(parsed)); } catch (_) {}
+      }
+    } finally {
+      _fxFetching = false;
+      renderFxTickerPill(false);
+      const pop = document.getElementById("atmFxPopover");
+      if (pop && !pop.classList.contains("hidden")) {
+        renderFxPopoverBody(pop);
+      }
+    }
+  }
+
+  function buildFxSlideInnerHtml(code) {
+    const entry = _fxState && _fxState.rates ? _fxState.rates[code] : null;
+    if (!entry) {
+      return `<span class="atm-fx-code">${esc(code)}/UZS</span><span class="atm-fx-val">...</span>`;
+    }
+    const valStr = formatFxNumber(entry.rate, 2);
+    let diffHtml = "";
+    if (entry.diff && Math.abs(entry.diff) >= 0.01) {
+      const isUp = entry.diff > 0;
+      const sign = isUp ? "+" : "";
+      diffHtml = `<span class="atm-fx-diff ${isUp ? "up" : "down"}">${sign}${formatFxNumber(entry.diff, 2)}</span>`;
+    }
+    return `<span class="atm-fx-code">${esc(code)}/UZS</span><span class="atm-fx-val">${valStr}</span>${diffHtml}`;
+  }
+
+  function renderFxTickerPill(animateSwipe = false) {
+    const dash = document.getElementById("view-dashboard");
+    if (!dash) return;
+    const head = dash.querySelector(".page-header, .dash-header, .section-header");
+    if (!head) return;
+    const metaRow = head.querySelector(".atm-greeting-meta-row");
+    if (!metaRow) return;
+
+    let pill = document.getElementById("dashCurrencyTickerPill");
+    if (!pill) {
+      pill = document.createElement("button");
+      pill.type = "button";
+      pill.id = "dashCurrencyTickerPill";
+      pill.className = "atm-fx-pill";
+      pill.innerHTML = `
+        <span class="atm-fx-ico">
+          <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M14.8 9a2 2 0 0 0 -1.8 -1h-2a2 2 0 1 0 0 4h2a2 2 0 1 1 0 4h-2a2 2 0 0 1 -1.8 -1"/><path d="M12 7v10"/></svg>
+        </span>
+        <span class="atm-fx-viewport" id="dashFxViewport">
+          <span class="atm-fx-slide"></span>
+        </span>
+      `;
+      pill.addEventListener("mouseenter", () => { _fxPillHovering = true; });
+      pill.addEventListener("mouseleave", () => { _fxPillHovering = false; });
+      pill.addEventListener("click", (e) => {
+        e.stopPropagation();
+        window.portalUiSounds.play("tap");
+        toggleFxPopover(pill);
+      });
+      metaRow.appendChild(pill);
+    }
+
+    pill.setAttribute(
+      pill.hasAttribute("data-smart-title") ? "data-smart-title" : "title",
+      tr("Курс валют ЦБ РУз — нажмите для конвертера", "ÖZ MB valyuta kursi — konverter uçun bosing")
+    );
+
+    const vp = document.getElementById("dashFxViewport");
+    if (!vp) return;
+    const code = FX_ROTATE_CODES[_fxRotateIdx % FX_ROTATE_CODES.length];
+    const nextHtml = buildFxSlideInnerHtml(code);
+    const prevSlide = vp.querySelector(".atm-fx-slide:not(.leave)");
+
+    if (!animateSwipe || !prevSlide || !prevSlide.innerHTML) {
+      vp.innerHTML = `<span class="atm-fx-slide">${nextHtml}</span>`;
+      return;
+    }
+
+    // Плавный свайп снизу вверх
+    prevSlide.classList.remove("enter");
+    prevSlide.classList.add("leave");
+    const newSlide = document.createElement("span");
+    newSlide.className = "atm-fx-slide enter";
+    newSlide.innerHTML = nextHtml;
+    vp.appendChild(newSlide);
+
+    setTimeout(() => {
+      if (prevSlide && prevSlide.parentElement === vp) prevSlide.remove();
+      newSlide.classList.remove("enter");
+    }, 460);
+  }
+
+  function startFxRotationTimer() {
+    if (_fxRotateTimer) return;
+    _fxRotateTimer = setInterval(() => {
+      if (_fxPillHovering || document.hidden) return;
+      const pill = document.getElementById("dashCurrencyTickerPill");
+      if (!pill || !document.body.contains(pill)) return;
+      const dash = document.getElementById("view-dashboard");
+      if (!dash || dash.classList.contains("hidden")) return;
+      _fxRotateIdx = (_fxRotateIdx + 1) % FX_ROTATE_CODES.length;
+      renderFxTickerPill(true);
+    }, 7000);
+  }
+
+  function closeFxPopover() {
+    _fxConv.openMenu = "";
+    const pop = document.getElementById("atmFxPopover");
+    if (pop) pop.classList.add("hidden");
+  }
+
+  function computeFxConversion(amountVal, fromCode, toCode) {
+    const rates = (_fxState && _fxState.rates) || { UZS: { rate: 1 } };
+    const rFrom = rates[fromCode] ? rates[fromCode].rate : null;
+    const rTo = rates[toCode] ? rates[toCode].rate : null;
+    if (!rFrom || !rTo) return { result: NaN, unitRate: NaN };
+    const unitRate = rFrom / rTo;
+    const num = parseFloat(String(amountVal || "").replace(/\s+/g, "").replace(",", "."));
+    return { result: isNaN(num) ? 0 : num * unitRate, unitRate };
+  }
+
+  function updateFxResultDisplayOnly() {
+    const { result, unitRate } = computeFxConversion(_fxConv.amount, _fxConv.from, _fxConv.to);
+    const valEl = document.getElementById("atmFxResVal");
+    const rateEl = document.getElementById("atmFxResRate");
+    if (valEl) {
+      valEl.textContent = Number.isFinite(result)
+        ? `${formatFxNumber(result, 2)} ${_fxConv.to}`
+        : "—";
+    }
+    if (rateEl) {
+      rateEl.textContent = Number.isFinite(unitRate)
+        ? `1 ${_fxConv.from} = ${formatFxNumber(unitRate, unitRate < 1 ? 4 : 2)} ${_fxConv.to}`
+        : tr("Загрузка курсов...", "Kurslar yuklanmoqda...");
+    }
+  }
+
+  function renderFxPopoverBody(pop) {
+    const availableCodes = FX_CURRENCY_CATALOG.filter(c => c.code === "UZS" || (_fxState && _fxState.rates && _fxState.rates[c.code]) || FX_ROTATE_CODES.includes(c.code));
+    const dateLbl = _fxState && _fxState.date ? _fxState.date : "—";
+    const srcLbl = _fxState && _fxState.source === "cbu.uz" ? tr("ЦБ РУз", "ÖzR MB") : (_fxState ? _fxState.source : "—");
+
+    const renderCurMenu = (slot) => {
+      const selectedCode = slot === "from" ? _fxConv.from : _fxConv.to;
+      const isOpen = _fxConv.openMenu === slot;
+      return `
+        <div class="atm-fx-cur-dd">
+          <button type="button" class="atm-fx-cur-trigger ${isOpen ? "open" : ""}" data-fx-dd="${slot}">
+            <span>${esc(selectedCode)}</span>
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 9l6 6l6 -6"/></svg>
+          </button>
+          <div class="atm-fx-cur-menu ${isOpen ? "" : "hidden"}">
+            ${availableCodes.map(c => `
+              <button type="button" class="atm-fx-cur-opt ${c.code === selectedCode ? "active" : ""}" data-fx-pick-slot="${slot}" data-fx-pick-code="${c.code}">
+                <span>${esc(c.code)}</span>
+                <span class="atm-fx-cur-opt-sub">${esc(tr(c.ru, c.oz))}</span>
+              </button>
+            `).join("")}
+          </div>
+        </div>
+      `;
+    };
+
+    const miniCardsHtml = FX_ROTATE_CODES.map(code => {
+      const e = _fxState && _fxState.rates ? _fxState.rates[code] : null;
+      const val = e ? formatFxNumber(e.rate, 2) : "—";
+      const diffCls = e && e.diff > 0 ? "up" : (e && e.diff < 0 ? "down" : "");
+      const diffStr = e && e.diff && Math.abs(e.diff) >= 0.01 ? `${e.diff > 0 ? "+" : ""}${formatFxNumber(e.diff, 2)}` : "";
+      return `
+        <div class="atm-fx-mini-card" data-fx-quick-code="${code}" title="${tr("Подставить в конвертер", "Konverterga qöyiş")}">
+          <strong style="color:var(--text);">${code}</strong>
+          <span style="display:inline-flex; align-items:center; gap:4px;">
+            <span style="font-weight:700; font-variant-numeric:tabular-nums;">${val}</span>
+            ${diffStr ? `<span class="atm-fx-diff ${diffCls}">${diffStr}</span>` : ""}
+          </span>
+        </div>
+      `;
+    }).join("");
+
+    pop.innerHTML = `
+      <div class="atm-wp-head">
+        <div>
+          <div style="font-size:13px; font-weight:800;">${tr("Конвертер валют", "Valyuta konverteri")}</div>
+          <div style="font-size:11px; color:var(--text-muted);">${esc(srcLbl)} • ${esc(dateLbl)}</div>
+        </div>
+        <button type="button" class="atm-myday-toggle-btn" id="atmFxRefreshBtn" title="${tr("Обновить курсы", "Kurslarni yangilaş")}">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg>
+        </button>
+      </div>
+
+      <div class="atm-fx-conv-box">
+        <div class="atm-fx-input-group">
+          <input type="text" inputmode="decimal" id="atmFxAmountInput" class="atm-fx-num-input" value="${esc(_fxConv.amount)}" placeholder="0" autocomplete="off" />
+          ${renderCurMenu("from")}
+        </div>
+
+        <div class="atm-fx-mid-row">
+          <div class="atm-fx-presets">
+            <button type="button" class="atm-fx-preset-chip" data-fx-amt="100">100</button>
+            <button type="button" class="atm-fx-preset-chip" data-fx-amt="500">500</button>
+            <button type="button" class="atm-fx-preset-chip" data-fx-amt="1000">1 000</button>
+            <button type="button" class="atm-fx-preset-chip" data-fx-amt="100000">100 000</button>
+          </div>
+          <button type="button" class="atm-fx-swap-btn" id="atmFxSwapBtn" title="${tr("Поменять валюты местами", "Valyutalarni almaştiriş")}">
+            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M7 10l14 0l-4 -4"/><path d="M17 14l-14 0l4 4"/></svg>
+          </button>
+        </div>
+
+        <div class="atm-fx-input-group">
+          <div class="atm-fx-result-box" style="flex:1; min-width:0;">
+            <div style="min-width:0;">
+              <div class="atm-fx-result-val" id="atmFxResVal">—</div>
+              <div class="atm-fx-result-rate" id="atmFxResRate">—</div>
+            </div>
+            <button type="button" class="atm-myday-toggle-btn" id="atmFxCopyBtn" title="${tr("Копировать результат", "Natijani nusxalaş")}">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 8m0 2a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2z"/><path d="M16 8v-2a2 2 0 0 0 -2 -2h-8a2 2 0 0 0 -2 2v8a2 2 0 0 0 2 2h2"/></svg>
+            </button>
+          </div>
+          ${renderCurMenu("to")}
+        </div>
+      </div>
+
+      <div class="atm-fx-mini-grid">${miniCardsHtml}</div>
+    `;
+
+    updateFxResultDisplayOnly();
+
+    const amtInp = document.getElementById("atmFxAmountInput");
+    if (amtInp) {
+      amtInp.addEventListener("input", () => {
+        const cleaned = amtInp.value.replace(/[^0-9.,\s]/g, "");
+        if (cleaned !== amtInp.value) amtInp.value = cleaned;
+        _fxConv.amount = cleaned;
+        updateFxResultDisplayOnly();
+      });
+    }
+
+    pop.querySelectorAll("[data-fx-amt]").forEach(btn => {
+      btn.onclick = () => {
+        window.portalUiSounds.play("tap");
+        _fxConv.amount = btn.dataset.fxAmt;
+        if (amtInp) amtInp.value = _fxConv.amount;
+        updateFxResultDisplayOnly();
+      };
+    });
+
+    const swapBtn = document.getElementById("atmFxSwapBtn");
+    if (swapBtn) {
+      swapBtn.onclick = () => {
+        window.portalUiSounds.play("tap");
+        const tmp = _fxConv.from;
+        _fxConv.from = _fxConv.to;
+        _fxConv.to = tmp;
+        _fxConv.openMenu = "";
+        renderFxPopoverBody(pop);
+      };
+    }
+
+    const refBtn = document.getElementById("atmFxRefreshBtn");
+    if (refBtn) {
+      refBtn.onclick = () => {
+        window.portalUiSounds.play("tap");
+        fetchCurrencyRates(true);
+      };
+    }
+
+    const copyBtn = document.getElementById("atmFxCopyBtn");
+    if (copyBtn) {
+      copyBtn.onclick = () => {
+        const txt = document.getElementById("atmFxResVal")?.textContent || "";
+        if (!txt || txt === "—") return;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).catch(() => {});
+        }
+        window.portalUiSounds.play("tap");
+        if (typeof showToast === "function") {
+          showToast(`${tr("Скопировано", "Nusxalandi")}: ${txt}`);
+        }
+      };
+    }
+
+    pop.querySelectorAll("[data-fx-dd]").forEach(trBtn => {
+      trBtn.onclick = (e) => {
+        e.stopPropagation();
+        const slot = trBtn.dataset.fxDd;
+        _fxConv.openMenu = (_fxConv.openMenu === slot) ? "" : slot;
+        renderFxPopoverBody(pop);
+      };
+    });
+
+    pop.querySelectorAll("[data-fx-pick-code]").forEach(optBtn => {
+      optBtn.onclick = (e) => {
+        e.stopPropagation();
+        const slot = optBtn.dataset.fxPickSlot;
+        const code = optBtn.dataset.fxPickCode;
+        if (slot === "from") _fxConv.from = code;
+        else _fxConv.to = code;
+        _fxConv.openMenu = "";
+        window.portalUiSounds.play("tap");
+        renderFxPopoverBody(pop);
+      };
+    });
+
+    pop.querySelectorAll("[data-fx-quick-code]").forEach(card => {
+      card.onclick = () => {
+        _fxConv.from = card.dataset.fxQuickCode;
+        _fxConv.to = "UZS";
+        _fxConv.openMenu = "";
+        window.portalUiSounds.play("tap");
+        renderFxPopoverBody(pop);
+      };
+    });
+  }
+
+  function toggleFxPopover(anchorEl) {
+    closeWeatherPopover();
+    let pop = document.getElementById("atmFxPopover");
+    if (!pop) {
+      pop = document.createElement("div");
+      pop.id = "atmFxPopover";
+      pop.className = "atm-fx-popover hidden";
+      pop.addEventListener("click", (e) => e.stopPropagation());
+      document.body.appendChild(pop);
+
+      document.addEventListener("click", (e) => {
+        if (!e.target.closest("#atmFxPopover") && !e.target.closest("#dashCurrencyTickerPill")) {
+          closeFxPopover();
+        }
+      });
+      window.addEventListener("scroll", closeFxPopover, true);
+      window.addEventListener("resize", closeFxPopover);
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeFxPopover(); });
+    }
+
+    if (!pop.classList.contains("hidden")) {
+      closeFxPopover();
+      return;
+    }
+
+    _fxConv.openMenu = "";
+    renderFxPopoverBody(pop);
+    pop.classList.remove("hidden");
+
+    const r = anchorEl.getBoundingClientRect();
+    const pw = pop.offsetWidth || 348;
+    const ph = pop.offsetHeight || 290;
+    let left = r.left;
+    if (left + pw + 12 > window.innerWidth) left = Math.max(12, window.innerWidth - pw - 12);
+    let top = r.bottom + 8;
+    if (top + ph + 12 > window.innerHeight && r.top - ph - 8 > 12) top = r.top - ph - 8;
+    pop.style.left = `${Math.round(left)}px`;
+    pop.style.top = `${Math.round(top)}px`;
+  }
+
+  // ---------- 6B. БЕГУЩАЯ СТРОКА НОВОСТЕЙ (RSS) + ПРЕДПРОСМОТР СТАТЕЙ + УПРАВЛЕНИЕ RSS ----------
+  const RSS_FEEDS_KEY = "mytutors_rss_feeds_v1";
+  const RSS_ITEMS_CACHE_KEY = "mytutors_rss_items_cache_v1";
+  const DEFAULT_RSS_FEEDS = [
+    { id: "rss_kun",     name: "Kun.uz",     url: "https://kun.uz/news/rss?lang=uz",  enabled: true },
+    { id: "rss_uza",     name: "UzA.uz",     url: "http://uza.uz/uz/rss",             enabled: true },
+    { id: "rss_nuz",     name: "NUZ.uz",     url: "https://nuz.uz/feed",              enabled: true },
+    { id: "rss_batafsil",name: "Batafsil.uz",url: "https://batafsil.uz/rss/",         enabled: true },
+    { id: "rss_gazeta",  name: "Gazeta.uz",  url: "https://www.gazeta.uz/oz/feeds/",  enabled: true }
+  ];
+
+  let _rssItems = [];
+  let _rssFeedStats = {}; // feedId -> { count, ok }
+  let _rssFetching = false;
+  let _rssManualPaused = false;
+  let _rssEditingId = "";
+  const _articlePreviewCache = new Map();
+  let _npShowTimer = null;
+  let _npHideTimer = null;
+  let _npActiveItem = null;
+
+  function loadRssFeedsConfig() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(RSS_FEEDS_KEY) || "null");
+      if (Array.isArray(raw) && raw.length > 0) {
+        return raw.filter(f => f && f.url).map((f, i) => ({
+          id: f.id || `rss_u_${i}_${Date.now()}`,
+          name: String(f.name || extractHostLabel(f.url)),
+          url: String(f.url).trim(),
+          enabled: f.enabled !== false
+        }));
+      }
+    } catch (_) {}
+    return DEFAULT_RSS_FEEDS.map(f => ({ ...f }));
+  }
+
+  function saveRssFeedsConfig(list) {
+    try {
+      localStorage.setItem(RSS_FEEDS_KEY, JSON.stringify(list));
+    } catch (_) {}
+  }
+
+  function extractHostLabel(rawUrl) {
+    try {
+      return new URL(rawUrl).hostname.replace(/^www\./i, "");
+    } catch (_) {
+      return "RSS";
+    }
+  }
+
+  function decodeHtmlClient(str) {
+    const ta = document.createElement("textarea");
+    ta.innerHTML = String(str || "");
+    return ta.value;
+  }
+
+  function stripHtmlClient(html) {
+    return decodeHtmlClient(
+      String(html || "")
+        .replace(/<script[\s\S]*?<\/script>/gi, " ")
+        .replace(/<style[\s\S]*?<\/style>/gi, " ")
+        .replace(/<br\s*\/?>/gi, "\n")
+        .replace(/<\/(p|div|li)>/gi, "\n")
+        .replace(/<[^>]+>/g, " ")
+    )
+      .replace(/[ \t\r]+/g, " ")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+  }
+
+  function parseRssXmlClient(xmlText, feed) {
+    const out = [];
+    try {
+      const doc = new DOMParser().parseFromString(xmlText, "text/xml");
+      const entries = Array.from(doc.querySelectorAll("item, entry")).slice(0, 14);
+      entries.forEach(node => {
+        const title = stripHtmlClient(node.querySelector("title")?.textContent || "").replace(/\s+/g, " ").trim();
+        if (!title) return;
+        let link = "";
+        const linkEl = node.querySelector("link");
+        if (linkEl) {
+          link = (linkEl.getAttribute("href") || linkEl.textContent || "").trim();
+        }
+        if (!link) {
+          const guid = (node.querySelector("guid")?.textContent || "").trim();
+          if (/^https?:\/\//i.test(guid)) link = guid;
+        }
+        const pubDate = (
+          node.querySelector("pubDate")?.textContent ||
+          node.querySelector("published")?.textContent ||
+          node.querySelector("updated")?.textContent ||
+          ""
+        ).trim();
+        const rawDesc =
+          node.getElementsByTagNameNS("*", "encoded")[0]?.textContent ||
+          node.querySelector("description")?.textContent ||
+          node.querySelector("summary")?.textContent ||
+          node.querySelector("content")?.textContent ||
+          "";
+        const description = stripHtmlClient(rawDesc).slice(0, 700);
+
+        let image = "";
+        const enc = node.querySelector("enclosure[url]");
+        if (enc && (!enc.getAttribute("type") || enc.getAttribute("type").startsWith("image"))) {
+          image = enc.getAttribute("url") || "";
+        }
+        if (!image) {
+          const med = node.getElementsByTagNameNS("*", "content")[0] || node.getElementsByTagNameNS("*", "thumbnail")[0];
+          if (med && med.getAttribute("url")) image = med.getAttribute("url");
+        }
+        if (!image) {
+          const im = rawDesc.match(/<img[^>]+src=["']([^"']+)["']/i);
+          if (im) image = im[1];
+        }
+        out.push({
+          title,
+          link,
+          pubDate,
+          description,
+          image,
+          sourceName: feed.name,
+          feedId: feed.id
+        });
+      });
+    } catch (_) {}
+    return out;
+  }
+
+  async function fetchSingleRssFeed(feed) {
+    const workerBase = getWorkerOriginSafe();
+
+    // 1. Сначала пробуем наш Cloudflare Worker /rss (работает даже с HTTP uza.uz без CORS и Mixed Content!)
+    if (workerBase) {
+      try {
+        const ctrl = new AbortController();
+        const tmr = setTimeout(() => ctrl.abort(), 7000);
+        const res = await fetch(`${workerBase}/rss?url=${encodeURIComponent(feed.url)}`, { signal: ctrl.signal });
+        clearTimeout(tmr);
+        if (res.ok) {
+          const j = await res.json();
+          if (j && j.ok && Array.isArray(j.items)) {
+            return j.items.map(it => ({
+              title: String(it.title || "").trim(),
+              link: String(it.link || "").trim(),
+              pubDate: String(it.pubDate || "").trim(),
+              description: String(it.description || "").trim(),
+              image: String(it.image || "").trim(),
+              sourceName: feed.name,
+              feedId: feed.id
+            })).filter(it => it.title);
+          }
+        }
+      } catch (_) {}
+    }
+
+    // 2. Фолбэк: публичный rss2json API (поддерживает и HTTP uza.uz на сервере!)
+    try {
+      const ctrl = new AbortController();
+      const tmr = setTimeout(() => ctrl.abort(), 7500);
+      const res = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(feed.url)}`, { signal: ctrl.signal });
+      clearTimeout(tmr);
+      if (res.ok) {
+        const j = await res.json();
+        if (j && j.status === "ok" && Array.isArray(j.items)) {
+          return j.items.slice(0, 14).map(it => {
+            const rawDesc = it.content || it.description || "";
+            let img = it.thumbnail || (it.enclosure && it.enclosure.link) || "";
+            if (!img) {
+              const im = rawDesc.match(/<img[^>]+src=["']([^"']+)["']/i);
+              if (im) img = im[1];
+            }
+            return {
+              title: stripHtmlClient(it.title || "").replace(/\s+/g, " ").trim(),
+              link: String(it.link || "").trim(),
+              pubDate: String(it.pubDate || "").trim(),
+              description: stripHtmlClient(rawDesc).slice(0, 700),
+              image: String(img || "").trim(),
+              sourceName: feed.name,
+              feedId: feed.id
+            };
+          }).filter(it => it.title);
+        }
+      }
+    } catch (_) {}
+
+    // 3. Резервный CORS-прокси AllOrigins -> XML parse
+    try {
+      const ctrl = new AbortController();
+      const tmr = setTimeout(() => ctrl.abort(), 8000);
+      const res = await fetch(`https://api.allorigins.win/raw?url=${encodeURIComponent(feed.url)}`, { signal: ctrl.signal });
+      clearTimeout(tmr);
+      if (res.ok) {
+        const xml = await res.text();
+        if (xml && xml.includes("<")) {
+          return parseRssXmlClient(xml, feed);
+        }
+      }
+    } catch (_) {}
+
+    return [];
+  }
+
+  function loadCachedRssItems(feeds) {
+    try {
+      const raw = JSON.parse(localStorage.getItem(RSS_ITEMS_CACHE_KEY) || "null");
+      if (!raw || !raw.ts || (Date.now() - raw.ts) > 15 * 60 * 1000) return null;
+      const sig = feeds.filter(f => f.enabled).map(f => f.url).join("|");
+      if (raw.sig !== sig || !Array.isArray(raw.items) || !raw.items.length) return null;
+      return raw;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function refreshAllRssFeeds(force = false) {
+    if (_rssFetching) return;
+    const feeds = loadRssFeedsConfig();
+    const activeFeeds = feeds.filter(f => f.enabled);
+    if (!activeFeeds.length) {
+      _rssItems = [];
+      _rssFeedStats = {};
+      renderNewsTickerBar();
+      return;
+    }
+
+    if (!force) {
+      const cached = loadCachedRssItems(feeds);
+      if (cached) {
+        _rssItems = cached.items;
+        _rssFeedStats = cached.stats || {};
+        renderNewsTickerBar();
+        return;
+      }
+    }
+
+    _rssFetching = true;
+    const refBtn = document.getElementById("atmNewsRefreshBtn");
+    if (refBtn) refBtn.classList.add("spinning");
+
+    try {
+      const results = await Promise.all(activeFeeds.map(async (f) => {
+        const items = await fetchSingleRssFeed(f);
+        return { feed: f, items };
+      }));
+
+      const stats = {};
+      const merged = [];
+      results.forEach(({ feed, items }) => {
+        stats[feed.id] = { count: items.length, ok: items.length > 0 };
+        items.forEach(it => {
+          const ts = it.pubDate ? Date.parse(it.pubDate) : 0;
+          merged.push({ ...it, ts: isNaN(ts) ? 0 : ts });
+        });
+      });
+
+      // Сортируем по новизне, перемешивая источники, если даты не указаны
+      merged.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+
+      // Убираем дубли по ссылке/заголовку и ограничиваем до 36 свежих статей
+      const seen = new Set();
+      const unique = [];
+      for (let i = 0; i < merged.length && unique.length < 36; i++) {
+        const key = (merged[i].link || merged[i].title).toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        unique.push({ ...merged[i], uid: `ni_${unique.length}` });
+      }
+
+      _rssItems = unique;
+      _rssFeedStats = stats;
+
+      if (unique.length) {
+        const sig = activeFeeds.map(f => f.url).join("|");
+        try {
+          localStorage.setItem(RSS_ITEMS_CACHE_KEY, JSON.stringify({ ts: Date.now(), sig, items: unique, stats }));
+        } catch (_) {}
+      }
+    } finally {
+      _rssFetching = false;
+      const btn = document.getElementById("atmNewsRefreshBtn");
+      if (btn) btn.classList.remove("spinning");
+      renderNewsTickerBar();
+      const mgr = document.getElementById("atmRssManagerModal");
+      if (mgr && !mgr.classList.contains("hidden")) renderRssManagerModalBody();
+    }
+  }
+
+  function formatNewsShortTime(pubDateStr, ts) {
+    const d = ts ? new Date(ts) : parseDateSafe(pubDateStr);
+    if (!d || isNaN(d.getTime())) return "";
+    const today = startOfToday();
+    const diff = daysBetweenDates(d, today);
+    const hhmm = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    if (diff === 0) return hhmm;
+    return `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")} ${hhmm}`;
+  }
+
+  function ensureNewsPreviewCardEl() {
+    let card = document.getElementById("atmNewsPreviewCard");
+    if (card) return card;
+    card = document.createElement("div");
+    card.id = "atmNewsPreviewCard";
+    card.className = "atm-news-preview-card hidden";
+    card.addEventListener("mouseenter", () => {
+      clearTimeout(_npHideTimer);
+      const bar = document.getElementById("atmNewsTickerBar");
+      if (bar) bar.classList.add("is-paused");
+    });
+    card.addEventListener("mouseleave", () => {
+      scheduleHideNewsPreview();
+    });
+    document.body.appendChild(card);
+
+    window.addEventListener("scroll", hideNewsPreviewNow, true);
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideNewsPreviewNow(); });
+    document.addEventListener("mousedown", (e) => {
+      if (!e.target.closest("#atmNewsPreviewCard") && !e.target.closest(".atm-news-item")) {
+        hideNewsPreviewNow();
+      }
+    });
+    return card;
+  }
+
+  function hideNewsPreviewNow() {
+    clearTimeout(_npShowTimer);
+    clearTimeout(_npHideTimer);
+    _npActiveItem = null;
+    const card = document.getElementById("atmNewsPreviewCard");
+    if (card) card.classList.add("hidden");
+    const bar = document.getElementById("atmNewsTickerBar");
+    if (bar && !_rssManualPaused) bar.classList.remove("is-paused");
+  }
+
+  function scheduleHideNewsPreview() {
+    clearTimeout(_npShowTimer);
+    clearTimeout(_npHideTimer);
+    _npHideTimer = setTimeout(() => {
+      hideNewsPreviewNow();
+    }, 240);
+  }
+
+  async function fetchFullArticlePreview(articleUrl) {
+    if (!articleUrl) return null;
+    if (_articlePreviewCache.has(articleUrl)) return _articlePreviewCache.get(articleUrl);
+
+    const workerBase = getWorkerOriginSafe();
+    // 1. Через наш Cloudflare Worker /article (быстро, чисто, с кэшем на 1 час)
+    if (workerBase) {
+      try {
+        const ctrl = new AbortController();
+        const tmr = setTimeout(() => ctrl.abort(), 7000);
+        const res = await fetch(`${workerBase}/article?url=${encodeURIComponent(articleUrl)}`, { signal: ctrl.signal });
+        clearTimeout(tmr);
+        if (res.ok) {
+          const j = await res.json();
+          if (j && j.ok && (j.excerpt || j.image || j.description)) {
+            const data = {
+              image: j.image || "",
+              excerpt: j.excerpt || j.description || ""
+            };
+            _articlePreviewCache.set(articleUrl, data);
+            return data;
+          }
+        }
+      } catch (_) {}
+    }
+
+    // 2. Фолбэк через AllOrigins HTML parser прямо в браузере
+    try {
+      const ctrl = new AbortController();
+      const tmr = setTimeout(() => ctrl.abort(), 8000);
+      const res = await fetch(`https://api.allorigins.win/raw?url=${encodeURIComponent(articleUrl)}`, { signal: ctrl.signal });
+      clearTimeout(tmr);
+      if (res.ok) {
+        const html = await res.text();
+        if (html && html.length > 200) {
+          const doc = new DOMParser().parseFromString(html, "text/html");
+          const ogImg = doc.querySelector('meta[property="og:image"], meta[name="twitter:image"]')?.getAttribute("content") || "";
+          const ogDesc = doc.querySelector('meta[property="og:description"], meta[name="description"]')?.getAttribute("content") || "";
+          doc.querySelectorAll("script, style, nav, header, footer, aside").forEach(n => n.remove());
+          const scope = doc.querySelector("article, main") || doc.body;
+          const ps = Array.from(scope ? scope.querySelectorAll("p") : [])
+            .map(p => (p.textContent || "").replace(/\s+/g, " ").trim())
+            .filter(t => t.length >= 45 && !/cookie|©|telegram|obuna/i.test(t))
+            .slice(0, 4);
+          let absImg = "";
+          if (ogImg) {
+            try { absImg = new URL(ogImg, articleUrl).href; } catch (_) { absImg = ogImg; }
+          }
+          const data = {
+            image: absImg,
+            excerpt: ps.length ? ps.join("\n\n").slice(0, 1100) : ogDesc
+          };
+          _articlePreviewCache.set(articleUrl, data);
+          return data;
+        }
+      }
+    } catch (_) {}
+
+    return null;
+  }
+
+  function renderNewsPreviewContent(card, item, enriched = null, isLoading = false) {
+    const imgUrl = (enriched && enriched.image) || item.image || "";
+    const textBody = (enriched && enriched.excerpt) || item.description || tr("Наведите или откройте оригинал статьи для чтения полного текста.", "Töliq matnni öqiş uçun asl maqolani oçing.");
+    const timeStr = formatNewsShortTime(item.pubDate, item.ts);
+    const safeLink = item.link || "#";
+
+    card.innerHTML = `
+      <div class="atm-np-img-wrap ${imgUrl ? "" : "hidden"}" id="atmNpImgWrap">
+        ${imgUrl ? `<img src="${esc(imgUrl)}" alt="${esc(item.title)}" referrerpolicy="no-referrer" onerror="this.parentElement.classList.add('hidden')" />` : ""}
+      </div>
+      <div class="atm-np-body">
+        <div class="atm-np-meta">
+          <span class="atm-news-src-pill">${esc(item.sourceName)}</span>
+          <span>${esc(timeStr)}</span>
+        </div>
+        <h4 class="atm-np-title">${esc(item.title)}</h4>
+        <div class="atm-np-excerpt">${esc(textBody)}</div>
+        ${isLoading ? `<div class="atm-np-loading">${tr("Загрузка текста с сайта...", "Saytdan matn yuklanmoqda...")}</div>` : ""}
+        <div class="atm-np-foot">
+          <span style="font-size:11px; color:var(--text-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(extractHostLabel(safeLink))}</span>
+          <a href="${esc(safeLink)}" target="_blank" rel="noopener noreferrer" class="atm-np-open-link">
+            <span>${tr("Открыть оригинал", "Asl maqolani oçiş")}</span>
+            <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 6h-6a2 2 0 0 0 -2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-6"/><path d="M11 13l9 -9"/><path d="M15 4h5v5"/></svg>
+          </a>
+        </div>
+      </div>
+    `;
+  }
+
+  function positionNewsPreviewCard(card, anchorEl) {
+    const r = anchorEl.getBoundingClientRect();
+    const cw = card.offsetWidth || 400;
+    const ch = card.offsetHeight || 340;
+    const pad = 12;
+    let left = r.left + r.width / 2 - cw / 2;
+    if (left < pad) left = pad;
+    if (left + cw + pad > window.innerWidth) left = window.innerWidth - cw - pad;
+    let top = r.bottom + 8;
+    if (top + ch + pad > window.innerHeight && r.top - ch - 8 > pad) {
+      top = r.top - ch - 8;
+    }
+    if (top < pad) top = pad;
+    card.style.left = `${Math.round(left)}px`;
+    card.style.top = `${Math.round(top)}px`;
+  }
+
+  function showNewsPreviewFor(anchorEl, item) {
+    if (!anchorEl || !item) return;
+    _npActiveItem = item;
+    const card = ensureNewsPreviewCardEl();
+    const cached = item.link ? _articlePreviewCache.get(item.link) : null;
+    const needFetch = Boolean(item.link && !cached);
+
+    renderNewsPreviewContent(card, item, cached, needFetch);
+    card.classList.remove("hidden");
+    positionNewsPreviewCard(card, anchorEl);
+
+    if (needFetch) {
+      fetchFullArticlePreview(item.link).then((enriched) => {
+        if (_npActiveItem !== item || card.classList.contains("hidden")) return;
+        renderNewsPreviewContent(card, item, enriched, false);
+        positionNewsPreviewCard(card, anchorEl);
+      });
+    }
+  }
+
+  window.renderNewsTickerBar = function() {
+    const me = getMe();
+    const dash = document.getElementById("view-dashboard");
+    if (!me || !dash) return;
+
+    const head = dash.querySelector(".page-header, .dash-header, .section-header");
+    let bar = document.getElementById("atmNewsTickerBar");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "atmNewsTickerBar";
+      bar.className = "atm-news-ticker-bar";
+      if (head && head.parentElement) {
+        head.insertAdjacentElement("afterend", bar);
+      } else {
+        dash.insertBefore(bar, dash.firstChild);
+      }
+    }
+
+    bar.classList.toggle("is-paused", _rssManualPaused);
+
+    const playSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M7 4v16l13 -8z"/></svg>`;
+    const pauseSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M6 5m0 1a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1z"/><path d="M14 5m0 1a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1z"/></svg>`;
+    const refSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg>`;
+    const gearSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065z"/><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/></svg>`;
+
+    let marqueeInner = "";
+    if (_rssItems.length) {
+      const renderChunk = () => _rssItems.map((it, idx) => {
+        const tm = formatNewsShortTime(it.pubDate, it.ts);
+        return `
+          <a href="${esc(it.link || "#")}" target="_blank" rel="noopener noreferrer" class="atm-news-item" data-rss-idx="${idx}">
+            <span class="atm-news-src-pill">${esc(it.sourceName)}</span>
+            <span>${esc(it.title)}</span>
+            ${tm ? `<span class="atm-news-time">${esc(tm)}</span>` : ""}
+          </a>
+          <span class="atm-news-sep" aria-hidden="true"></span>
+        `;
+      }).join("");
+      const durSec = Math.max(45, Math.min(240, Math.round(_rssItems.length * 7.5)));
+      // Две идентичные копии трека для бесшовного цикличного движения
+      marqueeInner = `<div class="atm-news-track" style="--atm-marquee-dur:${durSec}s;">${renderChunk()}${renderChunk()}</div>`;
+    } else if (_rssFetching) {
+      marqueeInner = `<span style="font-size:12.5px; color:var(--text-muted); padding-left:6px;">${tr("Загрузка новостных RSS-лент Узбекистана...", "Özbekiston RSS yangiliklar lentasi yuklanmoqda...")}</span>`;
+    } else {
+      marqueeInner = `<span style="font-size:12.5px; color:var(--text-muted); padding-left:6px;">${tr("Нет активных новостей. Проверьте RSS-источники в настройках.", "Faol yangiliklar yöq. Sozlamalarda RSS manbalarini tekşiring.")}</span>`;
+    }
+
+    bar.innerHTML = `
+      <span class="atm-news-badge">
+        <span class="atm-news-live-dot"></span>
+        <span>${tr("Новости", "Yangiliklar")}</span>
+      </span>
+      <div class="atm-news-marquee-wrap" id="atmNewsMarqueeWrap">${marqueeInner}</div>
+      <div class="atm-news-controls">
+        <button type="button" class="atm-news-ctrl-btn ${_rssManualPaused ? "active" : ""}" id="atmNewsPauseBtn" title="${_rssManualPaused ? tr("Продолжить ленту", "Lentani davom ettiriş") : tr("Пауза ленты", "Lentani töxtatiş")}">
+          ${_rssManualPaused ? playSvg : pauseSvg}
+        </button>
+        <button type="button" class="atm-news-ctrl-btn ${_rssFetching ? "spinning" : ""}" id="atmNewsRefreshBtn" title="${tr("Обновить новости", "Yangiliklarni yangilaş")}">
+          ${refSvg}
+        </button>
+        <button type="button" class="atm-news-ctrl-btn" id="atmNewsSettingsBtn" title="${tr("Управление RSS-лентами", "RSS lentalarini boşqariş")}">
+          ${gearSvg}
+        </button>
+      </div>
+    `;
+
+    const pauseBtn = document.getElementById("atmNewsPauseBtn");
+    if (pauseBtn) {
+      pauseBtn.onclick = () => {
+        _rssManualPaused = !_rssManualPaused;
+        window.portalUiSounds.play("tap");
+        renderNewsTickerBar();
+      };
+    }
+    const refBtn = document.getElementById("atmNewsRefreshBtn");
+    if (refBtn) {
+      refBtn.onclick = () => {
+        window.portalUiSounds.play("tap");
+        refreshAllRssFeeds(true);
+      };
+    }
+    const setBtn = document.getElementById("atmNewsSettingsBtn");
+    if (setBtn) {
+      setBtn.onclick = () => {
+        window.portalUiSounds.play("tap");
+        openRssManagerModal();
+      };
+    }
+
+    // Привязываем hover-предпросмотр к заголовкам статей
+    bar.querySelectorAll(".atm-news-item").forEach(aEl => {
+      aEl.addEventListener("mouseenter", () => {
+        const idx = Number(aEl.dataset.rssIdx);
+        const item = _rssItems[idx];
+        if (!item) return;
+        clearTimeout(_npHideTimer);
+        clearTimeout(_npShowTimer);
+        _npShowTimer = setTimeout(() => {
+          showNewsPreviewFor(aEl, item);
+        }, 230);
+      });
+      aEl.addEventListener("mouseleave", () => {
+        scheduleHideNewsPreview();
+      });
+    });
+  };
+
+  // Модалка управления RSS-лентами (добавление, изменение, удаление, вкл/выкл, сброс)
+  function renderRssManagerModalBody() {
+    const body = document.getElementById("atmRssManagerBody");
+    if (!body) return;
+    const feeds = loadRssFeedsConfig();
+
+    const rowsHtml = feeds.map(f => {
+      const stat = _rssFeedStats[f.id];
+      const badgeTxt = !f.enabled
+        ? tr("Выкл.", "Öçiq")
+        : (stat ? (stat.ok ? `${stat.count} ${tr("шт.", "ta")}` : tr("Нет ответа", "Javob yöq")) : "—");
+      const safeId = esc(f.id);
+
+      if (_rssEditingId === f.id) {
+        return `
+          <div class="atm-rss-row">
+            <div class="atm-rss-edit-grid">
+              <input type="text" class="atm-rss-input" id="atmRssEditName" value="${esc(f.name)}" placeholder="${tr("Название", "Nomi")}" />
+              <input type="url" class="atm-rss-input" id="atmRssEditUrl" value="${esc(f.url)}" placeholder="https://.../rss" />
+              <button type="button" class="btn-orange sm" style="height:36px;" onclick="saveEditedRssFeed('${safeId}')">${tr("Сохранить", "Saqlaş")}</button>
+              <button type="button" class="btn-export sm" style="height:36px;" onclick="cancelEditRssFeed()">${tr("Отмена", "Bekor")}</button>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="atm-rss-row ${f.enabled ? "" : "disabled"}">
+          <div class="atm-rss-row-info">
+            <div class="atm-rss-row-name">
+              <span>${esc(f.name)}</span>
+              <span class="atm-news-src-pill">${esc(badgeTxt)}</span>
+            </div>
+            <div class="atm-rss-row-url" title="${esc(f.url)}">${esc(f.url)}</div>
+          </div>
+          <div class="atm-rss-row-actions">
+            <button type="button" class="atm-news-ctrl-btn" onclick="toggleRssFeedEnabled('${safeId}')" title="${f.enabled ? tr("Отключить ленту", "Lentani öçiriş") : tr("Включить ленту", "Lentani yoqiş")}">
+              <span class="atm-switch-track ${f.enabled ? "on" : ""}" style="transform:scale(0.75);"></span>
+            </button>
+            <button type="button" class="atm-news-ctrl-btn" onclick="startEditRssFeed('${safeId}')" title="${tr("Изменить", "Tahrirlaş")}">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4"/><path d="M13.5 6.5l4 4"/></svg>
+            </button>
+            <button type="button" class="atm-news-ctrl-btn" onclick="deleteRssFeedById('${safeId}')" title="${tr("Удалить", "Öçiriş")}">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg>
+            </button>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    body.innerHTML = `
+      <div class="atm-rss-add-form">
+        <input type="text" id="atmRssNewName" class="atm-rss-input" placeholder="${tr("Название (напр. Daryo.uz)", "Nomi (mas. Daryo.uz)")}" maxlength="32" />
+        <input type="url" id="atmRssNewUrl" class="atm-rss-input" placeholder="https://example.uz/rss" />
+        <button type="button" class="btn-orange sm" style="height:38px; white-space:nowrap;" onclick="addCustomRssFeed()">+ ${tr("Добавить", "Qöşiş")}</button>
+      </div>
+      <div class="atm-rss-list">${rowsHtml || `<div class="st-meta" style="text-align:center; padding:18px;">${tr("Список RSS пуст", "RSS röyxati böş")}</div>`}</div>
+    `;
+
+    const urlInp = document.getElementById("atmRssNewUrl");
+    if (urlInp) {
+      urlInp.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") { e.preventDefault(); addCustomRssFeed(); }
+      });
+    }
+  }
+
+  window.openRssManagerModal = function() {
+    _rssEditingId = "";
+    let modal = document.getElementById("atmRssManagerModal");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "atmRssManagerModal";
+      modal.className = "modal-backdrop hidden";
+      modal.style.zIndex = "1550";
+      modal.addEventListener("click", () => modal.classList.add("hidden"));
+      document.body.appendChild(modal);
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && !modal.classList.contains("hidden")) modal.classList.add("hidden");
+      });
+    }
+
+    modal.innerHTML = `
+      <div class="modal-box" onclick="event.stopPropagation()">
+        <div class="modal-head">
+          <div>
+            <h3 class="modal-title">${tr("Настройка RSS-лент новостей", "RSS yangiliklar lentalarini sozlaş")}</h3>
+            <div class="st-meta">${tr("Добавляйте, изменяйте или удаляйте собственные RSS-источники", "Öz RSS manbalaringizni qöşing, tahrirlang yoki öçiring")}</div>
+          </div>
+          <button type="button" class="icon-circle-btn sm" onclick="document.getElementById('atmRssManagerModal')?.classList.add('hidden')">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div class="modal-body" id="atmRssManagerBody"></div>
+        <div class="modal-foot" style="justify-content:space-between;">
+          <button type="button" class="btn-export sm" onclick="resetDefaultRssFeeds()">${tr("Сбросить по умолчанию", "Standart lentalarga qaytariş")}</button>
+          <button type="button" class="btn-export" onclick="document.getElementById('atmRssManagerModal')?.classList.add('hidden')">${tr("Закрыть", "Yopiş")}</button>
+        </div>
+      </div>
+    `;
+    renderRssManagerModalBody();
+    modal.classList.remove("hidden");
+  };
+
+  window.addCustomRssFeed = function() {
+    const nameInp = document.getElementById("atmRssNewName");
+    const urlInp = document.getElementById("atmRssNewUrl");
+    const rawUrl = String(urlInp ? urlInp.value : "").trim();
+    if (!/^https?:\/\/.+/i.test(rawUrl)) {
+      if (typeof showToast === "function") showToast(tr("Введите корректную RSS-ссылку (http:// или https://)", "Töğri RSS havolasini kiriting (http:// yoki https://)"), { type: "warning" });
+      return;
+    }
+    const name = String(nameInp ? nameInp.value : "").trim() || extractHostLabel(rawUrl);
+    const list = loadRssFeedsConfig();
+    list.push({ id: `rss_${Date.now()}`, name, url: rawUrl, enabled: true });
+    saveRssFeedsConfig(list);
+    window.portalUiSounds.play("save");
+    renderRssManagerModalBody();
+    refreshAllRssFeeds(true);
+    if (typeof showToast === "function") showToast(`${tr("RSS-лента добавлена", "RSS lenta qöşildi")}: ${name}`);
+  };
+
+  window.startEditRssFeed = function(feedId) {
+    _rssEditingId = feedId;
+    renderRssManagerModalBody();
+  };
+
+  window.cancelEditRssFeed = function() {
+    _rssEditingId = "";
+    renderRssManagerModalBody();
+  };
+
+  window.saveEditedRssFeed = function(feedId) {
+    const newName = String(document.getElementById("atmRssEditName")?.value || "").trim();
+    const newUrl = String(document.getElementById("atmRssEditUrl")?.value || "").trim();
+    if (!/^https?:\/\/.+/i.test(newUrl)) {
+      if (typeof showToast === "function") showToast(tr("Введите корректную RSS-ссылку", "Töğri RSS havolasini kiriting"), { type: "warning" });
+      return;
+    }
+    const list = loadRssFeedsConfig().map(f => (
+      f.id === feedId ? { ...f, name: newName || extractHostLabel(newUrl), url: newUrl } : f
+    ));
+    saveRssFeedsConfig(list);
+    _rssEditingId = "";
+    window.portalUiSounds.play("save");
+    renderRssManagerModalBody();
+    refreshAllRssFeeds(true);
+    if (typeof showToast === "function") showToast(tr("RSS-лента обновлена", "RSS lenta yangilandi"));
+  };
+
+  window.toggleRssFeedEnabled = function(feedId) {
+    const list = loadRssFeedsConfig().map(f => (f.id === feedId ? { ...f, enabled: !f.enabled } : f));
+    saveRssFeedsConfig(list);
+    window.portalUiSounds.play("tap");
+    renderRssManagerModalBody();
+    refreshAllRssFeeds(true);
+  };
+
+  window.deleteRssFeedById = function(feedId) {
+    const list = loadRssFeedsConfig().filter(f => f.id !== feedId);
+    saveRssFeedsConfig(list);
+    if (_rssEditingId === feedId) _rssEditingId = "";
+    window.portalUiSounds.play("tap");
+    renderRssManagerModalBody();
+    refreshAllRssFeeds(true);
+    if (typeof showToast === "function") showToast(tr("RSS-лента удалена", "RSS lenta öçirildi"));
+  };
+
+  window.resetDefaultRssFeeds = function() {
+    saveRssFeedsConfig(DEFAULT_RSS_FEEDS.map(f => ({ ...f })));
+    _rssEditingId = "";
+    window.portalUiSounds.play("save");
+    renderRssManagerModalBody();
+    refreshAllRssFeeds(true);
+    if (typeof showToast === "function") showToast(tr("Восстановлены стандартные RSS-ленты", "Standart RSS lentalar tiklandi"));
+  };
+
   // ---------- 7. БЕЗОПАСНЫЕ ХУКИ И ЖИЗНЕННЫЙ ЦИКЛ ----------
   let _prevUnreadCount = null;
 
   function syncDashboardAtmosphere() {
     if (!getMe()) return;
     renderSamarkandWeatherPill();
+    renderFxTickerPill(false);
+    renderNewsTickerBar();
     renderMyDayDashboardWidget();
     syncProfileAtmosphereControls();
   }
@@ -2131,6 +4059,10 @@
         if (achModal && !achModal.classList.contains("hidden")) openAchievementsModal();
         const wPop = document.getElementById("atmWeatherPopover");
         if (wPop && !wPop.classList.contains("hidden")) renderWeatherPopoverBody(wPop);
+        const fxPop = document.getElementById("atmFxPopover");
+        if (fxPop && !fxPop.classList.contains("hidden")) renderFxPopoverBody(fxPop);
+        const rssMod = document.getElementById("atmRssManagerModal");
+        if (rssMod && !rssMod.classList.contains("hidden")) openRssManagerModal();
         return res;
       };
       w.__atmWrapped = true;
@@ -2209,6 +4141,9 @@
   ensureAtmosphereStyles();
   installHooks();
   fetchSamarkandWeather(false);
+  fetchCurrencyRates(false);
+  startFxRotationTimer();
+  refreshAllRssFeeds(false);
 
   if (getMe()) {
     syncDashboardAtmosphere();
@@ -2227,6 +4162,8 @@
         const dash = document.getElementById("view-dashboard");
         if (dash && !dash.classList.contains("hidden")) {
           if (!document.getElementById("dashSamarkandWeatherPill")) renderSamarkandWeatherPill();
+          if (!document.getElementById("dashCurrencyTickerPill")) renderFxTickerPill(false);
+          if (!document.getElementById("atmNewsTickerBar")) renderNewsTickerBar();
           if (!document.getElementById("atmMyDaySection")) renderMyDayDashboardWidget();
         }
         syncProfileAtmosphereControls();
@@ -2240,6 +4177,8 @@
     if (!getMe()) return;
     renderSamarkandWeatherPill();
     fetchSamarkandWeather(false);
+    fetchCurrencyRates(false);
+    refreshAllRssFeeds(false);
     computeUserAchievements(false);
   }, 15 * 60 * 1000);
 })();
