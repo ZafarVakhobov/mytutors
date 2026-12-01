@@ -251,7 +251,7 @@
         flex-wrap: wrap;
         align-items: center;
         gap: 8px;
-        flex: 1 1 auto;
+        flex: 0 1 auto;
       }
       #studentsAllToolbar {
         flex-direction: column;
@@ -9251,9 +9251,10 @@ ${docRelsItems}
         node.style.setProperty("flex", "1 1 auto", "important");
       });
 
-      // Соседние фильтры (.custom-select и др.) не сжимаются и аккуратно прижимаются к правому краю
+      // Соседние фильтры (.st-all-filters, .custom-select и др.) занимают только свою ширину и прижимаются к правому краю
       Array.from(row.children).forEach(sib => {
         if (sib !== searchSlot) {
+          sib.style.setProperty("flex-grow", "0", "important");
           sib.style.setProperty("flex-shrink", "0", "important");
         }
       });
