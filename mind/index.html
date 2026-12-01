@@ -1,0 +1,2961 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>MyTutors — Архитектура портала</title>
+  <style>
+    /* ==================== DESIGN TOKENS (LIGHT & DARK) ==================== */
+    :root {
+      --bg-canvas: #f8fafc;
+      --dot-color: #cbd5e1;
+      --surface: #ffffff;
+      --surface-glass: rgba(255, 255, 255, 0.9);
+      --surface-alt: #f1f5f9;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --accent: #ff6b3d;
+      --accent-soft: rgba(255, 107, 61, 0.12);
+      --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 10px 28px rgba(15, 23, 42, 0.08);
+      --shadow-lg: 0 18px 44px rgba(15, 23, 42, 0.14);
+      --card-bg: #ffffff;
+      --card-stroke: #e2e8f0;
+      --badge-bg: #f1f5f9;
+      --badge-text: #334155;
+      --cross-idle: 0.24;
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    html[data-theme="dark"] {
+      --bg-canvas: #0f1117;
+      --dot-color: #262c3a;
+      --surface: #181b23;
+      --surface-glass: rgba(24, 27, 35, 0.9);
+      --surface-alt: #212633;
+      --border: #2a2f3d;
+      --border-strong: #394154;
+      --text: #f1f5f9;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --accent: #ff6b3d;
+      --accent-soft: rgba(255, 107, 61, 0.18);
+      --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.28);
+      --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.42);
+      --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.56);
+      --card-bg: #181b23;
+      --card-stroke: #2a2f3d;
+      --badge-bg: #232938;
+      --badge-text: #cbd5e1;
+      --cross-idle: 0.30;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-canvas);
+      color: var(--text);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    /* ==================== DOT-GRID INTERACTIVE CANVAS ==================== */
+    .canvas-viewport {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      cursor: grab;
+      touch-action: none;
+      background-color: var(--bg-canvas);
+      background-image: radial-gradient(var(--dot-color) 1.25px, transparent 1.25px);
+      background-size: 24px 24px;
+      user-select: none;
+      transition: background-color 0.25s ease;
+    }
+
+    .canvas-viewport.dragging {
+      cursor: grabbing;
+    }
+
+    #mindmapSvg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* ==================== SVG ELEMENT STYLES ==================== */
+    .mm-branch-path {
+      fill: none;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      transition: opacity 0.22s ease, stroke-width 0.2s ease;
+    }
+
+    .mm-branch-path.level-1 {
+      stroke-width: 2.8;
+    }
+
+    .mm-branch-path.dimmed {
+      opacity: 0.14;
+    }
+
+    .mm-cross-path {
+      fill: none;
+      stroke-width: 1.5;
+      stroke-dasharray: 6 5;
+      stroke-linecap: round;
+      opacity: var(--cross-idle);
+      transition: opacity 0.22s ease, stroke-width 0.22s ease;
+      animation: dashFlow 24s linear infinite;
+    }
+
+    .mm-cross-path.active {
+      opacity: 0.96;
+      stroke-width: 2.25;
+      animation: dashFlow 9s linear infinite;
+    }
+
+    .mm-cross-path.dimmed {
+      opacity: 0.05;
+    }
+
+    @keyframes dashFlow {
+      from { stroke-dashoffset: 220; }
+      to { stroke-dashoffset: 0; }
+    }
+
+    .mm-node {
+      cursor: pointer;
+      transition: opacity 0.22s ease;
+    }
+
+    .mm-node.dimmed {
+      opacity: 0.22;
+    }
+
+    .mm-node-card {
+      fill: var(--card-bg);
+      stroke: var(--card-stroke);
+      stroke-width: 1.25;
+      transition: stroke 0.18s ease, stroke-width 0.18s ease, fill 0.25s ease;
+    }
+
+    .mm-node:hover .mm-node-card {
+      stroke-width: 1.85;
+    }
+
+    .mm-node.selected .mm-node-card {
+      stroke-width: 2.4;
+    }
+
+    .mm-node.search-hit .mm-node-card {
+      stroke: var(--accent);
+      stroke-width: 2.5;
+    }
+
+    .mm-collapse-btn {
+      cursor: pointer;
+    }
+
+    .mm-collapse-circle {
+      fill: var(--surface);
+      stroke-width: 1.6;
+      transition: fill 0.15s ease;
+    }
+
+    .mm-collapse-btn:hover .mm-collapse-circle {
+      fill: var(--surface-alt);
+    }
+
+    /* ==================== TOP COMPACT TOOLBAR ==================== */
+    .topbar {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 12px;
+      border-radius: 16px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px) saturate(160%);
+      -webkit-backdrop-filter: blur(16px) saturate(160%);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-md);
+      flex-wrap: wrap;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 4px 12px rgba(255, 107, 61, 0.32);
+    }
+
+    .brand-title-wrap {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .brand-title {
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: -0.015em;
+      color: var(--text);
+      white-space: nowrap;
+      line-height: 1.2;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      white-space: nowrap;
+    }
+
+    .topbar-center {
+      flex: 1 1 210px;
+      max-width: 360px;
+      min-width: 160px;
+    }
+
+    .search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+      width: 100%;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 11px;
+      color: var(--text-muted);
+      pointer-events: none;
+      display: inline-flex;
+    }
+
+    .search-input {
+      width: 100%;
+      height: 36px;
+      padding: 0 74px 0 34px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 500;
+      outline: none;
+      transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .search-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .search-input:focus {
+      background: var(--surface);
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .search-meta {
+      position: absolute;
+      right: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .search-count {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 2px 6px;
+      border-radius: 6px;
+      display: none;
+    }
+
+    .search-count.visible {
+      display: inline-block;
+    }
+
+    .search-clear {
+      width: 22px;
+      height: 22px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-muted);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .search-clear.visible {
+      display: inline-flex;
+    }
+
+    .search-clear:hover {
+      background: var(--border);
+      color: var(--text);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    /* Segmented RU | ÖZ Switcher */
+    .lang-segment {
+      display: inline-flex;
+      align-items: center;
+      height: 36px;
+      padding: 3px;
+      border-radius: 10px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      gap: 2px;
+    }
+
+    .lang-btn {
+      height: 28px;
+      padding: 0 10px;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .lang-btn:hover {
+      color: var(--text);
+    }
+
+    .lang-btn.active {
+      background: var(--surface);
+      color: var(--accent);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .tb-btn {
+      height: 36px;
+      padding: 0 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      text-decoration: none;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+    }
+
+    .tb-btn:hover {
+      background: var(--surface-alt);
+      border-color: var(--border-strong);
+    }
+
+    .tb-btn:active {
+      transform: scale(0.98);
+    }
+
+    .tb-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .tb-btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(255, 107, 61, 0.25);
+    }
+
+    .tb-btn.primary:hover {
+      filter: brightness(1.06);
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .tb-btn.icon-only {
+      width: 36px;
+      padding: 0;
+      justify-content: center;
+    }
+
+    /* ==================== BOTTOM-LEFT SCALE SUMMARY & LEGEND ==================== */
+    .bottom-left-stack {
+      position: fixed;
+      left: 12px;
+      bottom: 12px;
+      z-index: 35;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-width: calc(100vw - 220px);
+    }
+
+    .summary-pill {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 7px 12px;
+      border-radius: 13px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-md);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .summary-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .summary-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .summary-sep {
+      width: 1px;
+      height: 13px;
+      background: var(--border-strong);
+    }
+
+    .legend-pill {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 6px 12px;
+      border-radius: 12px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: color 0.15s ease;
+    }
+
+    .legend-item:hover {
+      color: var(--text);
+    }
+
+    .legend-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+
+    /* ==================== BOTTOM-RIGHT ZOOM CONTROLS ==================== */
+    .zoom-controls {
+      position: fixed;
+      right: 12px;
+      bottom: 12px;
+      z-index: 35;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px;
+      border-radius: 14px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-md);
+    }
+
+    .zoom-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 0.14s ease, color 0.14s ease;
+    }
+
+    .zoom-btn:hover {
+      background: var(--surface-alt);
+      color: var(--accent);
+    }
+
+    .zoom-pct {
+      min-width: 48px;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text);
+      padding: 0 4px;
+    }
+
+    .zoom-sep {
+      width: 1px;
+      height: 18px;
+      background: var(--border);
+      margin: 0 2px;
+    }
+
+    /* ==================== RIGHT INSPECTOR DRAWER ==================== */
+    .inspector-drawer {
+      position: fixed;
+      top: 70px;
+      right: 12px;
+      bottom: 64px;
+      width: 376px;
+      max-width: calc(100vw - 24px);
+      z-index: 45;
+      display: flex;
+      flex-direction: column;
+      border-radius: 18px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(20px) saturate(170%);
+      -webkit-backdrop-filter: blur(20px) saturate(170%);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-lg);
+      transform: translateX(calc(100% + 28px));
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+      overflow: hidden;
+    }
+
+    .inspector-drawer.open {
+      transform: translateX(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .inspector-head {
+      padding: 16px 18px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .inspector-branch-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .inspector-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 800;
+      line-height: 1.25;
+      color: var(--text);
+      letter-spacing: -0.015em;
+    }
+
+    .inspector-sub {
+      margin-top: 4px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-muted);
+      word-break: break-word;
+    }
+
+    .inspector-close {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.15s ease;
+    }
+
+    .inspector-close:hover {
+      background: var(--surface-alt);
+      color: var(--text);
+    }
+
+    .inspector-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .inspector-section-label {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .inspector-desc {
+      margin: 0;
+      font-size: 13.5px;
+      line-height: 1.58;
+      color: var(--text-secondary);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+
+    .inspector-links-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .inspector-link-chip {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-family: var(--font-sans);
+      text-align: left;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.12s ease;
+    }
+
+    .inspector-link-chip:hover {
+      border-color: var(--accent);
+      background: var(--surface-alt);
+      transform: translateX(2px);
+    }
+
+    .link-chip-main {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .link-chip-target {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .link-chip-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .link-chip-rel {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .link-chip-dir {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--surface-alt);
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .inspector-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tech-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 7px;
+      background: var(--badge-bg);
+      color: var(--badge-text);
+      border: 1px solid var(--border);
+    }
+
+    .inspector-foot {
+      padding: 12px 18px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* ==================== TOAST NOTIFICATION ==================== */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 22px;
+      transform: translate(-50%, 14px);
+      z-index: 60;
+      padding: 9px 15px;
+      border-radius: 12px;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 12.5px;
+      font-weight: 600;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: var(--shadow-lg);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .toast.visible {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    /* ==================== RESPONSIVE ADJUSTMENTS ==================== */
+    @media (max-width: 1120px) {
+      .tb-btn .btn-label {
+        display: none;
+      }
+      .tb-btn {
+        width: 36px;
+        padding: 0;
+        justify-content: center;
+      }
+    }
+
+    @media (max-width: 900px) {
+      .topbar-center {
+        order: 3;
+        flex: 1 1 100%;
+        max-width: none;
+      }
+      .bottom-left-stack {
+        display: none;
+      }
+      .inspector-drawer {
+        top: auto;
+        left: 12px;
+        right: 12px;
+        bottom: 64px;
+        width: auto;
+        max-width: none;
+        max-height: 54vh;
+        transform: translateY(calc(100% + 24px));
+      }
+      .inspector-drawer.open {
+        transform: translateY(0);
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ==================== TOP COMPACT TOOLBAR ==================== -->
+  <header class="topbar" role="banner">
+    <div class="topbar-left">
+      <div class="brand-badge" aria-hidden="true">
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M22 9l-10 -4l-10 4l10 4l10 -4v6"/>
+          <path d="M6 10.6v5.4a6 3 0 0 0 12 0v-5.4"/>
+        </svg>
+      </div>
+      <div class="brand-title-wrap">
+        <span class="brand-title" id="topbarTitle">Архитектура портала</span>
+        <span class="brand-sub">mytutors.uz • Worker v5 + R2 + v17</span>
+      </div>
+    </div>
+
+    <div class="topbar-center">
+      <div class="search-box">
+        <span class="search-icon" aria-hidden="true">
+          <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/>
+            <path d="M21 21l-6 -6"/>
+          </svg>
+        </span>
+        <input
+          type="text"
+          id="searchInput"
+          class="search-input"
+          placeholder="Поиск по модулям, API... (Ctrl+K)"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <div class="search-meta">
+          <span id="searchCount" class="search-count">0</span>
+          <button type="button" id="searchClearBtn" class="search-clear" title="Очистить" aria-label="Очистить">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 6l-12 12"/><path d="M6 6l12 12"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <!-- RU | ÖZ Segmented Toggle -->
+      <div class="lang-segment" role="group" aria-label="Language">
+        <button type="button" id="langBtnRu" class="lang-btn active" data-lang="ru">RU</button>
+        <button type="button" id="langBtnOz" class="lang-btn" data-lang="oz">ÖZ</button>
+      </div>
+
+      <button type="button" id="toggleFlowsBtn" class="tb-btn active">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M7 18m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/>
+          <path d="M7 6m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/>
+          <path d="M17 6m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/>
+          <path d="M7 8v8"/>
+          <path d="M9 18h6a2 2 0 0 0 2 -2v-5"/>
+          <path d="M14 14l3 -3l3 3"/>
+        </svg>
+        <span class="btn-label" id="flowsBtnLabel">Потоки</span>
+      </button>
+
+      <button type="button" id="toggleBranchesBtn" class="tb-btn">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M7 7l5 5l5 -5"/><path d="M7 13l5 5l5 -5"/>
+        </svg>
+        <span class="btn-label" id="toggleBranchesLabel">Свернуть</span>
+      </button>
+
+      <button type="button" id="themeToggleBtn" class="tb-btn icon-only" aria-label="Theme">
+        <svg id="themeIconSun" xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
+          <path d="M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/>
+          <path d="M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7"/>
+        </svg>
+        <svg id="themeIconMoon" xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z"/>
+        </svg>
+      </button>
+
+      <button type="button" id="exportSvgBtn" class="tb-btn primary">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/>
+          <path d="M7 11l5 5l5 -5"/>
+          <path d="M12 4l0 12"/>
+        </svg>
+        <span class="btn-label" id="exportSvgLabel">Скачать SVG</span>
+      </button>
+
+      <a href="https://mytutors.uz" class="tb-btn" id="backPortalLink">
+        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 6h-6a2 2 0 0 0 -2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-6"/>
+          <path d="M11 13l9 -9"/>
+          <path d="M15 4h5v5"/>
+        </svg>
+        <span class="btn-label" id="backPortalLabel">На портал</span>
+      </a>
+    </div>
+  </header>
+
+  <!-- ==================== FULL-VIEWPORT INTERACTIVE MINDMAP ==================== -->
+  <main class="canvas-viewport" id="canvasViewport">
+    <svg id="mindmapSvg" xmlns="http://www.w3.org/2000/svg">
+      <defs id="svgDefs"></defs>
+      <g id="viewportTransform">
+        <g id="layerSideHeaders"></g>
+        <g id="layerCrossLinks"></g>
+        <g id="layerTreeBranches"></g>
+        <g id="layerNodes"></g>
+        <g id="layerActiveOverlay"></g>
+      </g>
+    </svg>
+  </main>
+
+  <!-- ==================== BOTTOM-LEFT STATS & COLOR LEGEND ==================== -->
+  <aside class="bottom-left-stack" aria-label="Architecture Summary">
+    <div class="legend-pill" id="legendBar"></div>
+    <div class="summary-pill" id="statsBar"></div>
+  </aside>
+
+  <!-- ==================== BOTTOM-RIGHT ZOOM CONTROLS ==================== -->
+  <div class="zoom-controls" role="group" aria-label="Zoom Controls">
+    <button type="button" id="zoomOutBtn" class="zoom-btn">
+      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M5 12l14 0"/>
+      </svg>
+    </button>
+    <span id="zoomPctLabel" class="zoom-pct">100%</span>
+    <button type="button" id="zoomInBtn" class="zoom-btn">
+      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 5l0 14"/><path d="M5 12l14 0"/>
+      </svg>
+    </button>
+    <span class="zoom-sep"></span>
+    <button type="button" id="fitScreenBtn" class="zoom-btn">
+      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 8v-2a2 2 0 0 1 2 -2h2"/>
+        <path d="M4 16v2a2 2 0 0 0 2 2h2"/>
+        <path d="M16 4h2a2 2 0 0 1 2 2v2"/>
+        <path d="M16 20h2a2 2 0 0 0 2 -2v-2"/>
+        <path d="M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/>
+      </svg>
+    </button>
+  </div>
+
+  <!-- ==================== RIGHT INSPECTOR DRAWER ==================== -->
+  <aside class="inspector-drawer" id="inspectorDrawer">
+    <div class="inspector-head">
+      <div>
+        <div id="inspBranchPill" class="inspector-branch-pill"></div>
+        <h2 id="inspTitle" class="inspector-title"></h2>
+        <div id="inspSub" class="inspector-sub"></div>
+      </div>
+      <button type="button" id="inspectorCloseBtn" class="inspector-close">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 6l-12 12"/><path d="M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="inspector-body">
+      <div>
+        <div class="inspector-section-label" id="inspDescLabel">Назначение и функции</div>
+        <p id="inspDesc" class="inspector-desc"></p>
+      </div>
+
+      <div id="inspLinksSection">
+        <div class="inspector-section-label" id="inspLinksLabel">Связи и потоки</div>
+        <div id="inspLinksList" class="inspector-links-list"></div>
+      </div>
+
+      <div id="inspTagsSection">
+        <div class="inspector-section-label" id="inspTagsLabel">Технические метки</div>
+        <div id="inspTags" class="inspector-tags"></div>
+      </div>
+    </div>
+
+    <div class="inspector-foot">
+      <button type="button" id="inspFocusBtn" class="tb-btn">
+        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/>
+          <path d="M12 3v3m0 12v3m-9 -9h3m12 0h3"/>
+        </svg>
+        <span id="inspFocusLabel">Центрировать</span>
+      </button>
+      <button type="button" id="inspToggleBranchBtn" class="tb-btn" style="display:none;">
+        <span id="inspToggleBranchText">Свернуть</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <div id="toastEl" class="toast" role="status" aria-live="polite">
+    <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M5 12l5 5l10 -10"/>
+    </svg>
+    <span id="toastText"></span>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* ==================== 1. STORAGE KEYS & UI DICTIONARY (RU / ÖZ) ==================== */
+      const LANG_STORAGE_KEY = "mytutors_mindmap_lang_v1";
+      const THEME_STORAGE_KEY = "mytutors_mindmap_theme_v1";
+
+      const UI_I18N = {
+        ru: {
+          docTitle: "MyTutors — Архитектура портала",
+          topbarTitle: "Архитектура портала",
+          searchPlaceholder: "Поиск по модулям, API... (Ctrl+K)",
+          searchMatches: (n) => `${n} совп.`,
+          flows: "Потоки",
+          collapseAll: "Свернуть",
+          expandAll: "Развернуть",
+          exportSvg: "Скачать SVG",
+          backPortal: "На портал",
+          leftSideHeader: "ИНФРАСТРУКТУРА И СТЕК",
+          rightSideHeader: "ФУНКЦИОНАЛЬНЫЕ МОДУЛИ ПОРТАЛА",
+          stats: ["6 подсистем", "27 модулей", "8 Worker API", "9 журналов", "до 5 000+ студентов"],
+          inspDescLabel: "Назначение и функции",
+          inspLinksLabel: "Связи и потоки",
+          inspTagsLabel: "Технические метки",
+          inspFocus: "Центрировать",
+          inspCollapseBranch: "Свернуть ветку",
+          inspExpandBranch: "Развернуть ветку",
+          hubBadge: "Центральный узел",
+          dirOut: "Исходящая",
+          dirIn: "Входящая",
+          dirParent: "Подсистема",
+          dirChild: "Модуль",
+          relParent: "Входит в подсистему",
+          toastFlowsOn: "Потоки данных включены",
+          toastFlowsOff: "Потоки данных скрыты",
+          toastExportOk: "Схема сохранена в mytutors-mindmap-ru.svg",
+          toastExportErr: "Не удалось экспортировать SVG",
+          zoomInTitle: "Увеличить (+)",
+          zoomOutTitle: "Уменьшить (-)",
+          fitTitle: "По размеру экрана (0)",
+          themeTitle: "Переключить тему",
+          closeTitle: "Закрыть (Esc)"
+        },
+        oz: {
+          docTitle: "MyTutors — Portal arxitekturasi",
+          topbarTitle: "Portal arxitekturasi",
+          searchPlaceholder: "Modullar, API böyiça qidiruv... (Ctrl+K)",
+          searchMatches: (n) => `${n} ta mos`,
+          flows: "Oqimlar",
+          collapseAll: "Yiğish",
+          expandAll: "Yoyiş",
+          exportSvg: "SVG yuklaş",
+          backPortal: "Portalga",
+          leftSideHeader: "INFRATUZILMA VA TEXNOLOGIYALAR",
+          rightSideHeader: "PORTALNING FUNKSIONAL MODULLARI",
+          stats: ["6 ta tizimosti", "27 ta modul", "8 Worker API", "9 ta jurnal", "5 000+ talabagaça"],
+          inspDescLabel: "Vazifasi va funksiyalari",
+          inspLinksLabel: "Boğlanişlar va oqimlar",
+          inspTagsLabel: "Texnik teglar",
+          inspFocus: "Markazlaştiriş",
+          inspCollapseBranch: "Şoxani yiğish",
+          inspExpandBranch: "Şoxani yoyiş",
+          hubBadge: "Markaziy tugun",
+          dirOut: "Çiquvçi",
+          dirIn: "Kiruvçi",
+          dirParent: "Tizimosti",
+          dirChild: "Modul",
+          relParent: "Tizimosti tarkibida",
+          toastFlowsOn: "Ma’lumot oqimlari yoqildi",
+          toastFlowsOff: "Ma’lumot oqimlari yaşirildi",
+          toastExportOk: "Sxema mytutors-mindmap-oz.svg fayliga saqlandi",
+          toastExportErr: "SVG eksport qilib bölmadi",
+          zoomInTitle: "Kattalaştiriş (+)",
+          zoomOutTitle: "Kiçiklaştiriş (-)",
+          fitTitle: "Ekranga moslaş (0)",
+          themeTitle: "Mavzuni almaştiriş",
+          closeTitle: "Yopiş (Esc)"
+        }
+      };
+
+      /* ==================== 2. TABLER-STYLE INLINE SVG ICONS (NO EMOJIS) ==================== */
+      const ICONS = {
+        school: '<path d="M22 9l-10 -4l-10 4l10 4l10 -4v6"/><path d="M6 10.6v5.4a6 3 0 0 0 12 0v-5.4"/>',
+        layers: '<path d="M12 4l-8 4l8 4l8 -4l-8 -4"/><path d="M4 12l8 4l8 -4"/><path d="M4 16l8 4l8 -4"/>',
+        layout: '<path d="M4 4m0 2a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z"/><path d="M4 9l16 0"/><path d="M9 9l0 11"/>',
+        sparkles: '<path d="M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2zm0 -12a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2zm-7 12a6 6 0 0 1 6 -6a6 6 0 0 1 -6 -6a6 6 0 0 1 -6 6a6 6 0 0 1 6 6z"/>',
+        database: '<path d="M12 6m-8 0a8 3 0 1 0 16 0a8 3 0 1 0 -16 0"/><path d="M4 6v6a8 3 0 0 0 16 0v-6"/><path d="M4 12v6a8 3 0 0 0 16 0v-6"/>',
+        shield: '<path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3"/><path d="M9 12l2 2l4 -4"/>',
+        cloud: '<path d="M6.657 18c-2.572 0 -4.657 -2.007 -4.657 -4.483c0 -2.475 2.085 -4.482 4.657 -4.482c.393 -1.762 1.794 -3.2 3.675 -3.773c1.88 -.572 3.956 -.193 5.444 1c1.488 1.19 2.162 3.007 1.77 4.769h.99c1.913 0 3.464 1.56 3.464 3.486c0 1.927 -1.551 3.487 -3.465 3.487h-11.878"/>',
+        server: '<path d="M3 4m0 3a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3z"/><path d="M3 12m0 3a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3z"/><path d="M7 8l0 .01"/><path d="M7 16l0 .01"/>',
+        bucket: '<path d="M4 7h16"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/>',
+        drive: '<path d="M12 10l-6 10l-3 -5l6 -10z"/><path d="M9 15h12l-3 5h-12"/><path d="M15 15l-6 -10h6l6 10z"/>',
+        lock: '<path d="M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6z"/><path d="M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0"/><path d="M8 11v-4a4 4 0 1 1 8 0v4"/>',
+        plug: '<path d="M9.785 6l8.215 8.215l-2.054 2.054a5.81 5.81 0 1 1 -8.215 -8.215l2.054 -2.054z"/><path d="M4 20l3.5 -3.5"/><path d="M15 4l-3.5 3.5"/><path d="M20 9l-3.5 3.5"/>',
+        api: '<path d="M4 13h5"/><path d="M12 16v-8h3a2 2 0 0 1 2 2v1a2 2 0 0 1 -2 2h-3"/><path d="M20 8v8"/><path d="M9 16v-5.5a2.5 2.5 0 0 0 -5 0v5.5"/>',
+        send: '<path d="M15 10l-4 4l6 6l4 -16l-18 7l4 2l2 6l3 -4"/>',
+        book: '<path d="M3 19a9 9 0 0 1 9 0a9 9 0 0 1 9 0"/><path d="M3 6a9 9 0 0 1 9 0a9 9 0 0 1 9 0"/><path d="M3 6l0 13"/><path d="M12 6l0 13"/><path d="M21 6l0 13"/>',
+        users: '<path d="M9 7m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><path d="M21 21v-2a4 4 0 0 0 -3 -3.85"/>',
+        idCard: '<path d="M3 4m0 3a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v10a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3z"/><path d="M9 10m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M15 8l2 0"/><path d="M15 12l2 0"/><path d="M7 16l10 0"/>',
+        activity: '<path d="M3 12h4l3 8l4 -16l3 8h4"/>',
+        fileDoc: '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z"/><path d="M9 9l1 0"/><path d="M9 13l6 0"/><path d="M9 17l6 0"/>',
+        history: '<path d="M12 8l0 4l2 2"/><path d="M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5"/>',
+        chart: '<path d="M3 12m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/><path d="M9 8m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/><path d="M15 4m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v14a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/>',
+        notebook: '<path d="M6 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-11a1 1 0 0 1 -1 -1v-14a1 1 0 0 1 1 -1m3 0v18"/><path d="M13 8l2 0"/><path d="M13 12l2 0"/>',
+        building: '<path d="M3 21l18 0"/><path d="M5 21v-14l8 -4v18"/><path d="M19 21v-10l-6 -4"/><path d="M9 9l0 .01"/><path d="M9 12l0 .01"/><path d="M9 15l0 .01"/><path d="M9 18l0 .01"/>',
+        home: '<path d="M5 12l-2 0l9 -9l9 9l-2 0"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7"/><path d="M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6"/>',
+        folders: '<path d="M9 4h3l2 2h5a2 2 0 0 1 2 2v7a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2"/><path d="M17 17v2a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2h2"/>',
+        paperclip: '<path d="M15 7l-6.5 6.5a1.5 1.5 0 0 0 3 3l6.5 -6.5a3 3 0 0 0 -6 -6l-6.5 6.5a4.5 4.5 0 0 0 9 9l6.5 -6.5"/>',
+        message: '<path d="M8 9h8"/><path d="M8 13h6"/><path d="M18 4a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-5l-5 3v-3h-2a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3h12z"/>',
+        command: '<path d="M7 9a2 2 0 1 1 2 -2v10a2 2 0 1 1 -2 -2h10a2 2 0 1 1 -2 2v-10a2 2 0 1 1 2 2h-10"/>',
+        maximize: '<path d="M4 8v-2a2 2 0 0 1 2 -2h2"/><path d="M4 16v2a2 2 0 0 0 2 2h2"/><path d="M16 4h2a2 2 0 0 1 2 2v2"/><path d="M16 20h2a2 2 0 0 0 2 -2v-2"/>',
+        palette: '<path d="M12 21a9 9 0 0 1 0 -18c4.97 0 9 3.582 9 8c0 1.06 -.474 2.078 -1.318 2.828c-.844 .75 -1.989 1.172 -3.182 1.172h-2.5a2 2 0 0 0 -1 3.75a1.3 1.3 0 0 1 -1 2.25"/><path d="M8.5 10.5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M12.5 7.5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M16.5 10.5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/>'
+      };
+
+      /* ==================== 3. COMPLETE BILINGUAL ARCHITECTURE TREE ==================== */
+      const TREE_DATA = {
+        id: "core-hub",
+        color: "#ff6b3d",
+        icon: "school",
+        ru: {
+          title: "MyTutors",
+          sub: "mytutors.uz • Портал тюторов (до 5 000+ студентов)",
+          badge: "SPA • Google Drive + Cloudflare R2",
+          desc: "Единая цифровая экосистема для координации тюторов, мониторинга студентов, учёта жилья, документации и аналитики. Построена по гибридной архитектуре: лёгкий клиентский интерфейс + JSON-база в Google Drive + объектное медиахранилище Cloudflare R2."
+        },
+        oz: {
+          title: "MyTutors",
+          sub: "mytutors.uz • Tyutorlar portali (5 000+ talabagaça)",
+          badge: "SPA • Google Drive + Cloudflare R2",
+          desc: "Tyutorlar faoliyatini muvofiqlastiriş, talabalar monitoringi, turar joy hisobi, hujjatlaş va tahlil uçun yagona raqamli ekotizim. Gibrid arxitektura asosida qurilgan: yengil klient interfeysi + Google Drive dagi JSON baza + Cloudflare R2 obyektli media xotirasi."
+        },
+        tags: ["mytutors.uz", "5 000+ students", "SPA", "RU / ÖZ"],
+        children: [
+          /* ---------- LEFT SIDE: INFRASTRUCTURE & TECH STACK ---------- */
+          {
+            id: "b-core",
+            side: "left",
+            color: "#2563eb",
+            icon: "layers",
+            ru: {
+              title: "Ядро и Фронтенд",
+              sub: "Клиентская часть • 4 модуля",
+              desc: "Автономная клиентская часть без тяжёлых фреймворков: мгновенная загрузка и модульное расширение."
+            },
+            oz: {
+              title: "Yadro va Frontend",
+              sub: "Klient qismi • 4 ta modul",
+              desc: "Oğir freymvorklarsiz avtonom klient qismi: tezkor yuklaniş va modulli kengayiş."
+            },
+            tags: ["HTML5", "CSS3", "JavaScript", "SPA"],
+            children: [
+              {
+                id: "n-1-1",
+                icon: "layout",
+                ru: {
+                  title: "HTML/CSS и app.js",
+                  sub: "Каркас интерфейса и базовая бизнес-логика",
+                  desc: "index.html, css/style.css и js/app.js формируют основную сетку вкладок, авторизацию, ролевую модель (6 ролей), базовые таблицы и модальные окна."
+                },
+                oz: {
+                  title: "HTML/CSS va app.js",
+                  sub: "Interfeys karkasi va asosiy biznes-mantiq",
+                  desc: "index.html, css/style.css va js/app.js asosiy sahifalar tizimini, avtorizatsiyani, rollar modelini (6 ta rol), asosiy jadvallar va modal oynalarni şakllantiradi."
+                },
+                tags: ["index.html", "css/style.css", "js/app.js", "6 roles"]
+              },
+              {
+                id: "n-1-2",
+                icon: "sparkles",
+                ru: {
+                  title: "Модуль enhancements.js (v17)",
+                  sub: "30 модулей улучшений и слой R2",
+                  desc: "Подключается сразу после app.js. Содержит интеграцию с Cloudflare R2 (фото и документы), Data Health, Паспорт группы, QR-генератор, Lightbox Pro, Command Palette и 2-уровневую защиту кэша."
+                },
+                oz: {
+                  title: "enhancements.js moduli (v17)",
+                  sub: "30 ta takomillaştiriş moduli va R2 qatlami",
+                  desc: "app.js dan darhol keyin ulanadi. Cloudflare R2 integratsiyasi (rasm va hujjatlar), Data Health, Guruh pasporti, QR-generator, Lightbox Pro, Command Palette va 2 bosqiçli keş himoyasini öz içiga oladi."
+                },
+                tags: ["js/enhancements.js", "v17", "30 modules", "MutationObserver"]
+              },
+              {
+                id: "n-1-3",
+                icon: "database",
+                ru: {
+                  title: "Умный кэш localStorage",
+                  sub: "safeSaveLocalState() • Защита от лимита 5 МБ",
+                  desc: "При переполнении квоты браузера автоматически вырезает тяжёлые base64-строки из студентов, чатов и всех 9 журналов, сохраняя все короткие ссылки R2 (https://...) без потери данных."
+                },
+                oz: {
+                  title: "Aqlli localStorage keşi",
+                  sub: "safeSaveLocalState() • 5 MB limitidan himoya",
+                  desc: "Brauzer kvotasi tölganda talabalar, çatlar va barça 9 ta jurnaldagi oğir base64 satrlarini avtomatik olib taşlaydi, lekin barça qisqa R2 havolalarini (https://...) ma’lumot yöqotişsiz saqlab qoladi."
+                },
+                tags: ["localStorage", "safeSaveLocalState()", "2-tier fallback"]
+              },
+              {
+                id: "n-1-4",
+                icon: "shield",
+                ru: {
+                  title: "Ролевой доступ и Безопасность",
+                  sub: "Ultra Encryption • TLS 1.3 • 6 ролей",
+                  desc: "Разграничение прав доступа (Админ, Руководитель, Тютор, Психолог, Инспектор, Комендант) и защищённая передача данных по протоколу TLS 1.3 с шифрованием AES_128_GCM и X25519MLKEM768."
+                },
+                oz: {
+                  title: "Rolli kirish va Xavfsizlik",
+                  sub: "Ultra Encryption • TLS 1.3 • 6 ta rol",
+                  desc: "Kirish huquqlarini ajratiş (Admin, Rahbar, Tyutor, Psixolog, Inspektor, Komendant) hamda TLS 1.3 protokoli, AES_128_GCM va X25519MLKEM768 şifrlaş orqali ma’lumotlarni xavfsiz uzatiş."
+                },
+                tags: ["TLS 1.3", "AES_128_GCM", "X25519MLKEM768", "RBAC"]
+              }
+            ]
+          },
+          {
+            id: "b-cloud",
+            side: "left",
+            color: "#f97316",
+            icon: "cloud",
+            ru: {
+              title: "Облако и Инфраструктура",
+              sub: "Cloudflare + Google Drive + Firebase",
+              desc: "Серверный контур на базе Cloudflare и Google: разделение лёгкого JSON и тяжёлых медиафайлов."
+            },
+            oz: {
+              title: "Bulut va Infratuzilma",
+              sub: "Cloudflare + Google Drive + Firebase",
+              desc: "Cloudflare va Google asosidagi server konturi: yengil JSON va oğir mediafayllarni ajratiş."
+            },
+            tags: ["Cloudflare R2", "Worker v5", "Google Drive", "Firebase"],
+            children: [
+              {
+                id: "n-2-1",
+                icon: "server",
+                ru: {
+                  title: "Cloudflare Worker v5",
+                  sub: "mytutors-parser • 8 API-маршрутов",
+                  desc: "Глобальный edge-воркер на *.workers.dev. Обрабатывает загрузку и отдачу медиа (/upload, /media/, /upload-file, /file/), парсинг Telegram (/tg), прокси HEMIS (/hemis), словарь Cambridge (/cambridge) и CORS-прокси фото (/img)."
+                },
+                oz: {
+                  title: "Cloudflare Worker v5",
+                  sub: "mytutors-parser • 8 ta API yönalişi",
+                  desc: "*.workers.dev dagi global edge-worker. Media yuklaş va uzatiş (/upload, /media/, /upload-file, /file/), Telegram parsing (/tg), HEMIS proksi (/hemis), Cambridge luğati (/cambridge) va rasm CORS-proksisini (/img) bajaradi."
+                },
+                tags: ["/upload", "/upload-file", "/media/", "/file/", "/tg", "/hemis", "/cambridge", "/img"]
+              },
+              {
+                id: "n-2-2",
+                icon: "bucket",
+                ru: {
+                  title: "Cloudflare R2 Storage",
+                  sub: "Бакет mytutors-media • MEDIA_BUCKET",
+                  desc: "Объектное хранилище для портретов студентов (3:4, ~25 КБ), фото обходов, аватаров и документов (PDF, DOCX, XLSX до 15 МБ). Кэширование на 1 год (immutable), нулевая нагрузка на JSON-базу."
+                },
+                oz: {
+                  title: "Cloudflare R2 Storage",
+                  sub: "mytutors-media baketi • MEDIA_BUCKET",
+                  desc: "Talaba portretlari (3:4, ~25 KB), obxod rasmlari, avatarlar va hujjatlar (15 MB gaça PDF, DOCX, XLSX) uçun obyektli xotira. 1 yillik keşlaş (immutable), JSON bazaga nol yuklama."
+                },
+                tags: ["MEDIA_BUCKET", "mytutors-media", "15 MB docs", "5 MB images", "CDN"]
+              },
+              {
+                id: "n-2-3",
+                icon: "drive",
+                ru: {
+                  title: "Google Drive + Apps Script",
+                  sub: "Раздельная JSON-синхронизация папок",
+                  desc: "Основная облачная база данных портала. Каждый тютор синхронизирует свою папку отдельно, что исключает конфликты при одновременной работе и сохраняет историю версий в Google Drive."
+                },
+                oz: {
+                  title: "Google Drive + Apps Script",
+                  sub: "Papkalar böyiça alohida JSON sinxronizatsiya",
+                  desc: "Portalning asosiy bulutli ma’lumotlar bazasi. Har bir tyutor öz papkasini alohida sinxronizatsiya qiladi, bu bir vaqtda işlaşda ziddiyatlarni oldini oladi va Google Drive da versiyalar tarixini saqlaydi."
+                },
+                tags: ["Google Drive", "Google Apps Script", "JSON DB", "Sync Skeletons"]
+              },
+              {
+                id: "n-2-4",
+                icon: "lock",
+                ru: {
+                  title: "Firebase и SSL/CDN",
+                  sub: "Сетевая инфраструктура и сертификаты",
+                  desc: "Поддержка защищённого хостинга, быстрой раздачи статики, проверки SSL/TLS-сертификата (YR1) и стабильной доступности портала mytutors.uz."
+                },
+                oz: {
+                  title: "Firebase va SSL/CDN",
+                  sub: "Tarmoq infratuzilmasi va sertifikatlar",
+                  desc: "Himoyalangan xosting, statik fayllarni tezkor uzatiş, SSL/TLS sertifikatini (YR1) tekşiriş va mytutors.uz portalining barqaror işlaşini ta’minlaş."
+                },
+                tags: ["Firebase", "Cloudflare CDN", "YR1 SSL", "HTTPS"]
+              }
+            ]
+          },
+          {
+            id: "b-ext",
+            side: "left",
+            color: "#0ea5e9",
+            icon: "plug",
+            ru: {
+              title: "Внешние интеграции",
+              sub: "HEMIS • Telegram • Cambridge",
+              desc: "Автоматизация рутины через внешние API: импорт студентов, постов и проверка орфографии."
+            },
+            oz: {
+              title: "Taşqi integratsiyalar",
+              sub: "HEMIS • Telegram • Cambridge",
+              desc: "Taşqi API lar orqali kundalik işlarni avtomatlaştiriş: talabalar, postlar importi va imlo tekşiruvi."
+            },
+            tags: ["HEMIS", "Telegram", "Cambridge Dictionary"],
+            children: [
+              {
+                id: "n-3-1",
+                icon: "api",
+                ru: {
+                  title: "Интеграция HEMIS",
+                  sub: "POST /hemis • Извлечение ID и списков",
+                  desc: "Прокси-запросы к tyutor.hemis.uz через Cloudflare Worker с передачей Bearer-токена для быстрого импорта и сверки списков студентов и HEMIS ID."
+                },
+                oz: {
+                  title: "HEMIS integratsiyasi",
+                  sub: "POST /hemis • ID va röyxatlarni oliş",
+                  desc: "Talabalar röyxati va HEMIS ID larni tezkor import qiliş hamda soliştiriş uçun Bearer-token orqali Cloudflare Worker vositasida tyutor.hemis.uz ga proksi-sörovlar."
+                },
+                tags: ["POST /hemis", "HEMIS ID", "Bearer Token"]
+              },
+              {
+                id: "n-3-2",
+                icon: "send",
+                ru: {
+                  title: "Telegram Парсер + Markdown",
+                  sub: "GET /tg • Очистка эмодзи и экспорт DOCX",
+                  desc: "Импорт публикаций из каналов (@studlifeuniv и др.) с сохранением форматирования (жирный, курсив, цитаты, ссылки), удалением лишних эмодзи и выгрузкой поста с оригинальными фото в Word."
+                },
+                oz: {
+                  title: "Telegram Parser + Markdown",
+                  sub: "GET /tg • Emodzilarni tozalaş va DOCX eksport",
+                  desc: "Kanallardan (@studlifeuniv va b.) postlarni formatlaşni (qalin, kursiv, iqtibos, havolalar) saqlagan holda import qiliş, ortiqça emodzilarni olib taşlaş va asl rasmlari bilan Word ga yuklaş."
+                },
+                tags: ["GET /tg", "GET /img", "Markdown", "DOCX Export"]
+              },
+              {
+                id: "n-3-3",
+                icon: "book",
+                ru: {
+                  title: "Умный Узбекский + Cambridge",
+                  sub: "GET /cambridge • Новый алфавит (Ö/Ğ/Ş/Ç)",
+                  desc: "Автоконвертация узбекской латиницы на новый стандарт (Ö, Ğ, Ş, Ç) с проверкой английских слов с sh/ch через Cambridge Dictionary (кэш 30 дней) и защитой кириллицы и URL."
+                },
+                oz: {
+                  title: "Aqlli Özbekça + Cambridge",
+                  sub: "GET /cambridge • Yangi alifbo (Ö/Ğ/Ş/Ç)",
+                  desc: "Özbek lotin alifbosini yangi standartga (Ö, Ğ, Ş, Ç) avtomatik ötkaziş, bunda sh/ch li ingliz sözlari Cambridge Dictionary (30 kunlik keş) orqali tekşiriladi, kirill va URL lar himoyalanadi."
+                },
+                tags: ["GET /cambridge", "Ö / Ğ / Ş / Ç", "30d Cache"]
+              }
+            ]
+          },
+
+          /* ---------- RIGHT SIDE: FUNCTIONAL PORTAL MODULES ---------- */
+          {
+            id: "b-students",
+            side: "right",
+            color: "#10b981",
+            icon: "users",
+            ru: {
+              title: "Студенты и Аналитика",
+              sub: "1 300 – 5 000+ анкет • Аудит и KPI",
+              desc: "База на 1 300 – 5 000+ анкет, контроль полноты данных, поиск дублей и KPI-рейтинг."
+            },
+            oz: {
+              title: "Talabalar va Tahlil",
+              sub: "1 300 – 5 000+ anketalar • Audit va KPI",
+              desc: "1 300 – 5 000+ anketalar bazasi, ma’lumotlar töliqligi nazorati, dublikatlarni topiş va KPI reytingi."
+            },
+            tags: ["Data Health", "Group Passport", "KPI", "Timeline"],
+            children: [
+              {
+                id: "n-4-1",
+                icon: "idCard",
+                ru: {
+                  title: "Реестр студентов и Карточка",
+                  sub: "Пагинация, фильтры, фото 3:4 в R2",
+                  desc: "Полная анкета студента (HEMIS ID, жильё, соцреестр, Qalqon, старосты, волонтёры, занятость), 2-строчная панель фильтров, сжатие фото 3:4 (360×480) с выгрузкой в R2 и быстрые действия."
+                },
+                oz: {
+                  title: "Talabalar reestri va Kartoçka",
+                  sub: "Paginatsiya, filtrlar, R2 da 3:4 rasm",
+                  desc: "Talabaning töliq anketasi (HEMIS ID, turar joy, ijtimoiy reestr, Qalqon, sardorlar, volontyorlar, bandlik), 2 qatorli filtrlar paneli, 3:4 rasmni (360×480) siqib R2 ga yuklaş va tezkor amallar."
+                },
+                tags: ["uploadImageToR2()", "3:4 Portrait", "Filters", "Qalqon"]
+              },
+              {
+                id: "n-4-2",
+                icon: "activity",
+                ru: {
+                  title: "Шкала Data Health",
+                  sub: "Процент заполненности и быстрые чипы",
+                  desc: "Автоматический расчёт полноты базы и фильтрация в 1 клик по пробелам: «Без фото», «Без даты рождения», «Без контактов родителей», «Без адреса»."
+                },
+                oz: {
+                  title: "Data Health şkalasi",
+                  sub: "Töldiriliş foizi va tezkor filtr çiplari",
+                  desc: "Baza töliqligini avtomatik hisoblaş va kamçiliklar böyiça 1 bosişda filtrlaş: «Rasmsiz», «Tuğilgan sanasiz», «Ota-ona kontaktisiz», «Manzilsiz»."
+                },
+                tags: ["Data Health", "1-Click Gaps", "Completeness %"]
+              },
+              {
+                id: "n-4-3",
+                icon: "fileDoc",
+                ru: {
+                  title: "Паспорт группы",
+                  sub: "Сводка по группе и выгрузка в DOCX",
+                  desc: "Интерактивное окно со сводкой по учебной группе (численность, актив, жильё, соцреестр, занятость, должники, мониторинг) и генерацией готового документа DOCX."
+                },
+                oz: {
+                  title: "Guruh pasporti",
+                  sub: "Guruh böyiça yiğma va DOCX yuklaş",
+                  desc: "Öquv guruhi böyiça yiğma ma’lumot oynasi (talabalar soni, faollar, turar joy, ijtimoiy reestr, bandlik, qarzdorlar, monitoring) va tayyor DOCX hujjatini yaratiş."
+                },
+                tags: ["Group Passport", "DOCX", "KPI Summary"]
+              },
+              {
+                id: "n-4-4",
+                icon: "history",
+                ru: {
+                  title: "Журнал изменений (Timeline)",
+                  sub: "История переселений, переводов и смен",
+                  desc: "Автоматическая фиксация переселений между комнатами/жильём, смены формы обучения, перевода в другую группу и смены тютора прямо в таймлайне студента."
+                },
+                oz: {
+                  title: "Özgarişlar jurnali (Timeline)",
+                  sub: "Köçirişlar, ötkazişlar va almaşişlar tarixi",
+                  desc: "Xona/turar joy böyiça köçirişlar, ta’lim şakli özgarişi, boşqa guruhga ötkaziş va tyutor almaşişini talaba tarixida avtomatik qayd etiş."
+                },
+                tags: ["changeLog", "Timeline", "Auto-Audit"]
+              },
+              {
+                id: "n-4-5",
+                icon: "chart",
+                ru: {
+                  title: "Аудитор дублей и KPI-рейтинг",
+                  sub: "Поиск совпадений + Count-Up дашборд",
+                  desc: "Инструмент администратора для мгновенного поиска дублей по ПИНФЛ, телефону и HEMIS ID, а также компактный KPI-рейтинг тюторов и анимированные счётчики на дашборде."
+                },
+                oz: {
+                  title: "Dublikatlar auditori va KPI reytingi",
+                  sub: "Mosliklarni topiş + Count-Up daşbord",
+                  desc: "Administrator uçun JŞŞIR, telefon va HEMIS ID böyiça dublikatlarni tezkor topiş vositasi, şuningdek ixçam tyutorlar KPI reytingi va daşborddagi animatsiyali hisoblagıçlar."
+                },
+                tags: ["Duplicate Auditor", "KPI Rating", "Count-Up"]
+              }
+            ]
+          },
+          {
+            id: "b-diaries",
+            side: "right",
+            color: "#8b5cf6",
+            icon: "notebook",
+            ru: {
+              title: "Дневники и Мониторинг",
+              sub: "9 журналов • QR комнат • R2 файлы",
+              desc: "9 специализированных журналов с фотоотчётами, вложениями PDF/DOCX в R2 и QR-кодами комнат."
+            },
+            oz: {
+              title: "Kundaliklar va Monitoring",
+              sub: "9 ta jurnal • Xona QR • R2 fayllar",
+              desc: "Foto hisobotlar, R2 dagi PDF/DOCX ilovalar va xona QR-kodlariga ega 9 ta ixtisoslaşgan jurnal."
+            },
+            tags: ["9 Journals", "QR ISO 18004", "15 MB PDF/DOCX"],
+            children: [
+              {
+                id: "n-5-1",
+                icon: "building",
+                ru: {
+                  title: "Общежитие и Шахматка + QR",
+                  sub: "Конфликты комнат + генератор QR (A4)",
+                  desc: "Контроль расселения по комнатам общежития, фотофиксация обходов в R2 и автономный генератор QR-кодов (ISO 18004) с печатью листа A4 и мгновенным открытием комнаты по ссылке ?dormRoom=."
+                },
+                oz: {
+                  title: "Yotoqxona, Şaxmatka va QR",
+                  sub: "Xona ziddiyatlari + QR generatori (A4)",
+                  desc: "Yotoqxona xonalari böyiça joylaşiş nazorati, obxod rasmlarini R2 ga saqlaş va A4 çop etişga tayyor avtonom QR-kod generatori (ISO 18004) hamda ?dormRoom= orqali xonani darhol oçiş."
+                },
+                tags: ["dormLogs", "QR ISO 18004", "A4 Print", "?dormRoom="]
+              },
+              {
+                id: "n-5-2",
+                icon: "home",
+                ru: {
+                  title: "Мониторинг и Съёмное жильё",
+                  sub: "Учёт студентов и проверки аренды",
+                  desc: "Журналы мониторинга студентов и обходов съёмных квартир (rentLogs) с прикреплением фото и документов в R2, а также быстрая генерация сводного акта обхода (/акт)."
+                },
+                oz: {
+                  title: "Monitoring va Ijara xonadonlar",
+                  sub: "Talabalar nazorati va ijara tekşiruvlari",
+                  desc: "Talabalar monitoringi va ijara xonadonlari tekşiruvi (rentLogs) jurnallari, rasm va hujjatlarni R2 ga biriktiriş hamda yiğma örganiş dalolatnomasini (/akt) tezkor yaratiş."
+                },
+                tags: ["monitoring", "rentLogs", "Inspection Act DOCX"]
+              },
+              {
+                id: "n-5-3",
+                icon: "folders",
+                ru: {
+                  title: "Спецжурналы служб (6 шт.)",
+                  sub: "Психолог, Инспектор, Родители, Спорт...",
+                  desc: "Единая система журналов для психолога (psychLogs), инспектора профилактики (preventiveLogs), встреч с родителями, спорта, воспитателя общежития и женсовета."
+                },
+                oz: {
+                  title: "Xizmatlarning maxsus jurnallari (6 ta)",
+                  sub: "Psixolog, Inspektor, Ota-onalar, Sport...",
+                  desc: "Psixolog (psychLogs), profilaktika inspektori (preventiveLogs), ota-onalar bilan uçraşuvlar, sport, yotoqxona tarbiyaçisi va xotin-qizlar kengaşi uçun yagona jurnallar tizimi."
+                },
+                tags: ["psychLogs", "preventiveLogs", "parentMeetings", "sportLogs", "dormPedagogueLogs", "womensCouncilLogs"]
+              },
+              {
+                id: "n-5-4",
+                icon: "paperclip",
+                ru: {
+                  title: "Облачные вложения (PDF/Office)",
+                  sub: "uploadDocumentToR2() • Лимит 15 МБ",
+                  desc: "Загрузка PDF, DOC/DOCX, XLS/XLSX, PPT/PPTX, TXT и CSV до 15 МБ в R2 с нормализацией MIME на Windows. PDF открывается inline в новой вкладке, Office-файлы скачиваются, JSON не раздувается."
+                },
+                oz: {
+                  title: "Bulutli ilovalar (PDF/Office)",
+                  sub: "uploadDocumentToR2() • 15 MB limiti",
+                  desc: "15 MB gaça PDF, DOC/DOCX, XLS/XLSX, PPT/PPTX, TXT va CSV fayllarini Windows da MIME ni normallaştirib R2 ga yuklaş. PDF yangi oynada oçiladi, Office fayllari yuklanadi, JSON ogirlaşmaydi."
+                },
+                tags: ["uploadDocumentToR2()", "POST /upload-file", "GET /file/", "PDF Inline"]
+              }
+            ]
+          },
+          {
+            id: "b-ux",
+            side: "right",
+            color: "#ec4899",
+            icon: "palette",
+            ru: {
+              title: "Документы, Чаты и UX",
+              sub: "DOCX/XLSX • Чаты • UX 2.0",
+              desc: "Автогенерация Word/Excel, внутренний мессенджер и современный интерфейс с микро-анимациями."
+            },
+            oz: {
+              title: "Hujjatlar, Çatlar va UX",
+              sub: "DOCX/XLSX • Çatlar • UX 2.0",
+              desc: "Word/Excel avtogeneratsiyasi, içki messenjer va mikro-animatsiyali zamonaviy interfeys."
+            },
+            tags: ["DOCX/XLSX", "Chats", "Ctrl+K", "Lightbox Pro"],
+            children: [
+              {
+                id: "n-6-1",
+                icon: "fileDoc",
+                ru: {
+                  title: "Генератор DOCX / XLSX / CSV",
+                  sub: "Карточки, акты, шаблоны, сводки",
+                  desc: "Клиентская сборка OOXML-документов (без бэкенда): карточка студента с CORS-безопасной подгрузкой фото из R2, паспорт группы, акты обходов, посты Telegram и сводные Excel/CSV отчёты."
+                },
+                oz: {
+                  title: "DOCX / XLSX / CSV generatori",
+                  sub: "Kartoçkalar, dalolatnomalar, şablonlar",
+                  desc: "Bekendsiz klient tomonida OOXML hujjatlarini yiğish: R2 dan CORS-xavfsiz rasm yuklovçi talaba kartoçkasi, guruh pasporti, obxod dalolatnomalari, Telegram postlari va Excel/CSV hisobotlar."
+                },
+                tags: ["DOCX ZIP Builder", "CORS-safe R2", "Excel / CSV"]
+              },
+              {
+                id: "n-6-2",
+                icon: "message",
+                ru: {
+                  title: "Внутренние чаты и Задания",
+                  sub: "Личные, групповые и счётчики непрочитанных",
+                  desc: "Выдвижная панель коммуникаций: вкладка активных заданий, личные и групповые чаты с отметками прочтения (readReceipts) и точными счётчиками непрочитанных сообщений."
+                },
+                oz: {
+                  title: "İçki çatlar va Vazifalar",
+                  sub: "Şaxsiy, guruh çatlari va öqilmaganlar hisobi",
+                  desc: "Aloqa paneli: faol vazifalar bölimi, öqilganlik belgilari (readReceipts) va öqilmagan xabarlarning aniq hisoblagıçlariga ega şaxsiy va guruh çatlari."
+                },
+                tags: ["Direct & Group Chats", "Tasks", "readReceipts"]
+              },
+              {
+                id: "n-6-3",
+                icon: "command",
+                ru: {
+                  title: "Command Palette (Ctrl+K)",
+                  sub: "Глобальный поиск + быстрые команды (/)",
+                  desc: "Мгновенный поиск по всей базе и запуск действий через слэш-команды: /паспорт, /qr, /акт, /новый студент, /дубли, /тема, /язык, /синхрон с полной навигацией с клавиатуры."
+                },
+                oz: {
+                  title: "Command Palette (Ctrl+K)",
+                  sub: "Global qidiruv + tezkor buyruqlar (/)",
+                  desc: "Barça baza böyiça tezkor qidiruv va sleş-buyruqlar orqali amallarni işga tuşiriş: /pasport, /qr, /akt, /yangi talaba, /dublikat, /mavzu, /til, /yangilaş (klaviatura navigatsiyasi bilan)."
+                },
+                tags: ["Ctrl+K", "/pasport", "/qr", "/akt", "Keyboard Nav"]
+              },
+              {
+                id: "n-6-4",
+                icon: "maximize",
+                ru: {
+                  title: "Lightbox Pro и Hover Cards",
+                  sub: "Зум, поворот 90°, альбомы и мини-анкеты",
+                  desc: "Просмотр альбомов (← →), зум колёсиком, перетаскивание, поворот на 90° и скачивание оригиналов. Всплывающие мини-карточки студентов (Hover Cards) при наведении в таблицах и дневниках."
+                },
+                oz: {
+                  title: "Lightbox Pro va Hover Cards",
+                  sub: "Zum, 90° buriş, albomlar va mini-anketalar",
+                  desc: "Albomlarni köriş (← →), gildirak bilan kattalaştiriş, suriş, 90° ga buriş va asl nusxani yuklaş. Jadvallar va kundaliklarda kursor olib borilganda çiquvçi talaba mini-kartoçkalari (Hover Cards)."
+                },
+                tags: ["Lightbox Pro", "Zoom & Rotate", "Hover Card"]
+              },
+              {
+                id: "n-6-5",
+                icon: "palette",
+                ru: {
+                  title: "Визуальная система UX 2.0",
+                  sub: "Тосты 2.0, Акценты, Темы, Динамический лого",
+                  desc: "Круговой переход темы (View Transitions API), 5 акцентных цветов (Accent Picker), Тосты 2.0 с таймером, верхний Top Progress Bar, Mesh Aura на экране входа и сезонный/праздничный логотип."
+                },
+                oz: {
+                  title: "UX 2.0 vizual tizimi",
+                  sub: "Tostlar 2.0, Ranglar, Mavzular, Dinamik logo",
+                  desc: "Mavzuning doiraviy almaşişi (View Transitions API), 5 ta asosiy rang (Accent Picker), taymerli Tostlar 2.0, yuqori Top Progress Bar, kiriş ekranida Mesh Aura va mavsumiy/bayram logotipi."
+                },
+                tags: ["View Transitions API", "Accent Picker", "Toast 2.0", "Top Progress Bar"]
+              }
+            ]
+          }
+        ]
+      };
+
+      /* ==================== 4. CROSS-MODULE DATA FLOWS (BILINGUAL) ==================== */
+      const CROSS_LINKS = [
+        { from: "n-4-1", to: "n-2-1", color: "#10b981", ru: "POST /upload (фото 3:4)", oz: "POST /upload (3:4 rasm)" },
+        { from: "n-5-4", to: "n-2-1", color: "#8b5cf6", ru: "POST /upload-file (до 15 МБ)", oz: "POST /upload-file (15 MB gaça)" },
+        { from: "n-2-1", to: "n-2-2", color: "#f97316", ru: "MEDIA_BUCKET.put / get", oz: "MEDIA_BUCKET.put / get" },
+        { from: "n-2-2", to: "n-6-1", color: "#ec4899", ru: "CORS-safe HTTPS фото → DOCX", oz: "CORS-xavfsiz HTTPS rasm → DOCX" },
+        { from: "n-1-2", to: "n-1-3", color: "#2563eb", ru: "Очистка base64 / сохранение URL", oz: "base64 tozalaş / URL saqlaş" },
+        { from: "n-1-1", to: "n-2-3", color: "#2563eb", ru: "Синхронизация лёгкого JSON", oz: "Yengil JSON sinxronizatsiyasi" },
+        { from: "n-3-1", to: "n-4-1", color: "#0ea5e9", ru: "Импорт HEMIS ID и анкет", oz: "HEMIS ID va anketalar importi" },
+        { from: "n-3-2", to: "n-3-3", color: "#0ea5e9", ru: "Проверка EN слов + Ö/Ğ/Ş/Ç", oz: "EN söz tekşiruvi + Ö/Ğ/Ş/Ç" },
+        { from: "n-3-2", to: "n-6-1", color: "#0ea5e9", ru: "Пост + оригиналы фото → Word", oz: "Post + asl rasmlar → Word" },
+        { from: "n-5-1", to: "n-6-3", color: "#8b5cf6", ru: "Быстрый запуск /qr и ?dormRoom=", oz: "/qr va ?dormRoom= tezkor oçiş" },
+        { from: "n-5-2", to: "n-5-4", color: "#8b5cf6", ru: "PDF/DOCX вложения в R2", oz: "R2 ga PDF/DOCX ilovalar" }
+      ];
+
+      /* ==================== 5. INDEXING & STATE ==================== */
+      const nodeMap = new Map();
+      const parentMap = new Map();
+
+      function indexTree(node, parent = null, level = 0, branchColor = "#ff6b3d", branchNode = null, side = "center") {
+        const effectiveColor = node.color || branchColor;
+        const effectiveSide = node.side || side;
+        const effectiveBranch = level === 1 ? node : branchNode;
+
+        node._level = level;
+        node._color = effectiveColor;
+        node._side = effectiveSide;
+        node._branchNode = effectiveBranch;
+        nodeMap.set(node.id, node);
+        if (parent) parentMap.set(node.id, parent);
+
+        if (Array.isArray(node.children)) {
+          node.children.forEach(ch => indexTree(ch, node, level + 1, effectiveColor, effectiveBranch, effectiveSide));
+        }
+      }
+      indexTree(TREE_DATA);
+
+      function loadSavedLang() {
+        try {
+          const v = localStorage.getItem(LANG_STORAGE_KEY);
+          if (v === "oz" || v === "ru") return v;
+        } catch (_) {}
+        return "ru";
+      }
+
+      function loadSavedTheme() {
+        try {
+          const v = localStorage.getItem(THEME_STORAGE_KEY);
+          if (v === "dark" || v === "light") return v;
+        } catch (_) {}
+        return "light";
+      }
+
+      const state = {
+        lang: loadSavedLang(),
+        theme: loadSavedTheme(),
+        collapsed: new Set(),
+        selectedId: null,
+        hoveredId: null,
+        showFlows: true,
+        searchQuery: "",
+        searchMatches: new Set(),
+        panX: 0,
+        panY: 0,
+        scale: 1,
+        isDragging: false,
+        dragStartX: 0,
+        dragStartY: 0,
+        dragPanStartX: 0,
+        dragPanStartY: 0,
+        didDragMove: false,
+        layoutNodes: new Map(),
+        bounds: { minX: -1200, maxX: 1200, minY: -700, maxY: 700 }
+      };
+
+      function getTextObj(node) {
+        return node[state.lang] || node.ru;
+      }
+
+      function ui() {
+        return UI_I18N[state.lang] || UI_I18N.ru;
+      }
+
+      /* ==================== 6. DYNAMIC TEXT MEASUREMENT & ZERO-OVERLAP LAYOUT ==================== */
+      const measureCanvas = document.createElement("canvas");
+      const measureCtx = measureCanvas.getContext("2d");
+
+      function measureTextPx(text, font) {
+        if (!measureCtx || !text) return 0;
+        measureCtx.font = font;
+        return measureCtx.measureText(String(text)).width;
+      }
+
+      function computeCardMetrics(node) {
+        const txt = getTextObj(node);
+        if (node._level === 0) {
+          const subW = measureTextPx(txt.sub || "", '500 11.5px "Inter", sans-serif');
+          const w = Math.max(300, Math.ceil(subW + 96));
+          return { w, h: 114 };
+        }
+        const titleFont = node._level === 1
+          ? '700 13.5px "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+          : '700 12.8px "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        const subFont = '500 10.6px "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace';
+
+        const titleW = measureTextPx(txt.title || "", titleFont);
+        const subW = measureTextPx(txt.sub || "", subFont);
+        const maxTextW = Math.max(titleW, subW);
+
+        const extra = node._level === 1 ? 82 : 70;
+        const minW = node._level === 1 ? 258 : 276;
+        const w = Math.max(minW, Math.ceil(maxTextW + extra));
+        const h = node._level === 1 ? 66 : 62;
+        return { w, h };
+      }
+
+      const H_GAP_L1 = 92;
+      const H_GAP_L2 = 76;
+      const V_GAP_NODE = 15;
+      const V_GAP_BRANCH = 42;
+
+      function getVisibleChildren(node) {
+        if (!node.children || !node.children.length) return [];
+        if (state.collapsed.has(node.id)) return [];
+        return node.children;
+      }
+
+      function computeLayout() {
+        const positioned = new Map();
+        const metricsCache = new Map();
+
+        const colWidths = {
+          left:  { 1: 266, 2: 300 },
+          right: { 1: 266, 2: 300 }
+        };
+
+        nodeMap.forEach((node) => {
+          const m = computeCardMetrics(node);
+          metricsCache.set(node.id, m);
+          if (node._level >= 1 && node._level <= 2) {
+            const side = node._side;
+            if (m.w > colWidths[side][node._level]) {
+              colWidths[side][node._level] = m.w;
+            }
+          }
+        });
+
+        const rootM = metricsCache.get("core-hub");
+        const rootHalfW = rootM.w / 2;
+
+        function calcSubtreeH(node) {
+          const m = metricsCache.get(node.id);
+          const visKids = getVisibleChildren(node);
+          if (!visKids.length) {
+            node._subtreeH = m.h;
+            return m.h;
+          }
+          let sum = 0;
+          visKids.forEach((ch, idx) => {
+            sum += calcSubtreeH(ch);
+            if (idx < visKids.length - 1) sum += V_GAP_NODE;
+          });
+          node._subtreeH = Math.max(m.h, sum);
+          return node._subtreeH;
+        }
+
+        const leftBranches = TREE_DATA.children.filter(c => c._side === "left");
+        const rightBranches = TREE_DATA.children.filter(c => c._side === "right");
+        leftBranches.forEach(calcSubtreeH);
+        rightBranches.forEach(calcSubtreeH);
+
+        positioned.set("core-hub", {
+          node: TREE_DATA,
+          x: -rootHalfW,
+          y: -rootM.h / 2,
+          w: rootM.w,
+          h: rootM.h,
+          cx: 0,
+          cy: 0
+        });
+
+        function getColumnX(side, level) {
+          const w1 = colWidths[side][1];
+          const w2 = colWidths[side][2];
+          if (side === "right") {
+            if (level === 1) return rootHalfW + H_GAP_L1;
+            return rootHalfW + H_GAP_L1 + w1 + H_GAP_L2;
+          } else {
+            if (level === 1) return -(rootHalfW + H_GAP_L1 + w1);
+            return -(rootHalfW + H_GAP_L1 + w1 + H_GAP_L2 + w2);
+          }
+        }
+
+        function placeSubtree(node, topY) {
+          const m = metricsCache.get(node.id);
+          const w = colWidths[node._side][node._level] || m.w;
+          const h = m.h;
+          const x = getColumnX(node._side, node._level);
+          const y = topY + (node._subtreeH - h) / 2;
+
+          positioned.set(node.id, {
+            node, x, y, w, h,
+            cx: x + w / 2,
+            cy: y + h / 2
+          });
+
+          const visKids = getVisibleChildren(node);
+          if (!visKids.length) return;
+
+          let totalKidsH = 0;
+          visKids.forEach((ch, idx) => {
+            totalKidsH += ch._subtreeH;
+            if (idx < visKids.length - 1) totalKidsH += V_GAP_NODE;
+          });
+
+          let cursorY = topY + (node._subtreeH - totalKidsH) / 2;
+          visKids.forEach(ch => {
+            placeSubtree(ch, cursorY);
+            cursorY += ch._subtreeH + V_GAP_NODE;
+          });
+        }
+
+        function placeSide(branches) {
+          let totalH = 0;
+          branches.forEach((b, idx) => {
+            totalH += b._subtreeH;
+            if (idx < branches.length - 1) totalH += V_GAP_BRANCH;
+          });
+          let cursorY = -totalH / 2;
+          branches.forEach(b => {
+            placeSubtree(b, cursorY);
+            cursorY += b._subtreeH + V_GAP_BRANCH;
+          });
+        }
+
+        placeSide(leftBranches);
+        placeSide(rightBranches);
+
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        positioned.forEach(box => {
+          if (box.x < minX) minX = box.x;
+          if (box.x + box.w > maxX) maxX = box.x + box.w;
+          if (box.y < minY) minY = box.y;
+          if (box.y + box.h > maxY) maxY = box.y + box.h;
+        });
+
+        state.layoutNodes = positioned;
+        state.bounds = {
+          minX: minX - 60,
+          maxX: maxX + 60,
+          minY: minY - 96,
+          maxY: maxY + 80
+        };
+      }
+
+      /* ==================== 7. SVG RENDERER ==================== */
+      const SVG_NS = "http://www.w3.org/2000/svg";
+
+      function svgEl(tag, attrs = {}) {
+        const el = document.createElementNS(SVG_NS, tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          el.setAttribute(k, String(v));
+        }
+        return el;
+      }
+
+      function hexToRgba(hex, alpha) {
+        const clean = hex.replace("#", "");
+        const r = parseInt(clean.slice(0, 2), 16);
+        const g = parseInt(clean.slice(2, 4), 16);
+        const b = parseInt(clean.slice(4, 6), 16);
+        return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+      }
+
+      function buildDefs() {
+        const defs = document.getElementById("svgDefs");
+        defs.innerHTML = "";
+
+        const filter = svgEl("filter", {
+          id: "cardShadow", x: "-10%", y: "-12%", width: "120%", height: "136%"
+        });
+        filter.appendChild(svgEl("feDropShadow", {
+          dx: "0", dy: "4", stdDeviation: "6",
+          "flood-color": state.theme === "dark" ? "#000000" : "#0f172a",
+          "flood-opacity": state.theme === "dark" ? "0.42" : "0.075"
+        }));
+        defs.appendChild(filter);
+
+        const rootFilter = svgEl("filter", {
+          id: "rootShadow", x: "-16%", y: "-20%", width: "132%", height: "150%"
+        });
+        rootFilter.appendChild(svgEl("feDropShadow", {
+          dx: "0", dy: "10", stdDeviation: "14",
+          "flood-color": "#ff6b3d",
+          "flood-opacity": state.theme === "dark" ? "0.28" : "0.22"
+        }));
+        defs.appendChild(rootFilter);
+
+        const colors = [...new Set(CROSS_LINKS.map(l => l.color))];
+        colors.forEach(col => {
+          const marker = svgEl("marker", {
+            id: "arrow-" + col.replace("#", ""),
+            viewBox: "0 0 10 10", refX: "8", refY: "5",
+            markerWidth: "6", markerHeight: "6", orient: "auto-start-reverse"
+          });
+          marker.appendChild(svgEl("path", { d: "M 1 1.5 L 8.5 5 L 1 8.5 z", fill: col }));
+          defs.appendChild(marker);
+        });
+      }
+
+      function getEffectiveVisibleBox(nodeId) {
+        let cur = nodeMap.get(nodeId);
+        while (cur) {
+          if (state.layoutNodes.has(cur.id)) return state.layoutNodes.get(cur.id);
+          cur = parentMap.get(cur.id);
+        }
+        return null;
+      }
+
+      function computeCrossLinkPath(fromBox, toBox, idx) {
+        const sameSide = fromBox.node._side === toBox.node._side;
+        if (sameSide) {
+          const x1 = fromBox.cx, y1 = fromBox.cy;
+          const x2 = toBox.cx, y2 = toBox.cy;
+          const dx = x2 - x1, dy = y2 - y1;
+          const dist = Math.hypot(dx, dy) || 1;
+          const bend = Math.min(86, dist * 0.25) * (idx % 2 === 0 ? 1 : -1);
+          const mx = (x1 + x2) / 2 - (dy / dist) * bend;
+          const my = (y1 + y2) / 2 + (dx / dist) * bend;
+          return {
+            d: `M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`,
+            labelX: (x1 + 2 * mx + x2) / 4,
+            labelY: (y1 + 2 * my + y2) / 4
+          };
+        }
+
+        const fromIsLeft = fromBox.cx < toBox.cx;
+        const x1 = fromIsLeft ? (fromBox.x + fromBox.w) : fromBox.x;
+        const y1 = fromBox.cy;
+        const x2 = fromIsLeft ? toBox.x : (toBox.x + toBox.w);
+        const y2 = toBox.cy;
+
+        const avgY = (y1 + y2) / 2;
+        const goTop = avgY < 0;
+        const arcOffset = goTop ? -125 - (idx % 3) * 28 : 125 + (idx % 3) * 28;
+        const midX = (x1 + x2) / 2;
+        const ctrlY = Math.abs(avgY) < 95 ? arcOffset : avgY + (goTop ? -60 : 60);
+
+        return {
+          d: `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${(x1 + midX) / 2} ${ctrlY.toFixed(1)}, ${(x2 + midX) / 2} ${ctrlY.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`,
+          labelX: midX,
+          labelY: (y1 + 3 * ctrlY + 3 * ctrlY + y2) / 8
+        };
+      }
+
+      function renderMindmap() {
+        computeLayout();
+        buildDefs();
+
+        const layerHeaders = document.getElementById("layerSideHeaders");
+        const layerCross = document.getElementById("layerCrossLinks");
+        const layerBranches = document.getElementById("layerTreeBranches");
+        const layerNodes = document.getElementById("layerNodes");
+        const layerOverlay = document.getElementById("layerActiveOverlay");
+
+        layerHeaders.innerHTML = "";
+        layerCross.innerHTML = "";
+        layerBranches.innerHTML = "";
+        layerNodes.innerHTML = "";
+        layerOverlay.innerHTML = "";
+
+        const focusId = state.hoveredId || state.selectedId;
+        const hasSearch = state.searchQuery.length > 0;
+
+        const focusNeighbors = new Set();
+        if (focusId) {
+          focusNeighbors.add(focusId);
+          let anc = parentMap.get(focusId);
+          while (anc) {
+            focusNeighbors.add(anc.id);
+            anc = parentMap.get(anc.id);
+          }
+          const fNode = nodeMap.get(focusId);
+          if (fNode && fNode.children) fNode.children.forEach(c => focusNeighbors.add(c.id));
+          CROSS_LINKS.forEach(cl => {
+            if (cl.from === focusId) focusNeighbors.add(cl.to);
+            if (cl.to === focusId) focusNeighbors.add(cl.from);
+          });
+        }
+
+        /* ----- A. SIDE SECTION HEADERS ----- */
+        let leftMinY = Infinity, leftMinX = Infinity, leftMaxX = -Infinity;
+        let rightMinY = Infinity, rightMinX = Infinity, rightMaxX = -Infinity;
+
+        state.layoutNodes.forEach(box => {
+          if (box.node._side === "left") {
+            leftMinY = Math.min(leftMinY, box.y);
+            leftMinX = Math.min(leftMinX, box.x);
+            leftMaxX = Math.max(leftMaxX, box.x + box.w);
+          } else if (box.node._side === "right") {
+            rightMinY = Math.min(rightMinY, box.y);
+            rightMinX = Math.min(rightMinX, box.x);
+            rightMaxX = Math.max(rightMaxX, box.x + box.w);
+          }
+        });
+
+        function addSideHeader(text, cx, y) {
+          if (!isFinite(cx) || !isFinite(y)) return;
+          const pillW = Math.ceil(measureTextPx(text, '800 11px "Inter", sans-serif') + 36);
+          const g = svgEl("g");
+          g.appendChild(svgEl("rect", {
+            x: cx - pillW / 2, y: y - 48, width: pillW, height: 28, rx: 14,
+            fill: state.theme === "dark" ? "#181b23" : "#ffffff",
+            stroke: state.theme === "dark" ? "#2a2f3d" : "#e2e8f0",
+            "stroke-width": 1.2
+          }));
+          const txt = svgEl("text", {
+            x: cx, y: y - 30, "text-anchor": "middle",
+            fill: state.theme === "dark" ? "#94a3b8" : "#475569",
+            "font-size": "11", "font-weight": "800", "letter-spacing": "0.06em"
+          });
+          txt.textContent = text;
+          g.appendChild(txt);
+          layerHeaders.appendChild(g);
+        }
+
+        addSideHeader(ui().leftSideHeader, (leftMinX + leftMaxX) / 2, leftMinY);
+        addSideHeader(ui().rightSideHeader, (rightMinX + rightMaxX) / 2, rightMinY);
+
+        /* ----- B. TREE BEZIER CONNECTORS ----- */
+        state.layoutNodes.forEach(box => {
+          const node = box.node;
+          const parent = parentMap.get(node.id);
+          if (!parent) return;
+          const pBox = state.layoutNodes.get(parent.id);
+          if (!pBox) return;
+
+          const isRight = node._side === "right";
+          const x1 = isRight ? (pBox.x + pBox.w) : pBox.x;
+          const y1 = pBox.cy;
+          const x2 = isRight ? box.x : (box.x + box.w);
+          const y2 = box.cy;
+
+          const dx = Math.abs(x2 - x1);
+          const c1x = isRight ? (x1 + dx * 0.48) : (x1 - dx * 0.48);
+          const c2x = isRight ? (x2 - dx * 0.48) : (x2 + dx * 0.48);
+
+          const isDimmed = (hasSearch && !state.searchMatches.has(node.id) && !state.searchMatches.has(parent.id)) ||
+                           (!hasSearch && focusId && !focusNeighbors.has(node.id));
+
+          layerBranches.appendChild(svgEl("path", {
+            d: `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${c1x.toFixed(1)} ${y1.toFixed(1)}, ${c2x.toFixed(1)} ${y2.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`,
+            class: `mm-branch-path ${node._level === 1 ? "level-1" : ""} ${isDimmed ? "dimmed" : ""}`,
+            stroke: node._color,
+            "stroke-opacity": node._level === 1 ? "0.72" : "0.52"
+          }));
+        });
+
+        /* ----- C. CROSS-MODULE DATA FLOWS ----- */
+        CROSS_LINKS.forEach((cl, idx) => {
+          const fromBox = getEffectiveVisibleBox(cl.from);
+          const toBox = getEffectiveVisibleBox(cl.to);
+          if (!fromBox || !toBox || fromBox.node.id === toBox.node.id) return;
+
+          const isHighlighted = focusId && (cl.from === focusId || cl.to === focusId);
+          if (!state.showFlows && !isHighlighted) return;
+
+          const isDimmed = (hasSearch && !state.searchMatches.has(cl.from) && !state.searchMatches.has(cl.to)) ||
+                           (!hasSearch && focusId && !isHighlighted);
+
+          const geom = computeCrossLinkPath(fromBox, toBox, idx);
+          const markerId = `url(#arrow-${cl.color.replace("#", "")})`;
+          const flowLabel = cl[state.lang] || cl.ru;
+
+          const path = svgEl("path", {
+            d: geom.d, stroke: cl.color, "marker-end": markerId,
+            class: `mm-cross-path ${isHighlighted ? "active" : ""} ${isDimmed ? "dimmed" : ""}`
+          });
+
+          if (isHighlighted) {
+            layerOverlay.appendChild(path);
+            const labelW = Math.ceil(measureTextPx(flowLabel, '700 10.5px "JetBrains Mono", monospace') + 16);
+            const lblG = svgEl("g", { "pointer-events": "none" });
+            lblG.appendChild(svgEl("rect", {
+              x: geom.labelX - labelW / 2, y: geom.labelY - 11,
+              width: labelW, height: 22, rx: 7,
+              fill: state.theme === "dark" ? "#0f1117" : "#ffffff",
+              stroke: cl.color, "stroke-width": 1.3
+            }));
+            const lblT = svgEl("text", {
+              x: geom.labelX, y: geom.labelY + 3.5, "text-anchor": "middle",
+              fill: cl.color, "font-family": "var(--font-mono)",
+              "font-size": "10.5", "font-weight": "700"
+            });
+            lblT.textContent = flowLabel;
+            lblG.appendChild(lblT);
+            layerOverlay.appendChild(lblG);
+          } else {
+            layerCross.appendChild(path);
+          }
+        });
+
+        /* ----- D. NODE CARDS ----- */
+        state.layoutNodes.forEach(box => {
+          const node = box.node;
+          const isSelected = state.selectedId === node.id;
+          const isSearchHit = hasSearch && state.searchMatches.has(node.id);
+          const isDimmed = (hasSearch && !isSearchHit) || (!hasSearch && focusId && !focusNeighbors.has(node.id));
+
+          const g = svgEl("g", {
+            class: `mm-node ${isSelected ? "selected" : ""} ${isSearchHit ? "search-hit" : ""} ${isDimmed ? "dimmed" : ""}`,
+            "data-node-id": node.id
+          });
+
+          if (node._level === 0) {
+            renderRootNode(g, box);
+          } else {
+            renderStandardNode(g, box, isSelected, isSearchHit);
+          }
+
+          g.addEventListener("click", (e) => {
+            if (state.didDragMove) return;
+            e.stopPropagation();
+            selectNode(node.id);
+          });
+          g.addEventListener("mouseenter", () => {
+            if (state.isDragging) return;
+            state.hoveredId = node.id;
+            renderMindmap();
+          });
+          g.addEventListener("mouseleave", () => {
+            if (state.hoveredId === node.id) {
+              state.hoveredId = null;
+              renderMindmap();
+            }
+          });
+
+          layerNodes.appendChild(g);
+        });
+      }
+
+      function renderRootNode(g, box) {
+        const { node, x, y, w, h } = box;
+        const txt = getTextObj(node);
+        const isDark = state.theme === "dark";
+
+        g.appendChild(svgEl("rect", {
+          x, y, width: w, height: h, rx: 20,
+          fill: isDark ? "#1e2433" : "#0f172a",
+          stroke: "#ff6b3d",
+          "stroke-width": state.selectedId === "core-hub" ? 3 : 2,
+          filter: "url(#rootShadow)"
+        }));
+
+        g.appendChild(svgEl("rect", {
+          x: x + 20, y: y + 15, width: 38, height: 38, rx: 11, fill: "#ff6b3d"
+        }));
+
+        const iconSvg = svgEl("svg", {
+          x: x + 28, y: y + 23, width: 22, height: 22,
+          viewBox: "0 0 24 24", fill: "none",
+          stroke: "#ffffff", "stroke-width": "2",
+          "stroke-linecap": "round", "stroke-linejoin": "round"
+        });
+        iconSvg.innerHTML = ICONS.school;
+        g.appendChild(iconSvg);
+
+        const title = svgEl("text", {
+          x: x + 70, y: y + 34, fill: "#ffffff",
+          "font-size": "19", "font-weight": "800", "letter-spacing": "-0.02em"
+        });
+        title.textContent = txt.title;
+        g.appendChild(title);
+
+        const sub = svgEl("text", {
+          x: x + 70, y: y + 52, fill: "#cbd5e1",
+          "font-size": "11.2", "font-weight": "500"
+        });
+        sub.textContent = txt.sub;
+        g.appendChild(sub);
+
+        g.appendChild(svgEl("rect", {
+          x: x + 20, y: y + 68, width: w - 40, height: 28, rx: 9,
+          fill: "rgba(255, 107, 61, 0.16)",
+          stroke: "rgba(255, 107, 61, 0.45)", "stroke-width": 1
+        }));
+
+        const badgeText = svgEl("text", {
+          x: x + w / 2, y: y + 86, "text-anchor": "middle",
+          fill: "#ffb299", "font-family": "var(--font-mono)",
+          "font-size": "11", "font-weight": "700"
+        });
+        badgeText.textContent = txt.badge;
+        g.appendChild(badgeText);
+      }
+
+      function renderStandardNode(g, box, isSelected, isSearchHit) {
+        const { node, x, y, w, h } = box;
+        const txt = getTextObj(node);
+        const isDark = state.theme === "dark";
+        const col = node._color;
+        const isL1 = node._level === 1;
+        const hasKids = Array.isArray(node.children) && node.children.length > 0;
+        const isCollapsed = state.collapsed.has(node.id);
+
+        const strokeColor = isSearchHit
+          ? "#ff6b3d"
+          : (isSelected ? col : (isL1 ? hexToRgba(col, isDark ? 0.55 : 0.45) : (isDark ? "#2a2f3d" : "#e2e8f0")));
+
+        g.appendChild(svgEl("rect", {
+          x, y, width: w, height: h, rx: isL1 ? 15 : 13,
+          class: "mm-node-card", stroke: strokeColor, filter: "url(#cardShadow)"
+        }));
+
+        const stripeX = node._side === "right" ? x : (x + w - 4.5);
+        g.appendChild(svgEl("rect", {
+          x: stripeX, y: y + 10, width: 4.5, height: h - 20, rx: 2.25, fill: col
+        }));
+
+        const iconBoxX = x + 14;
+        const iconBoxY = y + (h - 34) / 2;
+        g.appendChild(svgEl("rect", {
+          x: iconBoxX, y: iconBoxY, width: 34, height: 34, rx: 9,
+          fill: hexToRgba(col, isDark ? 0.18 : 0.11)
+        }));
+
+        const iconSvg = svgEl("svg", {
+          x: iconBoxX + 8, y: iconBoxY + 8, width: 18, height: 18,
+          viewBox: "0 0 24 24", fill: "none", stroke: col,
+          "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round"
+        });
+        iconSvg.innerHTML = ICONS[node.icon] || ICONS.layers;
+        g.appendChild(iconSvg);
+
+        const textX = iconBoxX + 44;
+        const titleEl = svgEl("text", {
+          x: textX, y: y + (h / 2) - 4,
+          fill: isDark ? "#f1f5f9" : "#0f172a",
+          "font-size": isL1 ? "13.5" : "12.8", "font-weight": "700"
+        });
+        titleEl.textContent = txt.title;
+        g.appendChild(titleEl);
+
+        if (txt.sub) {
+          const subEl = svgEl("text", {
+            x: textX, y: y + (h / 2) + 14,
+            fill: isDark ? "#94a3b8" : "#64748b",
+            "font-family": "var(--font-mono)", "font-size": "10.6", "font-weight": "500"
+          });
+          subEl.textContent = txt.sub;
+          g.appendChild(subEl);
+        }
+
+        if (hasKids) {
+          const btnX = node._side === "right" ? (x + w) : x;
+          const btnY = y + h / 2;
+          const btnG = svgEl("g", { class: "mm-collapse-btn" });
+
+          btnG.appendChild(svgEl("circle", {
+            cx: btnX, cy: btnY, r: 10.5, class: "mm-collapse-circle", stroke: col
+          }));
+          btnG.appendChild(svgEl("line", {
+            x1: btnX - 4, y1: btnY, x2: btnX + 4, y2: btnY,
+            stroke: col, "stroke-width": 1.9, "stroke-linecap": "round"
+          }));
+          if (isCollapsed) {
+            btnG.appendChild(svgEl("line", {
+              x1: btnX, y1: btnY - 4, x2: btnX, y2: btnY + 4,
+              stroke: col, "stroke-width": 1.9, "stroke-linecap": "round"
+            }));
+          }
+
+          btnG.addEventListener("click", (e) => {
+            e.stopPropagation();
+            toggleNodeCollapse(node.id);
+          });
+          g.appendChild(btnG);
+        }
+      }
+
+      /* ==================== 8. PAN, ZOOM & VIEWPORT TRANSFORM ==================== */
+      const viewportEl = document.getElementById("canvasViewport");
+      const transformG = document.getElementById("viewportTransform");
+      const zoomPctLabel = document.getElementById("zoomPctLabel");
+
+      function applyTransform() {
+        transformG.setAttribute("transform", `translate(${state.panX.toFixed(2)}, ${state.panY.toFixed(2)}) scale(${state.scale.toFixed(4)})`);
+        zoomPctLabel.textContent = `${Math.round(state.scale * 100)}%`;
+        const gridStep = Math.max(10, 24 * state.scale);
+        viewportEl.style.backgroundSize = `${gridStep.toFixed(1)}px ${gridStep.toFixed(1)}px`;
+        viewportEl.style.backgroundPosition = `${(state.panX % gridStep).toFixed(1)}px ${(state.panY % gridStep).toFixed(1)}px`;
+      }
+
+      function fitToScreen(animated = false) {
+        const vw = viewportEl.clientWidth || window.innerWidth;
+        const vh = viewportEl.clientHeight || window.innerHeight;
+        const topSafe = vw < 900 ? 114 : 74;
+        const bottomSafe = 96;
+        const sideSafe = 32;
+
+        const availW = Math.max(200, vw - sideSafe * 2);
+        const availH = Math.max(200, vh - topSafe - bottomSafe);
+        const contentW = Math.max(100, state.bounds.maxX - state.bounds.minX);
+        const contentH = Math.max(100, state.bounds.maxY - state.bounds.minY);
+
+        const targetScale = Math.max(0.28, Math.min(1.12, Math.min(availW / contentW, availH / contentH)));
+        const midX = (state.bounds.minX + state.bounds.maxX) / 2;
+        const midY = (state.bounds.minY + state.bounds.maxY) / 2;
+
+        const targetPanX = vw / 2 - midX * targetScale;
+        const targetPanY = topSafe + availH / 2 - midY * targetScale;
+
+        if (animated) {
+          animateViewportTo(targetPanX, targetPanY, targetScale);
+        } else {
+          state.scale = targetScale;
+          state.panX = targetPanX;
+          state.panY = targetPanY;
+          applyTransform();
+        }
+      }
+
+      function focusOnNode(nodeId) {
+        const box = getEffectiveVisibleBox(nodeId);
+        if (!box) return;
+        const vw = viewportEl.clientWidth || window.innerWidth;
+        const vh = viewportEl.clientHeight || window.innerHeight;
+        const drawerOffset = (vw >= 900 && document.getElementById("inspectorDrawer").classList.contains("open")) ? 188 : 0;
+        const targetScale = Math.max(state.scale, 0.92);
+        const targetPanX = (vw - drawerOffset * 2) / 2 - box.cx * targetScale;
+        const targetPanY = vh / 2 - box.cy * targetScale;
+        animateViewportTo(targetPanX, targetPanY, targetScale);
+      }
+
+      let animRaf = 0;
+      function animateViewportTo(tx, ty, ts) {
+        if (animRaf) cancelAnimationFrame(animRaf);
+        const sx = state.panX, sy = state.panY, ss = state.scale;
+        const start = performance.now();
+        const dur = 320;
+        function step(now) {
+          const p = Math.min(1, (now - start) / dur);
+          const ease = 1 - Math.pow(1 - p, 3);
+          state.panX = sx + (tx - sx) * ease;
+          state.panY = sy + (ty - sy) * ease;
+          state.scale = ss + (ts - ss) * ease;
+          applyTransform();
+          if (p < 1) animRaf = requestAnimationFrame(step);
+          else animRaf = 0;
+        }
+        animRaf = requestAnimationFrame(step);
+      }
+
+      function zoomAt(clientX, clientY, factor) {
+        const rect = viewportEl.getBoundingClientRect();
+        const cx = clientX - rect.left;
+        const cy = clientY - rect.top;
+        const newScale = Math.max(0.25, Math.min(2.4, state.scale * factor));
+        const ratio = newScale / state.scale;
+        state.panX = cx - (cx - state.panX) * ratio;
+        state.panY = cy - (cy - state.panY) * ratio;
+        state.scale = newScale;
+        applyTransform();
+      }
+
+      viewportEl.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        zoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1.1 : 0.9);
+      }, { passive: false });
+
+      viewportEl.addEventListener("mousedown", (e) => {
+        if (e.button !== 0) return;
+        state.isDragging = true;
+        state.didDragMove = false;
+        state.dragStartX = e.clientX;
+        state.dragStartY = e.clientY;
+        state.dragPanStartX = state.panX;
+        state.dragPanStartY = state.panY;
+        viewportEl.classList.add("dragging");
+      });
+
+      window.addEventListener("mousemove", (e) => {
+        if (!state.isDragging) return;
+        const dx = e.clientX - state.dragStartX;
+        const dy = e.clientY - state.dragStartY;
+        if (Math.hypot(dx, dy) > 4) state.didDragMove = true;
+        state.panX = state.dragPanStartX + dx;
+        state.panY = state.dragPanStartY + dy;
+        applyTransform();
+      });
+
+      window.addEventListener("mouseup", () => {
+        if (!state.isDragging) return;
+        state.isDragging = false;
+        viewportEl.classList.remove("dragging");
+        setTimeout(() => { state.didDragMove = false; }, 0);
+      });
+
+      viewportEl.addEventListener("click", () => {
+        if (state.didDragMove) return;
+        closeInspector();
+      });
+
+      // Touch pan & pinch zoom
+      let touchMode = null;
+      let lastPinchDist = 0;
+      let lastTouchCenter = { x: 0, y: 0 };
+
+      viewportEl.addEventListener("touchstart", (e) => {
+        if (e.touches.length === 1) {
+          touchMode = "pan";
+          state.didDragMove = false;
+          state.dragStartX = e.touches[0].clientX;
+          state.dragStartY = e.touches[0].clientY;
+          state.dragPanStartX = state.panX;
+          state.dragPanStartY = state.panY;
+        } else if (e.touches.length === 2) {
+          touchMode = "pinch";
+          const t1 = e.touches[0], t2 = e.touches[1];
+          lastPinchDist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+          lastTouchCenter = { x: (t1.clientX + t2.clientX) / 2, y: (t1.clientY + t2.clientY) / 2 };
+        }
+      }, { passive: true });
+
+      viewportEl.addEventListener("touchmove", (e) => {
+        if (touchMode === "pan" && e.touches.length === 1) {
+          e.preventDefault();
+          const dx = e.touches[0].clientX - state.dragStartX;
+          const dy = e.touches[0].clientY - state.dragStartY;
+          if (Math.hypot(dx, dy) > 5) state.didDragMove = true;
+          state.panX = state.dragPanStartX + dx;
+          state.panY = state.dragPanStartY + dy;
+          applyTransform();
+        } else if (touchMode === "pinch" && e.touches.length === 2) {
+          e.preventDefault();
+          const t1 = e.touches[0], t2 = e.touches[1];
+          const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+          const center = { x: (t1.clientX + t2.clientX) / 2, y: (t1.clientY + t2.clientY) / 2 };
+          if (lastPinchDist > 0) zoomAt(center.x, center.y, dist / lastPinchDist);
+          state.panX += center.x - lastTouchCenter.x;
+          state.panY += center.y - lastTouchCenter.y;
+          applyTransform();
+          lastPinchDist = dist;
+          lastTouchCenter = center;
+        }
+      }, { passive: false });
+
+      viewportEl.addEventListener("touchend", () => {
+        touchMode = null;
+        lastPinchDist = 0;
+      });
+
+      /* ==================== 9. INSPECTOR DRAWER ==================== */
+      const inspectorDrawer = document.getElementById("inspectorDrawer");
+      const inspBranchPill = document.getElementById("inspBranchPill");
+      const inspTitle = document.getElementById("inspTitle");
+      const inspSub = document.getElementById("inspSub");
+      const inspDesc = document.getElementById("inspDesc");
+      const inspLinksSection = document.getElementById("inspLinksSection");
+      const inspLinksList = document.getElementById("inspLinksList");
+      const inspTags = document.getElementById("inspTags");
+      const inspToggleBranchBtn = document.getElementById("inspToggleBranchBtn");
+      const inspToggleBranchText = document.getElementById("inspToggleBranchText");
+
+      function selectNode(nodeId) {
+        const node = nodeMap.get(nodeId);
+        if (!node) return;
+        state.selectedId = nodeId;
+        renderMindmap();
+        populateInspector(node);
+        inspectorDrawer.classList.add("open");
+      }
+
+      function closeInspector() {
+        if (!state.selectedId) return;
+        state.selectedId = null;
+        inspectorDrawer.classList.remove("open");
+        renderMindmap();
+      }
+
+      function populateInspector(node) {
+        const u = ui();
+        const txt = getTextObj(node);
+        const col = node._color || "#ff6b3d";
+
+        inspBranchPill.textContent = node._level === 0
+          ? u.hubBadge
+          : getTextObj(node._branchNode).title;
+        inspBranchPill.style.background = hexToRgba(col, state.theme === "dark" ? 0.2 : 0.12);
+        inspBranchPill.style.color = col;
+
+        inspTitle.textContent = txt.title;
+        inspSub.textContent = txt.sub || "";
+        inspDesc.textContent = txt.desc || "";
+
+        const links = [];
+        CROSS_LINKS.forEach(cl => {
+          const flowLbl = cl[state.lang] || cl.ru;
+          if (cl.from === node.id) {
+            const target = nodeMap.get(cl.to);
+            if (target) links.push({ target, label: flowLbl, dir: u.dirOut });
+          } else if (cl.to === node.id) {
+            const source = nodeMap.get(cl.from);
+            if (source) links.push({ target: source, label: flowLbl, dir: u.dirIn });
+          }
+        });
+
+        const parent = parentMap.get(node.id);
+        if (parent && parent.id !== "core-hub") {
+          links.push({ target: parent, label: u.relParent, dir: u.dirParent });
+        }
+        if (Array.isArray(node.children) && node.children.length) {
+          node.children.forEach(ch => {
+            links.push({ target: ch, label: getTextObj(ch).sub || "", dir: u.dirChild });
+          });
+        }
+
+        if (links.length) {
+          inspLinksSection.style.display = "";
+          inspLinksList.innerHTML = "";
+          links.forEach(item => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "inspector-link-chip";
+            btn.innerHTML = `
+              <span class="link-chip-main">
+                <span class="link-chip-target">
+                  <span class="link-chip-dot" style="background:${item.target._color};"></span>
+                  <span>${escapeHtml(getTextObj(item.target).title)}</span>
+                </span>
+                <span class="link-chip-rel">${escapeHtml(item.label)}</span>
+              </span>
+              <span class="link-chip-dir">${escapeHtml(item.dir)}</span>
+            `;
+            btn.addEventListener("click", () => {
+              ensureNodeVisible(item.target.id);
+              selectNode(item.target.id);
+              focusOnNode(item.target.id);
+            });
+            inspLinksList.appendChild(btn);
+          });
+        } else {
+          inspLinksSection.style.display = "none";
+        }
+
+        inspTags.innerHTML = "";
+        (node.tags || []).forEach(tag => {
+          const span = document.createElement("span");
+          span.className = "tech-tag";
+          span.textContent = tag;
+          inspTags.appendChild(span);
+        });
+
+        if (Array.isArray(node.children) && node.children.length && node.id !== "core-hub") {
+          inspToggleBranchBtn.style.display = "inline-flex";
+          inspToggleBranchText.textContent = state.collapsed.has(node.id) ? u.inspExpandBranch : u.inspCollapseBranch;
+        } else {
+          inspToggleBranchBtn.style.display = "none";
+        }
+      }
+
+      function ensureNodeVisible(nodeId) {
+        let cur = parentMap.get(nodeId);
+        let changed = false;
+        while (cur) {
+          if (state.collapsed.has(cur.id)) {
+            state.collapsed.delete(cur.id);
+            changed = true;
+          }
+          cur = parentMap.get(cur.id);
+        }
+        if (changed) {
+          syncToggleBranchesButton();
+          renderMindmap();
+        }
+      }
+
+      function toggleNodeCollapse(nodeId) {
+        if (state.collapsed.has(nodeId)) state.collapsed.delete(nodeId);
+        else state.collapsed.add(nodeId);
+        syncToggleBranchesButton();
+        renderMindmap();
+        if (state.selectedId && nodeMap.has(state.selectedId)) {
+          populateInspector(nodeMap.get(state.selectedId));
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      /* ==================== 10. BILINGUAL UI SYNC (INSTANT, NO RELOAD) ==================== */
+      const searchInput = document.getElementById("searchInput");
+      const searchCount = document.getElementById("searchCount");
+      const searchClearBtn = document.getElementById("searchClearBtn");
+      const toggleFlowsBtn = document.getElementById("toggleFlowsBtn");
+      const toggleBranchesBtn = document.getElementById("toggleBranchesBtn");
+      const toggleBranchesLabel = document.getElementById("toggleBranchesLabel");
+
+      function renderBottomBars() {
+        const u = ui();
+        const statsBar = document.getElementById("statsBar");
+        statsBar.innerHTML = u.stats.map((s, idx) => {
+          const item = `<span class="summary-item">${idx === 0 ? '<span class="summary-dot"></span>' : ""}${escapeHtml(s)}</span>`;
+          return idx < u.stats.length - 1 ? item + '<span class="summary-sep"></span>' : item;
+        }).join("");
+
+        const legendBar = document.getElementById("legendBar");
+        legendBar.innerHTML = "";
+        TREE_DATA.children.forEach(branch => {
+          const span = document.createElement("span");
+          span.className = "legend-item";
+          span.innerHTML = `<span class="legend-dot" style="background:${branch._color};"></span><span>${escapeHtml(getTextObj(branch).title)}</span>`;
+          span.addEventListener("click", () => {
+            ensureNodeVisible(branch.id);
+            selectNode(branch.id);
+            focusOnNode(branch.id);
+          });
+          legendBar.appendChild(span);
+        });
+      }
+
+      function syncToggleBranchesButton() {
+        const u = ui();
+        const allTopCollapsed = TREE_DATA.children.every(b => state.collapsed.has(b.id));
+        toggleBranchesLabel.textContent = allTopCollapsed ? u.expandAll : u.collapseAll;
+      }
+
+      function applyLanguage(nextLang, persist = true) {
+        state.lang = nextLang === "oz" ? "oz" : "ru";
+        document.documentElement.lang = state.lang === "oz" ? "uz" : "ru";
+        if (persist) {
+          try { localStorage.setItem(LANG_STORAGE_KEY, state.lang); } catch (_) {}
+        }
+
+        const u = ui();
+        document.title = u.docTitle;
+        document.getElementById("topbarTitle").textContent = u.topbarTitle;
+        searchInput.placeholder = u.searchPlaceholder;
+        document.getElementById("flowsBtnLabel").textContent = u.flows;
+        document.getElementById("exportSvgLabel").textContent = u.exportSvg;
+        document.getElementById("backPortalLabel").textContent = u.backPortal;
+        document.getElementById("inspDescLabel").textContent = u.inspDescLabel;
+        document.getElementById("inspLinksLabel").textContent = u.inspLinksLabel;
+        document.getElementById("inspTagsLabel").textContent = u.inspTagsLabel;
+        document.getElementById("inspFocusLabel").textContent = u.inspFocus;
+
+        document.getElementById("zoomInBtn").title = u.zoomInTitle;
+        document.getElementById("zoomOutBtn").title = u.zoomOutTitle;
+        document.getElementById("fitScreenBtn").title = u.fitTitle;
+        document.getElementById("themeToggleBtn").title = u.themeTitle;
+        document.getElementById("inspectorCloseBtn").title = u.closeTitle;
+
+        document.getElementById("langBtnRu").classList.toggle("active", state.lang === "ru");
+        document.getElementById("langBtnOz").classList.toggle("active", state.lang === "oz");
+
+        syncToggleBranchesButton();
+        renderBottomBars();
+
+        if (state.searchQuery) {
+          runSearch(state.searchQuery);
+        } else {
+          renderMindmap();
+        }
+
+        if (state.selectedId && nodeMap.has(state.selectedId)) {
+          populateInspector(nodeMap.get(state.selectedId));
+        }
+      }
+
+      document.getElementById("langBtnRu").addEventListener("click", () => applyLanguage("ru", true));
+      document.getElementById("langBtnOz").addEventListener("click", () => applyLanguage("oz", true));
+
+      /* ==================== 11. SEARCH, THEME & CONTROLS ==================== */
+      function runSearch(raw) {
+        const q = String(raw || "").trim().toLowerCase();
+        state.searchQuery = q;
+        state.searchMatches.clear();
+
+        if (!q) {
+          searchCount.classList.remove("visible");
+          searchClearBtn.classList.remove("visible");
+          renderMindmap();
+          return;
+        }
+
+        nodeMap.forEach(node => {
+          const txt = getTextObj(node);
+          const hay = [
+            txt.title || "",
+            txt.sub || "",
+            txt.desc || "",
+            ...(node.tags || [])
+          ].join(" ").toLowerCase();
+          if (hay.includes(q)) {
+            state.searchMatches.add(node.id);
+            let p = parentMap.get(node.id);
+            while (p) {
+              state.collapsed.delete(p.id);
+              p = parentMap.get(p.id);
+            }
+          }
+        });
+
+        searchCount.textContent = ui().searchMatches(state.searchMatches.size);
+        searchCount.classList.add("visible");
+        searchClearBtn.classList.add("visible");
+        syncToggleBranchesButton();
+        renderMindmap();
+      }
+
+      searchInput.addEventListener("input", (e) => runSearch(e.target.value));
+      searchInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && state.searchMatches.size > 0) {
+          const firstId = state.searchMatches.values().next().value;
+          selectNode(firstId);
+          focusOnNode(firstId);
+        } else if (e.key === "Escape") {
+          searchInput.value = "";
+          runSearch("");
+          searchInput.blur();
+        }
+      });
+
+      searchClearBtn.addEventListener("click", () => {
+        searchInput.value = "";
+        runSearch("");
+        searchInput.focus();
+      });
+
+      toggleFlowsBtn.addEventListener("click", () => {
+        state.showFlows = !state.showFlows;
+        toggleFlowsBtn.classList.toggle("active", state.showFlows);
+        renderMindmap();
+        showToast(state.showFlows ? ui().toastFlowsOn : ui().toastFlowsOff);
+      });
+
+      toggleBranchesBtn.addEventListener("click", () => {
+        const allTopCollapsed = TREE_DATA.children.every(b => state.collapsed.has(b.id));
+        if (allTopCollapsed) state.collapsed.clear();
+        else TREE_DATA.children.forEach(b => state.collapsed.add(b.id));
+        syncToggleBranchesButton();
+        renderMindmap();
+        fitToScreen(true);
+      });
+
+      function applyTheme(nextTheme, persist = true) {
+        state.theme = nextTheme === "dark" ? "dark" : "light";
+        document.documentElement.setAttribute("data-theme", state.theme);
+        if (persist) {
+          try { localStorage.setItem(THEME_STORAGE_KEY, state.theme); } catch (_) {}
+        }
+        document.getElementById("themeIconSun").style.display = state.theme === "dark" ? "block" : "none";
+        document.getElementById("themeIconMoon").style.display = state.theme === "dark" ? "none" : "block";
+        renderMindmap();
+        if (state.selectedId && nodeMap.has(state.selectedId)) {
+          populateInspector(nodeMap.get(state.selectedId));
+        }
+      }
+
+      document.getElementById("themeToggleBtn").addEventListener("click", () => {
+        applyTheme(state.theme === "light" ? "dark" : "light", true);
+      });
+
+      document.getElementById("zoomInBtn").addEventListener("click", () => zoomAt(window.innerWidth / 2, window.innerHeight / 2, 1.2));
+      document.getElementById("zoomOutBtn").addEventListener("click", () => zoomAt(window.innerWidth / 2, window.innerHeight / 2, 0.82));
+      document.getElementById("fitScreenBtn").addEventListener("click", () => fitToScreen(true));
+      document.getElementById("inspectorCloseBtn").addEventListener("click", closeInspector);
+      document.getElementById("inspFocusBtn").addEventListener("click", () => {
+        if (state.selectedId) focusOnNode(state.selectedId);
+      });
+      inspToggleBranchBtn.addEventListener("click", () => {
+        if (state.selectedId) toggleNodeCollapse(state.selectedId);
+      });
+
+      document.addEventListener("keydown", (e) => {
+        const inInput = document.activeElement && (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "TEXTAREA");
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+          e.preventDefault();
+          searchInput.focus();
+          searchInput.select();
+          return;
+        }
+        if (inInput) return;
+
+        if (e.key === "/") {
+          e.preventDefault();
+          searchInput.focus();
+        } else if (e.key === "Escape") {
+          closeInspector();
+        } else if (e.key === "+" || e.key === "=") {
+          zoomAt(window.innerWidth / 2, window.innerHeight / 2, 1.18);
+        } else if (e.key === "-") {
+          zoomAt(window.innerWidth / 2, window.innerHeight / 2, 0.84);
+        } else if (e.key === "0") {
+          fitToScreen(true);
+        }
+      });
+
+      /* ==================== 12. STANDALONE SVG EXPORT ==================== */
+      document.getElementById("exportSvgBtn").addEventListener("click", () => {
+        try {
+          const pad = 48;
+          const vx = Math.floor(state.bounds.minX - pad);
+          const vy = Math.floor(state.bounds.minY - pad);
+          const vw = Math.ceil((state.bounds.maxX - state.bounds.minX) + pad * 2);
+          const vh = Math.ceil((state.bounds.maxY - state.bounds.minY) + pad * 2);
+          const isDark = state.theme === "dark";
+
+          const clone = document.getElementById("mindmapSvg").cloneNode(true);
+          clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+          clone.setAttribute("width", String(vw));
+          clone.setAttribute("height", String(vh));
+          clone.setAttribute("viewBox", `${vx} ${vy} ${vw} ${vh}`);
+
+          const g = clone.querySelector("#viewportTransform");
+          if (g) g.removeAttribute("transform");
+
+          const styleNode = svgEl("style");
+          styleNode.textContent = `
+            svg { font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+            .mm-branch-path { fill: none; stroke-width: 2.2; stroke-linecap: round; }
+            .mm-branch-path.level-1 { stroke-width: 2.8; }
+            .mm-cross-path { fill: none; stroke-width: 1.5; stroke-dasharray: 6 5; stroke-linecap: round; opacity: ${isDark ? 0.34 : 0.28}; }
+            .mm-cross-path.active { opacity: 0.96; stroke-width: 2.25; }
+            .mm-node-card { fill: ${isDark ? "#181b23" : "#ffffff"}; stroke-width: 1.25; }
+            .mm-collapse-circle { fill: ${isDark ? "#181b23" : "#ffffff"}; stroke-width: 1.6; }
+          `;
+          clone.insertBefore(styleNode, clone.firstChild);
+
+          const bgRect = svgEl("rect", {
+            x: vx, y: vy, width: vw, height: vh,
+            fill: isDark ? "#0f1117" : "#f8fafc"
+          });
+          clone.insertBefore(bgRect, g);
+
+          const serializer = new XMLSerializer();
+          const svgStr = '<?xml version="1.0" encoding="UTF-8"?>\n' + serializer.serializeToString(clone);
+          const blob = new Blob([svgStr], { type: "image/svg+xml;charset=utf-8" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `mytutors-mindmap-${state.lang}.svg`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 3000);
+          showToast(ui().toastExportOk);
+        } catch (err) {
+          console.error("SVG export error:", err);
+          showToast(ui().toastExportErr);
+        }
+      });
+
+      /* ==================== 13. TOAST HELPER ==================== */
+      let toastTimer = 0;
+      function showToast(msg) {
+        const el = document.getElementById("toastEl");
+        document.getElementById("toastText").textContent = msg;
+        el.classList.add("visible");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove("visible"), 2600);
+      }
+
+      /* ==================== 14. INITIALIZATION ==================== */
+      applyTheme(state.theme, false);
+      applyLanguage(state.lang, false);
+      fitToScreen(false);
+
+      let resizeTimer = 0;
+      window.addEventListener("resize", () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => fitToScreen(true), 160);
+      });
+    })();
+  </script>
+</body>
+</html>
