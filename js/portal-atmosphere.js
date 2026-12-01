@@ -253,7 +253,8 @@
       /* ===== 1. ЖИВАЯ ШАПКА ДАШБОРДА + ПОГОДА В САМАРКАНДЕ ===== */
       #view-dashboard .atm-living-header {
         position: relative;
-        overflow: hidden;
+        z-index: 30;
+        overflow: visible !important;
         padding: 16px 20px;
         margin-bottom: 14px;
         border-radius: 18px;
@@ -266,6 +267,7 @@
         content: "";
         position: absolute;
         inset: 0;
+        border-radius: inherit;
         z-index: -1;
         pointer-events: none;
         opacity: 1;
@@ -479,6 +481,8 @@
 
       /* ===== 2. МИНИ-ЛЕНТА «МОЙ ДЕНЬ» НА ДАШБОРДЕ ===== */
       .atm-myday-card {
+        position: relative;
+        z-index: 1;
         margin-bottom: 16px;
         padding: 13px 16px;
         border-radius: 18px;
