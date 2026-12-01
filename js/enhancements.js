@@ -1771,7 +1771,7 @@
         border: 1px solid var(--border);
         overflow: visible !important;
         position: relative;
-        z-index: 5;
+        z-index: 15;
       }
       .st-subtab-search-wrap {
         position: relative;
@@ -1827,6 +1827,7 @@
       .st-subtab-cselect {
         min-width: 145px;
         flex: 0 0 auto;
+        position: relative;
       }
       .st-subtab-cselect.is-active > button,
       .st-subtab-cselect.is-active .cs-trigger {
@@ -1872,6 +1873,7 @@
         background: rgba(239, 68, 68, 0.16);
         border-color: #ef4444;
       }
+      #studentsContentArea .student-card.st-subtab-card-hidden,
       .st-subtab-card-hidden {
         display: none !important;
       }
@@ -1961,12 +1963,17 @@
         gap: 10px !important;
         text-align: left !important;
       }
+      .eh-react-filter-menu .eh-react-filter-item > * {
+        flex-shrink: 0;
+      }
       .eh-react-filter-menu .eh-react-filter-item > :nth-child(2) {
         margin-left: 0 !important;
+        margin-right: auto !important;
         text-align: left !important;
+        flex: 1 1 auto;
       }
       .eh-react-filter-menu .eh-react-filter-item > :nth-child(3) {
-        margin-left: auto;
+        margin-left: auto !important;
       }
 
       /* Чекбоксы и выделение строк для массовых действий (Bulk Actions) */
@@ -3118,9 +3125,6 @@
       if (typeof ensureSubtabSmartToolbar === "function") ensureSubtabSmartToolbar();
       if (typeof renderBulkStudentsActionBar === "function") renderBulkStudentsActionBar();
       if (typeof normalizeExcelCsvButtonLabels === "function") normalizeExcelCsvButtonLabels(document);
-    if (typeof hideHemisScheduleSubtab === "function") hideHemisScheduleSubtab();
-    if (typeof stretchSubtabSearchInputs === "function") stretchSubtabSearchInputs();
-    if (typeof fixReactionFilterMenuAlignment === "function") fixReactionFilterMenuAlignment();
       if (typeof hideHemisScheduleSubtab === "function") hideHemisScheduleSubtab();
       if (typeof stretchSubtabSearchInputs === "function") stretchSubtabSearchInputs();
       if (typeof fixReactionFilterMenuAlignment === "function") fixReactionFilterMenuAlignment();
@@ -5340,8 +5344,11 @@ ${docRelsItems}
     if (typeof syncProfileMenuMindmapAndDrive === "function") syncProfileMenuMindmapAndDrive();
     if (typeof renderFilterPresetsBar === "function") renderFilterPresetsBar();
     if (typeof injectBulkCheckboxesIntoStudentsTable === "function") injectBulkCheckboxesIntoStudentsTable();
+    if (typeof hideHemisScheduleSubtab === "function") hideHemisScheduleSubtab();
     if (typeof ensureSubtabSmartToolbar === "function") ensureSubtabSmartToolbar();
+    if (typeof stretchSubtabSearchInputs === "function") stretchSubtabSearchInputs();
     if (typeof normalizeExcelCsvButtonLabels === "function") normalizeExcelCsvButtonLabels(document);
+    if (typeof fixReactionFilterMenuAlignment === "function") fixReactionFilterMenuAlignment();
     upgradePlainEmptyStates();
     syncScrollVisuals();
     requestAnimationFrame(fitTutorKpiTableHeight);
@@ -6998,33 +7005,90 @@ ${docRelsItems}
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z"/><path d="M8 11h8v7h-8z"/><path d="M8 15h8"/><path d="M11 11v7"/></svg>`;
   }
 
-  // Универсальное извлечение студента из строки таблицы или карточки подвкладки
-  function resolveStudentFromCardOrRow(el) {
-    if (!el || !Array.isArray(appState.students)) return null;
+  // Индекс студентов для быстрого O(1) сопоставления карточек и строк (на 1 300 – 5 000+ записях)
+  function buildStudentLookupIndex() {
+    const byId = new Map();
+    const byNormName = new Map();
+    const byPhone9 = new Map();
+    const list = Array.isArray(appState && appState.students) ? appState.students : [];
+    for (let i = 0; i < list.length; i++) {
+      const s = list[i];
+      if (!s) continue;
+      if (s.id) byId.set(String(s.id), s);
+      const nn = normalizeSmartSearchText(s.name || "");
+      if (nn && !byNormName.has(nn)) byNormName.set(nn, s);
+      const digits = String(s.phone || "").replace(/\D/g, "");
+      if (digits.length >= 9) {
+        const p9 = digits.slice(-9);
+        if (!byPhone9.has(p9)) byPhone9.set(p9, s);
+      }
+    }
+    return { byId, byNormName, byPhone9 };
+  }
+
+  // Универсальное извлечение студента из строки таблицы или карточки подвкладки (100% надёжность)
+  function resolveStudentFromCardOrRow(el, lookupIdx = null) {
+    if (!el || !Array.isArray(appState && appState.students)) return null;
+    const idx = lookupIdx || buildStudentLookupIndex();
+
     if (el.dataset && el.dataset.studentId) {
-      const direct = appState.students.find(s => s.id === el.dataset.studentId);
+      const direct = idx.byId.get(String(el.dataset.studentId));
       if (direct) return direct;
     }
-    const ocNodes = [el, ...el.querySelectorAll("[onclick]")];
-    for (const node of ocNodes) {
+
+    // 1. Сканируем все атрибуты onclick и data-id внутри элемента на любой ID существующего студента
+    const ocNodes = [el, ...el.querySelectorAll("[onclick], [data-student-id], [data-id]")];
+    for (let i = 0; i < ocNodes.length; i++) {
+      const node = ocNodes[i];
+      const dsId = node.getAttribute("data-student-id") || node.getAttribute("data-id") || "";
+      if (dsId && idx.byId.has(dsId)) {
+        const found = idx.byId.get(dsId);
+        if (el.dataset) el.dataset.studentId = found.id;
+        return found;
+      }
       const oc = node.getAttribute("onclick") || "";
-      const m = oc.match(/(?:openStudentModal|exportStudentCardDocx|openStudentDocTemplatesModal|openTgQuickMsgModal|toggleStudentRowDownloadMenu|deleteStudent)\([^'"]*['"]([^'"]+)['"]/);
-      if (m && m[1]) {
-        const found = appState.students.find(s => s.id === m[1]);
-        if (found) {
-          if (el.dataset) el.dataset.studentId = found.id;
-          return found;
+      if (oc) {
+        const qRe = /['"]([^'"]{3,64})['"]/g;
+        let qm;
+        while ((qm = qRe.exec(oc)) !== null) {
+          if (idx.byId.has(qm[1])) {
+            const found = idx.byId.get(qm[1]);
+            if (el.dataset) el.dataset.studentId = found.id;
+            return found;
+          }
         }
       }
     }
-    const nameEl = el.querySelector(".st-name, .st-name-clickable, td:first-child strong, h3, h4, strong");
+
+    // 2. По имени (с нормализацией старого/нового узбекского алфавита и кириллицы/латиницы)
+    const nameEl = el.querySelector(".st-name, .st-name-clickable, td:first-child strong, h3, h4, strong, .card-title");
     if (nameEl) {
-      const st = findStudentByIdOrName("", nameEl.textContent);
-      if (st) {
-        if (el.dataset) el.dataset.studentId = st.id;
-        return st;
+      const rawName = String(nameEl.textContent || "").replace(/\s*\([^)]+\)\s*$/, "").trim();
+      const normName = normalizeSmartSearchText(rawName);
+      if (normName && idx.byNormName.has(normName)) {
+        const found = idx.byNormName.get(normName);
+        if (el.dataset) el.dataset.studentId = found.id;
+        return found;
+      }
+      const fallback = findStudentByIdOrName("", rawName);
+      if (fallback) {
+        if (el.dataset) el.dataset.studentId = fallback.id;
+        return fallback;
       }
     }
+
+    // 3. По номеру телефона в карточке (последние 9 цифр)
+    const cardTxt = String(el.textContent || "");
+    const phoneMatch = cardTxt.match(/(?:\+?998[\s\-()]*\d{2}[\s\-()]*\d{3}[\s\-()]*\d{2}[\s\-()]*\d{2}|\b\d{9,12}\b)/);
+    if (phoneMatch) {
+      const p9 = phoneMatch[0].replace(/\D/g, "").slice(-9);
+      if (p9.length === 9 && idx.byPhone9.has(p9)) {
+        const found = idx.byPhone9.get(p9);
+        if (el.dataset) el.dataset.studentId = found.id;
+        return found;
+      }
+    }
+
     return null;
   }
 
@@ -7050,40 +7114,96 @@ ${docRelsItems}
     return out.replace(/\s+/g, " ").trim();
   }
 
-  function buildStudentSmartSearchBlob(st, cardText = "") {
-    const parts = [cardText || ""];
+  function extractCardOwnText(card) {
+    if (!card) return "";
+    // Исключаем список соседей по комнате («Xonadoşlar» / «Соседи»), чтобы поиск по имени не выдавал чужих соседей
+    let txt = String(card.textContent || "");
+    txt = txt.replace(/(?:xonado[şs]h?lar|соседи)[\s\S]*?(?=\+998|batafsil|tahrir|подробнее|редактир|$)/gi, " ");
+    return txt;
+  }
+
+  function getStudentLanguagesListSafe(st, card = null) {
+    const out = [];
     if (st) {
-      const tr = (appState.users || []).find(u => u.id === st.tutorId);
-      const phoneDigits = String(st.phone || "").replace(/\D/g, "");
-      parts.push(
-        st.name || "",
-        st.group || "",
-        st.course ? `${st.course} курс ${st.course} kurs` : "",
-        tr ? tr.name : "",
-        st.phone || "",
-        phoneDigits,
-        st.hemisId || "",
-        st.pinfl || "",
-        st.room ? `xona ${st.room} комн ${st.room} ${st.room}` : "",
-        st.address || "",
-        st.housingType || "",
-        st.empOrg || "",
-        st.empPosition || "",
-        st.empAddress || ""
-      );
-      if (Array.isArray(st.social)) {
-        st.social.forEach(c => {
-          parts.push(c, getLabelFromDict(SOCIAL_CATEGORIES, c));
-        });
+      ["languages", "langs", "volLanguages", "volunteerLanguages", "foreignLanguages"].forEach(k => {
+        const val = st[k];
+        if (Array.isArray(val)) {
+          val.forEach(x => { if (x) out.push(String(x).trim()); });
+        } else if (typeof val === "string" && val.trim()) {
+          val.split(/[,;]+/).forEach(x => { if (x.trim()) out.push(x.trim()); });
+        }
+      });
+    }
+    if (!out.length && card) {
+      const langRe = /\b(?:tili|язык|ingliz|rus|özbek|ozbek|tojik|xitoy|nemis|fransuz|koreys|yapon|arab|turk|english|russian|uzbek|tajik|chinese)\b/i;
+      card.querySelectorAll("span, .badge-pill").forEach(sp => {
+        const tVal = String(sp.textContent || "").trim();
+        if (tVal && tVal.length <= 28 && langRe.test(tVal)) out.push(tVal);
+      });
+    }
+    return [...new Set(out)];
+  }
+
+  function getSafeDictLabel(dictObj, key) {
+    try {
+      if (Array.isArray(dictObj) && typeof getLabelFromDict === "function") {
+        return getLabelFromDict(dictObj, key) || "";
       }
-      if (typeof getStudentVolunteers === "function") {
-        getStudentVolunteers(st).forEach(v => {
-          parts.push(v, getLabelFromDict(VOLUNTEER_CATEGORIES || [], v));
-        });
+    } catch (_) {}
+    return "";
+  }
+
+  function buildStudentSmartSearchBlob(st, card = null) {
+    const parts = [];
+    if (card) parts.push(extractCardOwnText(card));
+    try {
+      if (st) {
+        const tr = (appState.users || []).find(u => u.id === st.tutorId);
+        const phoneDigits = String(st.phone || "").replace(/\D/g, "");
+        const housingWords = st.housingType === "dorm"
+          ? "yotoqxona общежитие dorm"
+          : st.housingType === "rent"
+            ? "ijara xonadon съемная аренда rent"
+            : st.housingType === "relatives"
+              ? "qarindoşinikida родственники relatives"
+              : "öz uyi свой дом own";
+        parts.push(
+          st.name || "",
+          st.group || "",
+          st.course ? `${st.course} курс ${st.course} kurs` : "",
+          tr ? (tr.name || "") : "",
+          st.phone || "",
+          phoneDigits,
+          st.hemisId || "",
+          st.pinfl || "",
+          st.room ? `xona ${st.room} комн ${st.room} ${st.room}` : "",
+          st.address || "",
+          housingWords,
+          st.empOrg || "",
+          st.empPosition || "",
+          st.empAddress || "",
+          st.employed === true ? "работает işlaydi iş bilan band" : "не работает işlamaydi"
+        );
+        if (Array.isArray(st.social)) {
+          const socDict = typeof SOCIAL_CATEGORIES !== "undefined" ? SOCIAL_CATEGORIES : null;
+          st.social.forEach(c => {
+            parts.push(c, getSafeDictLabel(socDict, c));
+          });
+        }
+        if (typeof getStudentVolunteers === "function") {
+          const volDict = (typeof window.VOLUNTEER_CATEGORIES !== "undefined" && window.VOLUNTEER_CATEGORIES) ||
+            (typeof window.VOLUNTEER_DIRECTIONS !== "undefined" && window.VOLUNTEER_DIRECTIONS) ||
+            (typeof window.VOLUNTEER_TYPES !== "undefined" && window.VOLUNTEER_TYPES) ||
+            null;
+          getStudentVolunteers(st).forEach(v => {
+            parts.push(v, getSafeDictLabel(volDict, v));
+          });
+        }
+        const langs = getStudentLanguagesListSafe(st, card);
+        if (langs.length) parts.push(...langs);
       }
-      if (Array.isArray(st.languages)) {
-        parts.push(...st.languages);
-      }
+    } catch (err) {
+      console.warn("buildStudentSmartSearchBlob safe fallback:", err);
     }
     return normalizeSmartSearchText(parts.join(" "));
   }
@@ -7092,6 +7212,7 @@ ${docRelsItems}
   const SUBTAB_SMART_ALLOWED = new Set(["housing", "social", "volunteers", "employment"]);
   const SUBTAB_SMART_EXCLUDED = new Set(["all", "schedule", "debtors", "graduates"]);
   const _subtabSmartFilters = {};
+  let _smartGridCounter = 1;
 
   function getSubtabSmartState(tabKey) {
     if (!_subtabSmartFilters[tabKey]) {
@@ -7105,6 +7226,25 @@ ${docRelsItems}
     if (SUBTAB_SMART_EXCLUDED.has(activeStudentSubtab)) return false;
     if (SUBTAB_SMART_ALLOWED.has(activeStudentSubtab)) return true;
     return Boolean(area.querySelector(".student-card"));
+  }
+
+  function formatCourseFilterLabel(courseVal) {
+    const s = String(courseVal || "").trim();
+    if (!s) return "—";
+    if (/курс|kurs/i.test(s)) return s;
+    return `${s} ${t("курс", "kurs")}`;
+  }
+
+  function extractCardCourseFallback(card) {
+    const m = String(card.textContent || "").match(/\b([1-6])\s*(?:курс|kurs)\b/i);
+    return m ? m[1] : "";
+  }
+
+  function extractCardGroupFallback(card) {
+    const metaEl = card.querySelector(".st-meta, .card-sub, p");
+    const raw = metaEl ? String(metaEl.textContent || "") : String(card.textContent || "");
+    const m = raw.match(/\b([A-Za-zА-Яа-я]{2,8}-\d{2,4}[A-Za-z]?)\b/);
+    return m ? m[1] : "";
   }
 
   function getSubtabExtraFilterOptions(tabKey) {
@@ -7131,11 +7271,11 @@ ${docRelsItems}
         { value: "active_role", label: t("Старосты и Qalqon", "Sardorlar va Qalqon") }
       ];
     }
-    // Вкладка «Занятость / Bandlik» не нуждается в лишнем фильтре по жилью
+    // Вкладка «Занятость / Bandlik» без лишнего фильтра по жилью
     return [];
   }
 
-  function matchesSubtabExtraFilter(tabKey, extraVal, st) {
+  function matchesSubtabExtraFilter(tabKey, extraVal, st, card) {
     if (!extraVal || extraVal === "all") return true;
     if (!st) return false;
     if (tabKey === "housing") {
@@ -7147,7 +7287,7 @@ ${docRelsItems}
       if (extraVal === "rent") return st.housingType === "rent";
       if (extraVal === "employed") return st.employed === true;
     } else if (tabKey === "volunteers") {
-      if (extraVal === "polyglot") return Array.isArray(st.languages) && st.languages.length >= 2;
+      if (extraVal === "polyglot") return getStudentLanguagesListSafe(st, card).length >= 2;
       if (extraVal === "active_role") return Boolean(st.isLeader || st.isQalqon);
     }
     return true;
@@ -7171,41 +7311,57 @@ ${docRelsItems}
     const cards = Array.from(area.querySelectorAll(".student-card"));
     const normQ = normalizeSmartSearchText(stFilter.q || "");
     const tokens = normQ ? normQ.split(" ").filter(Boolean) : [];
+    const lookupIdx = buildStudentLookupIndex();
+    const targetTutorUser = stFilter.tutorId !== "all"
+      ? (appState.users || []).find(u => u && u.id === stFilter.tutorId)
+      : null;
+    const targetTutorNorm = targetTutorUser ? normalizeSmartSearchText(targetTutorUser.name || "") : "";
 
     let visibleCnt = 0;
     cards.forEach(card => {
-      const st = resolveStudentFromCardOrRow(card);
       let ok = true;
+      try {
+        const st = resolveStudentFromCardOrRow(card, lookupIdx);
 
-      if (stFilter.course !== "all") {
-        const cVal = st ? String(st.course || "") : "";
-        if (cVal !== String(stFilter.course)) ok = false;
-      }
-      if (ok && stFilter.group !== "all") {
-        const gVal = st ? String(st.group || "") : "";
-        if (gVal !== stFilter.group) ok = false;
-      }
-      if (ok && stFilter.tutorId !== "all") {
-        const tVal = st ? String(st.tutorId || "") : "";
-        if (tVal !== stFilter.tutorId) ok = false;
-      }
-      if (ok && stFilter.extra !== "all") {
-        if (!matchesSubtabExtraFilter(tabKey, stFilter.extra, st)) ok = false;
-      }
-      if (ok && tokens.length) {
-        if (!card.dataset.smartBlob) {
-          card.dataset.smartBlob = buildStudentSmartSearchBlob(st, card.textContent || "");
+        if (stFilter.course !== "all") {
+          const cVal = st ? String(st.course || "").trim() : extractCardCourseFallback(card);
+          if (cVal !== String(stFilter.course).trim()) ok = false;
         }
-        const blob = card.dataset.smartBlob;
-        for (let i = 0; i < tokens.length; i++) {
-          if (!blob.includes(tokens[i])) {
+        if (ok && stFilter.group !== "all") {
+          const gVal = st ? String(st.group || "").trim() : extractCardGroupFallback(card);
+          if (gVal !== String(stFilter.group).trim()) ok = false;
+        }
+        if (ok && stFilter.tutorId !== "all") {
+          if (st) {
+            if (String(st.tutorId || "") !== String(stFilter.tutorId)) ok = false;
+          } else if (targetTutorNorm) {
+            if (!normalizeSmartSearchText(card.textContent || "").includes(targetTutorNorm)) ok = false;
+          } else {
             ok = false;
-            break;
           }
         }
+        if (ok && stFilter.extra !== "all") {
+          if (!matchesSubtabExtraFilter(tabKey, stFilter.extra, st, card)) ok = false;
+        }
+        if (ok && tokens.length) {
+          if (!card.dataset.smartBlob) {
+            card.dataset.smartBlob = buildStudentSmartSearchBlob(st, card);
+          }
+          const blob = card.dataset.smartBlob;
+          for (let i = 0; i < tokens.length; i++) {
+            if (!blob.includes(tokens[i])) {
+              ok = false;
+              break;
+            }
+          }
+        }
+      } catch (err) {
+        console.warn("Subtab smart filter card error:", err);
+        ok = true;
       }
 
       card.classList.toggle("st-subtab-card-hidden", !ok);
+      card.hidden = !ok;
       if (ok) visibleCnt++;
     });
 
@@ -7263,8 +7419,21 @@ ${docRelsItems}
 
     const tabKey = activeStudentSubtab;
     const cards = Array.from(area.querySelectorAll(".student-card"));
+    const firstCard = cards[0] || null;
+    const gridEl = firstCard ? firstCard.parentElement : null;
+    if (gridEl && !gridEl.dataset.smartGridId) {
+      gridEl.dataset.smartGridId = String(_smartGridCounter++);
+    }
+    const gridId = gridEl ? (gridEl.dataset.smartGridId || "0") : "none";
+
     const existing = document.getElementById("stSubtabSmartToolbar");
-    if (existing && existing.dataset.subtab === tabKey && Number(existing.dataset.cardCount) === cards.length && existing.dataset.lang === currentLang) {
+    if (
+      existing &&
+      existing.dataset.subtab === tabKey &&
+      existing.dataset.gridId === gridId &&
+      Number(existing.dataset.cardCount) === cards.length &&
+      existing.dataset.lang === currentLang
+    ) {
       return;
     }
     if (existing) existing.remove();
@@ -7272,13 +7441,14 @@ ${docRelsItems}
     if (oldEmpty) oldEmpty.remove();
 
     const stFilter = getSubtabSmartState(tabKey);
-    const resolvedStudents = cards.map(c => resolveStudentFromCardOrRow(c)).filter(Boolean);
+    const lookupIdx = buildStudentLookupIndex();
+    const resolvedStudents = cards.map(c => resolveStudentFromCardOrRow(c, lookupIdx)).filter(Boolean);
 
     const pool = resolvedStudents.length ? resolvedStudents : getRoleScopedStudents();
-    const courses = [...new Set(pool.map(s => String(s.course || "")).filter(Boolean))].sort((a, b) => Number(a) - Number(b));
+    const courses = [...new Set(pool.map(s => String(s.course || "").trim()).filter(Boolean))].sort((a, b) => Number(a) - Number(b));
     const tutorIds = [...new Set(pool.map(s => s.tutorId).filter(Boolean))];
     const tutors = tutorIds
-      .map(id => (appState.users || []).find(u => u.id === id))
+      .map(id => (appState.users || []).find(u => u && u.id === id))
       .filter(Boolean)
       .sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
 
@@ -7290,8 +7460,8 @@ ${docRelsItems}
     else if (stFilter.extra !== "all" && !extraOpts.some(o => o.value === stFilter.extra)) stFilter.extra = "all";
 
     const getGroupOptsForCourse = (courseVal) => {
-      const gPool = courseVal !== "all" ? pool.filter(s => String(s.course || "") === String(courseVal)) : pool;
-      const gList = [...new Set(gPool.map(s => String(s.group || "")).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+      const gPool = courseVal !== "all" ? pool.filter(s => String(s.course || "").trim() === String(courseVal).trim()) : pool;
+      const gList = [...new Set(gPool.map(s => String(s.group || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
       return [
         { value: "all", label: t("Все группы", "Barça guruhlar") },
         ...gList.map(g => ({ value: g, label: g }))
@@ -7315,6 +7485,7 @@ ${docRelsItems}
     bar.id = "stSubtabSmartToolbar";
     bar.className = "st-subtab-smart-bar";
     bar.dataset.subtab = tabKey;
+    bar.dataset.gridId = gridId;
     bar.dataset.cardCount = String(cards.length);
     bar.dataset.lang = currentLang;
 
@@ -7337,8 +7508,6 @@ ${docRelsItems}
       </button>
     `;
 
-    const firstCard = cards[0];
-    const gridEl = firstCard ? firstCard.parentElement : null;
     if (gridEl && gridEl.parentElement === area) {
       area.insertBefore(bar, gridEl);
     } else if (area.children.length >= 2) {
@@ -7350,24 +7519,30 @@ ${docRelsItems}
     // Рендерим все выпадающие списки через фирменный дизайнерский renderCustomSelect
     const courseOpts = [
       { value: "all", label: t("Все курсы", "Barça kurslar") },
-      ...courses.map(c => ({ value: String(c), label: `${c} ${t("курс", "kurs")}` }))
+      ...courses.map(c => ({ value: String(c), label: formatCourseFilterLabel(c) }))
     ];
     const onGroupChange = (val) => {
       stFilter.group = val;
-      renderCustomSelect("stSubtabGroupWrap", getGroupOptsForCourse(stFilter.course), val, onGroupChange);
+      if (typeof renderCustomSelect === "function") {
+        renderCustomSelect("stSubtabGroupWrap", getGroupOptsForCourse(stFilter.course), val, onGroupChange);
+      }
       applySubtabSmartFilterToCards();
     };
     const onCourseChange = (val) => {
       stFilter.course = val;
       stFilter.group = "all";
-      renderCustomSelect("stSubtabCourseWrap", courseOpts, val, onCourseChange);
-      renderCustomSelect("stSubtabGroupWrap", getGroupOptsForCourse(val), "all", onGroupChange);
+      if (typeof renderCustomSelect === "function") {
+        renderCustomSelect("stSubtabCourseWrap", courseOpts, val, onCourseChange);
+        renderCustomSelect("stSubtabGroupWrap", getGroupOptsForCourse(val), "all", onGroupChange);
+      }
       applySubtabSmartFilterToCards();
     };
-    renderCustomSelect("stSubtabCourseWrap", courseOpts, String(stFilter.course), onCourseChange);
-    renderCustomSelect("stSubtabGroupWrap", initGroupOpts, stFilter.group, onGroupChange);
+    if (typeof renderCustomSelect === "function") {
+      renderCustomSelect("stSubtabCourseWrap", courseOpts, String(stFilter.course), onCourseChange);
+      renderCustomSelect("stSubtabGroupWrap", initGroupOpts, stFilter.group, onGroupChange);
+    }
 
-    if (tutors.length > 1) {
+    if (tutors.length > 1 && typeof renderCustomSelect === "function") {
       const tutorOpts = [
         { value: "all", label: t("Все тюторы", "Barça tyutorlar") },
         ...tutors.map(u => ({ value: u.id, label: u.name || u.login || u.id }))
@@ -7380,7 +7555,7 @@ ${docRelsItems}
       renderCustomSelect("stSubtabTutorWrap", tutorOpts, stFilter.tutorId, onTutorChange);
     }
 
-    if (extraOpts.length) {
+    if (extraOpts.length && typeof renderCustomSelect === "function") {
       const onExtraChange = (val) => {
         stFilter.extra = val;
         renderCustomSelect("stSubtabExtraWrap", extraOpts, val, onExtraChange);
@@ -7392,10 +7567,13 @@ ${docRelsItems}
     const inp = document.getElementById("stSubtabSearchInput");
     const clr = document.getElementById("stSubtabSearchClear");
     if (inp) {
-      inp.addEventListener("input", () => {
+      const handleInputSync = () => {
         stFilter.q = inp.value;
         applySubtabSmartFilterToCards();
-      });
+      };
+      inp.addEventListener("input", handleInputSync);
+      inp.addEventListener("search", handleInputSync);
+      inp.addEventListener("change", handleInputSync);
     }
     if (clr && inp) {
       clr.addEventListener("click", () => {
@@ -8518,7 +8696,7 @@ ${docRelsItems}
   };
 
   window.fixReactionFilterMenuAlignment = function() {
-    const root = document.getElementById("appShell") || document;
+    const root = document;
     const headerRe = /reaksiyalar\s+böyiça\s+filtr|фильтр\s+по\s+реакц/i;
     const reactWordRe = /\b(yoqdi|yoqimli|kulgili|hayrat|ğamgin|ğazab|нравится|супер|смешно|удивление|грусть|злость)\b/i;
 
