@@ -9478,8 +9478,8 @@ ${docRelsItems}
       "“Ipak yöli” turizm va madaniy meros xalqaro universiteti"
     );
     const reportTitle = t(
-      "ОДНОСТРАНИЧНАЯ СВОДКА ДЛЯ РУКОВОДСТВА (EXECUTIVE ONE-PAGER)",
-      "RAHBARIYAT UÇUN YIĞMA HISOBOT (EXECUTIVE ONE-PAGER)"
+      "ОТЧЕТ АКТИВНОСТИ ТЮТОРОВ",
+      "TYUTORLAR FAOLLIGI YIĞMA HISOBOTI"
     );
 
     const dhColor = d.dhPct >= 85 ? "#10b981" : (d.dhPct >= 60 ? "#f59e0b" : "#ef4444");
@@ -9546,12 +9546,12 @@ ${docRelsItems}
           <div class="exec-op-kpi">
             <div class="exec-op-kpi-lbl">${t("Мониторинг", "Monitoring")}</div>
             <div class="exec-op-kpi-val">${d.activeMonCnt}</div>
-            <div class="exec-op-kpi-sub">${t("Психол./Инсп.", "Psix./Insp.")}: ${d.specMonCnt}</div>
+            <div class="exec-op-kpi-sub">${t("На спец.мониторинге", "Maxsus nazoratda")}: ${d.specMonCnt}</div>
           </div>
           <div class="exec-op-kpi">
             <div class="exec-op-kpi-lbl">${t("Занятость", "Bandlik")}</div>
             <div class="exec-op-kpi-val">${d.employedCnt}</div>
-            <div class="exec-op-kpi-sub">${pctOf(d.employedCnt)}% • ${t("Волонт.", "Volont.")}: ${d.volunteersCnt}</div>
+            <div class="exec-op-kpi-sub">${pctOf(d.employedCnt)}% • ${t("Волонтёры", "Volontyorlar")}: ${d.volunteersCnt}</div>
           </div>
           <div class="exec-op-kpi">
             <div class="exec-op-kpi-lbl">${t("Посты TG", "TG postlar")}</div>
@@ -9569,7 +9569,7 @@ ${docRelsItems}
           <div class="exec-op-panel">
             <div class="exec-op-panel-title">
               <span>${t("Распределение по жилью", "Turar joy böyiça taqsimot")}</span>
-              <span style="font-weight:600; color:#64748b; text-transform:none;">${t("Обходов за 30 дн.", "30 kunlik obxod")}: ${d.dormVisits30 + d.rentVisits30}</span>
+              <span style="font-weight:600; color:#64748b; text-transform:none;">${t("Обходов за 30 дн.", "30 kunda obxod")}: ${d.dormVisits30 + d.rentVisits30}</span>
             </div>
             ${housingBars.map(b => {
               const p = pctOf(b.cnt);
@@ -9589,7 +9589,7 @@ ${docRelsItems}
 
           <div class="exec-op-panel">
             <div class="exec-op-panel-title">
-              <span>${t("Качество базы (Data Health)", "Baza töliqligi (Data Health)")}</span>
+              <span>${t("Качество базы", "Baza töliqligi")}</span>
               <span style="font-weight:700; color:${dhColor};">${d.completeCnt} / ${d.total}</span>
             </div>
             <div class="exec-op-dh-head">
@@ -9636,7 +9636,7 @@ ${docRelsItems}
 
         <div class="exec-op-foot">
           <span>mytutors.uz • ${t("Сформировано автоматически", "Avtomatik şakllantirildi")}: ${todayStr}</span>
-          <span>${t("Подпись руководителя", "Rahbar imzosi")}: ________________________</span>
+          <span>${t("Подпись", "Imzo")}: ________________________</span>
         </div>
       </div>
     `;
