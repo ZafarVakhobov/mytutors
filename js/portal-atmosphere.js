@@ -1,0 +1,2241 @@
+// ==================== MYTUTORS ATMOSPHERE & COMFORT PACK (js/portal-atmosphere.js) ====================
+// Независимый модуль: подключается в index.html сразу после <script src="js/enhancements.js"></script>
+// Содержит 4 блока:
+//   1. Живая шапка дашборда (аура по времени суток) + векторная погода в Самарканде (Open-Meteo)
+//   2. Мини-лента «Мой день» на дашборде (дни рождения, дедлайны, обходы, непрочитанные)
+//   3. Опциональные микро-звуки интерфейса (Web Audio API, выкл. по умолчанию, тумблер в профиле)
+//   4. Тихая геймификация и векторные бейджи достижений в профиле
+
+(function initPortalAtmospherePack() {
+  if (window.__portalAtmosphereLoaded) return;
+  window.__portalAtmosphereLoaded = true;
+
+  // ---------- 0. БЕЗОПАСНЫЕ ХЕЛПЕРЫ И УТИЛИТЫ ----------
+  const BOOT_TS = Date.now();
+  const SOUND_KEY = "mytutors_ui_sounds_v1";
+  const WEATHER_CACHE_KEY = "mytutors_samarkand_weather_v1";
+  const MYDAY_COLLAPSED_KEY = "mytutors_myday_collapsed_v1";
+  const BADGES_KEY_PREFIX = "mytutors_badges_v1_";
+  const SAMARKAND_LAT = 39.6542;
+  const SAMARKAND_LON = 66.9597;
+
+  function tr(ru, oz) {
+    if (typeof window.t === "function") {
+      try { return window.t(ru, oz); } catch (_) {}
+    }
+    return (typeof currentLang !== "undefined" && currentLang === "oz") ? oz : ru;
+  }
+
+  function isOzLang() {
+    return typeof currentLang !== "undefined" && currentLang === "oz";
+  }
+
+  function esc(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function getMe() {
+    try { return typeof currentUser !== "undefined" ? currentUser : null; } catch (_) { return null; }
+  }
+
+  function getState() {
+    try { return (typeof appState !== "undefined" && appState) ? appState : {}; } catch (_) { return {}; }
+  }
+
+  function getScopedStudents() {
+    try {
+      if (typeof getRoleScopedStudents === "function") return getRoleScopedStudents() || [];
+    } catch (_) {}
+    const st = getState();
+    return Array.isArray(st.students) ? st.students : [];
+  }
+
+  function isLeader() {
+    try { return typeof isLeadershipRole === "function" ? Boolean(isLeadershipRole()) : false; } catch (_) { return false; }
+  }
+
+  function parseDateSafe(val) {
+    if (!val) return null;
+    const s = String(val).trim();
+    if (!s) return null;
+    const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (iso) {
+      const d = new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]));
+      return isNaN(d.getTime()) ? null : d;
+    }
+    const dot = s.match(/^(\d{2})\.(\d{2})\.(\d{4})/);
+    if (dot) {
+      const d = new Date(Number(dot[3]), Number(dot[2]) - 1, Number(dot[1]));
+      return isNaN(d.getTime()) ? null : d;
+    }
+    const fallback = new Date(s);
+    return isNaN(fallback.getTime()) ? null : fallback;
+  }
+
+  function startOfToday() {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  }
+
+  function daysBetweenDates(dateObj, refDate = startOfToday()) {
+    if (!dateObj) return null;
+    const clean = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+    return Math.round((clean.getTime() - refDate.getTime()) / 86400000);
+  }
+
+  function getDaysUntilBirthdaySafe(birthDateStr) {
+    if (!birthDateStr) return null;
+    try {
+      if (typeof getDaysUntilBirthday === "function") {
+        const v = getDaysUntilBirthday(birthDateStr);
+        if (typeof v === "number" && !isNaN(v)) return v;
+      }
+    } catch (_) {}
+    const parsed = parseDateSafe(birthDateStr);
+    if (!parsed) return null;
+    const today = startOfToday();
+    let next = new Date(today.getFullYear(), parsed.getMonth(), parsed.getDate());
+    if (next.getTime() < today.getTime()) {
+      next = new Date(today.getFullYear() + 1, parsed.getMonth(), parsed.getDate());
+    }
+    return Math.round((next.getTime() - today.getTime()) / 86400000);
+  }
+
+  function hasStudentParents(s) {
+    return Array.isArray(s && s.family) && s.family.some(m => m && (String(m.phone || "").trim() || String(m.name || "").trim()));
+  }
+
+  function hasStudentHousingAddr(s) {
+    if (!s) return false;
+    if (s.housingType === "dorm") return Boolean(String(s.room || "").trim());
+    return Boolean(String(s.address || "").trim());
+  }
+
+  function isStudentFull(s) {
+    if (!s) return false;
+    let missingText = 0;
+    try {
+      if (typeof getMissingStudentTextFields === "function") {
+        missingText = (getMissingStudentTextFields(s) || []).length;
+      }
+    } catch (_) {}
+    return Boolean(s.photo) && Boolean(s.birthDate) && hasStudentParents(s) && hasStudentHousingAddr(s) && missingText === 0;
+  }
+
+  function parseCoordsQuick(raw) {
+    const s = String(raw || "").trim();
+    if (!s) return null;
+    const yx = s.match(/[?&](?:ll|pt)=(-?\d+\.\d+)(?:%2C|,)(-?\d+\.\d+)/i);
+    if (yx) return { lat: parseFloat(yx[2]), lng: parseFloat(yx[1]) };
+    const osm = s.match(/mlat=(-?\d+\.\d+).*?mlon=(-?\d+\.\d+)/i);
+    if (osm) return { lat: parseFloat(osm[1]), lng: parseFloat(osm[2]) };
+    const pair = s.match(/(-?\d{1,2}\.\d{3,})\s*[,; ]\s*(-?\d{1,3}\.\d{3,})/);
+    if (pair) return { lat: parseFloat(pair[1]), lng: parseFloat(pair[2]) };
+    return null;
+  }
+
+  function hasStudentRentCoords(s) {
+    if (!s) return false;
+    if (typeof s.lat === "number" && typeof s.lng === "number" && !isNaN(s.lat) && !isNaN(s.lng) && s.lat !== 0 && s.lng !== 0) {
+      return true;
+    }
+    const keys = ["mapUrl", "rentMapUrl", "locationUrl", "geoUrl", "mapsUrl", "mapLink", "location", "coords"];
+    for (let i = 0; i < keys.length; i++) {
+      if (s[keys[i]] && parseCoordsQuick(s[keys[i]])) return true;
+    }
+    return false;
+  }
+
+  function normSimpleName(str) {
+    return String(str || "")
+      .toLowerCase()
+      .replace(/[öo]['`‘’ʻʼ]?/g, "o")
+      .replace(/[ğg]['`‘’ʻʼ]?/g, "g")
+      .replace(/ş/g, "sh")
+      .replace(/ç/g, "ch")
+      .replace(/['`‘’ʻʼ]/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function getLatestEntryTimestamp(rec) {
+    if (!rec) return 0;
+    let best = 0;
+    const checkDate = (dStr) => {
+      const d = parseDateSafe(dStr);
+      if (d && d.getTime() > best) best = d.getTime();
+    };
+    if (Array.isArray(rec.entries) && rec.entries.length) {
+      rec.entries.forEach(e => { if (e && e.date) checkDate(e.date); });
+    }
+    if (rec.date) checkDate(rec.date);
+    if (rec.updatedAt) checkDate(rec.updatedAt);
+    return best;
+  }
+
+  function getUnreadMessagesSummary() {
+    const me = getMe();
+    const st = getState();
+    const res = { totalMsgs: 0, totalNotifs: 0, chats: [], notifs: [] };
+    if (!me) return res;
+
+    const notifs = (st.notifications || []).filter(n => n && n.userId === me.id && !n.read);
+    res.notifs = notifs;
+    res.totalNotifs = notifs.length;
+
+    let visibleChats = [];
+    try {
+      visibleChats = typeof getVisibleChatsForMe === "function" ? (getVisibleChatsForMe() || []) : (st.chats || []);
+    } catch (_) {
+      visibleChats = st.chats || [];
+    }
+
+    visibleChats.forEach(c => {
+      if (!c) return;
+      let cnt = 0;
+      if (typeof window.getChatUnreadCount === "function") {
+        cnt = window.getChatUnreadCount(c);
+      } else {
+        const msgs = Array.isArray(c.messages) ? c.messages : [];
+        const lastRead = Number(c.readReceipts && c.readReceipts[me.id]) || 0;
+        cnt = msgs.filter(m => m && m.senderId !== me.id && (Number(m.ts) || 0) > lastRead).length;
+      }
+      if (cnt > 0) {
+        const label = typeof getChatDisplayName === "function" ? getChatDisplayName(c) : (c.name || tr("Чат", "Çat"));
+        res.totalMsgs += cnt;
+        res.chats.push({ id: c.id, name: label, count: cnt, type: c.type || "direct" });
+      }
+    });
+    res.chats.sort((a, b) => b.count - a.count);
+    return res;
+  }
+
+  function openChatDrawerTabSafe(tabId) {
+    try {
+      const drawer = document.getElementById("chatDrawer");
+      const isClosed = !drawer || drawer.classList.contains("hidden") || (typeof chatDrawerOpen !== "undefined" && !chatDrawerOpen);
+      if (isClosed) {
+        const launcher = document.getElementById("chatLauncherBtn") || document.getElementById("mobileChatBtn");
+        if (launcher) launcher.click();
+      }
+      if (tabId && typeof selectChatTab === "function") {
+        setTimeout(() => {
+          try { selectChatTab(tabId); } catch (_) {}
+        }, 60);
+      }
+    } catch (_) {}
+  }
+
+  function navigateToDiarySubtabSafe(subtabKey) {
+    try {
+      if (typeof activeDiarySubtab !== "undefined") {
+        activeDiarySubtab = subtabKey;
+      }
+      if (typeof switchTab === "function") {
+        switchTab("diaries");
+      }
+      setTimeout(() => {
+        if (typeof renderDiariesSection === "function") renderDiariesSection();
+      }, 60);
+    } catch (_) {}
+  }
+
+  // ---------- 1. СТИЛИ МОДУЛЯ ----------
+  function ensureAtmosphereStyles() {
+    if (document.getElementById("portalAtmosphereStyles")) return;
+    const style = document.createElement("style");
+    style.id = "portalAtmosphereStyles";
+    style.textContent = `
+      /* ===== 1. ЖИВАЯ ШАПКА ДАШБОРДА + ПОГОДА В САМАРКАНДЕ ===== */
+      #view-dashboard .atm-living-header {
+        position: relative;
+        overflow: hidden;
+        padding: 16px 20px;
+        margin-bottom: 14px;
+        border-radius: 18px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        isolation: isolate;
+        transition: border-color 0.35s ease, box-shadow 0.35s ease;
+      }
+      #view-dashboard .atm-living-header::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        opacity: 1;
+        transition: background 0.8s ease, opacity 0.5s ease;
+      }
+      #view-dashboard .atm-living-header.atm-phase-morning::before {
+        background:
+          radial-gradient(62% 130% at 8% 0%, rgba(251, 146, 60, 0.16) 0%, rgba(251, 146, 60, 0) 68%),
+          radial-gradient(50% 120% at 92% 100%, rgba(250, 204, 21, 0.12) 0%, rgba(250, 204, 21, 0) 70%);
+      }
+      #view-dashboard .atm-living-header.atm-phase-day::before {
+        background:
+          radial-gradient(62% 130% at 8% 0%, rgba(56, 189, 248, 0.14) 0%, rgba(56, 189, 248, 0) 68%),
+          radial-gradient(48% 120% at 92% 100%, rgba(37, 99, 235, 0.09) 0%, rgba(37, 99, 235, 0) 70%);
+      }
+      #view-dashboard .atm-living-header.atm-phase-sunset::before {
+        background:
+          radial-gradient(62% 130% at 8% 0%, rgba(255, 107, 61, 0.16) 0%, rgba(255, 107, 61, 0) 68%),
+          radial-gradient(52% 120% at 90% 100%, rgba(168, 85, 247, 0.13) 0%, rgba(168, 85, 247, 0) 72%);
+      }
+      #view-dashboard .atm-living-header.atm-phase-night::before {
+        background:
+          radial-gradient(64% 140% at 10% 0%, rgba(99, 102, 241, 0.15) 0%, rgba(99, 102, 241, 0) 68%),
+          radial-gradient(52% 120% at 90% 100%, rgba(14, 165, 233, 0.11) 0%, rgba(14, 165, 233, 0) 72%);
+      }
+      body.dark #view-dashboard .atm-living-header.atm-phase-morning::before {
+        background:
+          radial-gradient(62% 130% at 8% 0%, rgba(251, 146, 60, 0.2) 0%, rgba(251, 146, 60, 0) 68%),
+          radial-gradient(50% 120% at 92% 100%, rgba(250, 204, 21, 0.11) 0%, rgba(250, 204, 21, 0) 70%);
+      }
+      body.dark #view-dashboard .atm-living-header.atm-phase-night::before {
+        background:
+          radial-gradient(64% 140% at 10% 0%, rgba(129, 140, 248, 0.22) 0%, rgba(129, 140, 248, 0) 68%),
+          radial-gradient(52% 120% at 90% 100%, rgba(56, 189, 248, 0.14) 0%, rgba(56, 189, 248, 0) 72%);
+      }
+
+      .atm-greeting-meta-row {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 8px;
+      }
+      .atm-weather-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        height: 30px;
+        padding: 0 11px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: rgba(255, 255, 255, 0.72);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        color: var(--text);
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.15s ease;
+      }
+      body.dark .atm-weather-pill {
+        background: rgba(30, 35, 48, 0.76);
+      }
+      .atm-weather-pill:hover {
+        border-color: var(--accent, #ff6b3d);
+        transform: translateY(-1px);
+      }
+      .atm-weather-ico {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--accent, #ff6b3d);
+        flex-shrink: 0;
+      }
+      .atm-weather-temp {
+        font-weight: 800;
+        color: var(--text);
+      }
+      .atm-weather-sep {
+        opacity: 0.38;
+      }
+      .atm-weather-city {
+        color: var(--text-muted);
+        font-weight: 600;
+      }
+      .atm-weather-alert {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 7px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 700;
+        background: rgba(56, 189, 248, 0.14);
+        color: #0284c7;
+      }
+      .atm-weather-alert.warn {
+        background: rgba(245, 158, 11, 0.16);
+        color: #d97706;
+      }
+      body.dark .atm-weather-alert {
+        background: rgba(56, 189, 248, 0.2);
+        color: #38bdf8;
+      }
+      body.dark .atm-weather-alert.warn {
+        background: rgba(245, 158, 11, 0.22);
+        color: #fbbf24;
+      }
+
+      .atm-weather-popover {
+        position: fixed;
+        z-index: 1560;
+        width: 300px;
+        max-width: calc(100vw - 24px);
+        padding: 14px 16px;
+        border-radius: 16px;
+        background: rgba(255, 255, 255, 0.96);
+        backdrop-filter: blur(18px) saturate(170%);
+        -webkit-backdrop-filter: blur(18px) saturate(170%);
+        border: 1px solid var(--border);
+        box-shadow: 0 18px 46px rgba(15, 23, 42, 0.18);
+        color: var(--text);
+        animation: atmPopIn 0.15s ease-out;
+      }
+      body.dark .atm-weather-popover {
+        background: rgba(24, 27, 35, 0.96);
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+      }
+      @keyframes atmPopIn {
+        from { opacity: 0; transform: translateY(-5px) scale(0.98); }
+        to { opacity: 1; transform: translateY(0) scale(1); }
+      }
+      .atm-wp-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 10px;
+      }
+      .atm-wp-main {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 11px;
+      }
+      .atm-wp-big-ico {
+        width: 46px;
+        height: 46px;
+        border-radius: 13px;
+        background: var(--surface-alt);
+        border: 1px solid var(--border);
+        color: var(--accent, #ff6b3d);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+      .atm-wp-big-temp {
+        font-size: 24px;
+        font-weight: 800;
+        line-height: 1.1;
+      }
+      .atm-wp-desc {
+        font-size: 12.5px;
+        color: var(--text-muted);
+        margin-top: 2px;
+      }
+      .atm-wp-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 6px;
+        margin-bottom: 10px;
+      }
+      .atm-wp-cell {
+        padding: 7px 8px;
+        border-radius: 10px;
+        background: var(--surface-alt);
+        border: 1px solid var(--border);
+        text-align: center;
+      }
+      .atm-wp-cell-lbl {
+        font-size: 10px;
+        color: var(--text-muted);
+        font-weight: 600;
+      }
+      .atm-wp-cell-val {
+        font-size: 12.5px;
+        font-weight: 800;
+        color: var(--text);
+        margin-top: 2px;
+      }
+      .atm-wp-tip {
+        display: flex;
+        align-items: flex-start;
+        gap: 7px;
+        padding: 8px 10px;
+        border-radius: 10px;
+        background: rgba(var(--accent-rgb, 255, 107, 61), 0.08);
+        border: 1px solid rgba(var(--accent-rgb, 255, 107, 61), 0.2);
+        font-size: 11.5px;
+        line-height: 1.4;
+        color: var(--text);
+      }
+      .atm-wp-tip svg {
+        flex-shrink: 0;
+        margin-top: 1px;
+        color: var(--accent, #ff6b3d);
+      }
+
+      /* ===== 2. МИНИ-ЛЕНТА «МОЙ ДЕНЬ» НА ДАШБОРДЕ ===== */
+      .atm-myday-card {
+        margin-bottom: 16px;
+        padding: 13px 16px;
+        border-radius: 18px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+      }
+      .atm-myday-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .atm-myday-title-group {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        flex-wrap: wrap;
+      }
+      .atm-myday-ico {
+        width: 30px;
+        height: 30px;
+        border-radius: 9px;
+        background: rgba(var(--accent-rgb, 255, 107, 61), 0.12);
+        color: var(--accent, #ff6b3d);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+      .atm-myday-title {
+        font-size: 14px;
+        font-weight: 800;
+        color: var(--text);
+      }
+      .atm-myday-date {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--text-muted);
+      }
+      .atm-myday-head-right {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .atm-myday-summary-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        height: 24px;
+        padding: 0 9px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 700;
+        background: var(--surface-alt);
+        border: 1px solid var(--border);
+        color: var(--text-muted);
+      }
+      .atm-myday-summary-chip.hot {
+        background: rgba(var(--accent-rgb, 255, 107, 61), 0.12);
+        border-color: rgba(var(--accent-rgb, 255, 107, 61), 0.3);
+        color: var(--accent, #ff6b3d);
+      }
+      .atm-myday-toggle-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--surface-alt);
+        color: var(--text-muted);
+        cursor: pointer;
+        transition: all 0.15s ease;
+      }
+      .atm-myday-toggle-btn:hover {
+        border-color: var(--accent, #ff6b3d);
+        color: var(--accent, #ff6b3d);
+      }
+      .atm-myday-toggle-btn svg {
+        transition: transform 0.2s ease;
+      }
+      .atm-myday-card.collapsed .atm-myday-toggle-btn svg {
+        transform: rotate(180deg);
+      }
+      .atm-myday-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 10px;
+        margin-top: 12px;
+      }
+      .atm-myday-card.collapsed .atm-myday-grid {
+        display: none;
+      }
+      @media (max-width: 1120px) {
+        .atm-myday-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      }
+      @media (max-width: 620px) {
+        .atm-myday-grid { grid-template-columns: 1fr; }
+      }
+      .atm-md-col {
+        padding: 11px 12px;
+        border-radius: 13px;
+        background: var(--surface-alt);
+        border: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        min-width: 0;
+      }
+      .atm-md-col-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+      }
+      .atm-md-col-label {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 11.5px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+        color: var(--text-muted);
+      }
+      .atm-md-col-cnt {
+        min-width: 20px;
+        height: 20px;
+        padding: 0 6px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 800;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        color: var(--text);
+      }
+      .atm-md-col-cnt.alert {
+        background: rgba(239, 68, 68, 0.14);
+        border-color: rgba(239, 68, 68, 0.3);
+        color: #ef4444;
+      }
+      .atm-md-col-cnt.ok {
+        background: rgba(16, 185, 129, 0.14);
+        border-color: rgba(16, 185, 129, 0.3);
+        color: #10b981;
+      }
+      .atm-md-list {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+      .atm-md-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        width: 100%;
+        padding: 6px 8px;
+        border-radius: 9px;
+        border: 1px solid transparent;
+        background: var(--surface);
+        color: var(--text);
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        text-align: left;
+        cursor: pointer;
+        transition: border-color 0.14s ease, transform 0.14s ease, color 0.14s ease;
+      }
+      .atm-md-item:hover {
+        border-color: var(--accent, #ff6b3d);
+        color: var(--accent, #ff6b3d);
+        transform: translateX(2px);
+      }
+      .atm-md-item-txt {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        flex: 1;
+      }
+      .atm-md-tag {
+        flex-shrink: 0;
+        padding: 1.5px 6px;
+        border-radius: 999px;
+        font-size: 10.5px;
+        font-weight: 700;
+        background: var(--surface-alt);
+        color: var(--text-muted);
+      }
+      .atm-md-tag.today {
+        background: rgba(var(--accent-rgb, 255, 107, 61), 0.16);
+        color: var(--accent, #ff6b3d);
+      }
+      .atm-md-tag.danger {
+        background: rgba(239, 68, 68, 0.15);
+        color: #ef4444;
+      }
+      .atm-md-tag.warn {
+        background: rgba(245, 158, 11, 0.16);
+        color: #d97706;
+      }
+      .atm-md-empty {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 6px;
+        font-size: 12px;
+        color: var(--text-muted);
+      }
+      .atm-md-empty svg {
+        color: #10b981;
+        flex-shrink: 0;
+      }
+
+      /* ===== 3. ПЕРЕКЛЮЧАТЕЛЬ ЗВУКОВ И ПУНКТ ДОСТИЖЕНИЙ В ПРОФИЛЕ ===== */
+      .atm-profile-row-btn {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+      }
+      .atm-profile-row-label {
+        flex: 1;
+        text-align: left;
+      }
+      .atm-switch-track {
+        position: relative;
+        width: 34px;
+        height: 19px;
+        border-radius: 999px;
+        background: var(--border);
+        flex-shrink: 0;
+        transition: background-color 0.2s ease;
+      }
+      .atm-switch-track::after {
+        content: "";
+        position: absolute;
+        top: 2.5px;
+        left: 2.5px;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: #ffffff;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+        transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .atm-switch-track.on {
+        background: var(--accent, #ff6b3d);
+      }
+      .atm-switch-track.on::after {
+        transform: translateX(15px);
+      }
+      .atm-ach-pill-cnt {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        height: 20px;
+        padding: 0 7px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 800;
+        background: rgba(var(--accent-rgb, 255, 107, 61), 0.14);
+        color: var(--accent, #ff6b3d);
+        flex-shrink: 0;
+      }
+
+      /* Блок достижений и звука внутри модалки профиля */
+      .atm-profile-inline-card {
+        margin-top: 14px;
+        padding: 12px 14px;
+        border-radius: 14px;
+        background: var(--surface-alt);
+        border: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .atm-profile-inline-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .atm-profile-inline-title {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--text-muted);
+      }
+      .atm-mini-badges-row {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .atm-mini-badge-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 11.5px;
+        font-weight: 700;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text);
+        cursor: pointer;
+        transition: border-color 0.15s ease, transform 0.14s ease;
+      }
+      .atm-mini-badge-chip:hover {
+        border-color: var(--accent, #ff6b3d);
+        transform: translateY(-1px);
+      }
+      .atm-mini-badge-chip.locked {
+        opacity: 0.52;
+        filter: grayscale(0.8);
+      }
+
+      /* ===== 4. МОДАЛКА ВИТРИНЫ ДОСТИЖЕНИЙ ===== */
+      #atmAchievementsModal .modal-box {
+        max-width: 720px;
+      }
+      .atm-ach-summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        flex-wrap: wrap;
+        padding: 14px 16px;
+        border-radius: 14px;
+        background: var(--surface-alt);
+        border: 1px solid var(--border);
+        margin-bottom: 14px;
+      }
+      .atm-ach-summary-left {
+        display: flex;
+        align-items: center;
+        gap: 13px;
+      }
+      .atm-ach-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+      @media (max-width: 640px) {
+        .atm-ach-grid { grid-template-columns: 1fr; }
+      }
+      .atm-ach-card {
+        padding: 13px 14px;
+        border-radius: 14px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        transition: border-color 0.16s ease, transform 0.16s ease;
+      }
+      .atm-ach-card.unlocked {
+        background: var(--surface);
+        border-color: rgba(var(--accent-rgb, 255, 107, 61), 0.36);
+      }
+      .atm-ach-card.locked {
+        background: var(--surface-alt);
+        opacity: 0.82;
+      }
+      .atm-ach-medal {
+        width: 42px;
+        height: 42px;
+        border-radius: 13px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        border: 1px solid transparent;
+      }
+      .atm-ach-card.locked .atm-ach-medal {
+        background: var(--surface) !important;
+        color: var(--text-muted) !important;
+        border-color: var(--border) !important;
+      }
+      .atm-ach-info {
+        flex: 1;
+        min-width: 0;
+      }
+      .atm-ach-name-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+      }
+      .atm-ach-name {
+        font-size: 13.5px;
+        font-weight: 800;
+        color: var(--text);
+        line-height: 1.25;
+      }
+      .atm-ach-status {
+        font-size: 10.5px;
+        font-weight: 700;
+        padding: 2px 7px;
+        border-radius: 999px;
+        white-space: nowrap;
+      }
+      .atm-ach-status.done {
+        background: rgba(16, 185, 129, 0.14);
+        color: #059669;
+      }
+      body.dark .atm-ach-status.done {
+        background: rgba(16, 185, 129, 0.2);
+        color: #34d399;
+      }
+      .atm-ach-status.prog {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        color: var(--text-muted);
+      }
+      .atm-ach-desc {
+        font-size: 12px;
+        color: var(--text-muted);
+        line-height: 1.4;
+        margin-top: 4px;
+      }
+      .atm-ach-bar-wrap {
+        margin-top: 8px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .atm-ach-bar-track {
+        flex: 1;
+        height: 6px;
+        border-radius: 999px;
+        background: var(--surface-alt);
+        border: 1px solid var(--border);
+        overflow: hidden;
+      }
+      .atm-ach-card.locked .atm-ach-bar-track {
+        background: var(--surface);
+      }
+      .atm-ach-bar-fill {
+        height: 100%;
+        border-radius: 999px;
+        transition: width 0.35s ease;
+      }
+      .atm-ach-meta-txt {
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--text-muted);
+        white-space: nowrap;
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  // ---------- 2. ОПЦИОНАЛЬНЫЕ МИКРО-ЗВУКИ ИНТЕРФЕЙСА (WEB AUDIO API) ----------
+  let _audioCtx = null;
+  let _lastSoundAt = 0;
+
+  function isUiSoundsEnabled() {
+    try { return localStorage.getItem(SOUND_KEY) === "1"; } catch (_) { return false; }
+  }
+
+  function setUiSoundsEnabled(flag) {
+    try { localStorage.setItem(SOUND_KEY, flag ? "1" : "0"); } catch (_) {}
+  }
+
+  function getAudioCtx() {
+    if (_audioCtx) {
+      if (_audioCtx.state === "suspended") {
+        _audioCtx.resume().catch(() => {});
+      }
+      return _audioCtx;
+    }
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    try {
+      _audioCtx = new Ctx();
+      return _audioCtx;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function playTone(ctx, { freq = 560, endFreq = null, startOffset = 0, duration = 0.06, gain = 0.04, type = "sine" }) {
+    const now = ctx.currentTime + startOffset;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (endFreq && endFreq !== freq) {
+      osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+    }
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(gain, now + Math.min(0.012, duration * 0.3));
+    g.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.015);
+  }
+
+  window.portalUiSounds = {
+    isEnabled: isUiSoundsEnabled,
+    play(kind = "tap", force = false) {
+      if (!force && !isUiSoundsEnabled()) return;
+      const nowMs = Date.now();
+      if (!force && (nowMs - _lastSoundAt) < 220) return;
+      _lastSoundAt = nowMs;
+
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      try {
+        if (kind === "save") {
+          playTone(ctx, { freq: 520, endFreq: 660, startOffset: 0, duration: 0.055, gain: 0.045, type: "sine" });
+          playTone(ctx, { freq: 720, endFreq: 860, startOffset: 0.05, duration: 0.065, gain: 0.038, type: "sine" });
+        } else if (kind === "complete") {
+          playTone(ctx, { freq: 587.33, startOffset: 0, duration: 0.075, gain: 0.042, type: "triangle" });
+          playTone(ctx, { freq: 739.99, startOffset: 0.055, duration: 0.085, gain: 0.04, type: "triangle" });
+          playTone(ctx, { freq: 880.0, startOffset: 0.11, duration: 0.12, gain: 0.036, type: "sine" });
+        } else if (kind === "message") {
+          playTone(ctx, { freq: 660, endFreq: 930, startOffset: 0, duration: 0.085, gain: 0.042, type: "sine" });
+        } else if (kind === "badge") {
+          playTone(ctx, { freq: 659.25, startOffset: 0, duration: 0.1, gain: 0.04, type: "sine" });
+          playTone(ctx, { freq: 880.0, startOffset: 0.075, duration: 0.11, gain: 0.04, type: "sine" });
+          playTone(ctx, { freq: 1174.66, startOffset: 0.15, duration: 0.18, gain: 0.035, type: "sine" });
+        } else {
+          playTone(ctx, { freq: 740, endFreq: 620, startOffset: 0, duration: 0.03, gain: 0.025, type: "sine" });
+        }
+      } catch (_) {}
+    }
+  };
+
+  window.togglePortalUiSounds = function(e) {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    const next = !isUiSoundsEnabled();
+    setUiSoundsEnabled(next);
+    syncProfileAtmosphereControls();
+    if (next) {
+      window.portalUiSounds.play("save", true);
+      if (typeof showToast === "function") {
+        showToast(tr("Микро-звуки интерфейса включены", "Interfeys mikro-tovuşlari yoqildi"));
+      }
+    } else if (typeof showToast === "function") {
+      showToast(tr("Микро-звуки интерфейса выключены", "Interfeys mikro-tovuşlari öçirildi"));
+    }
+  };
+
+  // ---------- 3. ЖИВАЯ ШАПКА ДАШБОРДА + ПОГОДА В САМАРКАНДЕ ----------
+  const WEATHER_SVGS = {
+    sun: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7"/></svg>`,
+    moon: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z"/></svg>`,
+    partly: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4.6 4.4 0 0 1 0 -9a5 4.5 0 0 1 11 2h1a3.5 3.5 0 0 1 0 7h-12"/><path d="M11 4v-1"/><path d="M16 5l.7 -.7"/><path d="M6 5l-.7 -.7"/></svg>`,
+    cloud: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.657 18c-2.572 0 -4.657 -2.007 -4.657 -4.483c0 -2.475 2.085 -4.482 4.657 -4.482c.393 -1.762 1.794 -3.2 3.675 -3.773c1.88 -.572 3.956 -.193 5.444 1c1.488 1.19 2.162 3.007 1.77 4.769h.99c1.913 0 3.464 1.56 3.464 3.486c0 1.927 -1.551 3.487 -3.465 3.487h-11.878"/></svg>`,
+    fog: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 16a4.6 4.4 0 0 1 0 -9a5 4.5 0 0 1 11 2h1a3.5 3.5 0 0 1 0 7h-12"/><path d="M5 20l14 0"/></svg>`,
+    rain: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4.6 4.4 0 0 1 0 -9a5 4.5 0 0 1 11 2h1a3.5 3.5 0 0 1 0 7"/><path d="M11 13v2m0 3v2m4 -5v2m0 3v2"/></svg>`,
+    snow: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4.6 4.4 0 0 1 0 -9a5 4.5 0 0 1 11 2h1a3.5 3.5 0 0 1 0 7"/><path d="M11 15v.01m0 3v.01m0 3v.01m4 -4v.01m0 3v.01"/></svg>`,
+    storm: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4.6 4.4 0 0 1 0 -9a5 4.5 0 0 1 11 2h1a3.5 3.5 0 0 1 0 7h-1"/><path d="M13 14l-2 4l3 0l-2 4"/></svg>`,
+    umbrella: `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 16 0z"/><path d="M12 12v6a2 2 0 0 0 4 0"/></svg>`
+  };
+
+  let _weatherData = null;
+  let _weatherFetching = false;
+
+  function getTimeOfDayPhase() {
+    const h = new Date().getHours();
+    if (h >= 5 && h < 12) return { key: "morning", ru: "Утро", oz: "Tong" };
+    if (h >= 12 && h < 17) return { key: "day", ru: "День", oz: "Kunduz" };
+    if (h >= 17 && h < 21) return { key: "sunset", ru: "Закат", oz: "Oqşom" };
+    return { key: "night", ru: "Ночь", oz: "Tun" };
+  }
+
+  function decodeWmoWeather(code, isDay) {
+    const c = Number(code);
+    if (c === 0) return { icon: isDay ? "sun" : "moon", ru: "Ясно", oz: "Oçiq", wet: false };
+    if (c === 1 || c === 2) return { icon: isDay ? "partly" : "cloud", ru: "Малооблачно", oz: "Kam bulutli", wet: false };
+    if (c === 3) return { icon: "cloud", ru: "Облачно", oz: "Bulutli", wet: false };
+    if (c === 45 || c === 48) return { icon: "fog", ru: "Туман", oz: "Tuman", wet: false };
+    if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return { icon: "rain", ru: "Дождь", oz: "Yomğir", wet: true };
+    if ((c >= 71 && c <= 77) || c === 85 || c === 86) return { icon: "snow", ru: "Снег", oz: "Qor", wet: true };
+    if (c >= 95) return { icon: "storm", ru: "Гроза", oz: "Momaqaldiroq", wet: true };
+    return { icon: isDay ? "partly" : "cloud", ru: "Переменно", oz: "Özgaruvçan", wet: false };
+  }
+
+  function getWeatherVisitAdvice(w) {
+    if (!w) return { short: "", long: tr("Данные погоды обновляются...", "Ob-havo ma’lumoti yangilanmoqda..."), warn: false };
+    const info = decodeWmoWeather(w.code, w.isDay);
+    if (info.wet) {
+      return {
+        short: tr("Зонт на обход", "Soyabon oling"),
+        long: tr("В Самарканде осадки — на выездной обход съёмных квартир лучше взять зонт.", "Samarqandda yoğingarchilik — ijara xonadonlar obxodiga soyabon olib çiqing."),
+        warn: false
+      };
+    }
+    if (w.temp <= 2) {
+      return {
+        short: tr("Холодно", "Sovuq"),
+        long: tr("На улице прохладно — одевайтесь теплее перед вечерним обходом.", "Tashqarida sovuq — keçki obxodga issiqroq kiyining."),
+        warn: true
+      };
+    }
+    if (w.temp >= 34) {
+      return {
+        short: tr("Жарко", "Issiq"),
+        long: tr("Высокая температура — планируйте выезды по аренде на утро или вечер и берите воду.", "Harorat yuqori — obxodlarni ertalab yoki keçga rejalang va suv oling."),
+        warn: true
+      };
+    }
+    if (w.wind >= 28) {
+      return {
+        short: tr("Ветрено", "Şamolli"),
+        long: tr("Усиление ветра в Самарканде — учитывайте при планировании пеших обходов.", "Samarqandda şamol kuçli — piyoda obxodlarda hisobga oling."),
+        warn: true
+      };
+    }
+    return {
+      short: "",
+      long: tr("Комфортная погода для обхода общежития и съёмных квартир в Самарканде.", "Samarqandda yotoqxona va ijara xonadonlarni örganiş uçun qulay ob-havo."),
+      warn: false
+    };
+  }
+
+  function loadCachedWeather() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(WEATHER_CACHE_KEY) || "null");
+      if (raw && raw.ts && (Date.now() - raw.ts) < 20 * 60 * 1000 && typeof raw.temp === "number") {
+        return raw;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  async function fetchSamarkandWeather(force = false) {
+    if (_weatherFetching) return;
+    if (!force) {
+      const cached = loadCachedWeather();
+      if (cached) {
+        _weatherData = cached;
+        renderSamarkandWeatherPill();
+        return;
+      }
+    }
+    _weatherFetching = true;
+    try {
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${SAMARKAND_LAT}&longitude=${SAMARKAND_LON}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day&timezone=Asia%2FTashkent`;
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 8000);
+      const res = await fetch(url, { signal: ctrl.signal });
+      clearTimeout(timer);
+      if (res.ok) {
+        const json = await res.json();
+        const cur = json && json.current;
+        if (cur && typeof cur.temperature_2m === "number") {
+          _weatherData = {
+            temp: Math.round(cur.temperature_2m),
+            feels: Math.round(cur.apparent_temperature ?? cur.temperature_2m),
+            humidity: Math.round(cur.relative_humidity_2m ?? 0),
+            wind: Math.round(cur.wind_speed_10m ?? 0),
+            code: Number(cur.weather_code ?? 0),
+            isDay: cur.is_day === 1,
+            ts: Date.now()
+          };
+          try { localStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify(_weatherData)); } catch (_) {}
+        }
+      }
+    } catch (_) {
+      // Тихий фолбэк без ошибок в интерфейсе
+    } finally {
+      _weatherFetching = false;
+      renderSamarkandWeatherPill();
+      const pop = document.getElementById("atmWeatherPopover");
+      if (pop && !pop.classList.contains("hidden")) {
+        renderWeatherPopoverBody(pop);
+      }
+    }
+  }
+
+  function closeWeatherPopover() {
+    const pop = document.getElementById("atmWeatherPopover");
+    if (pop) pop.classList.add("hidden");
+  }
+
+  function renderWeatherPopoverBody(pop) {
+    const phase = getTimeOfDayPhase();
+    const w = _weatherData;
+    const info = w ? decodeWmoWeather(w.code, w.isDay) : { icon: "partly", ru: "Обновляется...", oz: "Yangilanmoqda...", wet: false };
+    const advice = getWeatherVisitAdvice(w);
+    const tempTxt = w ? `${w.temp > 0 ? "+" : ""}${w.temp}°C` : "—";
+    const feelsTxt = w ? `${w.feels > 0 ? "+" : ""}${w.feels}°` : "—";
+    const updTime = w && w.ts ? new Date(w.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "—";
+
+    pop.innerHTML = `
+      <div class="atm-wp-head">
+        <div>
+          <div style="font-size:13px; font-weight:800;">${tr("Самарканд, Узбекистан", "Samarqand, Özbekiston")}</div>
+          <div style="font-size:11px; color:var(--text-muted);">${tr(phase.ru, phase.oz)} • ${tr("обновлено в", "yangilandi")}: ${updTime}</div>
+        </div>
+        <button type="button" class="atm-myday-toggle-btn" id="atmWeatherRefreshBtn" title="${tr("Обновить погоду", "Ob-havoni yangilaş")}">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg>
+        </button>
+      </div>
+      <div class="atm-wp-main">
+        <div class="atm-wp-big-ico">${(WEATHER_SVGS[info.icon] || WEATHER_SVGS.partly).replace('width="16" height="16"', 'width="24" height="24"')}</div>
+        <div>
+          <div class="atm-wp-big-temp">${tempTxt}</div>
+          <div class="atm-wp-desc">${tr(info.ru, info.oz)}</div>
+        </div>
+      </div>
+      <div class="atm-wp-grid">
+        <div class="atm-wp-cell">
+          <div class="atm-wp-cell-lbl">${tr("Ощущается", "His etiladi")}</div>
+          <div class="atm-wp-cell-val">${feelsTxt}</div>
+        </div>
+        <div class="atm-wp-cell">
+          <div class="atm-wp-cell-lbl">${tr("Влажность", "Namlik")}</div>
+          <div class="atm-wp-cell-val">${w ? `${w.humidity}%` : "—"}</div>
+        </div>
+        <div class="atm-wp-cell">
+          <div class="atm-wp-cell-lbl">${tr("Ветер", "Şamol")}</div>
+          <div class="atm-wp-cell-val">${w ? `${w.wind} ${tr("км/ч", "km/s")}` : "—"}</div>
+        </div>
+      </div>
+      <div class="atm-wp-tip">
+        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0z"/></svg>
+        <span>${esc(advice.long)}</span>
+      </div>
+    `;
+
+    const refBtn = document.getElementById("atmWeatherRefreshBtn");
+    if (refBtn) {
+      refBtn.onclick = (e) => {
+        e.stopPropagation();
+        window.portalUiSounds.play("tap");
+        fetchSamarkandWeather(true);
+      };
+    }
+  }
+
+  function toggleWeatherPopover(anchorEl) {
+    let pop = document.getElementById("atmWeatherPopover");
+    if (!pop) {
+      pop = document.createElement("div");
+      pop.id = "atmWeatherPopover";
+      pop.className = "atm-weather-popover hidden";
+      pop.addEventListener("click", (e) => e.stopPropagation());
+      document.body.appendChild(pop);
+      document.addEventListener("click", (e) => {
+        if (!e.target.closest("#atmWeatherPopover") && !e.target.closest("#dashSamarkandWeatherPill")) {
+          closeWeatherPopover();
+        }
+      });
+      window.addEventListener("scroll", closeWeatherPopover, true);
+      window.addEventListener("resize", closeWeatherPopover);
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeWeatherPopover(); });
+    }
+
+    if (!pop.classList.contains("hidden")) {
+      closeWeatherPopover();
+      return;
+    }
+
+    renderWeatherPopoverBody(pop);
+    pop.classList.remove("hidden");
+
+    const r = anchorEl.getBoundingClientRect();
+    const pw = pop.offsetWidth || 300;
+    const ph = pop.offsetHeight || 220;
+    let left = r.left;
+    if (left + pw + 12 > window.innerWidth) left = Math.max(12, window.innerWidth - pw - 12);
+    let top = r.bottom + 8;
+    if (top + ph + 12 > window.innerHeight && r.top - ph - 8 > 12) top = r.top - ph - 8;
+    pop.style.left = `${Math.round(left)}px`;
+    pop.style.top = `${Math.round(top)}px`;
+  }
+
+  function renderSamarkandWeatherPill() {
+    const dash = document.getElementById("view-dashboard");
+    if (!dash) return;
+    const head = dash.querySelector(".page-header, .dash-header, .section-header");
+    if (!head) return;
+
+    // Применяем живую ауру времени суток к шапке дашборда
+    const phase = getTimeOfDayPhase();
+    head.classList.add("atm-living-header");
+    head.classList.remove("atm-phase-morning", "atm-phase-day", "atm-phase-sunset", "atm-phase-night");
+    head.classList.add(`atm-phase-${phase.key}`);
+
+    // Находим левый блок с приветствием
+    const titleBlock = head.firstElementChild;
+    if (!titleBlock) return;
+
+    let metaRow = head.querySelector(".atm-greeting-meta-row");
+    if (!metaRow) {
+      metaRow = document.createElement("div");
+      metaRow.className = "atm-greeting-meta-row";
+      titleBlock.appendChild(metaRow);
+    }
+
+    let pill = document.getElementById("dashSamarkandWeatherPill");
+    if (!pill) {
+      pill = document.createElement("button");
+      pill.type = "button";
+      pill.id = "dashSamarkandWeatherPill";
+      pill.className = "atm-weather-pill";
+      pill.addEventListener("click", (e) => {
+        e.stopPropagation();
+        window.portalUiSounds.play("tap");
+        toggleWeatherPopover(pill);
+      });
+      metaRow.appendChild(pill);
+    }
+
+    const w = _weatherData;
+    const info = w ? decodeWmoWeather(w.code, w.isDay) : { icon: phase.key === "night" ? "moon" : "partly", ru: "Самарканд", oz: "Samarqand", wet: false };
+    const advice = getWeatherVisitAdvice(w);
+    const tempHtml = w ? `<span class="atm-weather-temp">${w.temp > 0 ? "+" : ""}${w.temp}°</span>` : `<span class="atm-weather-temp">...</span>`;
+    const condHtml = w ? `<span class="atm-weather-sep">•</span><span>${esc(tr(info.ru, info.oz))}</span>` : "";
+    const alertHtml = advice.short
+      ? `<span class="atm-weather-alert ${advice.warn ? "warn" : ""}">${info.wet ? WEATHER_SVGS.umbrella : ""}<span>${esc(advice.short)}</span></span>`
+      : "";
+
+    pill.innerHTML = `
+      <span class="atm-weather-ico">${WEATHER_SVGS[info.icon] || WEATHER_SVGS.partly}</span>
+      ${tempHtml}
+      <span class="atm-weather-city">${tr("Самарканд", "Samarqand")}</span>
+      ${condHtml}
+      ${alertHtml}
+    `;
+    pill.setAttribute(
+      pill.hasAttribute("data-smart-title") ? "data-smart-title" : "title",
+      tr("Погода в Самарканде — нажмите для подробностей", "Samarqand ob-havosi — batafsil köriş uçun bosing")
+    );
+  }
+
+  // ---------- 4. МИНИ-ЛЕНТА «МОЙ ДЕНЬ» НА ДАШБОРДЕ ----------
+  function formatTodayPretty() {
+    const d = new Date();
+    if (isOzLang()) {
+      const daysOz = ["Yakşanba", "Duşanba", "Seşanba", "Çorşanba", "Payşanba", "Juma", "Şanba"];
+      const monthsOz = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentyabr", "oktyabr", "noyabr", "dekabr"];
+      return `${daysOz[d.getDay()]}, ${d.getDate()}-${monthsOz[d.getMonth()]}`;
+    }
+    const daysRu = ["Воскресенье", "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота"];
+    const monthsRu = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
+    return `${daysRu[d.getDay()]}, ${d.getDate()} ${monthsRu[d.getMonth()]}`;
+  }
+
+  function collectMyDayData() {
+    const me = getMe();
+    const st = getState();
+    const students = getScopedStudents();
+
+    // 1. Ближайшие дни рождения (0..7 дней)
+    const birthdays = [];
+    students.forEach(s => {
+      if (!s || !s.birthDate) return;
+      const days = getDaysUntilBirthdaySafe(s.birthDate);
+      if (days !== null && days >= 0 && days <= 7) {
+        birthdays.push({ id: s.id, name: s.name || "—", sub: s.group || "", days, kind: "student" });
+      }
+    });
+    (st.users || []).forEach(u => {
+      if (!u || !u.birthDate) return;
+      const days = getDaysUntilBirthdaySafe(u.birthDate);
+      if (days !== null && days >= 0 && days <= 7) {
+        birthdays.push({ id: u.id, name: u.name || "—", sub: tr("Коллега", "Hamkasb"), days, kind: "user" });
+      }
+    });
+    birthdays.sort((a, b) => a.days - b.days);
+
+    // 2. Дедлайны активных заданий
+    let activeTasks = [];
+    try {
+      if (typeof getMyActiveAssignedTasks === "function") {
+        activeTasks = getMyActiveAssignedTasks() || [];
+      }
+    } catch (_) {}
+    const tasks = activeTasks.map(tk => {
+      const rawD = tk.deadline || tk.dueDate || tk.date || "";
+      const parsed = parseDateSafe(rawD);
+      const diff = parsed ? daysBetweenDates(parsed) : 999;
+      return {
+        id: tk.id || "",
+        title: tk.title || tk.text || tk.description || tr("Задание", "Vazifa"),
+        diff,
+        dateLabel: rawD ? String(rawD).slice(0, 10) : ""
+      };
+    }).sort((a, b) => a.diff - b.diff);
+
+    // 3. Обходы жилья (комнаты и аренда без проверки >= 14 дней или без единой проверки)
+    const nowMs = Date.now();
+    const dormLogs = Array.isArray(st.dormLogs) ? st.dormLogs : [];
+    const rentLogs = Array.isArray(st.rentLogs) ? st.rentLogs : [];
+
+    const roomLastMap = new Map();
+    dormLogs.forEach(log => {
+      const r = String(log && log.room || "").trim();
+      if (!r) return;
+      const ts = getLatestEntryTimestamp(log);
+      if (ts > (roomLastMap.get(r) || 0)) roomLastMap.set(r, ts);
+    });
+
+    const rentByStId = new Map();
+    const rentByName = new Map();
+    rentLogs.forEach(log => {
+      if (!log) return;
+      const ts = getLatestEntryTimestamp(log);
+      if (log.studentId && ts > (rentByStId.get(log.studentId) || 0)) {
+        rentByStId.set(log.studentId, ts);
+      }
+      const nn = normSimpleName(log.studentName || "");
+      if (nn && ts > (rentByName.get(nn) || 0)) {
+        rentByName.set(nn, ts);
+      }
+    });
+
+    const pendingRounds = [];
+    const dormRooms = [...new Set(students.filter(s => s.housingType === "dorm" && String(s.room || "").trim()).map(s => String(s.room).trim()))];
+    dormRooms.forEach(room => {
+      const lastTs = roomLastMap.get(room) || 0;
+      const daysAgo = lastTs ? Math.floor((nowMs - lastTs) / 86400000) : 999;
+      if (daysAgo >= 14) {
+        pendingRounds.push({
+          kind: "dorm",
+          label: `${tr("Комн. №", "Xona №")} ${room}`,
+          daysAgo
+        });
+      }
+    });
+
+    students.filter(s => s.housingType === "rent").forEach(s => {
+      const lastTs = Math.max(rentByStId.get(s.id) || 0, rentByName.get(normSimpleName(s.name)) || 0);
+      const daysAgo = lastTs ? Math.floor((nowMs - lastTs) / 86400000) : 999;
+      if (daysAgo >= 14) {
+        const shortName = String(s.name || "—").split(" ").slice(0, 2).join(" ");
+        pendingRounds.push({
+          kind: "rent",
+          label: `${tr("Аренда", "Ijara")}: ${shortName}`,
+          daysAgo
+        });
+      }
+    });
+    pendingRounds.sort((a, b) => b.daysAgo - a.daysAgo);
+
+    // 4. Непрочитанные сообщения и уведомления
+    const unread = getUnreadMessagesSummary();
+
+    return { birthdays, tasks, pendingRounds, unread };
+  }
+
+  window.toggleMyDayCollapsed = function() {
+    const card = document.getElementById("atmMyDaySection");
+    if (!card) return;
+    const willCollapse = !card.classList.contains("collapsed");
+    card.classList.toggle("collapsed", willCollapse);
+    try { localStorage.setItem(MYDAY_COLLAPSED_KEY, willCollapse ? "1" : "0"); } catch (_) {}
+    window.portalUiSounds.play("tap");
+  };
+
+  window.renderMyDayDashboardWidget = function() {
+    const me = getMe();
+    const dash = document.getElementById("view-dashboard");
+    if (!me || !dash) return;
+
+    const head = dash.querySelector(".page-header, .dash-header, .section-header");
+    let card = document.getElementById("atmMyDaySection");
+    if (!card) {
+      card = document.createElement("section");
+      card.id = "atmMyDaySection";
+      card.className = "atm-myday-card";
+      if (head && head.parentElement) {
+        head.insertAdjacentElement("afterend", card);
+      } else {
+        dash.insertBefore(card, dash.firstChild);
+      }
+    }
+
+    let isCollapsed = false;
+    try { isCollapsed = localStorage.getItem(MYDAY_COLLAPSED_KEY) === "1"; } catch (_) {}
+    card.classList.toggle("collapsed", isCollapsed);
+
+    const d = collectMyDayData();
+    const totalUnreadAll = d.unread.totalMsgs + d.unread.totalNotifs;
+    const okIcon = `<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l5 5l10 -10"/></svg>`;
+
+    const bdayRows = d.birthdays.length
+      ? d.birthdays.slice(0, 3).map(b => {
+          const tagCls = b.days === 0 ? "today" : "";
+          const tagTxt = b.days === 0
+            ? tr("Сегодня", "Bugun")
+            : (b.days === 1 ? tr("Завтра", "Ertaga") : `${b.days} ${tr("дн.", "kun")}`);
+          const onClickAttr = b.kind === "student"
+            ? `onclick="if(typeof openStudentModal==='function') openStudentModal('${esc(b.id)}')"`
+            : "";
+          return `
+            <button type="button" class="atm-md-item" ${onClickAttr}>
+              <span class="atm-md-item-txt">${esc(b.name)}</span>
+              <span class="atm-md-tag ${tagCls}">${tagTxt}</span>
+            </button>
+          `;
+        }).join("")
+      : `<div class="atm-md-empty">${okIcon}<span>${tr("В ближайшие 7 дней нет", "Yaqin 7 kunda yöq")}</span></div>`;
+
+    const taskRows = d.tasks.length
+      ? d.tasks.slice(0, 3).map(tk => {
+          let tagCls = "";
+          let tagTxt = tk.dateLabel || tr("Активно", "Faol");
+          if (tk.diff < 0) { tagCls = "danger"; tagTxt = tr("Просрочено", "Keçikkan"); }
+          else if (tk.diff === 0) { tagCls = "today"; tagTxt = tr("Сегодня", "Bugun"); }
+          else if (tk.diff === 1) { tagCls = "warn"; tagTxt = tr("Завтра", "Ertaga"); }
+          return `
+            <button type="button" class="atm-md-item" onclick="window.__atmOpenChat('tasks')">
+              <span class="atm-md-item-txt">${esc(tk.title)}</span>
+              <span class="atm-md-tag ${tagCls}">${esc(tagTxt)}</span>
+            </button>
+          `;
+        }).join("")
+      : `<div class="atm-md-empty">${okIcon}<span>${tr("Активных заданий нет", "Faol vazifalar yöq")}</span></div>`;
+
+    const roundRows = d.pendingRounds.length
+      ? d.pendingRounds.slice(0, 3).map(r => {
+          const tagCls = r.daysAgo >= 30 ? "danger" : "warn";
+          const tagTxt = r.daysAgo >= 900
+            ? tr("Не проверен", "Tekşirilmagan")
+            : `${r.daysAgo} ${tr("дн.", "kun")}`;
+          return `
+            <button type="button" class="atm-md-item" onclick="window.__atmGoDiary('${r.kind}')">
+              <span class="atm-md-item-txt">${esc(r.label)}</span>
+              <span class="atm-md-tag ${tagCls}">${tagTxt}</span>
+            </button>
+          `;
+        }).join("")
+      : `<div class="atm-md-empty">${okIcon}<span>${tr("Все обходы актуальны", "Barça obxodlar dolzarb")}</span></div>`;
+
+    let msgRows = "";
+    if (d.unread.chats.length) {
+      msgRows = d.unread.chats.slice(0, 3).map(c => `
+        <button type="button" class="atm-md-item" onclick="window.__atmOpenChat('${esc(c.id)}')">
+          <span class="atm-md-item-txt">${esc(c.name)}</span>
+          <span class="atm-md-tag today">+${c.count}</span>
+        </button>
+      `).join("");
+    } else if (d.unread.notifs.length) {
+      msgRows = `
+        <button type="button" class="atm-md-item" onclick="window.__atmOpenChat('tasks')">
+          <span class="atm-md-item-txt">${tr("Новые уведомления портала", "Yangi portal bildirişnomalari")}</span>
+          <span class="atm-md-tag today">+${d.unread.notifs.length}</span>
+        </button>
+      `;
+    } else {
+      msgRows = `<div class="atm-md-empty">${okIcon}<span>${tr("Всё прочитано", "Barçasi öqilgan")}</span></div>`;
+    }
+
+    const totalAttention = d.tasks.length + d.pendingRounds.length + totalUnreadAll;
+
+    card.innerHTML = `
+      <div class="atm-myday-head">
+        <div class="atm-myday-title-group">
+          <span class="atm-myday-ico">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5m0 2a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z"/><path d="M16 3l0 4"/><path d="M8 3l0 4"/><path d="M4 11l16 0"/><path d="M8 15h2v2h-2z"/></svg>
+          </span>
+          <span class="atm-myday-title">${tr("Мой день", "Mening kunim")}</span>
+          <span class="atm-myday-date">• ${esc(formatTodayPretty())}</span>
+        </div>
+        <div class="atm-myday-head-right">
+          ${d.birthdays.length ? `<span class="atm-myday-summary-chip ${d.birthdays.some(b => b.days === 0) ? "hot" : ""}">${tr("ДР", "TK")}: ${d.birthdays.length}</span>` : ""}
+          ${d.tasks.length ? `<span class="atm-myday-summary-chip hot">${tr("Задачи", "Vazifalar")}: ${d.tasks.length}</span>` : ""}
+          ${d.pendingRounds.length ? `<span class="atm-myday-summary-chip">${tr("Обходы", "Obxodlar")}: ${d.pendingRounds.length}</span>` : ""}
+          ${totalUnreadAll ? `<span class="atm-myday-summary-chip hot">${tr("Чат", "Çat")}: +${totalUnreadAll}</span>` : ""}
+          ${totalAttention === 0 && d.birthdays.length === 0 ? `<span class="atm-myday-summary-chip">${tr("Спокойный день", "Tinch kun")}</span>` : ""}
+          <button type="button" class="atm-myday-toggle-btn" onclick="toggleMyDayCollapsed()" title="${tr("Свернуть / развернуть", "Yiğish / oçiş")}">
+            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 15l6 -6l6 6"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="atm-myday-grid">
+        <div class="atm-md-col">
+          <div class="atm-md-col-head">
+            <span class="atm-md-col-label">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8m0 1a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1z"/><path d="M12 8l0 13"/><path d="M19 12v7a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0 -5a4.8 8 0 0 1 4.5 5a4.8 8 0 0 1 4.5 -5a2.5 2.5 0 0 1 0 5"/></svg>
+              <span>${tr("Дни рождения", "Tuğilgan kunlar")}</span>
+            </span>
+            <span class="atm-md-col-cnt ${d.birthdays.length ? "" : "ok"}">${d.birthdays.length}</span>
+          </div>
+          <div class="atm-md-list">${bdayRows}</div>
+        </div>
+
+        <div class="atm-md-col">
+          <div class="atm-md-col-head">
+            <span class="atm-md-col-label">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2h-2"/><path d="M9 3m0 2a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v0a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2z"/><path d="M9 12l2 2l4 -4"/></svg>
+              <span>${tr("Дедлайны заданий", "Vazifa muddatlari")}</span>
+            </span>
+            <span class="atm-md-col-cnt ${d.tasks.some(x => x.diff <= 0) ? "alert" : (d.tasks.length ? "" : "ok")}">${d.tasks.length}</span>
+          </div>
+          <div class="atm-md-list">${taskRows}</div>
+        </div>
+
+        <div class="atm-md-col">
+          <div class="atm-md-col-head">
+            <span class="atm-md-col-label">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12l-2 0l9 -9l9 9l-2 0"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7"/><path d="M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6"/></svg>
+              <span>${tr("Обходы жилья", "Turar joy obxodi")}</span>
+            </span>
+            <span class="atm-md-col-cnt ${d.pendingRounds.length ? "alert" : "ok"}">${d.pendingRounds.length}</span>
+          </div>
+          <div class="atm-md-list">${roundRows}</div>
+        </div>
+
+        <div class="atm-md-col">
+          <div class="atm-md-col-head">
+            <span class="atm-md-col-label">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 9h8"/><path d="M8 13h6"/><path d="M18 4a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-5l-5 3v-3h-2a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3h12z"/></svg>
+              <span>${tr("Непрочитанные", "Öqilmagan xabarlar")}</span>
+            </span>
+            <span class="atm-md-col-cnt ${totalUnreadAll ? "alert" : "ok"}">${totalUnreadAll}</span>
+          </div>
+          <div class="atm-md-list">${msgRows}</div>
+        </div>
+      </div>
+    `;
+  };
+
+  window.__atmOpenChat = function(tabId) {
+    window.portalUiSounds.play("tap");
+    openChatDrawerTabSafe(tabId);
+  };
+
+  window.__atmGoDiary = function(subtab) {
+    window.portalUiSounds.play("tap");
+    navigateToDiarySubtabSafe(subtab);
+  };
+
+  // ---------- 5. ТИХАЯ ГЕЙМИФИКАЦИЯ И БЕЙДЖИ ДОСТИЖЕНИЙ В ПРОФИЛЕ ----------
+  const BADGE_ICONS = {
+    shieldCheck: `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3"/><path d="M9 12l2 2l4 -4"/></svg>`,
+    mapPin: `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0z"/></svg>`,
+    moonStars: `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z"/><path d="M17 4a2 2 0 0 0 2 2a2 2 0 0 0 -2 2a2 2 0 0 0 -2 -2a2 2 0 0 0 2 -2"/><path d="M19 11h2m-1 -1v2"/></svg>`,
+    calendarCheck: `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11.5 21h-5.5a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v6"/><path d="M16 3v4"/><path d="M8 3v4"/><path d="M4 11h16"/><path d="M15 19l2 2l4 -4"/></svg>`,
+    brandTg: `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 10l-4 4l6 6l4 -16l-18 7l4 2l2 6l3 -4"/></svg>`,
+    compass: `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 16l2 -6l6 -2l-2 6l-6 2"/><path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/></svg>`,
+    award: `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9m-6 0a6 6 0 1 0 12 0a6 6 0 1 0 -12 0"/><path d="M12 15l3.4 5.89l1.598 -3.233l3.598 .232l-3.4 -5.889"/><path d="M6.802 12l-3.4 5.89l3.598 -.233l1.598 3.232l3.4 -5.889"/></svg>`,
+    volumeOn: `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M15 8a5 5 0 0 1 0 8"/><path d="M17.7 5a9 9 0 0 1 0 14"/><path d="M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5"/></svg>`,
+    volumeOff: `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M15 8a5 5 0 0 1 1.912 4.934m-1.377 2.602a5 5 0 0 1 -.535 .464"/><path d="M17.7 5a9 9 0 0 1 2.362 11.086m-1.676 2.299a9 9 0 0 1 -.686 .615"/><path d="M9.069 5.054l.431 -.554a.8 .8 0 0 1 1.5 .5v2m0 4v8a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l1.294 -1.664"/><path d="M3 3l18 18"/></svg>`
+  };
+
+  let _announcedBadgesThisSession = new Set();
+
+  function loadStoredBadgeMeta(userId) {
+    if (!userId) return {};
+    try {
+      return JSON.parse(localStorage.getItem(BADGES_KEY_PREFIX + userId) || "{}") || {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function saveStoredBadgeMeta(userId, meta) {
+    if (!userId) return;
+    try {
+      localStorage.setItem(BADGES_KEY_PREFIX + userId, JSON.stringify(meta));
+    } catch (_) {}
+  }
+
+  function computeUserAchievements(silent = true) {
+    const me = getMe();
+    const st = getState();
+    const students = getScopedStudents();
+    const stored = me ? loadStoredBadgeMeta(me.id) : {};
+    const todayIso = new Date().toISOString().slice(0, 10);
+
+    // 1. 100% Data Health в группе
+    const byGroup = new Map();
+    students.forEach(s => {
+      const g = String(s && s.group || "").trim();
+      if (!g) return;
+      if (!byGroup.has(g)) byGroup.set(g, []);
+      byGroup.get(g).push(s);
+    });
+    let bestGrpName = "";
+    let bestGrpPct = 0;
+    let perfectGroups = [];
+    byGroup.forEach((arr, gName) => {
+      if (!arr.length) return;
+      const fullCnt = arr.filter(isStudentFull).length;
+      const pct = Math.round((fullCnt / arr.length) * 100);
+      if (pct === 100) perfectGroups.push(gName);
+      if (pct > bestGrpPct || (pct === bestGrpPct && arr.length > (byGroup.get(bestGrpName)?.length || 0))) {
+        bestGrpPct = pct;
+        bestGrpName = gName;
+      }
+    });
+    const b1Unlocked = perfectGroups.length > 0;
+    const b1Meta = b1Unlocked
+      ? `${tr("Группы", "Guruhlar")}: ${perfectGroups.slice(0, 2).join(", ")}${perfectGroups.length > 2 ? ` +${perfectGroups.length - 2}` : ""}`
+      : (bestGrpName ? `${bestGrpName}: ${bestGrpPct}%` : "0%");
+
+    // 2. Картограф Самарканда (все съёмные квартиры на карте)
+    const rentStudents = students.filter(s => s.housingType === "rent");
+    const rentWithGeo = rentStudents.filter(hasStudentRentCoords).length;
+    const b2Pct = rentStudents.length ? Math.round((rentWithGeo / rentStudents.length) * 100) : 0;
+    const b2Unlocked = rentStudents.length > 0 && rentWithGeo === rentStudents.length;
+    const b2Meta = rentStudents.length
+      ? `${rentWithGeo} / ${rentStudents.length} ${tr("кв. на карте", "xonadon xaritada")}`
+      : tr("Нет студентов в аренде", "Ijaradagi talabalar yöq");
+
+    // 3. Ночной страж (активность после полуночи 00:00 – 04:59)
+    const curHour = new Date().getHours();
+    const isNightNow = curHour >= 0 && curHour < 5;
+    const b3Unlocked = Boolean(stored.night_watch) || isNightNow;
+    const b3Meta = b3Unlocked
+      ? tr("Зафиксирована ночная смена", "Tungi faollik qayd etildi")
+      : tr("Зайдите после 00:00", "00:00 dan keyin kiring");
+
+    // 4. 30 дней без просроченных обходов
+    const nowMs = Date.now();
+    const dormLogs = Array.isArray(st.dormLogs) ? st.dormLogs : [];
+    const rentLogs = Array.isArray(st.rentLogs) ? st.rentLogs : [];
+    const roomLast = new Map();
+    dormLogs.forEach(l => {
+      const r = String(l && l.room || "").trim();
+      if (!r) return;
+      const ts = getLatestEntryTimestamp(l);
+      if (ts > (roomLast.get(r) || 0)) roomLast.set(r, ts);
+    });
+    const rentLastById = new Map();
+    const rentLastByName = new Map();
+    rentLogs.forEach(l => {
+      if (!l) return;
+      const ts = getLatestEntryTimestamp(l);
+      if (l.studentId && ts > (rentLastById.get(l.studentId) || 0)) rentLastById.set(l.studentId, ts);
+      const nn = normSimpleName(l.studentName || "");
+      if (nn && ts > (rentLastByName.get(nn) || 0)) rentLastByName.set(nn, ts);
+    });
+    const dormRooms = [...new Set(students.filter(s => s.housingType === "dorm" && String(s.room || "").trim()).map(s => String(s.room).trim()))];
+    let totalHousingTargets = dormRooms.length + rentStudents.length;
+    let freshHousingTargets = 0;
+    dormRooms.forEach(r => {
+      const ts = roomLast.get(r) || 0;
+      if (ts && (nowMs - ts) <= 30 * 86400000) freshHousingTargets++;
+    });
+    rentStudents.forEach(s => {
+      const ts = Math.max(rentLastById.get(s.id) || 0, rentLastByName.get(normSimpleName(s.name)) || 0);
+      if (ts && (nowMs - ts) <= 30 * 86400000) freshHousingTargets++;
+    });
+    const b4Pct = totalHousingTargets ? Math.round((freshHousingTargets / totalHousingTargets) * 100) : 0;
+    const b4Unlocked = totalHousingTargets > 0 && freshHousingTargets === totalHousingTargets;
+    const b4Meta = totalHousingTargets
+      ? `${freshHousingTargets} / ${totalHousingTargets} ${tr("за 30 дн.", "30 kunda")}`
+      : tr("Нет объектов обхода", "Obxod obyektlari yöq");
+
+    // 5. Голос кампуса (10+ публикаций в Telegram)
+    const myPostsCnt = me
+      ? (st.tgPosts || []).filter(p => p && (
+          isLeader() || p.authorId === me.id ||
+          (Array.isArray(p.collaborators) && p.collaborators.some(c => c && c.id === me.id))
+        )).length
+      : 0;
+    const b5Pct = Math.min(100, Math.round((myPostsCnt / 10) * 100));
+    const b5Unlocked = myPostsCnt >= 10;
+
+    // 6. Наставник в полях (10+ проверок жилья)
+    const countMyEntries = (list) => {
+      let c = 0;
+      (list || []).forEach(rec => {
+        if (!rec) return;
+        const involved = isLeader() || (typeof isUserInvolvedInLog === "function" ? isUserInvolvedInLog(rec, me?.id) : rec.tutorId === me?.id);
+        if (!involved) return;
+        c += (Array.isArray(rec.entries) && rec.entries.length) ? rec.entries.length : 1;
+      });
+      return c;
+    };
+    const myVisitsCnt = me ? (countMyEntries(dormLogs) + countMyEntries(rentLogs)) : 0;
+    const b6Pct = Math.min(100, Math.round((myVisitsCnt / 10) * 100));
+    const b6Unlocked = myVisitsCnt >= 10;
+
+    const badges = [
+      {
+        key: "group_100_health",
+        title: tr("100% Data Health в группе", "Guruhda 100% Data Health"),
+        desc: tr("Все анкеты хотя бы в одной учебной группе заполнены полностью.", "Kamida bitta öquv guruhidagi barça anketalar töliq töldirilgan."),
+        icon: "shieldCheck",
+        bg: "rgba(16, 185, 129, 0.14)",
+        color: "#10b981",
+        unlocked: b1Unlocked,
+        pct: b1Unlocked ? 100 : bestGrpPct,
+        meta: b1Meta
+      },
+      {
+        key: "samarkand_cartographer",
+        title: tr("Картограф Самарканда", "Samarqand kartografi"),
+        desc: tr("Все съёмные квартиры студентов отмечены точками на карте Самарканда.", "Talabalarning barça ijara xonadonlari Samarqand xaritasida belgilangan."),
+        icon: "mapPin",
+        bg: "rgba(249, 115, 22, 0.14)",
+        color: "#f97316",
+        unlocked: b2Unlocked,
+        pct: b2Pct,
+        meta: b2Meta
+      },
+      {
+        key: "night_watch",
+        title: tr("Ночной страж", "Tungi qorovul"),
+        desc: tr("Рабочая активность на портале после полуночи (00:00 – 05:00).", "Yarim tundan keyin (00:00 – 05:00) portaldagi faol iş jarayoni."),
+        icon: "moonStars",
+        bg: "rgba(99, 102, 241, 0.15)",
+        color: "#6366f1",
+        unlocked: b3Unlocked,
+        pct: b3Unlocked ? 100 : 0,
+        meta: b3Meta
+      },
+      {
+        key: "clean_30_days",
+        title: tr("30 дней без просрочек", "30 kun keçikmasdan obxod"),
+        desc: tr("Все комнаты общежития и съёмные квартиры проверены за последние 30 дней.", "Barça yotoqxona xonalari va ijara xonadonlar oxirgi 30 kunda tekşirilgan."),
+        icon: "calendarCheck",
+        bg: "rgba(37, 99, 235, 0.14)",
+        color: "#2563eb",
+        unlocked: b4Unlocked,
+        pct: b4Pct,
+        meta: b4Meta
+      },
+      {
+        key: "social_voice",
+        title: tr("Голос кампуса", "Kampus ovozi"),
+        desc: tr("Опубликовано 10 и более материалов в ленте Telegram.", "Telegram lentasida 10 va undan ortiq maqola naşr etilgan."),
+        icon: "brandTg",
+        bg: "rgba(14, 165, 233, 0.14)",
+        color: "#0284c7",
+        unlocked: b5Unlocked,
+        pct: b5Pct,
+        meta: `${myPostsCnt} / 10`
+      },
+      {
+        key: "field_mentor",
+        title: tr("Наставник в полях", "Maydon murabbiyi"),
+        desc: tr("Зафиксировано 10 и более выездных проверок общежития и аренды.", "Yotoqxona va ijara böyiça 10 dan ortiq tekşiruv qayd etilgan."),
+        icon: "compass",
+        bg: "rgba(168, 85, 247, 0.14)",
+        color: "#9333ea",
+        unlocked: b6Unlocked,
+        pct: b6Pct,
+        meta: `${myVisitsCnt} / 10`
+      }
+    ];
+
+    let storageChanged = false;
+    badges.forEach(b => {
+      if (b.unlocked) {
+        if (!stored[b.key]) {
+          stored[b.key] = todayIso;
+          storageChanged = true;
+          if (!silent && (Date.now() - BOOT_TS) > 4000 && !_announcedBadgesThisSession.has(b.key)) {
+            _announcedBadgesThisSession.add(b.key);
+            window.portalUiSounds.play("badge");
+            if (typeof showToast === "function") {
+              showToast(`${tr("Новое достижение", "Yangi yutuq")}: «${b.title}»`);
+            }
+          }
+        }
+        b.earnedDate = stored[b.key];
+      } else if (stored[b.key] && b.key === "night_watch") {
+        b.unlocked = true;
+        b.pct = 100;
+        b.earnedDate = stored[b.key];
+      }
+    });
+
+    if (storageChanged && me) {
+      saveStoredBadgeMeta(me.id, stored);
+    }
+
+    return badges;
+  }
+
+  window.openAchievementsModal = function() {
+    window.portalUiSounds.play("tap");
+    let modal = document.getElementById("atmAchievementsModal");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "atmAchievementsModal";
+      modal.className = "modal-backdrop hidden";
+      modal.style.zIndex = "1530";
+      modal.addEventListener("click", () => {
+        if (typeof closeModal === "function") closeModal("atmAchievementsModal");
+        else modal.classList.add("hidden");
+      });
+      document.body.appendChild(modal);
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && !modal.classList.contains("hidden")) {
+          modal.classList.add("hidden");
+        }
+      });
+    }
+
+    const me = getMe();
+    const badges = computeUserAchievements(true);
+    const unlockedCnt = badges.filter(b => b.unlocked).length;
+    const totalCnt = badges.length;
+    const pct = totalCnt ? Math.round((unlockedCnt / totalCnt) * 100) : 0;
+    const ringR = 22;
+    const ringC = 2 * Math.PI * ringR;
+    const dashOff = (ringC * (1 - pct / 100)).toFixed(2);
+
+    modal.innerHTML = `
+      <div class="modal-box" onclick="event.stopPropagation()">
+        <div class="modal-head">
+          <div>
+            <h3 class="modal-title">${tr("Значки достижений", "Yutuq nişonlari")}</h3>
+            <div class="st-meta">${esc(me ? (me.name || "") : "")} • ${tr("Тихая геймификация за реальные результаты работы", "Real natijalar uçun sokin geymifikatsiya")}</div>
+          </div>
+          <button type="button" class="icon-circle-btn sm" onclick="document.getElementById('atmAchievementsModal')?.classList.add('hidden')">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="atm-ach-summary">
+            <div class="atm-ach-summary-left">
+              <svg width="54" height="54" viewBox="0 0 54 54" style="flex-shrink:0;">
+                <circle cx="27" cy="27" r="${ringR}" fill="none" stroke="var(--border)" stroke-width="5"></circle>
+                <circle cx="27" cy="27" r="${ringR}" fill="none" stroke="var(--accent, #ff6b3d)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${ringC.toFixed(2)}" stroke-dashoffset="${dashOff}" transform="rotate(-90 27 27)"></circle>
+                <text x="27" y="31" text-anchor="middle" font-size="12.5" font-weight="800" fill="var(--text)">${unlockedCnt}/${totalCnt}</text>
+              </svg>
+              <div>
+                <div style="font-size:14.5px; font-weight:800; color:var(--text);">${tr("Открыто вех", "Oçilgan yutuqlar")}: ${unlockedCnt} ${tr("из", "dan")} ${totalCnt}</div>
+                <div class="st-meta">${tr("Бейджи обновляются автоматически на основе вашей базы, обходов и карты Самарканда.", "Nişonlar bazangiz, obxodlar va Samarqand xaritasi asosida avtomatik yangilanadi.")}</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="atm-ach-grid">
+            ${badges.map(b => `
+              <div class="atm-ach-card ${b.unlocked ? "unlocked" : "locked"}">
+                <div class="atm-ach-medal" style="background:${b.bg}; color:${b.color}; border-color:${b.color}33;">
+                  ${BADGE_ICONS[b.icon] || BADGE_ICONS.award}
+                </div>
+                <div class="atm-ach-info">
+                  <div class="atm-ach-name-row">
+                    <span class="atm-ach-name">${esc(b.title)}</span>
+                    <span class="atm-ach-status ${b.unlocked ? "done" : "prog"}">
+                      ${b.unlocked ? tr("Получено", "Olingan") : `${b.pct}%`}
+                    </span>
+                  </div>
+                  <div class="atm-ach-desc">${esc(b.desc)}</div>
+                  <div class="atm-ach-bar-wrap">
+                    <div class="atm-ach-bar-track">
+                      <div class="atm-ach-bar-fill" style="width:${b.pct}%; background:${b.unlocked ? b.color : "var(--text-muted)"};"></div>
+                    </div>
+                    <span class="atm-ach-meta-txt">${esc(b.unlocked && b.earnedDate ? `${b.meta} • ${b.earnedDate}` : b.meta)}</span>
+                  </div>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn-export" onclick="document.getElementById('atmAchievementsModal')?.classList.add('hidden')">${tr("Закрыть", "Yopiş")}</button>
+        </div>
+      </div>
+    `;
+    modal.classList.remove("hidden");
+  };
+
+  // ---------- 6. ИНТЕГРАЦИЯ В МЕНЮ ПРОФИЛЯ И МОДАЛКУ ПРОФИЛЯ ----------
+  function isEditProfileBtn(el) {
+    if (!el || el.classList.contains("profile-mindmap-menu-item") || el.classList.contains("atm-profile-menu-item")) return false;
+    const txt = String(el.textContent || "").trim();
+    const oc = String(el.getAttribute("onclick") || "");
+    if (/cv/i.test(txt) && /профил|profil/i.test(txt)) return true;
+    if (/openProfile|editProfile|openMyProfile|openProfileModal/i.test(oc)) return true;
+    return false;
+  }
+
+  function isLogoutBtn(el) {
+    if (!el) return false;
+    const oc = String(el.getAttribute("onclick") || "");
+    const txt = String(el.textContent || "").trim();
+    const idCls = `${el.id || ""} ${typeof el.className === "string" ? el.className : ""}`;
+    return /logout|signout/i.test(oc) || /logout/i.test(idCls) || /выйти|выход|çiqiş|chiqish|profildan\s+çiq/i.test(txt);
+  }
+
+  window.syncProfileAtmosphereControls = function() {
+    const me = getMe();
+    if (!me) return;
+
+    const badges = computeUserAchievements(true);
+    const unlockedCnt = badges.filter(b => b.unlocked).length;
+    const soundsOn = isUiSoundsEnabled();
+
+    const scopeRoot = document.getElementById("appShell") || document;
+    const editButtons = Array.from(scopeRoot.querySelectorAll("button, a, [role='button']")).filter(isEditProfileBtn);
+
+    const achLabel = tr("Достижения", "Yutuqlar");
+    const sndLabel = tr("Звуки интерфейса", "Interfeys tovuşlari");
+
+    editButtons.forEach((editBtn) => {
+      let menuEl = null;
+      let cur = editBtn.parentElement;
+      for (let depth = 0; depth < 5 && cur && cur !== document.body; depth++) {
+        if (cur.tagName === "HEADER" || cur.id === "appShell") break;
+        if (Array.from(cur.querySelectorAll("button, a, [role='button']")).some(isLogoutBtn)) {
+          menuEl = cur;
+          break;
+        }
+        cur = cur.parentElement;
+      }
+      if (!menuEl) return;
+
+      const parent = editBtn.parentElement;
+      if (!parent) return;
+
+      const refSvg = editBtn.querySelector("svg");
+      const iconW = refSvg ? (refSvg.getAttribute("width") || "18") : "18";
+      const iconH = refSvg ? (refSvg.getAttribute("height") || "18") : "18";
+      const sizeSvg = (svgStr) => svgStr.replace('width="18" height="18"', `width="${iconW}" height="${iconH}"`);
+
+      // 1. Пункт «Достижения» в меню профиля
+      let achBtn = parent.querySelector(".atm-ach-menu-item");
+      if (!achBtn) {
+        achBtn = document.createElement("button");
+        achBtn.type = "button";
+        achBtn.className = `${editBtn.className || ""} atm-profile-menu-item atm-ach-menu-item`.trim();
+        achBtn.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          try { document.body.click(); } catch (_) {}
+          openAchievementsModal();
+        });
+        editBtn.insertAdjacentElement("afterend", achBtn);
+      }
+      const nextAchHtml = `${sizeSvg(BADGE_ICONS.award)}<span class="atm-profile-row-label">${esc(achLabel)}</span><span class="atm-ach-pill-cnt">${unlockedCnt}/${badges.length}</span>`;
+      if (achBtn.dataset.lastState !== `${achLabel}_${unlockedCnt}`) {
+        achBtn.dataset.lastState = `${achLabel}_${unlockedCnt}`;
+        achBtn.innerHTML = nextAchHtml;
+      }
+
+      // 2. Пункт-переключатель «Звуки интерфейса» в меню профиля
+      let sndBtn = parent.querySelector(".atm-sound-menu-item");
+      if (!sndBtn) {
+        sndBtn = document.createElement("button");
+        sndBtn.type = "button";
+        sndBtn.className = `${editBtn.className || ""} atm-profile-menu-item atm-sound-menu-item`.trim();
+        sndBtn.addEventListener("click", togglePortalUiSounds);
+        achBtn.insertAdjacentElement("afterend", sndBtn);
+      }
+      const sndStateKey = `${sndLabel}_${soundsOn ? "1" : "0"}`;
+      if (sndBtn.dataset.lastState !== sndStateKey) {
+        sndBtn.dataset.lastState = sndStateKey;
+        sndBtn.innerHTML = `${sizeSvg(soundsOn ? BADGE_ICONS.volumeOn : BADGE_ICONS.volumeOff)}<span class="atm-profile-row-label">${esc(sndLabel)}</span><span class="atm-switch-track ${soundsOn ? "on" : ""}"></span>`;
+      }
+    });
+
+    // 3. Если открыта модалка редактирования профиля — показываем там компактную ленту бейджей и тумблер звука
+    const profModal = document.getElementById("profileModal");
+    if (profModal && !profModal.classList.contains("hidden")) {
+      const body = profModal.querySelector(".modal-body");
+      if (body) {
+        let box = document.getElementById("atmProfileInlineBadges");
+        if (!box) {
+          box = document.createElement("div");
+          box.id = "atmProfileInlineBadges";
+          box.className = "atm-profile-inline-card";
+          body.appendChild(box);
+        }
+        const inlineKey = `${isOzLang() ? "oz" : "ru"}_${unlockedCnt}_${soundsOn ? "1" : "0"}`;
+        if (box.dataset.lastKey !== inlineKey) {
+          box.dataset.lastKey = inlineKey;
+          box.innerHTML = `
+            <div class="atm-profile-inline-head">
+              <span class="atm-profile-inline-title">${BADGE_ICONS.award}<span>${tr("Достижения профиля", "Profil yutuqlari")} (${unlockedCnt}/${badges.length})</span></span>
+              <button type="button" class="btn-export sm" style="height:28px; padding:0 10px; font-size:11.5px;" onclick="togglePortalUiSounds(event)">
+                <span>${soundsOn ? tr("Звуки: ВКЛ", "Tovuş: YONIQ") : tr("Звуки: ВЫКЛ", "Tovuş: ÖÇIQ")}</span>
+              </button>
+            </div>
+            <div class="atm-mini-badges-row">
+              ${badges.map(b => `
+                <button type="button" class="atm-mini-badge-chip ${b.unlocked ? "" : "locked"}" onclick="openAchievementsModal()" title="${esc(b.desc)}">
+                  <span style="display:inline-flex; color:${b.unlocked ? b.color : "var(--text-muted)"};">${(BADGE_ICONS[b.icon] || BADGE_ICONS.award).replace('width="20" height="20"', 'width="14" height="14"')}</span>
+                  <span>${esc(b.title)}</span>
+                </button>
+              `).join("")}
+            </div>
+          `;
+        }
+      }
+    }
+  };
+
+  // ---------- 7. БЕЗОПАСНЫЕ ХУКИ И ЖИЗНЕННЫЙ ЦИКЛ ----------
+  let _prevUnreadCount = null;
+
+  function syncDashboardAtmosphere() {
+    if (!getMe()) return;
+    renderSamarkandWeatherPill();
+    renderMyDayDashboardWidget();
+    syncProfileAtmosphereControls();
+  }
+
+  function installHooks() {
+    // Хук на renderDashboard
+    const origDash = window.renderDashboard;
+    if (typeof origDash === "function" && !origDash.__atmWrapped) {
+      const w = function() {
+        const res = origDash.apply(this, arguments);
+        syncDashboardAtmosphere();
+        return res;
+      };
+      w.__atmWrapped = true;
+      window.renderDashboard = w;
+    }
+
+    // Хук на renderAllViews
+    const origAll = window.renderAllViews;
+    if (typeof origAll === "function" && !origAll.__atmWrapped) {
+      const w = function() {
+        const res = origAll.apply(this, arguments);
+        syncDashboardAtmosphere();
+        computeUserAchievements(false);
+        return res;
+      };
+      w.__atmWrapped = true;
+      window.renderAllViews = w;
+    }
+
+    // Хук на setLanguage
+    const origLang = window.setLanguage;
+    if (typeof origLang === "function" && !origLang.__atmWrapped) {
+      const w = function() {
+        const res = origLang.apply(this, arguments);
+        syncDashboardAtmosphere();
+        const achModal = document.getElementById("atmAchievementsModal");
+        if (achModal && !achModal.classList.contains("hidden")) openAchievementsModal();
+        const wPop = document.getElementById("atmWeatherPopover");
+        if (wPop && !wPop.classList.contains("hidden")) renderWeatherPopoverBody(wPop);
+        return res;
+      };
+      w.__atmWrapped = true;
+      window.setLanguage = w;
+    }
+
+    // Хук на saveStudent (звук сохранения + проверка ачивок)
+    const origSaveSt = window.saveStudent;
+    if (typeof origSaveSt === "function" && !origSaveSt.__atmWrapped) {
+      const w = function() {
+        const res = origSaveSt.apply(this, arguments);
+        window.portalUiSounds.play("save");
+        setTimeout(() => {
+          computeUserAchievements(false);
+          syncDashboardAtmosphere();
+        }, 120);
+        return res;
+      };
+      w.__atmWrapped = true;
+      window.saveStudent = w;
+    }
+
+    // Хук на updateChatIndicators (звук нового входящего сообщения + обновление ленты «Мой день»)
+    const origChatInd = window.updateChatIndicators;
+    if (typeof origChatInd === "function" && !origChatInd.__atmWrapped) {
+      const w = function() {
+        const res = origChatInd.apply(this, arguments);
+        const unread = getUnreadMessagesSummary();
+        if (_prevUnreadCount !== null && unread.totalMsgs > _prevUnreadCount && (Date.now() - BOOT_TS) > 4000) {
+          window.portalUiSounds.play("message");
+        }
+        _prevUnreadCount = unread.totalMsgs;
+        renderMyDayDashboardWidget();
+        return res;
+      };
+      w.__atmWrapped = true;
+      window.updateChatIndicators = w;
+    }
+
+    // Хук на showToast (аккуратный звук на сохранение/завершение/копирование)
+    const origToast = window.showToast;
+    if (typeof origToast === "function" && !origToast.__atmWrapped) {
+      const w = function(msg, opts) {
+        const res = origToast.apply(this, arguments);
+        if (isUiSoundsEnabled() && typeof msg === "string") {
+          const low = msg.toLowerCase();
+          if (/выполнен|завершен|bajarildi|yakunlandi/.test(low)) {
+            window.portalUiSounds.play("complete");
+          } else if (/сохранен|обновлен|добавлен|saqlandi|yangilandi|qöşildi/.test(low)) {
+            window.portalUiSounds.play("save");
+          } else if (/скопирован|nusxalandi/.test(low)) {
+            window.portalUiSounds.play("tap");
+          }
+        }
+        return res;
+      };
+      w.__atmWrapped = true;
+      window.showToast = w;
+    }
+
+    // Клик по шапке профиля / завершению задач
+    document.addEventListener("click", (e) => {
+      if (!e.target || !e.target.closest) return;
+      if (e.target.closest("header.topbar")) {
+        setTimeout(() => syncProfileAtmosphereControls(), 20);
+      }
+      const taskBtn = e.target.closest("[onclick*='completeTask'], [onclick*='toggleTask'], [onclick*='markTask'], .task-done-btn");
+      if (taskBtn) {
+        window.portalUiSounds.play("complete");
+        setTimeout(() => renderMyDayDashboardWidget(), 120);
+      }
+    });
+  }
+
+  // ---------- 8. ИНИЦИАЛИЗАЦИЯ ----------
+  ensureAtmosphereStyles();
+  installHooks();
+  fetchSamarkandWeather(false);
+
+  if (getMe()) {
+    syncDashboardAtmosphere();
+    const initUnread = getUnreadMessagesSummary();
+    _prevUnreadCount = initUnread.totalMsgs;
+  }
+
+  // Наблюдатель за открытием модалки профиля и переключением на дашборд
+  if (typeof MutationObserver !== "undefined") {
+    let obsTimer = null;
+    const atmObs = new MutationObserver(() => {
+      if (obsTimer) return;
+      obsTimer = setTimeout(() => {
+        obsTimer = null;
+        if (!getMe()) return;
+        const dash = document.getElementById("view-dashboard");
+        if (dash && !dash.classList.contains("hidden")) {
+          if (!document.getElementById("dashSamarkandWeatherPill")) renderSamarkandWeatherPill();
+          if (!document.getElementById("atmMyDaySection")) renderMyDayDashboardWidget();
+        }
+        syncProfileAtmosphereControls();
+      }, 80);
+    });
+    atmObs.observe(document.body, { childList: true, subtree: true });
+  }
+
+  // Периодическое обновление фазы времени суток и погоды каждые 15 минут
+  setInterval(() => {
+    if (!getMe()) return;
+    renderSamarkandWeatherPill();
+    fetchSamarkandWeather(false);
+    computeUserAchievements(false);
+  }, 15 * 60 * 1000);
+})();
