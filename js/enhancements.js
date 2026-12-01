@@ -1769,6 +1769,9 @@
         border-radius: 16px;
         background: var(--surface);
         border: 1px solid var(--border);
+        overflow: visible !important;
+        position: relative;
+        z-index: 5;
       }
       .st-subtab-search-wrap {
         position: relative;
@@ -1785,9 +1788,9 @@
       }
       .st-subtab-search-input {
         width: 100%;
-        height: 38px;
+        height: 40px;
         padding: 0 32px 0 36px;
-        border-radius: 11px;
+        border-radius: 12px;
         border: 1px solid var(--border);
         background: var(--surface-alt);
         color: var(--text);
@@ -1821,42 +1824,21 @@
         background: var(--accent);
         color: #ffffff;
       }
-      .st-subtab-select {
-        height: 38px;
-        padding: 0 28px 0 11px;
-        border-radius: 11px;
-        border: 1px solid var(--border);
-        background-color: var(--surface-alt);
-        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6l6 -6'/%3E%3C/svg%3E");
-        background-repeat: no-repeat;
-        background-position: right 9px center;
-        appearance: none;
-        -webkit-appearance: none;
-        color: var(--text);
-        font-family: inherit;
-        font-size: 12.5px;
-        font-weight: 600;
-        cursor: pointer;
-        outline: none;
-        max-width: 195px;
-        transition: border-color 0.16s ease, background-color 0.16s ease;
+      .st-subtab-cselect {
+        min-width: 145px;
+        flex: 0 0 auto;
       }
-      .st-subtab-select:hover,
-      .st-subtab-select:focus {
-        border-color: var(--accent);
-        background-color: var(--surface);
-      }
-      .st-subtab-select.is-active {
-        border-color: var(--accent);
-        color: var(--accent);
-        background-color: rgba(var(--accent-rgb, 255, 107, 61), 0.08);
+      .st-subtab-cselect.is-active > button,
+      .st-subtab-cselect.is-active .cs-trigger {
+        border-color: var(--accent) !important;
+        color: var(--accent) !important;
       }
       .st-subtab-count-pill {
         display: inline-flex;
         align-items: center;
         gap: 5px;
-        height: 30px;
-        padding: 0 10px;
+        height: 32px;
+        padding: 0 11px;
         border-radius: 999px;
         background: var(--surface-alt);
         border: 1px solid var(--border);
@@ -1892,6 +1874,99 @@
       }
       .st-subtab-card-hidden {
         display: none !important;
+      }
+
+      /* Растягивание поля поиска в «Должники» и «Выпускники» на всю доступную ширину */
+      .st-stretch-search-row {
+        display: flex !important;
+        align-items: center !important;
+        flex-wrap: wrap !important;
+        gap: 10px !important;
+        width: 100% !important;
+      }
+      .st-stretch-search-box {
+        flex: 1 1 280px !important;
+        max-width: none !important;
+        width: auto !important;
+        min-width: 220px !important;
+      }
+      .st-stretch-search-box input {
+        width: 100% !important;
+        max-width: none !important;
+      }
+
+      /* Скрытие бесполезной вкладки «Расписание (HEMIS)» */
+      .portal-subtab-hidden {
+        display: none !important;
+      }
+
+      /* Фикс подчёркивания имени студента: подчёркивается строго сам текст (underline), а не прямоугольный блок */
+      #studentsContentArea .data-table .st-name-clickable,
+      #studentsAllTableContainer .st-name-clickable {
+        border-bottom: none !important;
+        text-decoration-line: underline !important;
+        text-decoration-style: dotted !important;
+        text-decoration-color: rgba(148, 163, 184, 0.72) !important;
+        text-decoration-thickness: 1.4px !important;
+        text-underline-offset: 3px !important;
+        text-decoration-skip-ink: auto;
+      }
+      #studentsContentArea .data-table .st-name-clickable:hover,
+      #studentsAllTableContainer .st-name-clickable:hover {
+        border-bottom: none !important;
+        text-decoration-color: var(--accent, #ff6b3d) !important;
+      }
+
+      /* Дизайнерские текстовые поля и подписи в модалках enhancements */
+      .eh-field-group {
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+      }
+      .eh-field-label {
+        display: block;
+        font-size: 11.5px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--text-muted);
+      }
+      .eh-text-input {
+        display: block;
+        width: 100%;
+        box-sizing: border-box;
+        height: 42px;
+        padding: 0 14px;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        background: var(--surface-alt);
+        color: var(--text);
+        font-family: inherit;
+        font-size: 13.5px;
+        font-weight: 500;
+        outline: none;
+        transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+      }
+      .eh-text-input:focus {
+        border-color: var(--accent, #ff6b3d);
+        background: var(--surface);
+        box-shadow: 0 0 0 3px rgba(var(--accent-rgb, 255, 107, 61), 0.14);
+      }
+
+      /* Выравнивание текста по левому краю сразу правее иконок в фильтре по реакциям */
+      .eh-react-filter-menu .eh-react-filter-item {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        gap: 10px !important;
+        text-align: left !important;
+      }
+      .eh-react-filter-menu .eh-react-filter-item > :nth-child(2) {
+        margin-left: 0 !important;
+        text-align: left !important;
+      }
+      .eh-react-filter-menu .eh-react-filter-item > :nth-child(3) {
+        margin-left: auto;
       }
 
       /* Чекбоксы и выделение строк для массовых действий (Bulk Actions) */
@@ -3043,6 +3118,12 @@
       if (typeof ensureSubtabSmartToolbar === "function") ensureSubtabSmartToolbar();
       if (typeof renderBulkStudentsActionBar === "function") renderBulkStudentsActionBar();
       if (typeof normalizeExcelCsvButtonLabels === "function") normalizeExcelCsvButtonLabels(document);
+    if (typeof hideHemisScheduleSubtab === "function") hideHemisScheduleSubtab();
+    if (typeof stretchSubtabSearchInputs === "function") stretchSubtabSearchInputs();
+    if (typeof fixReactionFilterMenuAlignment === "function") fixReactionFilterMenuAlignment();
+      if (typeof hideHemisScheduleSubtab === "function") hideHemisScheduleSubtab();
+      if (typeof stretchSubtabSearchInputs === "function") stretchSubtabSearchInputs();
+      if (typeof fixReactionFilterMenuAlignment === "function") fixReactionFilterMenuAlignment();
       const stBtn = document.getElementById("scrollTopProgressBtn");
       if (stBtn) stBtn.setAttribute(stBtn.hasAttribute("data-smart-title") ? "data-smart-title" : "title", t("Наверх", "Yuqoriga"));
       const uDupBtn = document.getElementById("usersDupAuditorBtn");
@@ -7007,7 +7088,7 @@ ${docRelsItems}
     return normalizeSmartSearchText(parts.join(" "));
   }
 
-  // ---------- 33. УМНЫЙ ПОИСК И УДОБНЫЕ ФИЛЬТРЫ В ПОДВКЛАДКАХ (ЖИЛЬЁ, СОЦРЕЕСТР, ВОЛОНТЁРЫ, ЗАНЯТОСТЬ) ----------
+  // ---------- 33. УМНЫЙ ПОИСК И ДИЗАЙНЕРСКИЕ ФИЛЬТРЫ В ПОДВКЛАДКАХ (ЖИЛЬЁ, СОЦРЕЕСТР, ВОЛОНТЁРЫ, ЗАНЯТОСТЬ) ----------
   const SUBTAB_SMART_ALLOWED = new Set(["housing", "social", "volunteers", "employment"]);
   const SUBTAB_SMART_EXCLUDED = new Set(["all", "schedule", "debtors", "graduates"]);
   const _subtabSmartFilters = {};
@@ -7029,7 +7110,7 @@ ${docRelsItems}
   function getSubtabExtraFilterOptions(tabKey) {
     if (tabKey === "housing") {
       return [
-        { value: "all", label: t("Все записи жилья", "Barça turar joylar") },
+        { value: "all", label: t("Статус адреса: все", "Manzil holati: barçasi") },
         { value: "has_room", label: t("С номером комнаты", "Xona raqami bor") },
         { value: "no_addr", label: t("Без адреса / комнаты", "Manzil / xonasiz") },
         { value: "has_phone", label: t("С телефоном", "Telefoni bor") }
@@ -7050,14 +7131,7 @@ ${docRelsItems}
         { value: "active_role", label: t("Старосты и Qalqon", "Sardorlar va Qalqon") }
       ];
     }
-    if (tabKey === "employment") {
-      return [
-        { value: "all", label: t("Любое жильё", "Barça turar joy") },
-        { value: "dorm", label: t("Общежитие", "Yotoqxona") },
-        { value: "rent", label: t("Съёмная кв.", "Ijara xonadon") },
-        { value: "own", label: t("Свой дом", "Öz uyi") }
-      ];
-    }
+    // Вкладка «Занятость / Bandlik» не нуждается в лишнем фильтре по жилью
     return [];
   }
 
@@ -7075,10 +7149,6 @@ ${docRelsItems}
     } else if (tabKey === "volunteers") {
       if (extraVal === "polyglot") return Array.isArray(st.languages) && st.languages.length >= 2;
       if (extraVal === "active_role") return Boolean(st.isLeader || st.isQalqon);
-    } else if (tabKey === "employment") {
-      if (extraVal === "dorm") return st.housingType === "dorm";
-      if (extraVal === "rent") return st.housingType === "rent";
-      if (extraVal === "own") return st.housingType === "own";
     }
     return true;
   }
@@ -7156,10 +7226,15 @@ ${docRelsItems}
     const clearBtn = document.getElementById("stSubtabSearchClear");
     if (clearBtn) clearBtn.classList.toggle("hidden", !(stFilter.q || "").trim());
 
-    // Подсветка активных селектов
-    ["stSubtabCourseSel", "stSubtabGroupSel", "stSubtabTutorSel", "stSubtabExtraSel"].forEach(id => {
-      const sel = document.getElementById(id);
-      if (sel) sel.classList.toggle("is-active", sel.value !== "all");
+    const activeMap = {
+      stSubtabCourseWrap: stFilter.course !== "all",
+      stSubtabGroupWrap: stFilter.group !== "all",
+      stSubtabTutorWrap: stFilter.tutorId !== "all",
+      stSubtabExtraWrap: stFilter.extra !== "all"
+    };
+    Object.entries(activeMap).forEach(([id, isAct]) => {
+      const el = document.getElementById(id);
+      if (el) el.classList.toggle("is-active", Boolean(isAct));
     });
 
     // Сообщение при 0 результатах умного поиска
@@ -7199,11 +7274,8 @@ ${docRelsItems}
     const stFilter = getSubtabSmartState(tabKey);
     const resolvedStudents = cards.map(c => resolveStudentFromCardOrRow(c)).filter(Boolean);
 
-    // Собираем доступные курсы, группы и тюторов именно по текущим карточкам (или по роли, если карточек 0)
     const pool = resolvedStudents.length ? resolvedStudents : getRoleScopedStudents();
     const courses = [...new Set(pool.map(s => String(s.course || "")).filter(Boolean))].sort((a, b) => Number(a) - Number(b));
-    const groupPool = stFilter.course !== "all" ? pool.filter(s => String(s.course || "") === String(stFilter.course)) : pool;
-    const groups = [...new Set(groupPool.map(s => String(s.group || "")).filter(Boolean))].sort((a, b) => a.localeCompare(b));
     const tutorIds = [...new Set(pool.map(s => s.tutorId).filter(Boolean))];
     const tutors = tutorIds
       .map(id => (appState.users || []).find(u => u.id === id))
@@ -7211,10 +7283,26 @@ ${docRelsItems}
       .sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
 
     if (stFilter.course !== "all" && !courses.includes(String(stFilter.course))) stFilter.course = "all";
-    if (stFilter.group !== "all" && !groups.includes(stFilter.group)) stFilter.group = "all";
     if (stFilter.tutorId !== "all" && !tutorIds.includes(stFilter.tutorId)) stFilter.tutorId = "all";
 
     const extraOpts = getSubtabExtraFilterOptions(tabKey);
+    if (!extraOpts.length) stFilter.extra = "all";
+    else if (stFilter.extra !== "all" && !extraOpts.some(o => o.value === stFilter.extra)) stFilter.extra = "all";
+
+    const getGroupOptsForCourse = (courseVal) => {
+      const gPool = courseVal !== "all" ? pool.filter(s => String(s.course || "") === String(courseVal)) : pool;
+      const gList = [...new Set(gPool.map(s => String(s.group || "")).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+      return [
+        { value: "all", label: t("Все группы", "Barça guruhlar") },
+        ...gList.map(g => ({ value: g, label: g }))
+      ];
+    };
+
+    const initGroupOpts = getGroupOptsForCourse(stFilter.course);
+    if (stFilter.group !== "all" && !initGroupOpts.some(o => o.value === stFilter.group)) {
+      stFilter.group = "all";
+    }
+
     const searchPlaceholder = tabKey === "housing"
       ? t("Умный поиск: ФИО, группа, комната №, адрес, телефон...", "Aqlli qidiruv: F.I.Ş., guruh, xona №, manzil, telefon...")
       : tabKey === "volunteers"
@@ -7238,25 +7326,10 @@ ${docRelsItems}
           <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>
         </button>
       </div>
-      <select id="stSubtabCourseSel" class="st-subtab-select" aria-label="${t("Курс", "Kurs")}">
-        <option value="all">${t("Все курсы", "Barça kurslar")}</option>
-        ${courses.map(c => `<option value="${escapeHtmlFast(c)}" ${String(stFilter.course) === String(c) ? "selected" : ""}>${escapeHtmlFast(c)} ${t("курс", "kurs")}</option>`).join("")}
-      </select>
-      <select id="stSubtabGroupSel" class="st-subtab-select" aria-label="${t("Группа", "Guruh")}">
-        <option value="all">${t("Все группы", "Barça guruhlar")}</option>
-        ${groups.map(g => `<option value="${escapeHtmlFast(g)}" ${stFilter.group === g ? "selected" : ""}>${escapeHtmlFast(g)}</option>`).join("")}
-      </select>
-      ${tutors.length > 1 ? `
-        <select id="stSubtabTutorSel" class="st-subtab-select" aria-label="${t("Тютор", "Tyutor")}">
-          <option value="all">${t("Все тюторы", "Barça tyutorlar")}</option>
-          ${tutors.map(u => `<option value="${escapeHtmlFast(u.id)}" ${stFilter.tutorId === u.id ? "selected" : ""}>${escapeHtmlFast(u.name)}</option>`).join("")}
-        </select>
-      ` : ""}
-      ${extraOpts.length ? `
-        <select id="stSubtabExtraSel" class="st-subtab-select" aria-label="${t("Доп. фильтр", "Qöşimça filtr")}">
-          ${extraOpts.map(o => `<option value="${escapeHtmlFast(o.value)}" ${stFilter.extra === o.value ? "selected" : ""}>${escapeHtmlFast(o.label)}</option>`).join("")}
-        </select>
-      ` : ""}
+      <div class="custom-select st-subtab-cselect" id="stSubtabCourseWrap"></div>
+      <div class="custom-select st-subtab-cselect" id="stSubtabGroupWrap"></div>
+      ${tutors.length > 1 ? `<div class="custom-select st-subtab-cselect" id="stSubtabTutorWrap"></div>` : ""}
+      ${extraOpts.length ? `<div class="custom-select st-subtab-cselect" id="stSubtabExtraWrap"></div>` : ""}
       <span class="st-subtab-count-pill" id="stSubtabSmartCount">${t("Найдено", "Topildi")}: <strong>${cards.length}</strong> / ${cards.length}</span>
       <button type="button" id="stSubtabSmartReset" class="st-subtab-reset-btn hidden" onclick="resetSubtabSmartFilters('${tabKey}')">
         <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>
@@ -7264,7 +7337,6 @@ ${docRelsItems}
       </button>
     `;
 
-    // Вставляем строго под верхней строкой пилюль (перед сеткой карточек или пустым состоянием)
     const firstCard = cards[0];
     const gridEl = firstCard ? firstCard.parentElement : null;
     if (gridEl && gridEl.parentElement === area) {
@@ -7275,13 +7347,50 @@ ${docRelsItems}
       area.appendChild(bar);
     }
 
+    // Рендерим все выпадающие списки через фирменный дизайнерский renderCustomSelect
+    const courseOpts = [
+      { value: "all", label: t("Все курсы", "Barça kurslar") },
+      ...courses.map(c => ({ value: String(c), label: `${c} ${t("курс", "kurs")}` }))
+    ];
+    const onGroupChange = (val) => {
+      stFilter.group = val;
+      renderCustomSelect("stSubtabGroupWrap", getGroupOptsForCourse(stFilter.course), val, onGroupChange);
+      applySubtabSmartFilterToCards();
+    };
+    const onCourseChange = (val) => {
+      stFilter.course = val;
+      stFilter.group = "all";
+      renderCustomSelect("stSubtabCourseWrap", courseOpts, val, onCourseChange);
+      renderCustomSelect("stSubtabGroupWrap", getGroupOptsForCourse(val), "all", onGroupChange);
+      applySubtabSmartFilterToCards();
+    };
+    renderCustomSelect("stSubtabCourseWrap", courseOpts, String(stFilter.course), onCourseChange);
+    renderCustomSelect("stSubtabGroupWrap", initGroupOpts, stFilter.group, onGroupChange);
+
+    if (tutors.length > 1) {
+      const tutorOpts = [
+        { value: "all", label: t("Все тюторы", "Barça tyutorlar") },
+        ...tutors.map(u => ({ value: u.id, label: u.name || u.login || u.id }))
+      ];
+      const onTutorChange = (val) => {
+        stFilter.tutorId = val;
+        renderCustomSelect("stSubtabTutorWrap", tutorOpts, val, onTutorChange);
+        applySubtabSmartFilterToCards();
+      };
+      renderCustomSelect("stSubtabTutorWrap", tutorOpts, stFilter.tutorId, onTutorChange);
+    }
+
+    if (extraOpts.length) {
+      const onExtraChange = (val) => {
+        stFilter.extra = val;
+        renderCustomSelect("stSubtabExtraWrap", extraOpts, val, onExtraChange);
+        applySubtabSmartFilterToCards();
+      };
+      renderCustomSelect("stSubtabExtraWrap", extraOpts, stFilter.extra, onExtraChange);
+    }
+
     const inp = document.getElementById("stSubtabSearchInput");
     const clr = document.getElementById("stSubtabSearchClear");
-    const courseSel = document.getElementById("stSubtabCourseSel");
-    const groupSel = document.getElementById("stSubtabGroupSel");
-    const tutorSel = document.getElementById("stSubtabTutorSel");
-    const extraSel = document.getElementById("stSubtabExtraSel");
-
     if (inp) {
       inp.addEventListener("input", () => {
         stFilter.q = inp.value;
@@ -7293,39 +7402,6 @@ ${docRelsItems}
         stFilter.q = "";
         inp.value = "";
         inp.focus();
-        applySubtabSmartFilterToCards();
-      });
-    }
-    if (courseSel) {
-      courseSel.addEventListener("change", () => {
-        stFilter.course = courseSel.value;
-        stFilter.group = "all";
-        // Обновляем список групп под выбранный курс
-        if (groupSel) {
-          const nextPool = stFilter.course !== "all" ? pool.filter(s => String(s.course || "") === String(stFilter.course)) : pool;
-          const nextGroups = [...new Set(nextPool.map(s => String(s.group || "")).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-          groupSel.innerHTML = `<option value="all">${t("Все группы", "Barça guruhlar")}</option>` +
-            nextGroups.map(g => `<option value="${escapeHtmlFast(g)}">${escapeHtmlFast(g)}</option>`).join("");
-          groupSel.value = "all";
-        }
-        applySubtabSmartFilterToCards();
-      });
-    }
-    if (groupSel) {
-      groupSel.addEventListener("change", () => {
-        stFilter.group = groupSel.value;
-        applySubtabSmartFilterToCards();
-      });
-    }
-    if (tutorSel) {
-      tutorSel.addEventListener("change", () => {
-        stFilter.tutorId = tutorSel.value;
-        applySubtabSmartFilterToCards();
-      });
-    }
-    if (extraSel) {
-      extraSel.addEventListener("change", () => {
-        stFilter.extra = extraSel.value;
         applySubtabSmartFilterToCards();
       });
     }
@@ -7452,9 +7528,11 @@ ${docRelsItems}
           </button>
         </div>
         <div class="modal-body">
-          <label class="field-label" for="newFilterPresetNameInput">${t("Название пресета", "Filtr nomi")}</label>
-          <input type="text" id="newFilterPresetNameInput" class="input-field" value="${escapeHtmlFast(defaultName)}" maxlength="48" placeholder="${t("Например: 1 курс — Аренда", "Masalan: 1-kurs — Ijara")}" />
-          <div class="st-meta mt-8">${t("Текущие значения поиска, курса, группы, тютора и пробелов сохранятся в браузере для быстрого вызова в 1 клик.", "Joriy qidiruv, kurs, guruh, tyutor va böş maydonlar filtri 1 bosishda oçiş uçun brauzerda saqlanadi.")}</div>
+          <div class="eh-field-group">
+            <label class="eh-field-label" for="newFilterPresetNameInput">${t("Название пресета", "Filtr nomi")}</label>
+            <input type="text" id="newFilterPresetNameInput" class="eh-text-input" value="${escapeHtmlFast(defaultName)}" maxlength="48" placeholder="${t("Например: 1 курс — Аренда", "Masalan: 1-kurs — Ijara")}" />
+          </div>
+          <div class="st-meta mt-10">${t("Текущие значения поиска, курса, группы, тютора и пробелов сохранятся в браузере для быстрого вызова в 1 клик.", "Joriy qidiruv, kurs, guruh, tyutor va böş maydonlar filtri 1 bosișda oçiş uçun brauzerda saqlanadi.")}</div>
         </div>
         <div class="modal-foot">
           <button type="button" class="btn-export" onclick="closeModal('saveFilterPresetModal')">${t("Отмена", "Bekor qiliş")}</button>
@@ -7571,7 +7649,7 @@ ${docRelsItems}
     renderFilterPresetsBar();
   };
 
-  // ---------- 35. МАССОВЫЕ ДЕЙСТВИЯ В ТАБЛИЦЕ СТУДЕНТОВ (BULK ACTIONS ДЛЯ 1 300+ СТУДЕНТОВ) ----------
+  // ---------- 35. МАССОВЫЕ ДЕЙСТВИЯ В ТАБЛИЦЕ СТУДЕНТОВ (БЕЗ ДУБЛИРОВАНИЯ ЧЕКБОКСОВ APP.JS) ----------
   const _selectedStudentIds = new Set();
   let _lastBulkClickedId = null;
 
@@ -7640,11 +7718,11 @@ ${docRelsItems}
       const id = tr.dataset.studentId;
       const isSel = _selectedStudentIds.has(id);
       tr.classList.toggle("bulk-row-selected", isSel);
-      const cb = tr.querySelector(".bulk-row-cb");
-      if (cb) cb.checked = isSel;
+      const cb = tr.querySelector('.bulk-row-cb, td:first-child input[type="checkbox"]');
+      if (cb && cb.checked !== isSel) cb.checked = isSel;
       if (isSel) checkedOnPage++;
     });
-    const masterCb = table.querySelector(".bulk-master-cb");
+    const masterCb = table.querySelector('.bulk-master-cb, thead th:first-child input[type="checkbox"]');
     if (masterCb) {
       masterCb.checked = rows.length > 0 && checkedOnPage === rows.length;
       masterCb.indeterminate = checkedOnPage > 0 && checkedOnPage < rows.length;
@@ -7663,47 +7741,100 @@ ${docRelsItems}
     if (table.dataset.bulkReady !== "1") {
       table.dataset.bulkReady = "1";
 
-      const th = document.createElement("th");
-      th.className = "bulk-cb-col";
-      th.innerHTML = `<input type="checkbox" class="bulk-cb-input bulk-master-cb" aria-label="${t("Выбрать всех на странице", "Sahifadagi barçasini tanlaş")}" />`;
-      headRow.insertBefore(th, headRow.firstChild);
+      // Проверяем: если в app.js уже есть собственный столбец чекбоксов — подключаемся к нему, не создавая дубль!
+      const nativeMasterCb = headRow.querySelector('input[type="checkbox"]:not(.bulk-master-cb)');
+      const hasNativeCbs = Boolean(nativeMasterCb || bodyRows.some(tr => tr.querySelector('input[type="checkbox"]:not(.bulk-row-cb)')));
 
-      const masterCb = th.querySelector(".bulk-master-cb");
-      masterCb.addEventListener("click", (e) => e.stopPropagation());
-      masterCb.addEventListener("change", () => {
-        const curRows = Array.from(table.querySelectorAll("tbody tr[data-student-id]"));
-        curRows.forEach(tr => {
-          const id = tr.dataset.studentId;
-          if (!id) return;
-          if (masterCb.checked) _selectedStudentIds.add(id);
-          else _selectedStudentIds.delete(id);
-        });
-        syncBulkCheckboxesUi();
-        renderBulkStudentsActionBar();
-      });
+      if (hasNativeCbs) {
+        table.dataset.bulkMode = "native";
+        // На всякий случай убираем лишние .bulk-cb-col, если они вдруг присутствуют
+        table.querySelectorAll(".bulk-cb-col").forEach(el => el.remove());
 
-      bodyRows.forEach(tr => {
-        const st = resolveStudentFromCardOrRow(tr);
-        const td = document.createElement("td");
-        td.className = "bulk-cb-col";
-        if (st && st.id) {
-          tr.dataset.studentId = st.id;
-          td.innerHTML = `<input type="checkbox" class="bulk-cb-input bulk-row-cb" aria-label="${escapeHtmlFast(st.name || "")}" />`;
-          const cb = td.querySelector(".bulk-row-cb");
-          td.addEventListener("click", (e) => {
-            e.stopPropagation();
-            if (e.target !== cb) {
-              toggleSingleStudentBulkSelect(st.id, e.shiftKey);
-            }
-          });
-          cb.addEventListener("click", (e) => {
-            e.stopPropagation();
-            e.preventDefault();
-            toggleSingleStudentBulkSelect(st.id, e.shiftKey);
+        if (nativeMasterCb && nativeMasterCb.dataset.bulkHooked !== "1") {
+          nativeMasterCb.dataset.bulkHooked = "1";
+          nativeMasterCb.addEventListener("change", () => {
+            const curRows = Array.from(table.querySelectorAll("tbody tr[data-student-id]"));
+            curRows.forEach(tr => {
+              const id = tr.dataset.studentId;
+              if (!id) return;
+              if (nativeMasterCb.checked) _selectedStudentIds.add(id);
+              else _selectedStudentIds.delete(id);
+            });
+            syncBulkCheckboxesUi();
+            renderBulkStudentsActionBar();
           });
         }
-        tr.insertBefore(td, tr.firstChild);
-      });
+
+        bodyRows.forEach(tr => {
+          const st = resolveStudentFromCardOrRow(tr);
+          if (!st || !st.id) return;
+          tr.dataset.studentId = st.id;
+          const nativeCb = tr.querySelector('input[type="checkbox"]');
+          if (!nativeCb || nativeCb.dataset.bulkHooked === "1") return;
+          nativeCb.dataset.bulkHooked = "1";
+
+          if (nativeCb.checked) _selectedStudentIds.add(st.id);
+
+          nativeCb.addEventListener("click", (e) => {
+            if (e.shiftKey && _lastBulkClickedId) {
+              e.preventDefault();
+              e.stopPropagation();
+              toggleSingleStudentBulkSelect(st.id, true);
+            }
+          });
+          nativeCb.addEventListener("change", () => {
+            if (nativeCb.checked) _selectedStudentIds.add(st.id);
+            else _selectedStudentIds.delete(st.id);
+            _lastBulkClickedId = st.id;
+            syncBulkCheckboxesUi();
+            renderBulkStudentsActionBar();
+          });
+        });
+      } else if (!table.querySelector(".bulk-cb-col")) {
+        table.dataset.bulkMode = "injected";
+
+        const th = document.createElement("th");
+        th.className = "bulk-cb-col";
+        th.innerHTML = `<input type="checkbox" class="bulk-cb-input bulk-master-cb" aria-label="${t("Выбрать всех на странице", "Sahifadagi barçasini tanlaş")}" />`;
+        headRow.insertBefore(th, headRow.firstChild);
+
+        const masterCb = th.querySelector(".bulk-master-cb");
+        masterCb.addEventListener("click", (e) => e.stopPropagation());
+        masterCb.addEventListener("change", () => {
+          const curRows = Array.from(table.querySelectorAll("tbody tr[data-student-id]"));
+          curRows.forEach(tr => {
+            const id = tr.dataset.studentId;
+            if (!id) return;
+            if (masterCb.checked) _selectedStudentIds.add(id);
+            else _selectedStudentIds.delete(id);
+          });
+          syncBulkCheckboxesUi();
+          renderBulkStudentsActionBar();
+        });
+
+        bodyRows.forEach(tr => {
+          const st = resolveStudentFromCardOrRow(tr);
+          const td = document.createElement("td");
+          td.className = "bulk-cb-col";
+          if (st && st.id) {
+            tr.dataset.studentId = st.id;
+            td.innerHTML = `<input type="checkbox" class="bulk-cb-input bulk-row-cb" aria-label="${escapeHtmlFast(st.name || "")}" />`;
+            const cb = td.querySelector(".bulk-row-cb");
+            td.addEventListener("click", (e) => {
+              e.stopPropagation();
+              if (e.target !== cb) {
+                toggleSingleStudentBulkSelect(st.id, e.shiftKey);
+              }
+            });
+            cb.addEventListener("click", (e) => {
+              e.stopPropagation();
+              e.preventDefault();
+              toggleSingleStudentBulkSelect(st.id, e.shiftKey);
+            });
+          }
+          tr.insertBefore(td, tr.firstChild);
+        });
+      }
     }
 
     pruneDeletedStudentSelections();
@@ -8007,6 +8138,7 @@ ${docRelsItems}
 
     let title = "";
     let bodyHtml = "";
+    let pickedTutorId = "";
 
     if (mode === "course") {
       title = `${t("Массовый перевод курса", "Kursni ommaviy ötkaziş")} (${selected.length})`;
@@ -8024,8 +8156,10 @@ ${docRelsItems}
       const groups = getAvailablePassportGroups();
       title = `${t("Массовая смена группы", "Guruhni ommaviy almaştiriş")} (${selected.length})`;
       bodyHtml = `
-        <label class="field-label" for="bulkTargetGroupInput">${t("Новая группа", "Yangi guruh")}</label>
-        <input type="text" id="bulkTargetGroupInput" class="input-field" placeholder="${t("Введите или выберите группу ниже...", "Guruh nomini kiriting yoki quyidan tanlang...")}" autocomplete="off" />
+        <div class="eh-field-group">
+          <label class="eh-field-label" for="bulkTargetGroupInput">${t("Новая группа", "Yangi guruh")}</label>
+          <input type="text" id="bulkTargetGroupInput" class="eh-text-input" placeholder="${t("Введите или выберите группу ниже...", "Guruh nomini kiriting yoki quyidan tanlang...")}" autocomplete="off" />
+        </div>
         ${groups.length ? `
           <div class="bulk-modal-chips" id="bulkGroupChoices">
             ${groups.map(g => `<button type="button" class="bulk-choice-chip" data-val="${escapeHtmlFast(g)}">${escapeHtmlFast(g)}</button>`).join("")}
@@ -8033,27 +8167,25 @@ ${docRelsItems}
         ` : ""}
       `;
     } else if (mode === "tutor") {
-      const tutors = (appState.users || []).filter(u => u && (u.role === "tutor" || u.role === "admin" || u.role === "superadmin" || u.role === "dean"));
       title = `${t("Переназначить тютора", "Tyutorni qayta tayinlaş")} (${selected.length})`;
       bodyHtml = `
-        <label class="field-label" for="bulkTargetTutorSel">${t("Выберите нового тютора", "Yangi tyutorni tanlang")}</label>
-        <select id="bulkTargetTutorSel" class="st-subtab-select" style="width:100%; max-width:none; height:42px; font-size:13.5px;">
-          <option value="">— ${t("Выберите из списка", "Röyxatdan tanlang")} —</option>
-          ${tutors.map(u => `<option value="${escapeHtmlFast(u.id)}">${escapeHtmlFast(u.name || u.login || u.id)}</option>`).join("")}
-        </select>
-        <div class="st-meta mt-8">${t("Базы прежнего и нового тютора автоматически синхронизируются с Google Drive.", "Avvalgi va yangi tyutor bazalari Google Drive bilan avtomatik sinxronlaşadi.")}</div>
+        <div class="eh-field-group">
+          <label class="eh-field-label">${t("Выберите нового тютора", "Yangi tyutorni tanlang")}</label>
+          <div class="custom-select" id="bulkTargetTutorWrap" style="width:100%;"></div>
+        </div>
+        <div class="st-meta mt-10">${t("Базы прежнего и нового тютора автоматически синхронизируются с Google Drive.", "Avvalgi va yangi tyutor bazalari Google Drive bilan avtomatik sinxronlaşadi.")}</div>
       `;
     }
 
     modal.innerHTML = `
-      <div class="modal-box" style="max-width:480px;" onclick="event.stopPropagation()">
+      <div class="modal-box" style="max-width:480px; overflow:visible;" onclick="event.stopPropagation()">
         <div class="modal-head">
           <h3 class="modal-title">${title}</h3>
           <button type="button" class="icon-circle-btn sm" onclick="closeModal('bulkStudentsEditModal')">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>
           </button>
         </div>
-        <div class="modal-body">${bodyHtml}</div>
+        <div class="modal-body" style="overflow:visible;">${bodyHtml}</div>
         <div class="modal-foot">
           <button type="button" class="btn-export" onclick="closeModal('bulkStudentsEditModal')">${t("Отмена", "Bekor qiliş")}</button>
           <button type="button" class="btn-orange" id="bulkEditConfirmBtn">${t("Применить", "Qöllaş")}</button>
@@ -8080,6 +8212,17 @@ ${docRelsItems}
         });
       });
       if (inp) inp.focus();
+    } else if (mode === "tutor") {
+      const tutors = (appState.users || []).filter(u => u && (u.role === "tutor" || u.role === "admin" || u.role === "superadmin" || u.role === "dean"));
+      const tutorOpts = [
+        { value: "", label: t("Выберите из списка", "Röyxatdan tanlang") },
+        ...tutors.map(u => ({ value: u.id, label: u.name || u.login || u.id }))
+      ];
+      const onBulkTutorPick = (val) => {
+        pickedTutorId = val;
+        renderCustomSelect("bulkTargetTutorWrap", tutorOpts, val, onBulkTutorPick);
+      };
+      renderCustomSelect("bulkTargetTutorWrap", tutorOpts, "", onBulkTutorPick);
     }
 
     const confirmBtn = document.getElementById("bulkEditConfirmBtn");
@@ -8094,7 +8237,7 @@ ${docRelsItems}
             return;
           }
         } else if (mode === "tutor") {
-          targetTutorId = String(document.getElementById("bulkTargetTutorSel")?.value || "").trim();
+          targetTutorId = String(pickedTutorId || "").trim();
           if (!targetTutorId) {
             showToast(t("Выберите тютора", "Tyutorni tanlang"), { type: "warning" });
             return;
@@ -8188,7 +8331,6 @@ ${docRelsItems}
     setTimeout(() => {
       const modal = document.getElementById("monitoringModal") || document.querySelector(".modal-backdrop:not(.hidden)");
       if (!modal) return;
-      // Пробуем заполнить поиск студента или селект внутри модалки мониторинга
       const sel = modal.querySelector("select[id*='Student'], select[id*='student']");
       if (sel) {
         const opt = Array.from(sel.options).find(o => o.value === st.id || (o.textContent || "").includes(st.name));
@@ -8332,16 +8474,88 @@ ${docRelsItems}
     });
   }
 
-  // Хуки синхронизации для этапов 32–36
+  // ---------- 37. ТОЧЕЧНЫЕ UI-ПРАВКИ (РАСПИСАНИЕ HEMIS, РАСТЯЖКА ПОИСКА, ФИЛЬТР РЕАКЦИЙ) ----------
+  window.hideHemisScheduleSubtab = function() {
+    const view = document.getElementById("view-students");
+    if (!view) return;
+    view.querySelectorAll("button, a, .subtab-btn").forEach(btn => {
+      if (btn.closest("#studentsContentArea")) return;
+      const oc = String(btn.getAttribute("onclick") || "");
+      const dt = String(btn.dataset?.subtab || "");
+      const txt = String(btn.textContent || "").trim();
+      if (
+        dt === "schedule" ||
+        /['"]schedule['"]/.test(oc) ||
+        /dars\s+jadvali|расписание\s*\(hemis\)/i.test(txt)
+      ) {
+        if (!btn.classList.contains("portal-subtab-hidden")) {
+          btn.classList.add("portal-subtab-hidden");
+        }
+      }
+    });
+    if (typeof activeStudentSubtab !== "undefined" && activeStudentSubtab === "schedule") {
+      activeStudentSubtab = "all";
+      if (typeof renderStudentsSection === "function") {
+        setTimeout(() => renderStudentsSection(), 0);
+      }
+    }
+  };
+
+  window.stretchSubtabSearchInputs = function() {
+    const area = document.getElementById("studentsContentArea");
+    if (!area || activeStudentSubtab === "all") return;
+    if (activeStudentSubtab !== "debtors" && activeStudentSubtab !== "graduates") return;
+
+    area.querySelectorAll('input[type="text"], input[type="search"]').forEach(inp => {
+      if (inp.id === "stSubtabSearchInput") return;
+      const box = inp.closest(".st-search-box, .search-box, .search-wrap, .input-search") || inp;
+      const row = box.parentElement;
+      if (row && row !== area) {
+        row.classList.add("st-stretch-search-row");
+      }
+      box.classList.add("st-stretch-search-box");
+    });
+  };
+
+  window.fixReactionFilterMenuAlignment = function() {
+    const root = document.getElementById("appShell") || document;
+    const headerRe = /reaksiyalar\s+böyiça\s+filtr|фильтр\s+по\s+реакц/i;
+    const reactWordRe = /\b(yoqdi|yoqimli|kulgili|hayrat|ğamgin|ğazab|нравится|супер|смешно|удивление|грусть|злость)\b/i;
+
+    const candidates = root.querySelectorAll("div, section, ul");
+    candidates.forEach(box => {
+      if (box.id === "appShell" || box.tagName === "MAIN") return;
+      const childItems = box.querySelectorAll("button, [role='menuitem'], li");
+      if (childItems.length < 3 || childItems.length > 14) return;
+      const txt = box.textContent || "";
+      if (!headerRe.test(txt)) return;
+
+      // Берём именно ближайший компактный контейнер меню (а не всю страницу)
+      if (txt.length > 500) return;
+
+      box.classList.add("eh-react-filter-menu");
+      childItems.forEach(item => {
+        const itTxt = (item.textContent || "").trim();
+        if (reactWordRe.test(itTxt) || item.querySelector("img, svg, span")) {
+          item.classList.add("eh-react-filter-item");
+        }
+      });
+    });
+  };
+
+  // Хуки синхронизации для этапов 32–37
   const _v18RenderStudentsSection = window.renderStudentsSection;
   window.renderStudentsSection = function() {
+    hideHemisScheduleSubtab();
     _v18RenderStudentsSection.apply(this, arguments);
+    hideHemisScheduleSubtab();
     if (activeStudentSubtab === "all") {
       renderFilterPresetsBar();
       injectBulkCheckboxesIntoStudentsTable();
     } else {
       renderBulkStudentsActionBar();
       ensureSubtabSmartToolbar();
+      stretchSubtabSearchInputs();
     }
     normalizeExcelCsvButtonLabels(document.getElementById("view-students") || document);
   };
@@ -8361,8 +8575,10 @@ ${docRelsItems}
   if (typeof _v18SwitchTab === "function") {
     window.switchTab = function() {
       const res = _v18SwitchTab.apply(this, arguments);
+      hideHemisScheduleSubtab();
       renderBulkStudentsActionBar();
       normalizeExcelCsvButtonLabels(document);
+      fixReactionFilterMenuAlignment();
       return res;
     };
   }
@@ -8384,7 +8600,10 @@ ${docRelsItems}
   normalizeExcelCsvButtonLabels(document);
   renderFilterPresetsBar();
   injectBulkCheckboxesIntoStudentsTable();
+  hideHemisScheduleSubtab();
   ensureSubtabSmartToolbar();
+  stretchSubtabSearchInputs();
+  fixReactionFilterMenuAlignment();
   transformStudentRowActionsToDropdown();
   enhanceRenderedTelegramPosts();
   injectDuplicateAuditorButtons();
@@ -8399,8 +8618,10 @@ ${docRelsItems}
       enhanceRenderedTelegramPosts();
       syncProfileMenuMindmapAndDrive();
       normalizeExcelCsvButtonLabels(shellEl);
+      hideHemisScheduleSubtab();
       if (activeStudentSubtab === "all") injectBulkCheckboxesIntoStudentsTable();
-      else ensureSubtabSmartToolbar();
+      else { ensureSubtabSmartToolbar(); stretchSubtabSearchInputs(); }
+      fixReactionFilterMenuAlignment();
       upgradePlainEmptyStates();
       fitTutorKpiTableHeight();
     });
@@ -8412,6 +8633,9 @@ ${docRelsItems}
         if (typeof syncProfileMenuMindmapAndDrive === "function") syncProfileMenuMindmapAndDrive();
       }, 0);
     }
+    setTimeout(() => {
+      if (typeof fixReactionFilterMenuAlignment === "function") fixReactionFilterMenuAlignment();
+    }, 0);
   });
   if (currentUser) tryOpenPendingQrRoom();
 })();
