@@ -1771,7 +1771,13 @@
         border: 1px solid var(--border);
         overflow: visible !important;
         position: relative;
-        z-index: 15;
+        z-index: auto;
+      }
+      .st-subtab-smart-bar:has(.custom-select.open) {
+        z-index: 40;
+      }
+      .st-subtab-smart-bar .custom-select.open {
+        z-index: 60;
       }
       .st-subtab-search-wrap {
         position: relative;
@@ -8700,15 +8706,45 @@ ${docRelsItems}
     return false;
   }
 
+  function isInsideDropdownOrHiddenContainer(el, stopEl) {
+    let cur = el;
+    while (cur && cur !== stopEl && cur !== document.body) {
+      if (cur.hidden) return true;
+      const cls = typeof cur.className === "string" ? cur.className : "";
+      if (/(?:^|\s)hidden(?:\s|$)|dropdown|dd-menu|dd-wrap|cs-menu|custom-select|popover|popup|menu/i.test(cls)) {
+        return true;
+      }
+      if (typeof window.getComputedStyle === "function") {
+        const cs = window.getComputedStyle(cur);
+        if (cs && (cs.display === "none" || cs.position === "absolute" || cs.position === "fixed")) {
+          return true;
+        }
+      }
+      cur = cur.parentElement;
+    }
+    return false;
+  }
+
   window.stretchSubtabSearchInputs = function() {
     const area = document.getElementById("studentsContentArea");
-    if (!area || activeStudentSubtab === "all") return;
+    if (!area || typeof activeStudentSubtab !== "string") return;
+    // Растягиваем родной поиск ТОЛЬКО во вкладках с собственным тулбаром (Qarzdorlar / Bitiruvçilar)
+    // Вкладки со смарт-панелью (Turar joy, Ijtimoiy reestr, Volontyorlar, Bandlik) и «Все студенты» не трогаем!
+    if (
+      activeStudentSubtab === "all" ||
+      activeStudentSubtab === "schedule" ||
+      SUBTAB_SMART_ALLOWED.has(activeStudentSubtab)
+    ) {
+      return;
+    }
 
     area.querySelectorAll("input").forEach(inp => {
       if (!inp || inp.id === "stSubtabSearchInput") return;
       const itype = String(inp.getAttribute("type") || inp.type || "text").toLowerCase();
       if (itype !== "text" && itype !== "search") return;
       if (inp.closest(".custom-select, .cs-menu, .student-card, table, .modal-box, #stSubtabSmartToolbar")) return;
+      // Никогда не трогаем поисковые поля внутри выпадающих меню и скрытых контейнеров
+      if (isInsideDropdownOrHiddenContainer(inp.parentElement, area)) return;
       if (inp.dataset.stretchedReady === "1") return;
       inp.dataset.stretchedReady = "1";
 
@@ -8731,7 +8767,7 @@ ${docRelsItems}
       }
 
       const row = (cur && cur !== document.body) ? cur : searchSlot.parentElement;
-      if (!row || row === area) {
+      if (!row || row === area || isInsideDropdownOrHiddenContainer(row, area)) {
         chain.forEach(node => {
           node.classList.add("st-stretch-search-inner");
           node.style.setProperty("width", "100%", "important");
@@ -8740,7 +8776,7 @@ ${docRelsItems}
         return;
       }
 
-      // Растягиваем саму строку тулбара и все обёртки до #studentsContentArea на 100%
+      // Растягиваем саму строку тулбара и внешние потоковые обёртки до #studentsContentArea на 100%
       row.classList.add("st-stretch-search-row");
       row.style.setProperty("display", "flex", "important");
       row.style.setProperty("flex-wrap", "wrap", "important");
@@ -8752,6 +8788,7 @@ ${docRelsItems}
 
       let parentUp = row.parentElement;
       while (parentUp && parentUp !== area && parentUp !== document.body) {
+        if (isInsideDropdownOrHiddenContainer(parentUp, area)) break;
         parentUp.style.setProperty("width", "100%", "important");
         parentUp.style.setProperty("max-width", "none", "important");
         parentUp = parentUp.parentElement;
