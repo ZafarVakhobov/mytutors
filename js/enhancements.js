@@ -1771,13 +1771,7 @@
         border: 1px solid var(--border);
         overflow: visible !important;
         position: relative;
-        z-index: auto;
-      }
-      .st-subtab-smart-bar:has(.custom-select.open) {
-        z-index: 40;
-      }
-      .st-subtab-smart-bar .custom-select.open {
-        z-index: 60;
+        z-index: 15;
       }
       .st-subtab-search-wrap {
         position: relative;
@@ -2213,6 +2207,454 @@
         border-color: var(--accent);
         background: rgba(var(--accent-rgb, 255, 107, 61), 0.14);
         color: var(--accent);
+      }
+
+      /* ---------- 38. ОДНОСТРАНИЧНАЯ СВОДКА ДЛЯ РУКОВОДСТВА (EXECUTIVE ONE-PAGER A4 / PDF) ---------- */
+      .exec-op-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        height: 40px;
+        padding: 0 14px;
+        border-radius: 12px;
+        border: 1px solid rgba(var(--accent-rgb, 255, 107, 61), 0.34);
+        background: rgba(var(--accent-rgb, 255, 107, 61), 0.09);
+        color: var(--accent, #ff6b3d);
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background 0.16s ease, border-color 0.16s ease, transform 0.15s ease, box-shadow 0.16s ease;
+      }
+      .exec-op-btn:hover {
+        background: var(--accent, #ff6b3d);
+        border-color: var(--accent, #ff6b3d);
+        color: #ffffff;
+        transform: translateY(-1px);
+        box-shadow: 0 8px 20px rgba(var(--accent-rgb, 255, 107, 61), 0.25);
+      }
+      #execOnePagerModal .modal-box {
+        max-width: 900px;
+      }
+      .exec-op-preview-wrap {
+        background: var(--surface-alt);
+        border-radius: 14px;
+        padding: 16px;
+        border: 1px solid var(--border);
+        overflow-x: auto;
+      }
+      .exec-op-sheet {
+        background: #ffffff;
+        color: #0f172a;
+        border-radius: 12px;
+        border: 1px solid #e2e8f0;
+        padding: 22px 24px;
+        box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+        font-family: inherit;
+        min-width: 680px;
+      }
+      .exec-op-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 16px;
+        padding-bottom: 12px;
+        border-bottom: 2px solid #0f172a;
+        margin-bottom: 14px;
+      }
+      .exec-op-uni {
+        font-size: 10.5px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: #475569;
+        margin-bottom: 3px;
+      }
+      .exec-op-title {
+        font-size: 18px;
+        font-weight: 800;
+        color: #0f172a;
+        line-height: 1.2;
+        margin: 0;
+      }
+      .exec-op-meta {
+        text-align: right;
+        font-size: 11px;
+        color: #475569;
+        line-height: 1.45;
+        flex-shrink: 0;
+      }
+      .exec-op-meta strong {
+        color: #0f172a;
+      }
+      .exec-op-kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 8px;
+        margin-bottom: 14px;
+      }
+      .exec-op-kpi {
+        padding: 10px 10px;
+        border-radius: 10px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+      }
+      .exec-op-kpi-lbl {
+        font-size: 9.5px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: #64748b;
+        line-height: 1.25;
+      }
+      .exec-op-kpi-val {
+        font-size: 18px;
+        font-weight: 800;
+        color: #0f172a;
+        margin-top: 3px;
+        line-height: 1.15;
+      }
+      .exec-op-kpi-sub {
+        font-size: 10px;
+        color: #64748b;
+        margin-top: 3px;
+        line-height: 1.25;
+      }
+      .exec-op-two-col {
+        display: grid;
+        grid-template-columns: 1.05fr 1fr;
+        gap: 12px;
+        margin-bottom: 14px;
+      }
+      .exec-op-panel {
+        padding: 12px 14px;
+        border-radius: 11px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+      }
+      .exec-op-panel-title {
+        font-size: 11px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #334155;
+        margin-bottom: 9px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .exec-op-bar-row {
+        display: grid;
+        grid-template-columns: 124px 1fr 78px;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 7px;
+        font-size: 11.5px;
+      }
+      .exec-op-bar-row:last-child {
+        margin-bottom: 0;
+      }
+      .exec-op-bar-track {
+        height: 8px;
+        border-radius: 999px;
+        background: #e2e8f0;
+        overflow: hidden;
+      }
+      .exec-op-bar-fill {
+        height: 100%;
+        border-radius: 999px;
+      }
+      .exec-op-bar-num {
+        text-align: right;
+        font-weight: 700;
+        color: #0f172a;
+        font-size: 11px;
+        white-space: nowrap;
+      }
+      .exec-op-dh-head {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 9px;
+      }
+      .exec-op-dh-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+      }
+      .exec-op-dh-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 5px 8px;
+        border-radius: 8px;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        font-size: 11px;
+        color: #334155;
+      }
+      .exec-op-dh-item strong {
+        font-size: 11.5px;
+      }
+      .exec-op-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 11px;
+      }
+      .exec-op-table th {
+        text-align: left;
+        padding: 6px 8px;
+        background: #f1f5f9;
+        color: #334155;
+        font-weight: 800;
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+        border-bottom: 1.5px solid #cbd5e1;
+      }
+      .exec-op-table td {
+        padding: 6px 8px;
+        border-bottom: 1px solid #e2e8f0;
+        color: #0f172a;
+      }
+      .exec-op-table tr:last-child td {
+        border-bottom: none;
+      }
+      .exec-op-score-pill {
+        display: inline-block;
+        padding: 2px 7px;
+        border-radius: 999px;
+        font-weight: 800;
+        font-size: 10.5px;
+      }
+      .exec-op-foot {
+        margin-top: 14px;
+        padding-top: 10px;
+        border-top: 1px solid #cbd5e1;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 10.5px;
+        color: #64748b;
+      }
+
+      /* ---------- 39. ВЫБОР ЛОКАЦИИ СЪЁМНОЙ КВАРТИРЫ НА КАРТЕ OSM (САМАРКАНД) ---------- */
+      .rent-map-input-row {
+        display: flex !important;
+        align-items: center !important;
+        gap: 8px !important;
+        width: 100% !important;
+      }
+      .rent-map-input-row > input {
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+        width: auto !important;
+      }
+      .rent-map-pick-btn {
+        position: relative;
+        flex: 0 0 auto;
+        width: 42px;
+        height: 42px;
+        padding: 0;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        background: var(--surface-alt);
+        color: var(--text);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.16s ease;
+      }
+      .rent-map-pick-btn:hover {
+        border-color: var(--accent, #ff6b3d);
+        background: rgba(var(--accent-rgb, 255, 107, 61), 0.12);
+        color: var(--accent, #ff6b3d);
+        transform: translateY(-1px);
+      }
+      .rent-map-pick-btn.has-coords {
+        border-color: rgba(16, 185, 129, 0.55);
+        background: rgba(16, 185, 129, 0.1);
+        color: #059669;
+      }
+      body.dark .rent-map-pick-btn.has-coords {
+        color: #34d399;
+      }
+      .rent-map-pick-btn.has-coords::after {
+        content: "";
+        position: absolute;
+        top: 5px;
+        right: 5px;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #10b981;
+        box-shadow: 0 0 0 2px var(--surface);
+      }
+      #rentMapPickerModal {
+        z-index: 1580 !important;
+      }
+      #rentMapPickerModal .modal-box {
+        max-width: 860px;
+        width: min(94vw, 860px);
+        overflow: hidden;
+      }
+      .rmp-toolbar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 10px;
+      }
+      .rmp-search-wrap {
+        position: relative;
+        flex: 1 1 260px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .rmp-map-stage {
+        position: relative;
+        width: 100%;
+        height: min(58vh, 460px);
+        min-height: 320px;
+        border-radius: 14px;
+        overflow: hidden;
+        border: 1px solid var(--border);
+        background: var(--surface-alt);
+      }
+      #rentOsmMapCanvas {
+        width: 100%;
+        height: 100%;
+        z-index: 1;
+        cursor: crosshair;
+      }
+      .rmp-hint-pill {
+        position: absolute;
+        top: 12px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 450;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 7px 14px;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.84);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        color: #f8fafc;
+        font-size: 12px;
+        font-weight: 600;
+        pointer-events: none;
+        white-space: nowrap;
+        max-width: calc(100% - 90px);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        box-shadow: 0 8px 22px rgba(15, 23, 42, 0.25);
+      }
+      .rmp-confirm-overlay {
+        position: absolute;
+        inset: 0;
+        z-index: 520;
+        background: rgba(15, 23, 42, 0.34);
+        backdrop-filter: blur(3px);
+        -webkit-backdrop-filter: blur(3px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        animation: stDlPopIn 0.16s ease-out;
+      }
+      .rmp-confirm-overlay.hidden {
+        display: none !important;
+      }
+      .rmp-confirm-card {
+        width: min(100%, 400px);
+        padding: 18px 20px;
+        border-radius: 16px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        box-shadow: 0 22px 54px rgba(15, 23, 42, 0.32);
+        color: var(--text);
+        display: flex;
+        flex-direction: column;
+        gap: 11px;
+      }
+      .rmp-confirm-head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .rmp-confirm-ico {
+        width: 38px;
+        height: 38px;
+        border-radius: 12px;
+        background: rgba(var(--accent-rgb, 255, 107, 61), 0.14);
+        color: var(--accent, #ff6b3d);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+      .rmp-confirm-title {
+        font-size: 15px;
+        font-weight: 800;
+        color: var(--text);
+        margin: 0;
+        line-height: 1.25;
+      }
+      .rmp-confirm-coords {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--accent, #ff6b3d);
+        padding: 6px 10px;
+        border-radius: 9px;
+        background: var(--surface-alt);
+        border: 1px solid var(--border);
+        text-align: center;
+      }
+      .rmp-confirm-addr {
+        font-size: 12.5px;
+        line-height: 1.45;
+        color: var(--text-muted);
+        padding: 8px 10px;
+        border-radius: 10px;
+        background: var(--surface-alt);
+        border: 1px solid var(--border);
+      }
+      .rmp-confirm-addr strong {
+        color: var(--text);
+      }
+      .rmp-confirm-check {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--text);
+        cursor: pointer;
+        user-select: none;
+      }
+      .rmp-confirm-check input {
+        width: 16px;
+        height: 16px;
+        accent-color: var(--accent, #ff6b3d);
+        cursor: pointer;
+      }
+      .rmp-confirm-actions {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
+        margin-top: 2px;
+      }
+      .rmp-custom-pin {
+        background: transparent !important;
+        border: none !important;
       }
 
       /* Оформленные пустые состояния (Empty States) */
@@ -3138,6 +3580,8 @@
       if (typeof hideHemisScheduleSubtab === "function") hideHemisScheduleSubtab();
       if (typeof stretchSubtabSearchInputs === "function") stretchSubtabSearchInputs();
       if (typeof fixReactionFilterMenuAlignment === "function") fixReactionFilterMenuAlignment();
+      if (typeof injectExecutiveOnePagerButton === "function") injectExecutiveOnePagerButton();
+      if (typeof patchStudentHousingModalUi === "function") patchStudentHousingModalUi();
       const stBtn = document.getElementById("scrollTopProgressBtn");
       if (stBtn) stBtn.setAttribute(stBtn.hasAttribute("data-smart-title") ? "data-smart-title" : "title", t("Наверх", "Yuqoriga"));
       const uDupBtn = document.getElementById("usersDupAuditorBtn");
@@ -4453,6 +4897,15 @@ ${docRelsItems}
         }
       },
       {
+        cmd: "/сводка",
+        aliases: ["/сводка", "/hisobot", "/onepager", "/pdf", "/отчет"],
+        title: t("Сводка для руководства (Executive One-Pager A4 / PDF)", "Rahbariyat uçun yiğma hisobot (A4 / PDF)"),
+        hint: t("KPI, жильё, Data Health и рейтинг тюторов на 1 листе A4", "KPI, turar joy, Data Health va tyutorlar reytingi 1 varaq A4 da"),
+        badge: "A4/PDF",
+        icon: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z"/><path d="M9 17l0 -5"/><path d="M12 17l0 -1"/><path d="M15 17l0 -3"/></svg>`,
+        run: () => openExecutiveOnePagerModal()
+      },
+      {
         cmd: "/qr",
         aliases: ["/qr", "/кьюар", "/комнаты", "/xonalar"],
         title: t("QR-коды комнат общежития", "Yotoqxona xonalari QR-kodlari"),
@@ -5359,6 +5812,8 @@ ${docRelsItems}
     if (typeof stretchSubtabSearchInputs === "function") stretchSubtabSearchInputs();
     if (typeof normalizeExcelCsvButtonLabels === "function") normalizeExcelCsvButtonLabels(document);
     if (typeof fixReactionFilterMenuAlignment === "function") fixReactionFilterMenuAlignment();
+    if (typeof injectExecutiveOnePagerButton === "function") injectExecutiveOnePagerButton();
+    if (typeof patchStudentHousingModalUi === "function") patchStudentHousingModalUi();
     upgradePlainEmptyStates();
     syncScrollVisuals();
     requestAnimationFrame(fitTutorKpiTableHeight);
@@ -7231,15 +7686,24 @@ ${docRelsItems}
     return _subtabSmartFilters[tabKey];
   }
 
+  function isHousingRentMapViewActive(area) {
+    if (!area) return false;
+    if (area.querySelector(".leaflet-container, [id*='rentMap'], [id*='RentMap'], [id*='housingMap'], [class*='rent-map']")) {
+      return area.querySelectorAll(".student-card").length === 0;
+    }
+    return false;
+  }
+
   function isSubtabSmartEligible(area) {
     if (!area || typeof activeStudentSubtab !== "string") return false;
     if (SUBTAB_SMART_EXCLUDED.has(activeStudentSubtab)) return false;
+    if (isHousingRentMapViewActive(area)) return false;
     if (SUBTAB_SMART_ALLOWED.has(activeStudentSubtab)) return true;
     // Если в подвкладке уже есть собственное поле поиска — не добавляем вторую панель
     const hasNativeSearch = Array.from(area.querySelectorAll("input")).some(inp => {
       if (inp.id === "stSubtabSearchInput") return false;
       const itype = String(inp.getAttribute("type") || inp.type || "text").toLowerCase();
-      return (itype === "text" || itype === "search") && !inp.closest(".custom-select, .student-card, table");
+      return (itype === "text" || itype === "search") && !inp.closest(".custom-select, .student-card, table, [class*='menu'], [class*='dropdown'], [class*='dd-']");
     });
     if (hasNativeSearch) return false;
     return Boolean(area.querySelector(".student-card"));
@@ -7432,7 +7896,13 @@ ${docRelsItems}
 
   window.ensureSubtabSmartToolbar = function() {
     const area = document.getElementById("studentsContentArea");
-    if (!area || !isSubtabSmartEligible(area)) return;
+    if (!area || !isSubtabSmartEligible(area)) {
+      const oldBar = document.getElementById("stSubtabSmartToolbar");
+      if (oldBar) oldBar.remove();
+      const oldEmp = document.getElementById("stSubtabSmartEmpty");
+      if (oldEmp) oldEmp.remove();
+      return;
+    }
 
     const tabKey = activeStudentSubtab;
     const cards = Array.from(area.querySelectorAll(".student-card"));
@@ -8706,45 +9176,17 @@ ${docRelsItems}
     return false;
   }
 
-  function isInsideDropdownOrHiddenContainer(el, stopEl) {
-    let cur = el;
-    while (cur && cur !== stopEl && cur !== document.body) {
-      if (cur.hidden) return true;
-      const cls = typeof cur.className === "string" ? cur.className : "";
-      if (/(?:^|\s)hidden(?:\s|$)|dropdown|dd-menu|dd-wrap|cs-menu|custom-select|popover|popup|menu/i.test(cls)) {
-        return true;
-      }
-      if (typeof window.getComputedStyle === "function") {
-        const cs = window.getComputedStyle(cur);
-        if (cs && (cs.display === "none" || cs.position === "absolute" || cs.position === "fixed")) {
-          return true;
-        }
-      }
-      cur = cur.parentElement;
-    }
-    return false;
-  }
-
   window.stretchSubtabSearchInputs = function() {
     const area = document.getElementById("studentsContentArea");
-    if (!area || typeof activeStudentSubtab !== "string") return;
-    // Растягиваем родной поиск ТОЛЬКО во вкладках с собственным тулбаром (Qarzdorlar / Bitiruvçilar)
-    // Вкладки со смарт-панелью (Turar joy, Ijtimoiy reestr, Volontyorlar, Bandlik) и «Все студенты» не трогаем!
-    if (
-      activeStudentSubtab === "all" ||
-      activeStudentSubtab === "schedule" ||
-      SUBTAB_SMART_ALLOWED.has(activeStudentSubtab)
-    ) {
-      return;
-    }
+    if (!area || activeStudentSubtab === "all") return;
+    if (SUBTAB_SMART_ALLOWED.has(activeStudentSubtab)) return;
+    if (document.getElementById("stSubtabSmartToolbar")) return;
 
     area.querySelectorAll("input").forEach(inp => {
       if (!inp || inp.id === "stSubtabSearchInput") return;
       const itype = String(inp.getAttribute("type") || inp.type || "text").toLowerCase();
       if (itype !== "text" && itype !== "search") return;
-      if (inp.closest(".custom-select, .cs-menu, .student-card, table, .modal-box, #stSubtabSmartToolbar")) return;
-      // Никогда не трогаем поисковые поля внутри выпадающих меню и скрытых контейнеров
-      if (isInsideDropdownOrHiddenContainer(inp.parentElement, area)) return;
+      if (inp.closest(".custom-select, .cs-menu, .student-card, table, .modal-box, #stSubtabSmartToolbar, [class*='dropdown'], [class*='menu'], [class*='dd-'], [class*='popover']")) return;
       if (inp.dataset.stretchedReady === "1") return;
       inp.dataset.stretchedReady = "1";
 
@@ -8767,7 +9209,7 @@ ${docRelsItems}
       }
 
       const row = (cur && cur !== document.body) ? cur : searchSlot.parentElement;
-      if (!row || row === area || isInsideDropdownOrHiddenContainer(row, area)) {
+      if (!row || row === area) {
         chain.forEach(node => {
           node.classList.add("st-stretch-search-inner");
           node.style.setProperty("width", "100%", "important");
@@ -8776,7 +9218,7 @@ ${docRelsItems}
         return;
       }
 
-      // Растягиваем саму строку тулбара и внешние потоковые обёртки до #studentsContentArea на 100%
+      // Растягиваем саму строку тулбара и все обёртки до #studentsContentArea на 100%
       row.classList.add("st-stretch-search-row");
       row.style.setProperty("display", "flex", "important");
       row.style.setProperty("flex-wrap", "wrap", "important");
@@ -8788,7 +9230,6 @@ ${docRelsItems}
 
       let parentUp = row.parentElement;
       while (parentUp && parentUp !== area && parentUp !== document.body) {
-        if (isInsideDropdownOrHiddenContainer(parentUp, area)) break;
         parentUp.style.setProperty("width", "100%", "important");
         parentUp.style.setProperty("max-width", "none", "important");
         parentUp = parentUp.parentElement;
@@ -8885,6 +9326,1042 @@ ${docRelsItems}
     };
   }
 
+
+  // ---------- 38. ОДНОСТРАНИЧНАЯ СВОДКА ДЛЯ РУКОВОДСТВА (EXECUTIVE ONE-PAGER A4 / PDF) ----------
+  function countLogEntriesLastDays(list, days = 30) {
+    const cutoff = Date.now() - days * 86400000;
+    let total = 0;
+    (list || []).forEach(rec => {
+      if (!rec) return;
+      const entries = Array.isArray(rec.entries) && rec.entries.length
+        ? rec.entries
+        : [{ date: rec.date || "" }];
+      entries.forEach(ent => {
+        const d = String(ent.date || "").slice(0, 10);
+        if (!d) { total++; return; }
+        const ts = new Date(d).getTime();
+        if (isNaN(ts) || ts >= cutoff) total++;
+      });
+    });
+    return total;
+  }
+
+  function hasValidRentCoordinates(s) {
+    if (!s) return false;
+    if (typeof s.lat === "number" && typeof s.lng === "number" && !isNaN(s.lat) && !isNaN(s.lng) && s.lat !== 0 && s.lng !== 0) {
+      return true;
+    }
+    const urlFields = ["mapUrl", "rentMapUrl", "locationUrl", "geoUrl", "mapsUrl", "mapLink", "location", "coords"];
+    for (let i = 0; i < urlFields.length; i++) {
+      const v = s[urlFields[i]];
+      if (v && parseCoordsFromLocationString(String(v))) return true;
+    }
+    return false;
+  }
+
+  function buildExecutiveOnePagerData() {
+    const students = typeof getRoleScopedStudents === "function" ? getRoleScopedStudents() : (appState.students || []);
+    const total = students.length;
+    const males = students.filter(s => s.gender !== "Ж").length;
+    const females = students.filter(s => s.gender === "Ж").length;
+    const groupsSet = new Set(students.map(s => s.group).filter(Boolean));
+    const stIds = new Set(students.map(s => s.id));
+
+    const dorm = students.filter(s => s.housingType === "dorm");
+    const rent = students.filter(s => s.housingType === "rent");
+    const rel = students.filter(s => s.housingType === "relatives");
+    const own = students.filter(s => s.housingType !== "dorm" && s.housingType !== "rent" && s.housingType !== "relatives");
+    const dormRoomsCnt = new Set(dorm.map(s => String(s.room || "").trim()).filter(Boolean)).size;
+    const rentGeoCnt = rent.filter(hasValidRentCoordinates).length;
+
+    const socialCnt = students.filter(s => Array.isArray(s.social) && s.social.length > 0).length;
+    const employedCnt = students.filter(s => s.employed === true).length;
+    const volunteersCnt = students.filter(s => typeof getStudentVolunteers === "function" && getStudentVolunteers(s).length > 0).length;
+    const activeMon = (appState.monitoring || []).filter(m => m && m.status === "active" && (isLeadershipRole() || stIds.has(m.studentId)));
+    const specMonCnt = ((appState.psychLogs || []).filter(x => x && x.status !== "archived" && (isLeadershipRole() || stIds.has(x.studentId))).length) +
+      ((appState.preventiveLogs || []).filter(x => x && x.status !== "archived" && (isLeadershipRole() || stIds.has(x.studentId))).length);
+
+    let debtors = [];
+    try {
+      const rawDebtors = typeof collectDebtorsRecords === "function" ? collectDebtorsRecords() : [];
+      debtors = isLeadershipRole() ? rawDebtors : rawDebtors.filter(d => stIds.has(d.studentId));
+    } catch (_) {}
+    const debtTotalSum = debtors.reduce((acc, d) => acc + (Number(d.amount) || 0), 0);
+
+    const scopedPosts = isLeadershipRole()
+      ? (appState.tgPosts || [])
+      : (appState.tgPosts || []).filter(p => p && (p.authorId === currentUser?.id || (Array.isArray(p.collaborators) && p.collaborators.some(c => c && c.id === currentUser?.id))));
+    const cutoff30 = Date.now() - 30 * 86400000;
+    const posts30 = scopedPosts.filter(p => {
+      const ts = p && p.date ? new Date(p.date).getTime() : 0;
+      return !isNaN(ts) && ts >= cutoff30;
+    }).length;
+
+    const scopedDormLogs = isLeadershipRole()
+      ? (appState.dormLogs || [])
+      : (appState.dormLogs || []).filter(d => typeof isUserInvolvedInLog === "function" ? isUserInvolvedInLog(d, currentUser?.id) : d.tutorId === currentUser?.id);
+    const scopedRentLogs = isLeadershipRole()
+      ? (appState.rentLogs || [])
+      : (appState.rentLogs || []).filter(r => typeof isUserInvolvedInLog === "function" ? isUserInvolvedInLog(r, currentUser?.id) : r.tutorId === currentUser?.id);
+    const dormVisits30 = countLogEntriesLastDays(scopedDormLogs, 30);
+    const rentVisits30 = countLogEntriesLastDays(scopedRentLogs, 30);
+
+    const completeCnt = students.filter(isStudentCardComplete).length;
+    const dhPct = total ? Math.round((completeCnt / total) * 100) : 0;
+    const noPhoto = students.filter(s => !s.photo).length;
+    const noBirth = students.filter(s => !s.birthDate).length;
+    const noParents = students.filter(s => !hasParentContacts(s)).length;
+    const noAddr = students.filter(s => !hasHousingAddress(s)).length;
+
+    // Топ-рейтинг тюторов
+    const allUsers = appState.users || [];
+    const tutorIdsInScope = new Set(students.map(s => s.tutorId).filter(Boolean));
+    const tutorCandidates = isLeadershipRole()
+      ? allUsers.filter(u => u && (u.role === "tutor" || tutorIdsInScope.has(u.id)))
+      : allUsers.filter(u => u && u.id === currentUser?.id);
+
+    const tutorRows = tutorCandidates.map(u => {
+      const tStudents = students.filter(s => s.tutorId === u.id);
+      const tStIds = new Set(tStudents.map(s => s.id));
+      const tComplete = tStudents.filter(isStudentCardComplete).length;
+      const tDhPct = tStudents.length ? Math.round((tComplete / tStudents.length) * 100) : 0;
+      const tPosts = (appState.tgPosts || []).filter(p => p && (
+        p.authorId === u.id ||
+        (Array.isArray(p.collaborators) && p.collaborators.some(c => c && c.id === u.id))
+      )).length;
+      const tDormLogs = (appState.dormLogs || []).filter(d => typeof isUserInvolvedInLog === "function" ? isUserInvolvedInLog(d, u.id) : d.tutorId === u.id);
+      const tRentLogs = (appState.rentLogs || []).filter(r => typeof isUserInvolvedInLog === "function" ? isUserInvolvedInLog(r, u.id) : r.tutorId === u.id);
+      const tVisits = countLogEntriesLastDays(tDormLogs, 365) + countLogEntriesLastDays(tRentLogs, 365);
+      const tMon = (appState.monitoring || []).filter(m => m && m.status === "active" && (m.tutorId === u.id || tStIds.has(m.studentId))).length;
+
+      // Индекс эффективности (0..100): 45% Data Health + 30% Обходы + 25% Telegram-активность
+      const dhScore = (tDhPct / 100) * 45;
+      const visitsScore = Math.min(30, tVisits * 2.5);
+      const postsScore = Math.min(25, tPosts * 2.5);
+      const score = Math.round(dhScore + visitsScore + postsScore);
+
+      return {
+        name: u.name || u.login || "—",
+        stCount: tStudents.length,
+        dhPct: tDhPct,
+        posts: tPosts,
+        visits: tVisits,
+        mon: tMon,
+        score
+      };
+    }).sort((a, b) => (b.score - a.score) || (b.stCount - a.stCount)).slice(0, 8);
+
+    return {
+      total, males, females, groupsCnt: groupsSet.size,
+      dormCnt: dorm.length, dormRoomsCnt,
+      rentCnt: rent.length, rentGeoCnt,
+      relCnt: rel.length, ownCnt: own.length,
+      socialCnt, employedCnt, volunteersCnt,
+      activeMonCnt: activeMon.length, specMonCnt,
+      debtorsCnt: debtors.length, debtTotalSum,
+      postsTotal: scopedPosts.length, posts30,
+      dormVisits30, rentVisits30,
+      completeCnt, dhPct, noPhoto, noBirth, noParents, noAddr,
+      tutorRows
+    };
+  }
+
+  function renderExecutiveOnePagerSheetHtml(d) {
+    const todayStr = new Date().toLocaleDateString("ru-RU");
+    const pctOf = (v) => (d.total ? Math.round((v / d.total) * 100) : 0);
+    const scopeLbl = isLeadershipRole()
+      ? t("Весь университет", "Butun universitet")
+      : (currentUser ? currentUser.name : "—");
+    const uniName = t(
+      "Международный университет туризма и культурного наследия «Шёлковый путь»",
+      "“Ipak yöli” turizm va madaniy meros xalqaro universiteti"
+    );
+    const reportTitle = t(
+      "ОДНОСТРАНИЧНАЯ СВОДКА ДЛЯ РУКОВОДСТВА (EXECUTIVE ONE-PAGER)",
+      "RAHBARIYAT UÇUN YIĞMA HISOBOT (EXECUTIVE ONE-PAGER)"
+    );
+
+    const dhColor = d.dhPct >= 85 ? "#10b981" : (d.dhPct >= 60 ? "#f59e0b" : "#ef4444");
+    const ringR = 22;
+    const ringC = 2 * Math.PI * ringR;
+    const ringDash = (ringC * (1 - d.dhPct / 100)).toFixed(2);
+    const debtSumFmt = d.debtTotalSum && typeof formatSalaryUZS === "function"
+      ? formatSalaryUZS(d.debtTotalSum)
+      : (d.debtTotalSum ? `${d.debtTotalSum.toLocaleString("ru-RU")} UZS` : t("Без долгов", "Qarz yöq"));
+
+    const housingBars = [
+      { lbl: t("Общежитие", "Yotoqxona"), cnt: d.dormCnt, color: "#2563eb", extra: `${d.dormRoomsCnt} ${t("комн.", "xona")}` },
+      { lbl: t("Съёмная кв.", "Ijara xonadon"), cnt: d.rentCnt, color: "#f97316", extra: `${d.rentGeoCnt} ${t("на карте", "xaritada")}` },
+      { lbl: t("У родственников", "Qarindoşinikida"), cnt: d.relCnt, color: "#8b5cf6", extra: "" },
+      { lbl: t("Свой дом", "Öz uyi"), cnt: d.ownCnt, color: "#10b981", extra: "" }
+    ];
+
+    const scoreBadgeStyle = (sc) => {
+      if (sc >= 75) return "background:#dcfce7; color:#15803d;";
+      if (sc >= 45) return "background:#fef3c7; color:#b45309;";
+      return "background:#fee2e2; color:#b91c1c;";
+    };
+
+    const tutorRowsHtml = d.tutorRows.length
+      ? d.tutorRows.map((r, idx) => `
+          <tr>
+            <td style="font-weight:700; color:#64748b; width:28px;">${idx + 1}</td>
+            <td style="font-weight:700;">${escapeHtmlFast(r.name)}</td>
+            <td style="text-align:center;">${r.stCount}</td>
+            <td style="text-align:center; font-weight:700; color:${r.dhPct >= 80 ? "#059669" : (r.dhPct >= 55 ? "#d97706" : "#dc2626")};">${r.dhPct}%</td>
+            <td style="text-align:center;">${r.posts}</td>
+            <td style="text-align:center;">${r.visits}</td>
+            <td style="text-align:center;">${r.mon}</td>
+            <td style="text-align:right;"><span class="exec-op-score-pill" style="${scoreBadgeStyle(r.score)}">${r.score} / 100</span></td>
+          </tr>
+        `).join("")
+      : `<tr><td colspan="8" style="text-align:center; color:#64748b; padding:12px;">${t("Нет данных по тюторам", "Tyutorlar böyiça ma’lumot yöq")}</td></tr>`;
+
+    return `
+      <div class="exec-op-sheet" id="execOnePagerSheet">
+        <div class="exec-op-head">
+          <div>
+            <div class="exec-op-uni">${uniName}</div>
+            <h2 class="exec-op-title">${reportTitle}</h2>
+          </div>
+          <div class="exec-op-meta">
+            <div>${t("Дата", "Sana")}: <strong>${todayStr}</strong></div>
+            <div>${t("Охват", "Qamrov")}: <strong>${escapeHtmlFast(scopeLbl)}</strong></div>
+            <div>${t("Групп", "Guruhlar")}: <strong>${d.groupsCnt}</strong> • ${t("Тюторов", "Tyutorlar")}: <strong>${d.tutorRows.length}</strong></div>
+          </div>
+        </div>
+
+        <div class="exec-op-kpi-grid">
+          <div class="exec-op-kpi">
+            <div class="exec-op-kpi-lbl">${t("Студенты", "Talabalar")}</div>
+            <div class="exec-op-kpi-val">${d.total}</div>
+            <div class="exec-op-kpi-sub">${t("М", "E")}: ${d.males} • ${t("Ж", "A")}: ${d.females}</div>
+          </div>
+          <div class="exec-op-kpi">
+            <div class="exec-op-kpi-lbl">${t("Соцреестр", "Ijtimoiy reestr")}</div>
+            <div class="exec-op-kpi-val">${d.socialCnt}</div>
+            <div class="exec-op-kpi-sub">${pctOf(d.socialCnt)}% ${t("от базы", "bazadan")}</div>
+          </div>
+          <div class="exec-op-kpi">
+            <div class="exec-op-kpi-lbl">${t("Мониторинг", "Monitoring")}</div>
+            <div class="exec-op-kpi-val">${d.activeMonCnt}</div>
+            <div class="exec-op-kpi-sub">${t("Психол./Инсп.", "Psix./Insp.")}: ${d.specMonCnt}</div>
+          </div>
+          <div class="exec-op-kpi">
+            <div class="exec-op-kpi-lbl">${t("Занятость", "Bandlik")}</div>
+            <div class="exec-op-kpi-val">${d.employedCnt}</div>
+            <div class="exec-op-kpi-sub">${pctOf(d.employedCnt)}% • ${t("Волонт.", "Volont.")}: ${d.volunteersCnt}</div>
+          </div>
+          <div class="exec-op-kpi">
+            <div class="exec-op-kpi-lbl">${t("Посты TG", "TG postlar")}</div>
+            <div class="exec-op-kpi-val">${d.postsTotal}</div>
+            <div class="exec-op-kpi-sub">${t("За 30 дн.", "30 kunda")}: +${d.posts30}</div>
+          </div>
+          <div class="exec-op-kpi">
+            <div class="exec-op-kpi-lbl">${t("Должники", "Qarzdorlar")}</div>
+            <div class="exec-op-kpi-val" style="color:${d.debtorsCnt ? "#dc2626" : "#059669"};">${d.debtorsCnt}</div>
+            <div class="exec-op-kpi-sub">${escapeHtmlFast(debtSumFmt)}</div>
+          </div>
+        </div>
+
+        <div class="exec-op-two-col">
+          <div class="exec-op-panel">
+            <div class="exec-op-panel-title">
+              <span>${t("Распределение по жилью", "Turar joy böyiça taqsimot")}</span>
+              <span style="font-weight:600; color:#64748b; text-transform:none;">${t("Обходов за 30 дн.", "30 kunlik obxod")}: ${d.dormVisits30 + d.rentVisits30}</span>
+            </div>
+            ${housingBars.map(b => {
+              const p = pctOf(b.cnt);
+              return `
+                <div class="exec-op-bar-row">
+                  <div style="font-weight:600; color:#334155;">${b.lbl}</div>
+                  <div class="exec-op-bar-track"><div class="exec-op-bar-fill" style="width:${p}%; background:${b.color};"></div></div>
+                  <div class="exec-op-bar-num">${b.cnt} (${p}%)</div>
+                </div>
+              `;
+            }).join("")}
+            <div style="margin-top:9px; padding-top:7px; border-top:1px dashed #cbd5e1; display:flex; justify-content:space-between; font-size:10.5px; color:#475569;">
+              <span>${t("Комнат общежития", "Yotoqxona xonalari")}: <strong>${d.dormRoomsCnt}</strong></span>
+              <span>${t("Аренда на карте", "Xaritadagi ijara")}: <strong>${d.rentGeoCnt} / ${d.rentCnt}</strong></span>
+            </div>
+          </div>
+
+          <div class="exec-op-panel">
+            <div class="exec-op-panel-title">
+              <span>${t("Качество базы (Data Health)", "Baza töliqligi (Data Health)")}</span>
+              <span style="font-weight:700; color:${dhColor};">${d.completeCnt} / ${d.total}</span>
+            </div>
+            <div class="exec-op-dh-head">
+              <svg width="56" height="56" viewBox="0 0 56 56" style="flex-shrink:0;">
+                <circle cx="28" cy="28" r="${ringR}" fill="none" stroke="#e2e8f0" stroke-width="5.5"></circle>
+                <circle cx="28" cy="28" r="${ringR}" fill="none" stroke="${dhColor}" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="${ringC.toFixed(2)}" stroke-dashoffset="${ringDash}" transform="rotate(-90 28 28)"></circle>
+                <text x="28" y="32" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0f172a">${d.dhPct}%</text>
+              </svg>
+              <div style="font-size:11px; color:#475569; line-height:1.4;">
+                <strong style="color:#0f172a;">${t("Полностью заполненные анкеты", "Töliq töldirilgan anketalar")}</strong><br/>
+                ${t("Проблемные зоны ниже требуют дозаполнения тюторами:", "Quyidagi böş maydonlar tyutorlar tomonidan töldirilişi lozim:")}
+              </div>
+            </div>
+            <div class="exec-op-dh-grid">
+              <div class="exec-op-dh-item"><span>${t("Без фото", "Rasmsiz")}</span><strong style="color:${d.noPhoto ? "#dc2626" : "#059669"};">${d.noPhoto}</strong></div>
+              <div class="exec-op-dh-item"><span>${t("Без даты рожд.", "Tuğilgan sanasiz")}</span><strong style="color:${d.noBirth ? "#dc2626" : "#059669"};">${d.noBirth}</strong></div>
+              <div class="exec-op-dh-item"><span>${t("Без родителей", "Ota-ona kontaktisiz")}</span><strong style="color:${d.noParents ? "#dc2626" : "#059669"};">${d.noParents}</strong></div>
+              <div class="exec-op-dh-item"><span>${t("Без адреса", "Manzilsiz")}</span><strong style="color:${d.noAddr ? "#dc2626" : "#059669"};">${d.noAddr}</strong></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="exec-op-panel" style="padding:12px 14px;">
+          <div class="exec-op-panel-title">
+            <span>${t("Топ-рейтинг активности и качества работы тюторов", "Tyutorlar faolligi va sifat reytingi")}</span>
+            <span style="font-weight:600; color:#64748b; text-transform:none;">${t("Топ-8 по индексу эффективности", "Samaradorlik indeksi böyiça Top-8")}</span>
+          </div>
+          <table class="exec-op-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>${t("Тютор", "Tyutor")}</th>
+                <th style="text-align:center;">${t("Студ.", "Talaba")}</th>
+                <th style="text-align:center;">Data Health</th>
+                <th style="text-align:center;">${t("Посты", "Postlar")}</th>
+                <th style="text-align:center;">${t("Обходы", "Obxodlar")}</th>
+                <th style="text-align:center;">${t("Монит.", "Monit.")}</th>
+                <th style="text-align:right;">${t("Индекс", "Indeks")}</th>
+              </tr>
+            </thead>
+            <tbody>${tutorRowsHtml}</tbody>
+          </table>
+        </div>
+
+        <div class="exec-op-foot">
+          <span>mytutors.uz • ${t("Сформировано автоматически", "Avtomatik şakllantirildi")}: ${todayStr}</span>
+          <span>${t("Подпись руководителя", "Rahbar imzosi")}: ________________________</span>
+        </div>
+      </div>
+    `;
+  }
+
+  window.openExecutiveOnePagerModal = function() {
+    let modal = document.getElementById("execOnePagerModal");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "execOnePagerModal";
+      modal.className = "modal-backdrop hidden";
+      modal.style.zIndex = "1460";
+      modal.addEventListener("click", () => closeModal("execOnePagerModal"));
+      document.body.appendChild(modal);
+    }
+
+    const data = buildExecutiveOnePagerData();
+    const sheetHtml = renderExecutiveOnePagerSheetHtml(data);
+
+    modal.innerHTML = `
+      <div class="modal-box lg" onclick="event.stopPropagation()">
+        <div class="modal-head">
+          <div>
+            <h3 class="modal-title">${t("Сводка для руководства (Executive One-Pager A4)", "Rahbariyat uçun yiğma hisobot (A4 / PDF)")}</h3>
+            <div class="st-meta">${t("Готовый одностраничный лист A4 для печати или сохранения в PDF", "Çop etiş yoki PDF sifatida saqlaş uçun tayyor bir sahifalik A4 hisobot")}</div>
+          </div>
+          <button type="button" class="icon-circle-btn sm" onclick="closeModal('execOnePagerModal')">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="exec-op-preview-wrap">${sheetHtml}</div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn-export" onclick="closeModal('execOnePagerModal')">${t("Закрыть", "Yopiş")}</button>
+          <button type="button" class="btn-orange" onclick="printExecutiveOnePagerA4()">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 17h2a2 2 0 0 0 2 -2v-4a2 2 0 0 0 -2 -2h-14a2 2 0 0 0 -2 2v4a2 2 0 0 0 2 2h2"/><path d="M17 9v-4a2 2 0 0 0 -2 -2h-6a2 2 0 0 0 -2 2v4"/><path d="M7 13m0 2a2 2 0 0 1 2 -2h6a2 2 0 0 1 2 2v4a2 2 0 0 1 -2 2h-6a2 2 0 0 1 -2 -2z"/></svg>
+            <span>${t("Печать / Сохранить PDF (A4)", "Çop etiş / PDF saqlaş (A4)")}</span>
+          </button>
+        </div>
+      </div>
+    `;
+    modal.classList.remove("hidden");
+  };
+
+  window.printExecutiveOnePagerA4 = function() {
+    const sheetEl = document.getElementById("execOnePagerSheet");
+    const sheetHtml = sheetEl ? sheetEl.outerHTML : renderExecutiveOnePagerSheetHtml(buildExecutiveOnePagerData());
+    const w = window.open("", "_blank");
+    if (!w) {
+      showToast(t("Разрешите всплывающие окна для печати PDF", "PDF çop etiş uçun pop-up oynalarga ruxsat bering"), { type: "warning" });
+      return;
+    }
+    const dateSlug = new Date().toISOString().slice(0, 10);
+    w.document.write(`<!doctype html>
+<html lang="${currentLang === "oz" ? "uz" : "ru"}">
+<head>
+  <meta charset="utf-8" />
+  <title>MyTutors_Executive_OnePager_${dateSlug}</title>
+  <style>
+    @page { size: A4 portrait; margin: 9mm 10mm; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    body { margin: 0; padding: 0; background: #ffffff; color: #0f172a; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif; }
+    .exec-op-sheet { background: #ffffff; color: #0f172a; padding: 0; border: none; box-shadow: none; width: 100%; }
+    .exec-op-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding-bottom: 10px; border-bottom: 2px solid #0f172a; margin-bottom: 12px; }
+    .exec-op-uni { font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #475569; margin-bottom: 3px; }
+    .exec-op-title { font-size: 16px; font-weight: 800; color: #0f172a; line-height: 1.2; margin: 0; }
+    .exec-op-meta { text-align: right; font-size: 10.5px; color: #475569; line-height: 1.45; flex-shrink: 0; }
+    .exec-op-meta strong { color: #0f172a; }
+    .exec-op-kpi-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 7px; margin-bottom: 12px; }
+    .exec-op-kpi { padding: 8px 9px; border-radius: 9px; background: #f8fafc; border: 1px solid #cbd5e1; }
+    .exec-op-kpi-lbl { font-size: 8.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #64748b; }
+    .exec-op-kpi-val { font-size: 16.5px; font-weight: 800; color: #0f172a; margin-top: 3px; line-height: 1.15; }
+    .exec-op-kpi-sub { font-size: 9.2px; color: #64748b; margin-top: 2px; }
+    .exec-op-two-col { display: grid; grid-template-columns: 1.05fr 1fr; gap: 10px; margin-bottom: 12px; }
+    .exec-op-panel { padding: 10px 12px; border-radius: 10px; background: #f8fafc; border: 1px solid #cbd5e1; break-inside: avoid; }
+    .exec-op-panel-title { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: #334155; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .exec-op-bar-row { display: grid; grid-template-columns: 112px 1fr 72px; align-items: center; gap: 7px; margin-bottom: 6px; font-size: 10.5px; }
+    .exec-op-bar-row:last-child { margin-bottom: 0; }
+    .exec-op-bar-track { height: 7px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
+    .exec-op-bar-fill { height: 100%; border-radius: 999px; }
+    .exec-op-bar-num { text-align: right; font-weight: 700; color: #0f172a; font-size: 10px; white-space: nowrap; }
+    .exec-op-dh-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+    .exec-op-dh-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+    .exec-op-dh-item { display: flex; align-items: center; justify-content: space-between; padding: 4px 7px; border-radius: 7px; background: #ffffff; border: 1px solid #e2e8f0; font-size: 10px; color: #334155; }
+    .exec-op-table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+    .exec-op-table th { text-align: left; padding: 5px 7px; background: #e2e8f0; color: #1e293b; font-weight: 800; font-size: 9.2px; text-transform: uppercase; border-bottom: 1.5px solid #94a3b8; }
+    .exec-op-table td { padding: 5.5px 7px; border-bottom: 1px solid #e2e8f0; color: #0f172a; }
+    .exec-op-table tr:last-child td { border-bottom: none; }
+    .exec-op-score-pill { display: inline-block; padding: 1.5px 6px; border-radius: 999px; font-weight: 800; font-size: 9.5px; }
+    .exec-op-foot { margin-top: 12px; padding-top: 8px; border-top: 1px solid #94a3b8; display: flex; align-items: center; justify-content: space-between; font-size: 9.5px; color: #64748b; }
+  </style>
+</head>
+<body>${sheetHtml}<script>window.onload=function(){setTimeout(function(){window.print();},180);};<\/script></body>
+</html>`);
+    w.document.close();
+  };
+
+  window.injectExecutiveOnePagerButton = function() {
+    const dash = document.getElementById("view-dashboard");
+    if (!dash) return;
+    const label = t("Сводка A4 / PDF", "Rahbariyat hisoboti (A4 / PDF)");
+    const tip = t(
+      "Одностраничный отчёт для руководства (KPI, жильё, Data Health, рейтинг тюторов)",
+      "Rahbariyat uçun bir sahifalik hisobot (KPI, turar joy, Data Health, tyutorlar reytingi)"
+    );
+
+    let btn = document.getElementById("execOnePagerBtn");
+    if (btn) {
+      const sp = btn.querySelector("span");
+      if (sp && sp.textContent !== label) sp.textContent = label;
+      btn.setAttribute(btn.hasAttribute("data-smart-title") ? "data-smart-title" : "title", tip);
+      return;
+    }
+
+    const head = dash.querySelector(".page-header, .dash-header, .section-header");
+    if (!head) return;
+
+    btn = document.createElement("button");
+    btn.type = "button";
+    btn.id = "execOnePagerBtn";
+    btn.className = "exec-op-btn";
+    btn.setAttribute("title", tip);
+    btn.onclick = () => openExecutiveOnePagerModal();
+    btn.innerHTML = `
+      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z"/><path d="M9 17l0 -5"/><path d="M12 17l0 -1"/><path d="M15 17l0 -3"/></svg>
+      <span>${label}</span>
+    `;
+
+    const existingBtn = head.querySelector("button, a.btn-export, a.btn-orange");
+    if (existingBtn && existingBtn.parentElement === head) {
+      const wrap = document.createElement("div");
+      wrap.className = "dash-head-actions";
+      wrap.style.cssText = "display:flex; align-items:center; gap:8px; flex-wrap:wrap;";
+      head.insertBefore(wrap, existingBtn);
+      wrap.appendChild(btn);
+      wrap.appendChild(existingBtn);
+    } else if (existingBtn && existingBtn.parentElement) {
+      existingBtn.parentElement.insertBefore(btn, existingBtn);
+    } else {
+      head.appendChild(btn);
+    }
+  };
+
+  // ---------- 39. РУЧНОЙ ВЫБОР МЕТКИ СЪЁМНОЙ КВАРТИРЫ НА КАРТЕ OSM (САМАРКАНД) + ПРАВКА ЗАГОЛОВКА ХОЗЯИНА ----------
+  const SAMARKAND_CENTER = [39.6542, 66.9597];
+  const LOCATION_PIN_ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0z"/></svg>`;
+
+  let _rentPickerLeafletMap = null;
+  let _rentPickerMarker = null;
+  let _rentPickerDraft = null;
+  let _rentPickerTargetInput = null;
+  let _rentPickerAddressInput = null;
+  let _pendingPickedRentCoords = null;
+  let _leafletLoaderPromise = null;
+
+  function parseCoordsFromLocationString(raw) {
+    const s = String(raw || "").trim();
+    if (!s) return null;
+
+    // 1. Yandex Maps ll=lon,lat или pt=lon,lat (в Узбекистане долгота 56..74, широта 37..46)
+    const yandexM = s.match(/[?&](?:ll|pt)=(-?\d+\.\d+)(?:%2C|,)(-?\d+\.\d+)/i);
+    if (yandexM) {
+      const a = parseFloat(yandexM[1]);
+      const b = parseFloat(yandexM[2]);
+      if (!isNaN(a) && !isNaN(b)) {
+        if (a > 50 && b < 50) return { lat: b, lng: a };
+        return { lat: a, lng: b };
+      }
+    }
+
+    // 2. OpenStreetMap mlat=...&mlon=...
+    const osmM = s.match(/mlat=(-?\d+\.\d+).*?mlon=(-?\d+\.\d+)/i);
+    if (osmM) {
+      const lat = parseFloat(osmM[1]);
+      const lng = parseFloat(osmM[2]);
+      if (!isNaN(lat) && !isNaN(lng)) return { lat, lng };
+    }
+
+    // 3. Google Maps ?q=lat,lng, /@lat,lng, !3dLAT!4dLNG или просто "lat, lng"
+    const d34 = s.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
+    if (d34) {
+      const lat = parseFloat(d34[1]);
+      const lng = parseFloat(d34[2]);
+      if (!isNaN(lat) && !isNaN(lng)) return { lat, lng };
+    }
+    const pairM = s.match(/(-?\d{1,2}\.\d{3,})\s*[,; ]\s*(-?\d{1,3}\.\d{3,})/);
+    if (pairM) {
+      const a = parseFloat(pairM[1]);
+      const b = parseFloat(pairM[2]);
+      if (!isNaN(a) && !isNaN(b) && Math.abs(a) <= 90 && Math.abs(b) <= 180) {
+        if (a > 50 && b < 50) return { lat: b, lng: a };
+        return { lat: a, lng: b };
+      }
+    }
+    return null;
+  }
+
+  function ensureLeafletAvailable() {
+    if (typeof window.L !== "undefined" && typeof window.L.map === "function") {
+      return Promise.resolve(window.L);
+    }
+    if (_leafletLoaderPromise) return _leafletLoaderPromise;
+    _leafletLoaderPromise = new Promise((resolve, reject) => {
+      if (!document.querySelector('link[href*="leaflet"]')) {
+        const lnk = document.createElement("link");
+        lnk.rel = "stylesheet";
+        lnk.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
+        document.head.appendChild(lnk);
+      }
+      const sc = document.createElement("script");
+      sc.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+      sc.onload = () => (window.L ? resolve(window.L) : reject(new Error("Leaflet init failed")));
+      sc.onerror = () => reject(new Error("Leaflet CDN load error"));
+      document.head.appendChild(sc);
+    });
+    return _leafletLoaderPromise;
+  }
+
+  function getActiveStudentModalRoot() {
+    const editIdEl = document.getElementById("editStudentId");
+    if (editIdEl) {
+      const m = editIdEl.closest(".modal-backdrop, .modal-box");
+      if (m) return m;
+    }
+    return document.querySelector(".modal-backdrop:not(.hidden) .modal-box");
+  }
+
+  function findRentLocationInputInModal(modalRoot) {
+    if (!modalRoot) return null;
+    const inputs = Array.from(modalRoot.querySelectorAll("input"));
+    // 1. По характерному placeholder (https://maps.google.com/...)
+    for (const inp of inputs) {
+      const ph = String(inp.getAttribute("placeholder") || "").toLowerCase();
+      if (ph.includes("maps.google") || ph.includes("yandex") || ph.includes("https://maps")) {
+        return inp;
+      }
+    }
+    // 2. По подписи соседнего label
+    for (const inp of inputs) {
+      const fieldBox = inp.closest(".form-group, .field-group, div");
+      const lbl = fieldBox ? fieldBox.querySelector("label") : null;
+      const lTxt = lbl ? String(lbl.textContent || "").toLowerCase() : "";
+      if (/xaritadagi|на карте|google\s*\/\s*yandex|ссылка.*локац|lokatsiya/i.test(lTxt)) {
+        return inp;
+      }
+    }
+    // 3. По ID / name
+    for (const inp of inputs) {
+      const idName = `${inp.id || ""} ${inp.name || ""}`;
+      const itype = String(inp.getAttribute("type") || inp.type || "text").toLowerCase();
+      if ((itype === "text" || itype === "url") && /mapUrl|rentMap|locationUrl|geoUrl|mapLink/i.test(idName)) {
+        return inp;
+      }
+    }
+    return null;
+  }
+
+  function findRentAddressInputInModal(modalRoot, locInput) {
+    if (!modalRoot) return null;
+    const inputs = Array.from(modalRoot.querySelectorAll("input"));
+    for (const inp of inputs) {
+      if (inp === locInput) continue;
+      const ph = String(inp.getAttribute("placeholder") || "").toLowerCase();
+      if (ph.includes("samarqand") || ph.includes("köçasi") || ph.includes("ko'chasi") || ph.includes("улиц")) {
+        return inp;
+      }
+    }
+    for (const inp of inputs) {
+      if (inp === locInput) continue;
+      const fieldBox = inp.closest(".form-group, .field-group, div");
+      const lbl = fieldBox ? fieldBox.querySelector("label") : null;
+      const lTxt = lbl ? String(lbl.textContent || "").toLowerCase() : "";
+      if (/ijara\s+xonadon\s+manzili|адрес\s+(?:съёмн|съемн|прожив)/i.test(lTxt)) {
+        return inp;
+      }
+    }
+    return null;
+  }
+
+  function syncRentMapPickButtonState(locInput, btn) {
+    if (!locInput || !btn) return;
+    const hasC = Boolean(parseCoordsFromLocationString(locInput.value));
+    btn.classList.toggle("has-coords", hasC);
+  }
+
+  window.patchStudentHousingModalUi = function() {
+    const modalRoot = getActiveStudentModalRoot();
+    if (!modalRoot) return;
+
+    // 1. Убираем слово «паспорт» / «pasport» из заголовка поля информации о хозяине жилья
+    modalRoot.querySelectorAll("label, .field-label, .form-label, span, div").forEach(el => {
+      if (el.children.length > 0) return;
+      const txt = String(el.textContent || "");
+      if (!txt) return;
+      if (/(?:uy\s+egasi|хозяин|арендодател)/i.test(txt) && /(?:pasport|паспорт)/i.test(txt)) {
+        const cleaned = txt
+          .replace(/\s*,\s*(?:pasport|паспорт)\b/gi, "")
+          .replace(/\b(?:pasport|паспорт)\s*,\s*/gi, "")
+          .replace(/\s*\(\s*\)/g, "");
+        if (cleaned !== txt) {
+          el.textContent = cleaned;
+        }
+      }
+    });
+
+    // 2. Добавляем кнопку ручного выбора метки на карте правее поля ссылки локации
+    const locInput = findRentLocationInputInModal(modalRoot);
+    if (!locInput) return;
+
+    const btnTip = t("Выбрать точку на карте (Самарканд)", "Xaritadan nuqtani tanlaş (Samarqand)");
+    let btn = document.getElementById("stRentMapPickBtn");
+    if (locInput.dataset.mapPickReady === "1" && btn && locInput.parentElement && locInput.parentElement.contains(btn)) {
+      btn.setAttribute(btn.hasAttribute("data-smart-title") ? "data-smart-title" : "title", btnTip);
+      syncRentMapPickButtonState(locInput, btn);
+      return;
+    }
+
+    locInput.dataset.mapPickReady = "1";
+    const row = document.createElement("div");
+    row.className = "rent-map-input-row";
+    locInput.parentNode.insertBefore(row, locInput);
+    row.appendChild(locInput);
+
+    btn = document.createElement("button");
+    btn.type = "button";
+    btn.id = "stRentMapPickBtn";
+    btn.className = "rent-map-pick-btn";
+    btn.setAttribute("title", btnTip);
+    btn.setAttribute("aria-label", btnTip);
+    btn.innerHTML = LOCATION_PIN_ICON_SVG;
+    btn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const addrInp = findRentAddressInputInModal(modalRoot, locInput);
+      openRentMapPickerModal(locInput, addrInp);
+    });
+    row.appendChild(btn);
+
+    locInput.addEventListener("input", () => syncRentMapPickButtonState(locInput, btn));
+    locInput.addEventListener("change", () => syncRentMapPickButtonState(locInput, btn));
+    syncRentMapPickButtonState(locInput, btn);
+  };
+
+  function createRentPickerPinIcon(L) {
+    return L.divIcon({
+      className: "rmp-custom-pin",
+      html: `<svg xmlns="http://www.w3.org/2000/svg" width="38" height="38" viewBox="0 0 24 24" fill="#ff6b3d" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="filter:drop-shadow(0 4px 10px rgba(15,23,42,0.38));"><path d="M12 2c-4.4 0 -8 3.4 -8 7.8c0 5.4 6.5 11.1 7.3 11.8a1.1 1.1 0 0 0 1.4 0c.8 -.7 7.3 -6.4 7.3 -11.8c0 -4.4 -3.6 -7.8 -8 -7.8z"/><circle cx="12" cy="9.8" r="2.7" fill="#ffffff" stroke="none"/></svg>`,
+      iconSize: [38, 38],
+      iconAnchor: [19, 36]
+    });
+  }
+
+  function showRentMapConfirmOverlay(lat, lng) {
+    const overlay = document.getElementById("rentMapConfirmOverlay");
+    const coordsEl = document.getElementById("rmpConfirmCoords");
+    const addrEl = document.getElementById("rmpConfirmAddr");
+    const fillAddrWrap = document.getElementById("rmpFillAddrWrap");
+    const fillAddrCb = document.getElementById("rmpFillAddrCb");
+    if (!overlay || !coordsEl || !addrEl) return;
+
+    const latStr = Number(lat).toFixed(6);
+    const lngStr = Number(lng).toFixed(6);
+    _rentPickerDraft = { lat: Number(latStr), lng: Number(lngStr), latStr, lngStr, address: "" };
+
+    coordsEl.textContent = `${latStr}, ${lngStr}`;
+    addrEl.innerHTML = `${t("Определение адреса в Самарканде...", "Samarqanddagi manzil aniqlanmoqda...")}`;
+
+    const addrInputEmpty = !_rentPickerAddressInput || !String(_rentPickerAddressInput.value || "").trim();
+    if (fillAddrWrap && fillAddrCb) {
+      fillAddrWrap.classList.add("hidden");
+      fillAddrCb.checked = addrInputEmpty;
+    }
+
+    overlay.classList.remove("hidden");
+
+    // Фоновый reverse-geocoding через OpenStreetMap Nominatim (не блокирует нажатие ОК)
+    const token = Date.now();
+    overlay.dataset.geoToken = String(token);
+    const langParam = currentLang === "oz" ? "uz,ru" : "ru,uz";
+    fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(latStr)}&lon=${encodeURIComponent(lngStr)}&zoom=18&addressdetails=1&accept-language=${langParam}`)
+      .then(r => (r.ok ? r.json() : null))
+      .then(data => {
+        if (overlay.dataset.geoToken !== String(token)) return;
+        if (data && (data.address || data.display_name)) {
+          const a = data.address || {};
+          const parts = [
+            a.city || a.town || a.village || t("г. Самарканд", "Samarqand ş."),
+            a.suburb || a.neighbourhood || a.quarter || "",
+            a.road || a.pedestrian || a.residential || "",
+            a.house_number || ""
+          ].filter(Boolean);
+          const niceAddr = parts.length >= 2 ? parts.join(", ") : String(data.display_name || "").split(",").slice(0, 3).join(", ").trim();
+          if (_rentPickerDraft) _rentPickerDraft.address = niceAddr;
+          addrEl.innerHTML = `<strong>${t("Адрес", "Manzil")}:</strong> ${escapeHtmlFast(niceAddr)}`;
+          if (fillAddrWrap && _rentPickerAddressInput && niceAddr) {
+            fillAddrWrap.classList.remove("hidden");
+          }
+        } else {
+          addrEl.textContent = t("Точка на карте Самарканда выбрана. Нажмите «ОК» для сохранения.", "Samarqand xaritasida nuqta tanlandi. Saqlaş uçun «OK» tugmasini bosing.");
+        }
+      })
+      .catch(() => {
+        if (overlay.dataset.geoToken !== String(token)) return;
+        addrEl.textContent = t("Точка на карте Самарканда выбрана. Нажмите «ОК» для сохранения.", "Samarqand xaritasida nuqta tanlandi. Saqlaş uçun «OK» tugmasini bosing.");
+      });
+  }
+
+  window.cancelRentMapConfirmOverlay = function() {
+    const overlay = document.getElementById("rentMapConfirmOverlay");
+    if (overlay) overlay.classList.add("hidden");
+  };
+
+  window.confirmRentMapLocationSelection = function() {
+    if (!_rentPickerDraft) return;
+    const { lat, lng, latStr, lngStr, address } = _rentPickerDraft;
+    const mapUrl = `https://maps.google.com/?q=${latStr},${lngStr}`;
+
+    if (_rentPickerTargetInput) {
+      _rentPickerTargetInput.value = mapUrl;
+      _rentPickerTargetInput.dispatchEvent(new Event("input", { bubbles: true }));
+      _rentPickerTargetInput.dispatchEvent(new Event("change", { bubbles: true }));
+      const pickBtn = document.getElementById("stRentMapPickBtn");
+      syncRentMapPickButtonState(_rentPickerTargetInput, pickBtn);
+    }
+
+    const fillAddrCb = document.getElementById("rmpFillAddrCb");
+    if (fillAddrCb && fillAddrCb.checked && address && _rentPickerAddressInput) {
+      _rentPickerAddressInput.value = address;
+      _rentPickerAddressInput.dispatchEvent(new Event("input", { bubbles: true }));
+      _rentPickerAddressInput.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+
+    _pendingPickedRentCoords = { lat, lng, url: mapUrl, address: address || "" };
+    closeModal("rentMapPickerModal");
+    showToast(`${t("Локация добавлена в карточку", "Lokatsiya kartoçkaga qöşildi")} (${latStr}, ${lngStr})`);
+  };
+
+  async function searchSamarkandPlaceOnPicker() {
+    const qInp = document.getElementById("rmpSearchInput");
+    const q = String(qInp ? qInp.value : "").trim();
+    if (!q || !_rentPickerLeafletMap) return;
+    showToast(t("Поиск на карте Самарканда...", "Samarqand xaritasidan qidirilmoqda..."));
+    try {
+      const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&viewbox=66.75,39.78,67.18,39.52&bounded=1&q=${encodeURIComponent(`${q}, Samarkand, Uzbekistan`)}`;
+      const res = await fetch(url);
+      const arr = res.ok ? await res.json() : [];
+      if (Array.isArray(arr) && arr.length > 0) {
+        const lat = parseFloat(arr[0].lat);
+        const lng = parseFloat(arr[0].lon);
+        if (!isNaN(lat) && !isNaN(lng)) {
+          _rentPickerLeafletMap.setView([lat, lng], 16);
+          placeRentPickerMarker(lat, lng, true);
+          return;
+        }
+      }
+      showToast(t("Место в Самарканде не найдено — укажите точку кликом", "Samarqandda joy topilmadi — nuqtani xaritadan bosib tanlang"), { type: "warning" });
+    } catch (_) {
+      showToast(t("Не удалось выполнить поиск, выберите точку на карте кликом", "Qidirib bölmadi, nuqtani xaritadan bosib tanlang"), { type: "warning" });
+    }
+  }
+
+  function locateUserOnRentPicker() {
+    if (!navigator.geolocation) {
+      showToast(t("Геолокация не поддерживается браузером", "Brauzer geolokatsiyani qöllab-quvvatlamaydi"), { type: "warning" });
+      return;
+    }
+    showToast(t("Определение вашего местоположения...", "Joylashuvingiz aniqlanmoqda..."));
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        if (_rentPickerLeafletMap) {
+          _rentPickerLeafletMap.setView([lat, lng], 17);
+          placeRentPickerMarker(lat, lng, true);
+        }
+      },
+      () => {
+        showToast(t("Не удалось получить GPS-координаты", "GPS koordinatalarini olib bölmadi"), { type: "warning" });
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  }
+
+  function placeRentPickerMarker(lat, lng, openConfirm = true) {
+    if (!_rentPickerLeafletMap || typeof window.L === "undefined") return;
+    const L = window.L;
+    if (_rentPickerMarker) {
+      _rentPickerMarker.setLatLng([lat, lng]);
+    } else {
+      _rentPickerMarker = L.marker([lat, lng], {
+        draggable: true,
+        icon: createRentPickerPinIcon(L)
+      }).addTo(_rentPickerLeafletMap);
+      _rentPickerMarker.on("dragend", () => {
+        const ll = _rentPickerMarker.getLatLng();
+        showRentMapConfirmOverlay(ll.lat, ll.lng);
+      });
+    }
+    if (openConfirm) {
+      showRentMapConfirmOverlay(lat, lng);
+    }
+  }
+
+  window.openRentMapPickerModal = async function(targetLocInput, targetAddrInput) {
+    _rentPickerTargetInput = targetLocInput || findRentLocationInputInModal(getActiveStudentModalRoot());
+    _rentPickerAddressInput = targetAddrInput || findRentAddressInputInModal(getActiveStudentModalRoot(), _rentPickerTargetInput);
+
+    let modal = document.getElementById("rentMapPickerModal");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "rentMapPickerModal";
+      modal.className = "modal-backdrop hidden";
+      modal.addEventListener("click", () => closeModal("rentMapPickerModal"));
+      document.body.appendChild(modal);
+    }
+
+    modal.innerHTML = `
+      <div class="modal-box lg" onclick="event.stopPropagation()">
+        <div class="modal-head">
+          <div>
+            <h3 class="modal-title">${t("Указать локацию на карте — Самарканд", "Xaritada lokatsiyani belgilaş — Samarqand")}</h3>
+            <div class="st-meta">${t("OpenStreetMap • Кликните по дому или квартире, где проживает студент", "OpenStreetMap • Talaba yaşaydigan uy ustiga bosing")}</div>
+          </div>
+          <button type="button" class="icon-circle-btn sm" onclick="closeModal('rentMapPickerModal')">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="rmp-toolbar">
+            <div class="rmp-search-wrap">
+              <input type="text" id="rmpSearchInput" class="eh-text-input" style="height:38px;" placeholder="${t("Поиск улицы, МФЙ или ориентира в Самарканде...", "Samarqanddagi köça, MFY yoki möljalni qidiriş...")}" />
+              <button type="button" class="btn-export sm" style="height:38px;" id="rmpSearchBtn">${t("Найти", "Topiş")}</button>
+            </div>
+            <button type="button" class="btn-export sm" style="height:38px;" id="rmpGpsBtn" title="${t("Определить текущее местоположение", "Joriy joylaşuvni aniqlash")}">
+              <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M12 12m-8 0a8 8 0 1 0 16 0a8 8 0 1 0 -16 0"/><path d="M12 2l0 2"/><path d="M12 20l0 2"/><path d="M20 12l2 0"/><path d="M2 12l2 0"/></svg>
+              <span>${t("Моё место", "Mening joyim")}</span>
+            </button>
+          </div>
+
+          <div class="rmp-map-stage">
+            <div class="rmp-hint-pill">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0z"/></svg>
+              <span>${t("Нажмите на нужную точку на карте Самарканда", "Samarqand xaritasidan kerakli nuqtani bosing")}</span>
+            </div>
+            <div id="rentOsmMapCanvas"></div>
+
+            <div class="rmp-confirm-overlay hidden" id="rentMapConfirmOverlay" onclick="event.stopPropagation()">
+              <div class="rmp-confirm-card">
+                <div class="rmp-confirm-head">
+                  <div class="rmp-confirm-ico">${LOCATION_PIN_ICON_SVG}</div>
+                  <div>
+                    <h4 class="rmp-confirm-title">${t("Подтвердить локацию?", "Lokatsiyani tasdiqlaysizmi?")}</h4>
+                    <div class="st-meta">${t("Координаты будут сохранены в карточке студента и появятся на карте съёмного жилья", "Koordinatalar talaba kartoçkasiga kiritiladi va ijara xaritasida körinadi")}</div>
+                  </div>
+                </div>
+                <div class="rmp-confirm-coords" id="rmpConfirmCoords">—</div>
+                <div class="rmp-confirm-addr" id="rmpConfirmAddr">—</div>
+                <label class="rmp-confirm-check hidden" id="rmpFillAddrWrap">
+                  <input type="checkbox" id="rmpFillAddrCb" />
+                  <span>${t("Также подставить адрес в поле адреса квартиры", "Manzilni ijara xonadon manzili maydoniga ham yozish")}</span>
+                </label>
+                <div class="rmp-confirm-actions">
+                  <button type="button" class="btn-export sm" onclick="cancelRentMapConfirmOverlay()">${t("Отмена", "Bekor qiliş")}</button>
+                  <button type="button" class="btn-orange sm" onclick="confirmRentMapLocationSelection()">OK</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    modal.classList.remove("hidden");
+
+    const sBtn = document.getElementById("rmpSearchBtn");
+    const sInp = document.getElementById("rmpSearchInput");
+    const gBtn = document.getElementById("rmpGpsBtn");
+    if (sBtn) sBtn.onclick = searchSamarkandPlaceOnPicker;
+    if (sInp) {
+      sInp.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") { e.preventDefault(); searchSamarkandPlaceOnPicker(); }
+      });
+    }
+    if (gBtn) gBtn.onclick = locateUserOnRentPicker;
+
+    try {
+      const L = await ensureLeafletAvailable();
+      if (_rentPickerLeafletMap) {
+        try { _rentPickerLeafletMap.remove(); } catch (_) {}
+        _rentPickerLeafletMap = null;
+        _rentPickerMarker = null;
+      }
+
+      const existingCoords = _rentPickerTargetInput ? parseCoordsFromLocationString(_rentPickerTargetInput.value) : null;
+      const initCenter = existingCoords ? [existingCoords.lat, existingCoords.lng] : SAMARKAND_CENTER;
+      const initZoom = existingCoords ? 16 : 13;
+
+      _rentPickerLeafletMap = L.map("rentOsmMapCanvas", {
+        center: initCenter,
+        zoom: initZoom,
+        zoomControl: true
+      });
+
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: "&copy; OpenStreetMap"
+      }).addTo(_rentPickerLeafletMap);
+
+      if (existingCoords) {
+        placeRentPickerMarker(existingCoords.lat, existingCoords.lng, false);
+      }
+
+      _rentPickerLeafletMap.on("click", (ev) => {
+        if (!ev || !ev.latlng) return;
+        placeRentPickerMarker(ev.latlng.lat, ev.latlng.lng, true);
+      });
+
+      setTimeout(() => {
+        if (_rentPickerLeafletMap) _rentPickerLeafletMap.invalidateSize();
+      }, 120);
+    } catch (err) {
+      console.error("OSM Map Picker init error:", err);
+      showToast(t("Не удалось загрузить карту OpenStreetMap", "OpenStreetMap xaritasini yuklab bölmadi"), { type: "error" });
+    }
+  };
+
+  // Определяем, в какие поля app.js сохраняет ссылку на карту и координаты у студентов на аренде
+  function syncPickedRentCoordsToStudentRecord(studentObj, picked) {
+    if (!studentObj || !picked) return false;
+    let changed = false;
+
+    // 1. Определяем используемые ключи URL-локации по существующим записям в базе
+    const candidateUrlKeys = ["mapUrl", "rentMapUrl", "locationUrl", "geoUrl", "mapsUrl", "mapLink"];
+    const detectedKeys = new Set();
+    (appState.students || []).forEach(s => {
+      if (!s) return;
+      candidateUrlKeys.forEach(k => {
+        if (typeof s[k] === "string" && s[k].trim()) detectedKeys.add(k);
+      });
+    });
+
+    // Проверяем, записал ли app.js уже ссылку из поля input в какой-то из ключей этого студента
+    const alreadyHasUrl = Object.values(studentObj).some(v => typeof v === "string" && v.includes(String(picked.lat).slice(0, 6)) && v.includes(String(picked.lng).slice(0, 6)));
+    if (!alreadyHasUrl) {
+      if (detectedKeys.size > 0) {
+        detectedKeys.forEach(k => {
+          if (studentObj[k] !== picked.url) {
+            studentObj[k] = picked.url;
+            changed = true;
+          }
+        });
+      } else {
+        studentObj.mapUrl = picked.url;
+        changed = true;
+      }
+    }
+
+    // 2. Дублируем числовые координаты lat/lng (если карта app.js читает их напрямую)
+    if (studentObj.lat !== picked.lat || studentObj.lng !== picked.lng) {
+      studentObj.lat = picked.lat;
+      studentObj.lng = picked.lng;
+      changed = true;
+    }
+
+    return changed;
+  }
+
+  // Хук на openStudentModal: сбрасываем черновик координат и сразу патчим UI модалки
+  const _v20OpenStudentModal = window.openStudentModal;
+  if (typeof _v20OpenStudentModal === "function") {
+    window.openStudentModal = function() {
+      _pendingPickedRentCoords = null;
+      const res = _v20OpenStudentModal.apply(this, arguments);
+      setTimeout(() => patchStudentHousingModalUi(), 20);
+      return res;
+    };
+  }
+
+  // Хук на saveStudent: гарантируем сохранение выбранных на OSM координат и появление метки на карте «Съёмное жильё»
+  const _v20SaveStudent = window.saveStudent;
+  if (typeof _v20SaveStudent === "function") {
+    window.saveStudent = function() {
+      const editId = document.getElementById("editStudentId")?.value || "";
+      const beforeIds = new Set((appState.students || []).map(s => s && s.id).filter(Boolean));
+      const locInp = findRentLocationInputInModal(getActiveStudentModalRoot());
+      const rawLocVal = locInp ? String(locInp.value || "").trim() : "";
+      const parsedFromInp = parseCoordsFromLocationString(rawLocVal);
+      const effectiveCoords = _pendingPickedRentCoords || (parsedFromInp ? {
+        lat: Number(parsedFromInp.lat.toFixed(6)),
+        lng: Number(parsedFromInp.lng.toFixed(6)),
+        url: rawLocVal
+      } : null);
+
+      const res = _v20SaveStudent.apply(this, arguments);
+
+      if (effectiveCoords) {
+        let savedSt = editId ? (appState.students || []).find(s => s && s.id === editId) : null;
+        if (!savedSt) {
+          savedSt = (appState.students || []).find(s => s && s.id && !beforeIds.has(s.id)) || null;
+        }
+        if (savedSt && savedSt.housingType === "rent") {
+          const didPatch = syncPickedRentCoordsToStudentRecord(savedSt, effectiveCoords);
+          if (didPatch) {
+            saveState();
+            if (savedSt.tutorId && typeof syncSpecificTutorFolder === "function") {
+              syncSpecificTutorFolder(savedSt.tutorId);
+            }
+          }
+        }
+        _pendingPickedRentCoords = null;
+      }
+      return res;
+    };
+  }
+
+  // Хук на renderDashboard для кнопки Executive One-Pager
+  const _v20RenderDashboard = window.renderDashboard;
+  if (typeof _v20RenderDashboard === "function") {
+    window.renderDashboard = function() {
+      const res = _v20RenderDashboard.apply(this, arguments);
+      injectExecutiveOnePagerButton();
+      return res;
+    };
+  }
+
   ensureEnhancementsStyles();
   restoreSavedThemePreference();
   ensureAuthMeshAura();
@@ -8906,6 +10383,8 @@ ${docRelsItems}
   ensureSubtabSmartToolbar();
   stretchSubtabSearchInputs();
   fixReactionFilterMenuAlignment();
+  injectExecutiveOnePagerButton();
+  patchStudentHousingModalUi();
   transformStudentRowActionsToDropdown();
   enhanceRenderedTelegramPosts();
   injectDuplicateAuditorButtons();
@@ -8924,6 +10403,8 @@ ${docRelsItems}
       if (activeStudentSubtab === "all") injectBulkCheckboxesIntoStudentsTable();
       else { ensureSubtabSmartToolbar(); stretchSubtabSearchInputs(); }
       fixReactionFilterMenuAlignment();
+      injectExecutiveOnePagerButton();
+      patchStudentHousingModalUi();
       upgradePlainEmptyStates();
       fitTutorKpiTableHeight();
     });
@@ -8939,5 +10420,11 @@ ${docRelsItems}
       if (typeof fixReactionFilterMenuAlignment === "function") fixReactionFilterMenuAlignment();
     }, 0);
   });
+  if (typeof MutationObserver !== "undefined") {
+    const modalPatchObs = new MutationObserver(() => {
+      patchStudentHousingModalUi();
+    });
+    modalPatchObs.observe(document.body, { childList: true, subtree: true });
+  }
   if (currentUser) tryOpenPendingQrRoom();
 })();
