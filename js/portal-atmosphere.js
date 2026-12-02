@@ -1588,7 +1588,7 @@
         border-left-color: #38bdf8;
       }
       .atm-tg-quote::after {
-        content: "\201D";
+        content: "”";
         position: absolute;
         top: 3px;
         right: 9px;
