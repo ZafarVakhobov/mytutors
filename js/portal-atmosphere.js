@@ -1531,6 +1531,79 @@
       #atmRssManagerModal .modal-box {
         max-width: 680px;
       }
+      .atm-rss-speed-box {
+        padding: 11px 13px;
+        margin-bottom: 14px;
+        border-radius: 12px;
+        background: var(--surface-alt);
+        border: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+      }
+      .atm-rss-speed-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .atm-rss-speed-title {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        font-weight: 800;
+        color: var(--text);
+      }
+      .atm-rss-speed-val {
+        font-size: 11.5px;
+        font-weight: 700;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: rgba(var(--accent-rgb, 255, 107, 61), 0.12);
+        color: var(--accent, #ff6b3d);
+        font-variant-numeric: tabular-nums;
+      }
+      .atm-rss-speed-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .atm-rss-speed-slider {
+        flex: 1;
+        height: 5px;
+        accent-color: var(--accent, #ff6b3d);
+        cursor: pointer;
+      }
+      .atm-rss-speed-presets {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 5px;
+      }
+      .atm-rss-speed-chip {
+        height: 26px;
+        padding: 0 9px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text-muted);
+        font-family: inherit;
+        font-size: 11px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.14s ease;
+      }
+      .atm-rss-speed-chip:hover {
+        border-color: var(--accent, #ff6b3d);
+        color: var(--accent, #ff6b3d);
+      }
+      .atm-rss-speed-chip.active {
+        background: var(--accent, #ff6b3d);
+        border-color: var(--accent, #ff6b3d);
+        color: #ffffff;
+      }
       .atm-rss-add-form {
         display: grid;
         grid-template-columns: 165px 1fr auto;
@@ -1917,7 +1990,10 @@
           closeWeatherPopover();
         }
       });
-      window.addEventListener("scroll", closeWeatherPopover, true);
+      window.addEventListener("scroll", (e) => {
+        if (e.target && e.target !== document && e.target !== window && pop.contains(e.target)) return;
+        closeWeatherPopover();
+      }, true);
       window.addEventListener("resize", closeWeatherPopover);
       document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeWeatherPopover(); });
     }
@@ -3143,7 +3219,8 @@
     }
 
     pop.querySelectorAll("[data-fx-amt]").forEach(btn => {
-      btn.onclick = () => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
         window.portalUiSounds.play("tap");
         _fxConv.amount = btn.dataset.fxAmt;
         if (amtInp) amtInp.value = _fxConv.amount;
@@ -3153,7 +3230,8 @@
 
     const swapBtn = document.getElementById("atmFxSwapBtn");
     if (swapBtn) {
-      swapBtn.onclick = () => {
+      swapBtn.onclick = (e) => {
+        e.stopPropagation();
         window.portalUiSounds.play("tap");
         const tmp = _fxConv.from;
         _fxConv.from = _fxConv.to;
@@ -3165,7 +3243,8 @@
 
     const refBtn = document.getElementById("atmFxRefreshBtn");
     if (refBtn) {
-      refBtn.onclick = () => {
+      refBtn.onclick = (e) => {
+        e.stopPropagation();
         window.portalUiSounds.play("tap");
         fetchCurrencyRates(true);
       };
@@ -3173,7 +3252,8 @@
 
     const copyBtn = document.getElementById("atmFxCopyBtn");
     if (copyBtn) {
-      copyBtn.onclick = () => {
+      copyBtn.onclick = (e) => {
+        e.stopPropagation();
         const txt = document.getElementById("atmFxResVal")?.textContent || "";
         if (!txt || txt === "—") return;
         if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -3186,8 +3266,14 @@
       };
     }
 
+    pop.querySelectorAll(".atm-fx-cur-menu").forEach(menuEl => {
+      menuEl.addEventListener("wheel", (e) => e.stopPropagation(), { passive: true });
+      menuEl.addEventListener("scroll", (e) => e.stopPropagation());
+    });
+
     pop.querySelectorAll("[data-fx-dd]").forEach(trBtn => {
       trBtn.onclick = (e) => {
+        e.preventDefault();
         e.stopPropagation();
         const slot = trBtn.dataset.fxDd;
         _fxConv.openMenu = (_fxConv.openMenu === slot) ? "" : slot;
@@ -3197,6 +3283,7 @@
 
     pop.querySelectorAll("[data-fx-pick-code]").forEach(optBtn => {
       optBtn.onclick = (e) => {
+        e.preventDefault();
         e.stopPropagation();
         const slot = optBtn.dataset.fxPickSlot;
         const code = optBtn.dataset.fxPickCode;
@@ -3209,7 +3296,9 @@
     });
 
     pop.querySelectorAll("[data-fx-quick-code]").forEach(card => {
-      card.onclick = () => {
+      card.onclick = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
         _fxConv.from = card.dataset.fxQuickCode;
         _fxConv.to = "UZS";
         _fxConv.openMenu = "";
@@ -3226,15 +3315,35 @@
       pop = document.createElement("div");
       pop.id = "atmFxPopover";
       pop.className = "atm-fx-popover hidden";
-      pop.addEventListener("click", (e) => e.stopPropagation());
+      pop.addEventListener("mousedown", (e) => e.stopPropagation());
+      pop.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (_fxConv.openMenu && (!e.target || !e.target.closest || !e.target.closest(".atm-fx-cur-dd"))) {
+          _fxConv.openMenu = "";
+          renderFxPopoverBody(pop);
+        }
+      });
       document.body.appendChild(pop);
 
       document.addEventListener("click", (e) => {
-        if (!e.target.closest("#atmFxPopover") && !e.target.closest("#dashCurrencyTickerPill")) {
-          closeFxPopover();
+        if (pop.classList.contains("hidden")) return;
+        const path = typeof e.composedPath === "function" ? e.composedPath() : [];
+        if (path.includes(pop)) return;
+        const triggerPill = document.getElementById("dashCurrencyTickerPill");
+        if (triggerPill && path.includes(triggerPill)) return;
+        if (e.target && e.target.closest && (e.target.closest("#atmFxPopover") || e.target.closest("#dashCurrencyTickerPill"))) {
+          return;
         }
+        closeFxPopover();
       });
-      window.addEventListener("scroll", closeFxPopover, true);
+      window.addEventListener("scroll", (e) => {
+        if (pop.classList.contains("hidden")) return;
+        // Скролл внутри списка валют или самого окна конвертера не закрывает информер
+        if (e.target && e.target !== document && e.target !== window && pop.contains(e.target)) {
+          return;
+        }
+        closeFxPopover();
+      }, true);
       window.addEventListener("resize", closeFxPopover);
       document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeFxPopover(); });
     }
@@ -3262,6 +3371,61 @@
   // ---------- 6B. БЕГУЩАЯ СТРОКА НОВОСТЕЙ (RSS) + ПРЕДПРОСМОТР СТАТЕЙ + УПРАВЛЕНИЕ RSS ----------
   const RSS_FEEDS_KEY = "mytutors_rss_feeds_v1";
   const RSS_ITEMS_CACHE_KEY = "mytutors_rss_items_cache_v1";
+  const RSS_SPEED_KEY = "mytutors_rss_speed_v1";
+  const RSS_DEFAULT_SPEED = 38; // px/sec — спокойная комфортная скорость чтения
+  const RSS_SPEED_PRESETS = [
+    { val: 22, ru: "Очень медленно", oz: "Juda sekin" },
+    { val: 38, ru: "Спокойно",       oz: "Sokin" },
+    { val: 58, ru: "Средне",         oz: "Örtaça" },
+    { val: 85, ru: "Быстро",         oz: "Tez" }
+  ];
+
+  function loadRssMarqueeSpeed() {
+    try {
+      const n = parseInt(localStorage.getItem(RSS_SPEED_KEY) || "", 10);
+      if (Number.isFinite(n) && n >= 16 && n <= 110) return n;
+    } catch (_) {}
+    return RSS_DEFAULT_SPEED;
+  }
+
+  function saveRssMarqueeSpeed(pxPerSec) {
+    const clamped = Math.max(16, Math.min(110, Math.round(Number(pxPerSec) || RSS_DEFAULT_SPEED)));
+    try { localStorage.setItem(RSS_SPEED_KEY, String(clamped)); } catch (_) {}
+    return clamped;
+  }
+
+  function getRssSpeedLabel(pxPerSec) {
+    if (pxPerSec <= 28) return tr("Очень медленно", "Juda sekin");
+    if (pxPerSec <= 48) return tr("Спокойно", "Sokin");
+    if (pxPerSec <= 70) return tr("Средне", "Örtaça");
+    return tr("Быстро", "Tez");
+  }
+
+  function applyRssMarqueeSpeedToTrack() {
+    const track = document.querySelector("#atmNewsTickerBar .atm-news-track");
+    if (!track) return;
+    const speed = loadRssMarqueeSpeed();
+    const halfPx = track.scrollWidth / 2;
+    if (halfPx > 60) {
+      const durSec = Math.max(18, +(halfPx / speed).toFixed(2));
+      track.style.setProperty("--atm-marquee-dur", `${durSec}s`);
+    }
+  }
+
+  window.setRssMarqueeSpeed = function(newSpeed, fromSlider = false) {
+    const val = saveRssMarqueeSpeed(newSpeed);
+    applyRssMarqueeSpeedToTrack();
+
+    const lblEl = document.getElementById("atmRssSpeedValBadge");
+    if (lblEl) lblEl.textContent = `${getRssSpeedLabel(val)} (${val} px/s)`;
+    const slEl = document.getElementById("atmRssSpeedSlider");
+    if (slEl && !fromSlider) slEl.value = String(val);
+
+    document.querySelectorAll("#atmRssManagerBody .atm-rss-speed-chip").forEach(ch => {
+      ch.classList.toggle("active", Number(ch.dataset.speedVal) === val);
+    });
+    if (!fromSlider) window.portalUiSounds.play("tap");
+  };
   const DEFAULT_RSS_FEEDS = [
     { id: "rss_kun",     name: "Kun.uz",     url: "https://kun.uz/news/rss?lang=uz",  enabled: true },
     { id: "rss_uza",     name: "UzA.uz",     url: "http://uza.uz/uz/rss",             enabled: true },
@@ -3572,7 +3736,10 @@
     });
     document.body.appendChild(card);
 
-    window.addEventListener("scroll", hideNewsPreviewNow, true);
+    window.addEventListener("scroll", (e) => {
+      if (e.target && e.target !== document && e.target !== window && card.contains(e.target)) return;
+      hideNewsPreviewNow();
+    }, true);
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideNewsPreviewNow(); });
     document.addEventListener("mousedown", (e) => {
       if (!e.target.closest("#atmNewsPreviewCard") && !e.target.closest(".atm-news-item")) {
@@ -3765,9 +3932,11 @@
           <span class="atm-news-sep" aria-hidden="true"></span>
         `;
       }).join("");
-      const durSec = Math.max(45, Math.min(240, Math.round(_rssItems.length * 7.5)));
+      const curSpeed = loadRssMarqueeSpeed();
+      const approxHalfPx = _rssItems.reduce((acc, it) => acc + 170 + (String(it.title || "").length * 7.4), 0);
+      const estDurSec = Math.max(24, Math.round(approxHalfPx / curSpeed));
       // Две идентичные копии трека для бесшовного цикличного движения
-      marqueeInner = `<div class="atm-news-track" style="--atm-marquee-dur:${durSec}s;">${renderChunk()}${renderChunk()}</div>`;
+      marqueeInner = `<div class="atm-news-track" style="--atm-marquee-dur:${estDurSec}s;">${renderChunk()}${renderChunk()}</div>`;
     } else if (_rssFetching) {
       marqueeInner = `<span style="font-size:12.5px; color:var(--text-muted); padding-left:6px;">${tr("Загрузка новостных RSS-лент Узбекистана...", "Özbekiston RSS yangiliklar lentasi yuklanmoqda...")}</span>`;
     } else {
@@ -3792,6 +3961,8 @@
         </button>
       </div>
     `;
+
+    requestAnimationFrame(applyRssMarqueeSpeedToTrack);
 
     const pauseBtn = document.getElementById("atmNewsPauseBtn");
     if (pauseBtn) {
@@ -3884,7 +4055,31 @@
       `;
     }).join("");
 
+    const curSpeed = loadRssMarqueeSpeed();
+    const speedBoxHtml = `
+      <div class="atm-rss-speed-box">
+        <div class="atm-rss-speed-head">
+          <span class="atm-rss-speed-title">
+            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M12 12l3 -2"/><path d="M12 7v-2"/></svg>
+            <span>${tr("Скорость бегущей строки", "Yuguruvçi satr tezligi")}</span>
+          </span>
+          <span class="atm-rss-speed-val" id="atmRssSpeedValBadge">${esc(getRssSpeedLabel(curSpeed))} (${curSpeed} px/s)</span>
+        </div>
+        <div class="atm-rss-speed-row">
+          <span style="font-size:11px; color:var(--text-muted); font-weight:600;">${tr("Медленно", "Sekin")}</span>
+          <input type="range" id="atmRssSpeedSlider" class="atm-rss-speed-slider" min="18" max="100" step="2" value="${curSpeed}" oninput="setRssMarqueeSpeed(this.value, true)" />
+          <span style="font-size:11px; color:var(--text-muted); font-weight:600;">${tr("Быстро", "Tez")}</span>
+        </div>
+        <div class="atm-rss-speed-presets">
+          ${RSS_SPEED_PRESETS.map(p => `
+            <button type="button" class="atm-rss-speed-chip ${curSpeed === p.val ? "active" : ""}" data-speed-val="${p.val}" onclick="setRssMarqueeSpeed(${p.val}, false)">${esc(tr(p.ru, p.oz))}</button>
+          `).join("")}
+        </div>
+      </div>
+    `;
+
     body.innerHTML = `
+      ${speedBoxHtml}
       <div class="atm-rss-add-form">
         <input type="text" id="atmRssNewName" class="atm-rss-input" placeholder="${tr("Название (напр. Daryo.uz)", "Nomi (mas. Daryo.uz)")}" maxlength="32" />
         <input type="url" id="atmRssNewUrl" class="atm-rss-input" placeholder="https://example.uz/rss" />
