@@ -2604,30 +2604,16 @@
   const SA_CATEGORY_KEY = "Социальная активность";
   const SA_GRANT_NOTIF_PREFIX = "mytutors_sa_grant_notif_v1_";
 
+  // Все 11 официальных критериев строго по Приложению к Приказу Минвуза №186 от 16.05.2025 (сумма = 100 баллов)
   const SA_CRITERIA = [
-    {
-      key: "circles",
-      maxPoints: 20,
-      color: "#10b981",
-      bg: "rgba(16, 185, 129, 0.14)",
-      icon: "heart",
-      ru: "Участие в кружках (5 инициатив)",
-      oz: "Tögaraklarda iştiroki",
-      conditions: [
-        { id: "c1", score10: 10, ru: "Организовал собственный кружок с эффективной работой (20/20)", oz: "Talaba tomonidan tögarak taşkil etilganligi (20/20)" },
-        { id: "c2", score10: 10, ru: "Активное участие в 2 и более кружках 5 инициатив (20/20)", oz: "2 va undan ortiq tögarakda faol iştirok (20/20)" },
-        { id: "c3", score10: 5, ru: "Активное участие в 1 кружке (культура, спорт, IT, чтение, занятость) (10/20)", oz: "1 ta tögarakda faol iştirok (madaniyat, sport, IT, kitobxonlik, bandlik) (10/20)" },
-        { id: "c4", score10: 2.5, ru: "Эпизодическое посещение кружков (5/20)", oz: "Tögaraklarda qisman iştirok (5/20)" }
-      ]
-    },
     {
       key: "reading",
       maxPoints: 20,
       color: "#f59e0b",
       bg: "rgba(245, 158, 11, 0.14)",
       icon: "book",
-      ru: "Культура чтения (100 книг)",
-      oz: "Kitobxonlik madaniyati",
+      ru: "1. Культура чтения (100 книг)",
+      oz: "1. Kitobxonlik madaniyati",
       conditions: [
         { id: "r1", score10: 10, ru: "Прочитано 10–12 художественных книг и сданы тесты в ИРЦ (20/20)", oz: "10–12 ta badiiy adabiyot öqilgan va ARM testidan ötgan (20/20)" },
         { id: "r2", score10: 7.5, ru: "Прочитано 7–9 художественных книг и сданы тесты (15/20)", oz: "7–9 ta badiiy adabiyot öqilgan va test topshirilgan (15/20)" },
@@ -2636,13 +2622,28 @@
       ]
     },
     {
+      key: "circles",
+      maxPoints: 20,
+      color: "#10b981",
+      bg: "rgba(16, 185, 129, 0.14)",
+      icon: "heart",
+      ru: "2. Участие в кружках (5 инициатив)",
+      oz: "2. Tögaraklarda faol iştiroki",
+      conditions: [
+        { id: "c1", score10: 10, ru: "Организовал собственный кружок с эффективной работой (20/20)", oz: "Talaba tomonidan tögarak taşkil etilganligi (20/20)" },
+        { id: "c2", score10: 10, ru: "Активное участие в 2 и более кружках 5 инициатив (20/20)", oz: "2 va undan ortiq tögarakda faol iştirok (20/20)" },
+        { id: "c3", score10: 5, ru: "Активное участие в 1 кружке (культура, спорт, IT, чтение, занятость) (10/20)", oz: "1 ta tögarakda faol iştirok (madaniyat, sport, IT, kitobxonlik, bandlik) (10/20)" },
+        { id: "c4", score10: 2.5, ru: "Эпизодическое посещение кружков (5/20)", oz: "Tögaraklarda qisman iştirok (5/20)" }
+      ]
+    },
+    {
       key: "gpa",
       maxPoints: 10,
       color: "#06b6d4",
       bg: "rgba(6, 182, 212, 0.14)",
       icon: "chart",
-      ru: "Академическая успеваемость (GPA)",
-      oz: "Akademik özlaştiriş",
+      ru: "3. Академическая успеваемость (GPA)",
+      oz: "3. Akademik özlaştirişi",
       conditions: [
         { id: "g1", score10: 10, ru: "GPA 5.0 (10/10 баллов)", oz: "GPA 5.0 (10/10 ball)" },
         { id: "g2", score10: 9.5, ru: "GPA 4.7 – 4.9 (9.0–9.7/10 баллов)", oz: "GPA 4.7 – 4.9 (9.0–9.7/10 ball)" },
@@ -2653,13 +2654,27 @@
       ]
     },
     {
+      key: "ethics",
+      maxPoints: 5,
+      color: "#3b82f6",
+      bg: "rgba(59, 130, 246, 0.14)",
+      icon: "shield",
+      ru: "4. Внутренний распорядок и Кодекс этики",
+      oz: "4. Içki tartib va Odob-axloq kodeksi",
+      conditions: [
+        { id: "e1", score10: 10, ru: "Полное соблюдение дресс-кода (2) и Кодекса этики (3) (5/5)", oz: "Kiyiniş madaniyati (2) va Odob-axloq kodeksiga töliq rioya (3) (5/5)" },
+        { id: "e2", score10: 7, ru: "Незначительные замечания по внутреннему распорядку (3.5/5)", oz: "Içki tartib böyiça kiçik e’tirozlar mavjud (3.5/5)" },
+        { id: "e3", score10: 0, ru: "Зафиксировано нарушение правил / этики (0/5)", oz: "Tartib-qoida yoki odob-axloq buzilişi qayd etilgan (0/5)" }
+      ]
+    },
+    {
       key: "competitions",
       maxPoints: 10,
       color: "#f97316",
       bg: "rgba(249, 115, 22, 0.14)",
       icon: "trophy",
-      ru: "Конкурсы, олимпиады и соревнования",
-      oz: "Tanlov va musobaqalar",
+      ru: "5. Конкурсы, олимпиады и соревнования",
+      oz: "5. Tanlov, olimpiada va musobaqalar",
       conditions: [
         { id: "cmp1", score10: 10, ru: "Международный уровень: 1, 2 или 3 место (10/10)", oz: "Xalqaro miqyosda 1, 2, 3-örin (10/10)" },
         { id: "cmp2", score10: 8, ru: "Республиканский этап: 1, 2 или 3 место (7–9/10)", oz: "Respublika bosqichida 1, 2, 3-örin (7–9/10)" },
@@ -2668,42 +2683,13 @@
       ]
     },
     {
-      key: "marifat",
-      maxPoints: 10,
-      color: "#10b981",
-      bg: "rgba(16, 185, 129, 0.14)",
-      icon: "sparkles",
-      ru: "Участие в «Уроках просвещения»",
-      oz: "Ma’rifat darsida iştiroki",
-      conditions: [
-        { id: "m1", score10: 10, ru: "Посещаемость 90–100% + высокая активность (10/10)", oz: "90–100% davomat + yuqori faollik (10/10)" },
-        { id: "m2", score10: 7, ru: "Посещаемость 70–80% + участие в обсуждениях (7/10)", oz: "70–80% davomat + faol iştirok (7/10)" },
-        { id: "m3", score10: 6, ru: "Посещаемость 90–100% без доп. выступлений (6/10)", oz: "90–100% davomat (6/10)" },
-        { id: "m4", score10: 3, ru: "Посещаемость 60–70% (2–4/10)", oz: "60–70% davomat (2–4/10)" }
-      ]
-    },
-    {
-      key: "ethics",
-      maxPoints: 5,
-      color: "#3b82f6",
-      bg: "rgba(59, 130, 246, 0.14)",
-      icon: "shield",
-      ru: "Поведение и Кодекс этики",
-      oz: "Xulqi va odob-axloqi",
-      conditions: [
-        { id: "e1", score10: 10, ru: "Полное соблюдение дресс-кода (2) и Кодекса этики (3) (5/5)", oz: "Kiyiniş madaniyati (2) va Odob-axloq kodeksiga töliq rioya (3) (5/5)" },
-        { id: "e2", score10: 7, ru: "Незначительные замечания по внутреннему распорядку (3.5/5)", oz: "Içki tartib böyiça kiçik e’tirozlar mavjud (3.5/5)" },
-        { id: "e3", score10: 0, ru: "Зафиксировано нарушение правил / этики (0/5)", oz: "Tartib-qoida yoki odob-axloq buzilişi qayd etilgan (0/5)" }
-      ]
-    },
-    {
       key: "attendance",
       maxPoints: 5,
       color: "#6366f1",
       bg: "rgba(99, 102, 241, 0.14)",
       icon: "clock",
-      ru: "Посещаемость и пунктуальность",
-      oz: "Darslarga töliq va kechikmasdan kelişi",
+      ru: "6. Посещаемость и пунктуальность",
+      oz: "6. Darslarga töliq va kechikmasdan kelişi",
       conditions: [
         { id: "a1", score10: 10, ru: "Пропусков до 10 часов за семестр (5/5)", oz: "1 semestrda 10 soatgaça dars qoldirilgan (5/5)" },
         { id: "a2", score10: 7, ru: "Пропусков от 10 до 20 часов за семестр (3–4/5)", oz: "1 semestrda 10–20 soatgaça dars qoldirilgan (3–4/5)" },
@@ -2712,13 +2698,28 @@
       ]
     },
     {
+      key: "marifat",
+      maxPoints: 10,
+      color: "#10b981",
+      bg: "rgba(16, 185, 129, 0.14)",
+      icon: "sparkles",
+      ru: "7. Участие в «Уроках просвещения»",
+      oz: "7. «Ma’rifat darsi»dagi faol iştiroki",
+      conditions: [
+        { id: "m1", score10: 10, ru: "Посещаемость 90–100% + высокая активность (10/10)", oz: "90–100% davomat + yuqori faollik (10/10)" },
+        { id: "m2", score10: 7, ru: "Посещаемость 70–80% + участие в обсуждениях (7/10)", oz: "70–80% davomat + faol iştirok (7/10)" },
+        { id: "m3", score10: 6, ru: "Посещаемость 90–100% без доп. выступлений (6/10)", oz: "90–100% davomat (6/10)" },
+        { id: "m4", score10: 3, ru: "Посещаемость 60–70% (2–4/10)", oz: "60–70% davomat (2–4/10)" }
+      ]
+    },
+    {
       key: "volunteering",
       maxPoints: 5,
       color: "#ec4899",
       bg: "rgba(236, 72, 153, 0.14)",
       icon: "users",
-      ru: "Волонтёрство и общественная работа",
-      oz: "Volontyorlik va jamoat işlaridagi faolligi",
+      ru: "8. Волонтёрство и общественная работа",
+      oz: "8. Volontyorlik va jamoat işlaridagi faolligi",
       conditions: [
         { id: "v1", score10: 10, ru: "Инициативное волонтёрство, хашары, праздники и мероприятия вуза (5/5)", oz: "Tadbirlar, umumxalq bayramlari, haşarlar va volontyorlikda taşabbuskor (5/5)" },
         { id: "v2", score10: 7, ru: "Регулярное участие в общественных работах группы/факультета (3.5/5)", oz: "Jamoatchilik va ma’naviy-ma’rifiy işlarda muntazam iştirok (3.5/5)" },
@@ -2731,8 +2732,8 @@
       color: "#8b5cf6",
       bg: "rgba(139, 92, 246, 0.14)",
       icon: "map",
-      ru: "Театры, музеи, кино и памятники",
-      oz: "Teatr, muzey, xiyobon va tarixiy qadamjolar",
+      ru: "9. Театры, музеи, кино и памятники",
+      oz: "9. Teatr, muzey, xiyobon va tarixiy qadamjolar",
       conditions: [
         { id: "cv1", score10: 10, ru: "Посещение не реже 1 раза в месяц (с фото и геолокацией) (5/5)", oz: "Har oyda kamida 1 marta taşrif (foto va geolokatsiya bilan) (5/5)" },
         { id: "cv2", score10: 6, ru: "Посещение не реже 1 раза в два месяца (3/5)", oz: "Har ikki oyda kamida 1 marta taşrif (3/5)" },
@@ -2745,8 +2746,8 @@
       color: "#14b8a6",
       bg: "rgba(20, 184, 166, 0.14)",
       icon: "activity",
-      ru: "Спорт и здоровый образ жизни",
-      oz: "Sport va soğlom turmuş tarzi",
+      ru: "10. Спорт и здоровый образ жизни",
+      oz: "10. Sport va soğlom turmuş tarzi",
       conditions: [
         { id: "sh1", score10: 10, ru: "Член спортклуба / сборной вуза + отсутствие вредных привычек и опрятность (5/5)", oz: "Sport klubi / OTM terma jamoasi a’zosi + zararli odatlardan xoli (5/5)" },
         { id: "sh2", score10: 8, ru: "Регулярные занятия в секции + опрятность в общежитии/аренде (4/5)", oz: "Sport seksiyasida muntazam şuğullaniş + ozodalik (4/5)" },
@@ -2759,8 +2760,8 @@
       color: "#0ea5e9",
       bg: "rgba(14, 165, 233, 0.14)",
       icon: "megaphone",
-      ru: "Иная духовно-просветительская активность",
-      oz: "Ma’naviy-ma’rifiy boşqa yöналишlardagi faolligi",
+      ru: "11. Иная духовно-просветительская активность",
+      oz: "11. Ma’naviy-ma’rifiy boşqa yöналишlardagi faolligi",
       conditions: [
         { id: "oi1", score10: 10, ru: "Организация мероприятий с партнёрами, на Аллее литераторов и в соцсетях (5/5)", oz: "Hamkor taşkilotlar bilan va Adiblar xiyobonida tadbirlar taşkil etiş (5/5)" },
         { id: "oi2", score10: 6, ru: "Активная просветительская и медиа-деятельность среди сверстников (3/5)", oz: "Tengdoşlari va ijtimoiy tarmoqlarda faol targ‘ibot işlari (3/5)" },
@@ -2794,6 +2795,10 @@
 
   function getSaCriterionLabel(c) {
     return isOz() ? c.oz : c.ru;
+  }
+
+  function getSaCriterionShortLabel(c) {
+    return getSaCriterionLabel(c).replace(/^\d+\.\s*/, "");
   }
 
   function getSaConditionLabel(cond) {
@@ -2853,6 +2858,25 @@
     return Boolean(rec && (rec.category === SA_CATEGORY_KEY || rec.cardType === "social_activity"));
   }
 
+  function extractSaItemsFromEntry(ent) {
+    if (!ent) return [];
+    if (Array.isArray(ent.saItems) && ent.saItems.length) {
+      return ent.saItems.filter(it => it && it.criterion);
+    }
+    if (ent.saCriterion) {
+      return [{
+        criterion: ent.saCriterion,
+        conditionId: ent.saConditionId || "",
+        conditionText: ent.saConditionText || "",
+        score10: clampScore10(ent.saScore10),
+        regPoints: ent.saRegPoints !== undefined
+          ? Math.round(Number(ent.saRegPoints) * 10) / 10
+          : score10ToRegulationPoints(ent.saCriterion, ent.saScore10)
+      }];
+    }
+    return [];
+  }
+
   function computeStudentSocialActivitySummary(studentId) {
     const stState = getState();
     const recs = (stState.monitoring || []).filter(m => m && m.studentId === studentId && isSocialActivityRecord(m));
@@ -2860,24 +2884,26 @@
 
     recs.forEach(rec => {
       const entries = Array.isArray(rec.entries) ? rec.entries : [];
-      entries.forEach((ent, idx) => {
-        if (!ent || !ent.saCriterion) return;
-        const tsKey = `${ent.date || ""}_${String(idx).padStart(4, "0")}`;
-        const prev = latestByCrit.get(ent.saCriterion);
-        if (!prev || tsKey >= prev.tsKey) {
-          const s10 = clampScore10(ent.saScore10);
-          const regPts = ent.saRegPoints !== undefined
-            ? Math.round(Number(ent.saRegPoints) * 10) / 10
-            : score10ToRegulationPoints(ent.saCriterion, s10);
-          latestByCrit.set(ent.saCriterion, {
-            tsKey,
-            score10: s10,
-            regPoints: regPts,
-            date: ent.date || "",
-            conditionText: ent.saConditionText || "",
-            link: ent.link || ""
-          });
-        }
+      entries.forEach((ent, eIdx) => {
+        const items = extractSaItemsFromEntry(ent);
+        items.forEach((it, iIdx) => {
+          const tsKey = `${ent.date || ""}_${String(eIdx).padStart(4, "0")}_${String(iIdx).padStart(2, "0")}`;
+          const prev = latestByCrit.get(it.criterion);
+          if (!prev || tsKey >= prev.tsKey) {
+            const s10 = clampScore10(it.score10);
+            const regPts = it.regPoints !== undefined
+              ? Math.round(Number(it.regPoints) * 10) / 10
+              : score10ToRegulationPoints(it.criterion, s10);
+            latestByCrit.set(it.criterion, {
+              tsKey,
+              score10: s10,
+              regPoints: regPts,
+              date: ent.date || "",
+              conditionText: it.conditionText || "",
+              link: ent.link || ""
+            });
+          }
+        });
       });
     });
 
@@ -2890,6 +2916,7 @@
       rawSum += pts;
       return {
         ...c,
+        evaluated: Boolean(found),
         score10: found ? found.score10 : null,
         points: Math.round(pts * 10) / 10,
         pct: c.maxPoints > 0 ? Math.round((pts / c.maxPoints) * 100) : 0,
@@ -2951,7 +2978,6 @@
       ? [...getRoleScopedStudents()]
       : [...(stState.students || [])];
 
-    // Общий ранг в рамках доступного контингента (до применения локальных фильтров модалки)
     const allWithSummary = students.map(s => ({
       student: s,
       summary: computeStudentSocialActivitySummary(s.id)
@@ -3077,20 +3103,20 @@
     });
   }
 
-  // ---------- 8.2 СТИЛИ МОДУЛЯ СОЦИАЛЬНОЙ АКТИВНОСТИ, СВОДКИ И РЕЙТИНГА ----------
+  // ---------- 8.2 СТИЛИ МОДУЛЯ СОЦИАЛЬНОЙ АКТИВНОСТИ (11 КАТЕГОРИЙ, СВОДКА, РЕЙТИНГ) ----------
   function ensureSocialActivityStyles() {
     if (document.getElementById("saModuleStyles")) return;
     const st = document.createElement("style");
     st.id = "saModuleStyles";
     st.textContent = `
-      .sa-create-panel {
+      .sa-multi-builder {
         padding: 13px 14px;
         border-radius: 14px;
-        background: rgba(16, 185, 129, 0.06);
+        background: rgba(16, 185, 129, 0.05);
         border: 1px solid rgba(16, 185, 129, 0.25);
         margin-bottom: 12px;
       }
-      .sa-create-head {
+      .sa-multi-head {
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -3098,36 +3124,153 @@
         flex-wrap: wrap;
         margin-bottom: 10px;
       }
-      .sa-create-title {
+      .sa-multi-title {
         font-size: 12px;
         font-weight: 800;
         text-transform: uppercase;
         letter-spacing: 0.04em;
         color: #059669;
       }
-      body.dark .sa-create-title {
+      body.dark .sa-multi-title {
         color: #34d399;
+      }
+      .sa-multi-sub {
+        font-size: 12px;
+        color: var(--text-muted);
+        margin-bottom: 10px;
+        line-height: 1.4;
+      }
+      .sa-crit-checklist {
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        max-height: 44vh;
+        overflow-y: auto;
+        padding-right: 3px;
+      }
+      .sa-crit-card {
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+      }
+      .sa-crit-card.active {
+        border-color: rgba(16, 185, 129, 0.55);
+        box-shadow: 0 4px 14px rgba(16, 185, 129, 0.08);
+      }
+      .sa-crit-card.penalty-card.active {
+        border-color: rgba(239, 68, 68, 0.55);
+        box-shadow: 0 4px 14px rgba(239, 68, 68, 0.08);
+      }
+      .sa-crit-card-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 9px 12px;
+        cursor: pointer;
+        user-select: none;
+      }
+      .sa-crit-card-left {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        min-width: 0;
+        flex: 1;
+      }
+      .sa-crit-cb {
+        width: 17px;
+        height: 17px;
+        accent-color: #10b981;
+        cursor: pointer;
+        flex-shrink: 0;
+        margin: 0;
+      }
+      .sa-crit-card.penalty-card .sa-crit-cb {
+        accent-color: #ef4444;
+      }
+      .sa-crit-card-ico {
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+      .sa-crit-card-title {
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--text);
+        line-height: 1.25;
+      }
+      .sa-crit-card-prev {
+        font-size: 11px;
+        color: #059669;
+        font-weight: 600;
+        margin-top: 1px;
+      }
+      body.dark .sa-crit-card-prev {
+        color: #34d399;
+      }
+      .sa-crit-card-right {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+      }
+      .sa-crit-pts-pill {
+        padding: 3px 9px;
+        border-radius: 999px;
+        font-size: 11.5px;
+        font-weight: 800;
+        background: var(--surface-alt);
+        border: 1px solid var(--border);
+        color: var(--text-muted);
+        white-space: nowrap;
+      }
+      .sa-crit-card.active .sa-crit-pts-pill {
+        background: rgba(16, 185, 129, 0.14);
+        border-color: rgba(16, 185, 129, 0.36);
+        color: #059669;
+      }
+      body.dark .sa-crit-card.active .sa-crit-pts-pill {
+        color: #34d399;
+      }
+      .sa-crit-card.penalty-card.active .sa-crit-pts-pill {
+        background: rgba(239, 68, 68, 0.14);
+        border-color: rgba(239, 68, 68, 0.36);
+        color: #dc2626;
+      }
+      body.dark .sa-crit-card.penalty-card.active .sa-crit-pts-pill {
+        color: #f87171;
+      }
+      .sa-crit-card-body {
+        padding: 0 12px 11px 12px;
+        border-top: 1px dashed var(--border);
+        margin-top: 2px;
+        padding-top: 9px;
       }
       .sa-score-pills-row {
         display: flex;
         align-items: center;
         flex-wrap: wrap;
-        gap: 5px;
-        margin-top: 6px;
+        gap: 4px;
+        margin-top: 7px;
       }
       .sa-score-pill {
-        min-width: 30px;
-        height: 30px;
-        padding: 0 7px;
-        border-radius: 8px;
+        min-width: 28px;
+        height: 28px;
+        padding: 0 6px;
+        border-radius: 7px;
         border: 1px solid var(--border);
-        background: var(--surface);
+        background: var(--surface-alt);
         color: var(--text);
         font-family: inherit;
-        font-size: 12px;
+        font-size: 11.5px;
         font-weight: 700;
         cursor: pointer;
-        transition: all 0.14s ease;
+        transition: all 0.13s ease;
       }
       .sa-score-pill:hover {
         border-color: #10b981;
@@ -3138,15 +3281,16 @@
         border-color: #10b981;
         color: #ffffff;
       }
-      .sa-score-input-row {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        flex-wrap: wrap;
-        margin-top: 8px;
+      .sa-crit-card.penalty-card .sa-score-pill.active {
+        background: #ef4444;
+        border-color: #ef4444;
+        color: #ffffff;
       }
       .sa-score-num-input {
-        width: 96px !important;
+        width: 74px !important;
+        height: 28px !important;
+        padding: 0 6px !important;
+        font-size: 12px !important;
         text-align: center;
         font-weight: 800;
       }
@@ -3154,23 +3298,30 @@
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        padding: 5px 11px;
+        padding: 4px 11px;
         border-radius: 999px;
         background: rgba(37, 99, 235, 0.1);
         border: 1px solid rgba(37, 99, 235, 0.25);
         color: #2563eb;
         font-size: 12px;
-        font-weight: 700;
+        font-weight: 800;
       }
       body.dark .sa-reg-preview-pill {
         color: #60a5fa;
       }
+
+      /* Плашка текущего рейтинга и показателя внутри созданной карточки */
       .sa-card-summary-banner {
         margin-top: 10px;
-        padding: 10px 12px;
-        border-radius: 12px;
-        background: linear-gradient(135deg, rgba(37, 99, 235, 0.07), rgba(16, 185, 129, 0.08));
-        border: 1px solid rgba(16, 185, 129, 0.26);
+        padding: 11px 13px;
+        border-radius: 13px;
+        background: linear-gradient(135deg, rgba(37, 99, 235, 0.07), rgba(16, 185, 129, 0.09));
+        border: 1px solid rgba(16, 185, 129, 0.28);
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+      }
+      .sa-card-summary-top {
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -3183,20 +3334,43 @@
         gap: 10px;
       }
       .sa-card-score-ring-mini {
-        width: 44px;
-        height: 44px;
+        width: 46px;
+        height: 46px;
         border-radius: 50%;
         background: var(--surface);
         border: 2.5px solid #10b981;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 13px;
+        font-size: 13.5px;
         font-weight: 800;
         color: #059669;
         flex-shrink: 0;
       }
       body.dark .sa-card-score-ring-mini {
+        color: #34d399;
+      }
+      .sa-card-chips-wrap {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+      }
+      .sa-mini-cat-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 8px;
+        border-radius: 7px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--text);
+      }
+      .sa-mini-cat-chip strong {
+        color: #059669;
+      }
+      body.dark .sa-mini-cat-chip strong {
         color: #34d399;
       }
       .sa-grant-pill {
@@ -3485,7 +3659,7 @@
     document.head.appendChild(st);
   }
 
-  // ---------- 8.3 ДОБАВЛЕНИЕ КАТЕГОРИИ «СОЦИАЛЬНАЯ АКТИВНОСТЬ» И ПОЛЕЙ В МОДАЛКУ МОНИТОРИНГА ----------
+  // ---------- 8.3 УНИВЕРСАЛЬНЫЙ КОНСТРУКТОР 11 КАТЕГОРИЙ (И ДЛЯ СОЗДАНИЯ КАРТЫ, И ДЛЯ ПРОДОЛЖЕНИЯ ЗАПИСИ) ----------
   function ensureSocialActivityCategoryRegistered() {
     if (typeof MONITORING_CATEGORIES !== "undefined" && Array.isArray(MONITORING_CATEGORIES)) {
       if (!MONITORING_CATEGORIES.some(c => c.value === SA_CATEGORY_KEY)) {
@@ -3498,101 +3672,225 @@
     }
   }
 
-  let _saCreateDraft = {
-    criterionKey: "circles",
-    conditionId: "c1",
-    score10: 10
-  };
+  function createEmptySaDraftMap() {
+    const items = {};
+    getSaAllCriterionItems().forEach(c => {
+      const firstCond = c.conditions && c.conditions[0];
+      items[c.key] = {
+        enabled: false,
+        conditionId: firstCond ? firstCond.id : "",
+        score10: firstCond ? firstCond.score10 : 10
+      };
+    });
+    return { items, link: "" };
+  }
 
-  function renderSaCreateFields() {
-    const host = document.getElementById("monSocialActivityCreateWrap");
-    if (!host) return;
-    const allCrits = getSaAllCriterionItems();
-    const crit = getSaCriterionByKey(_saCreateDraft.criterionKey);
-    const conds = crit.conditions || [];
-    if (!conds.some(c => c.id === _saCreateDraft.conditionId)) {
-      _saCreateDraft.conditionId = conds[0] ? conds[0].id : "";
-      if (conds[0]) _saCreateDraft.score10 = conds[0].score10;
+  let _saCreateMultiDraft = createEmptySaDraftMap();
+  const _saQuickMultiDrafts = {};
+
+  function getSaQuickMultiDraft(recId) {
+    if (!_saQuickMultiDrafts[recId]) {
+      _saQuickMultiDrafts[recId] = createEmptySaDraftMap();
+    }
+    return _saQuickMultiDrafts[recId];
+  }
+
+  function renderSaMultiChecklistUi(hostEl, draftObj, studentId, scopePrefix, onChangeCb) {
+    if (!hostEl) return;
+    const existingSum = studentId ? computeStudentSocialActivitySummary(studentId) : null;
+    const existingMap = new Map();
+    if (existingSum && Array.isArray(existingSum.breakdown)) {
+      existingSum.breakdown.forEach(b => {
+        if (b.evaluated) existingMap.set(b.key, b);
+      });
     }
 
-    const critOpts = allCrits.map(c => ({
-      value: c.key,
-      label: `${getSaCriterionLabel(c)} (${c.key === "penalty" ? "-15" : c.maxPoints} ${tr("б.", "ball")})`
-    }));
-    const condOpts = conds.map(c => ({
-      value: c.id,
-      label: getSaConditionLabel(c)
-    }));
+    // Подсчёт итогового балла (с учётом уже накопленных баллов студента + новых отмеченных категорий)
+    let checkedCount = 0;
+    let newOrUpdatedPts = 0;
+    const mergedScores = new Map();
+    existingMap.forEach((val, k) => mergedScores.set(k, val.points));
 
-    const regPts = score10ToRegulationPoints(crit.key, _saCreateDraft.score10);
-    const pills1to10 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `
-      <button type="button" class="sa-score-pill ${Number(_saCreateDraft.score10) === n ? "active" : ""}" data-sa-create-pill="${n}">${n}</button>
-    `).join("");
+    SA_CRITERIA.forEach(c => {
+      const d = draftObj.items[c.key];
+      if (d && d.enabled) {
+        checkedCount++;
+        const pts = score10ToRegulationPoints(c.key, d.score10);
+        newOrUpdatedPts += pts;
+        mergedScores.set(c.key, pts);
+      }
+    });
 
-    host.innerHTML = `
-      <div class="sa-create-head">
-        <span class="sa-create-title">${tr("Оценка социальной активности (Приказ №186 / ПКМ №149)", "Ijtimoiy faollikni baholaş (186-buyruq / VM 149-qaror)")}</span>
-        <span class="sa-reg-preview-pill">${crit.key === "penalty" ? "-" : ""}${formatCleanNum(regPts)} / ${crit.maxPoints} ${tr("баллов по регламенту", "ball (metodika böyiça)")}</span>
-      </div>
-      <div class="form-group" style="margin-bottom:10px;">
-        <label class="form-label">${tr("Критерий активности", "Faoliyat mezoni")}</label>
-        <div class="custom-select" id="monSaCreateCritWrap"></div>
-      </div>
-      <div class="form-group" style="margin-bottom:10px;">
-        <label class="form-label">${tr("Условие по методике оценивания", "Baholaş metodikasi böyiça şart")}</label>
-        <div class="custom-select" id="monSaCreateCondWrap"></div>
-      </div>
-      <div class="form-group" style="margin-bottom:10px;">
-        <label class="form-label">${tr("Оценка тютора по 10-бальной шкале (0–10)", "Tyutor bahosi 10 ballik şkala böyiça (0–10)")}</label>
-        <div class="sa-score-pills-row">${pills1to10}</div>
-        <div class="sa-score-input-row">
-          <input type="number" id="monSaCreateScoreInput" class="form-input sa-score-num-input" min="0" max="10" step="0.5" value="${_saCreateDraft.score10}" />
-          <span class="st-meta">${tr("из 10 баллов (можно указывать дробные, напр. 7.5)", "10 balldan (kasr son kiritiş mumkin, masalan 7.5)")}</span>
+    let projectedRaw = 0;
+    mergedScores.forEach(v => { projectedRaw += v; });
+    const penDraft = draftObj.items["penalty"];
+    const projectedPenalty = (penDraft && penDraft.enabled)
+      ? score10ToRegulationPoints("penalty", penDraft.score10)
+      : (existingSum ? existingSum.penaltyPoints : 0);
+    const projectedTotal = Math.max(0, Math.min(100, Math.round((projectedRaw - projectedPenalty) * 10) / 10));
+
+    const allCrits = getSaAllCriterionItems();
+    const cardsHtml = allCrits.map(c => {
+      const isPenalty = c.key === "penalty";
+      const d = draftObj.items[c.key];
+      const conds = c.conditions || [];
+      const regPts = score10ToRegulationPoints(c.key, d.score10);
+      const prevInfo = existingMap.get(c.key);
+      const condWrapId = `${scopePrefix}_cond_${c.key}`;
+      const pillsHtml = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `
+        <button type="button" class="sa-score-pill ${Number(d.score10) === n ? "active" : ""}" data-sa-crit="${c.key}" data-sa-pill="${n}">${n}</button>
+      `).join("");
+
+      return `
+        <div class="sa-crit-card ${isPenalty ? "penalty-card" : ""} ${d.enabled ? "active" : ""}">
+          <div class="sa-crit-card-head" data-sa-toggle-row="${c.key}">
+            <div class="sa-crit-card-left">
+              <input type="checkbox" class="sa-crit-cb" data-sa-cb="${c.key}" ${d.enabled ? "checked" : ""} />
+              <span class="sa-crit-card-ico" style="background:${c.bg};">
+                ${getSaVectorIconSvg(c.icon, c.color, 16)}
+              </span>
+              <div style="min-width:0; flex:1;">
+                <div class="sa-crit-card-title">${esc(getSaCriterionLabel(c))}</div>
+                ${prevInfo ? `<div class="sa-crit-card-prev">${tr("Уже накоплено", "Avval töplangan")}: ${formatCleanNum(prevInfo.points)} / ${c.maxPoints} ${tr("б.", "ball")} (${formatCleanNum(prevInfo.score10)}/10)</div>` : ""}
+              </div>
+            </div>
+            <div class="sa-crit-card-right">
+              <span class="sa-crit-pts-pill">
+                ${d.enabled
+                  ? `${isPenalty ? "-" : ""}${formatCleanNum(regPts)} / ${c.maxPoints} ${tr("б.", "ball")}`
+                  : `${tr("макс.", "maks.")} ${isPenalty ? "-15" : c.maxPoints} ${tr("б.", "ball")}`}
+              </span>
+            </div>
+          </div>
+
+          ${d.enabled ? `
+            <div class="sa-crit-card-body">
+              <div class="custom-select" id="${condWrapId}"></div>
+              <div class="sa-score-pills-row">
+                ${pillsHtml}
+                <input type="number" class="form-input sa-score-num-input" data-sa-num="${c.key}" min="0" max="10" step="0.5" value="${d.score10}" title="${tr("Оценка 0–10", "Baho 0–10")}" />
+              </div>
+            </div>
+          ` : ""}
         </div>
+      `;
+    }).join("");
+
+    const linkInputId = `${scopePrefix}_link_inp`;
+    hostEl.innerHTML = `
+      <div class="sa-multi-head">
+        <span class="sa-multi-title">${tr("Критерии социальной активности (11 направлений)", "Ijtimoiy faollik mezonlari (11 ta yönaliş)")}</span>
+        <span class="sa-reg-preview-pill">
+          ${tr("Выбрано", "Tanlandi")}: ${checkedCount}/11 • ${tr("Итого в карте", "Kartada jami")}: ${formatCleanNum(projectedTotal)} / 100 ${tr("б.", "ball")}
+        </span>
       </div>
-      <div class="form-group" style="margin-bottom:0;">
-        <label class="form-label">${tr("Подтверждающая ссылка (необязательно)", "Asoslovçi havola (ixtiyoriy)")}</label>
-        <input type="url" id="monSaCreateLinkInput" class="form-input" placeholder="https://t.me/... или ссылка на сертификат / протокол" />
+      <div class="sa-multi-sub">
+        ${tr(
+          "Отметьте нужные критерии (необязательно заполнять все сразу) и выберите оценку по 10-бальной шкале. Остальные критерии можно будет дополнить позже в карточке.",
+          "Kerakli mezonlarni belgilang (hammasini birdan töldiriş şart emas) va 10 ballik şkala böyiça baholang. Qolgan mezonlarni keyinroq kartada davom ettiriş mumkin."
+        )}
+      </div>
+
+      <div class="sa-crit-checklist">
+        ${cardsHtml}
+      </div>
+
+      <div class="form-group" style="margin-top:10px; margin-bottom:0;">
+        <label class="form-label" style="font-size:11px;">${tr("Подтверждающая ссылка (необязательно)", "Asoslovçi havola (ixtiyoriy)")}</label>
+        <input type="url" id="${linkInputId}" class="form-input" value="${esc(draftObj.link || "")}" placeholder="https://t.me/... ${tr("или ссылка на сертификат / протокол", "yoki sertifikat / bayonnoma havolasi")}" />
       </div>
     `;
 
-    if (typeof window.renderCustomSelect === "function") {
-      window.renderCustomSelect("monSaCreateCritWrap", critOpts, _saCreateDraft.criterionKey, (val) => {
-        _saCreateDraft.criterionKey = val;
-        const nextCrit = getSaCriterionByKey(val);
-        const firstCond = nextCrit.conditions && nextCrit.conditions[0];
-        _saCreateDraft.conditionId = firstCond ? firstCond.id : "";
-        _saCreateDraft.score10 = firstCond ? firstCond.score10 : 10;
-        renderSaCreateFields();
-      });
-      window.renderCustomSelect("monSaCreateCondWrap", condOpts, _saCreateDraft.conditionId, (val) => {
-        _saCreateDraft.conditionId = val;
-        const picked = conds.find(x => x.id === val);
-        if (picked) _saCreateDraft.score10 = picked.score10;
-        renderSaCreateFields();
-      });
-    }
+    // Рендерим custom-select условий для всех включённых критериев
+    allCrits.forEach(c => {
+      const d = draftObj.items[c.key];
+      if (!d || !d.enabled) return;
+      const conds = c.conditions || [];
+      const condOpts = conds.map(x => ({ value: x.id, label: getSaConditionLabel(x) }));
+      const wrapId = `${scopePrefix}_cond_${c.key}`;
+      if (typeof window.renderCustomSelect === "function") {
+        window.renderCustomSelect(wrapId, condOpts, d.conditionId, (val) => {
+          d.conditionId = val;
+          const picked = conds.find(x => x.id === val);
+          if (picked) d.score10 = picked.score10;
+          onChangeCb();
+        });
+      }
+    });
 
-    host.querySelectorAll("[data-sa-create-pill]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        _saCreateDraft.score10 = clampScore10(btn.getAttribute("data-sa-create-pill"));
-        renderSaCreateFields();
+    // Обработчики включения/отключения категории
+    hostEl.querySelectorAll("[data-sa-toggle-row]").forEach(rowHead => {
+      rowHead.addEventListener("click", (e) => {
+        const key = rowHead.getAttribute("data-sa-toggle-row");
+        const cb = rowHead.querySelector("[data-sa-cb]");
+        if (e.target === cb) {
+          draftObj.items[key].enabled = cb.checked;
+        } else {
+          draftObj.items[key].enabled = !draftObj.items[key].enabled;
+        }
+        onChangeCb();
       });
     });
 
-    const numInp = document.getElementById("monSaCreateScoreInput");
-    if (numInp) {
-      numInp.addEventListener("input", () => {
-        _saCreateDraft.score10 = clampScore10(numInp.value);
-        const pill = host.querySelector(".sa-reg-preview-pill");
-        const pts = score10ToRegulationPoints(_saCreateDraft.criterionKey, _saCreateDraft.score10);
-        const c = getSaCriterionByKey(_saCreateDraft.criterionKey);
+    // Кнопки быстрых оценок 0..10
+    hostEl.querySelectorAll("[data-sa-pill]").forEach(btn => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const key = btn.getAttribute("data-sa-crit");
+        const val = clampScore10(btn.getAttribute("data-sa-pill"));
+        draftObj.items[key].enabled = true;
+        draftObj.items[key].score10 = val;
+        onChangeCb();
+      });
+    });
+
+    // Поле точного числового ввода (например 7.5)
+    hostEl.querySelectorAll("[data-sa-num]").forEach(inp => {
+      inp.addEventListener("input", (e) => {
+        e.stopPropagation();
+        const key = inp.getAttribute("data-sa-num");
+        draftObj.items[key].enabled = true;
+        draftObj.items[key].score10 = clampScore10(inp.value);
+        // Обновляем бейдж строки и общую плашку без потери фокуса ввода
+        const card = inp.closest(".sa-crit-card");
+        const pill = card ? card.querySelector(".sa-crit-pts-pill") : null;
+        const cMeta = getSaCriterionByKey(key);
+        const pts = score10ToRegulationPoints(key, draftObj.items[key].score10);
         if (pill) {
-          pill.textContent = `${c.key === "penalty" ? "-" : ""}${formatCleanNum(pts)} / ${c.maxPoints} ${tr("баллов по регламенту", "ball (metodika böyiça)")}`;
+          pill.textContent = `${key === "penalty" ? "-" : ""}${formatCleanNum(pts)} / ${cMeta.maxPoints} ${tr("б.", "ball")}`;
         }
-        host.querySelectorAll("[data-sa-create-pill]").forEach(b => {
-          b.classList.toggle("active", Number(b.getAttribute("data-sa-create-pill")) === Number(_saCreateDraft.score10));
+        if (card) {
+          card.querySelectorAll("[data-sa-pill]").forEach(b => {
+            b.classList.toggle("active", Number(b.getAttribute("data-sa-pill")) === Number(draftObj.items[key].score10));
+          });
+        }
+        // Пересчитываем верхнюю плашку итогов
+        let cCnt = 0;
+        const mScores = new Map();
+        existingMap.forEach((v, k) => mScores.set(k, v.points));
+        SA_CRITERIA.forEach(cr => {
+          const it = draftObj.items[cr.key];
+          if (it && it.enabled) {
+            cCnt++;
+            mScores.set(cr.key, score10ToRegulationPoints(cr.key, it.score10));
+          }
         });
+        let rSum = 0;
+        mScores.forEach(v => { rSum += v; });
+        const pIt = draftObj.items["penalty"];
+        const pPts = (pIt && pIt.enabled) ? score10ToRegulationPoints("penalty", pIt.score10) : (existingSum ? existingSum.penaltyPoints : 0);
+        const tot = Math.max(0, Math.min(100, Math.round((rSum - pPts) * 10) / 10));
+        const topPill = hostEl.querySelector(".sa-reg-preview-pill");
+        if (topPill) {
+          topPill.textContent = `${tr("Выбрано", "Tanlandi")}: ${cCnt}/11 • ${tr("Итого в карте", "Kartada jami")}: ${formatCleanNum(tot)} / 100 ${tr("б.", "ball")}`;
+        }
+      });
+    });
+
+    const linkInp = document.getElementById(linkInputId);
+    if (linkInp) {
+      linkInp.addEventListener("input", () => {
+        draftObj.link = linkInp.value;
       });
     }
   }
@@ -3606,7 +3904,7 @@
       const debtWrap = document.getElementById("monDebtWrap");
       wrap = document.createElement("div");
       wrap.id = "monSocialActivityCreateWrap";
-      wrap.className = "sa-create-panel hidden";
+      wrap.className = "sa-multi-builder hidden";
       if (debtWrap && debtWrap.parentNode) {
         debtWrap.insertAdjacentElement("afterend", wrap);
       }
@@ -3614,26 +3912,19 @@
     const isSa = typeof monModalCategory !== "undefined" && monModalCategory === SA_CATEGORY_KEY;
     wrap.classList.toggle("hidden", !isSa);
     if (isSa) {
-      renderSaCreateFields();
+      const stId = typeof monModalStudentId !== "undefined" ? monModalStudentId : "";
+      renderSaMultiChecklistUi(wrap, _saCreateMultiDraft, stId, "saCreate", () => {
+        syncMonitoringModalSocialActivityUi();
+      });
     }
   }
 
-  // ---------- 8.4 ПОДДЕРЖКА ССЫЛОК В ЗАПИСЯХ МОНИТОРИНГА + БЫСТРОЕ ОЦЕНИВАНИЕ В КАРТОЧКЕ ----------
-  const _saQuickDrafts = {};
-
-  function getSaQuickDraft(recId) {
-    if (!_saQuickDrafts[recId]) {
-      _saQuickDrafts[recId] = { criterionKey: "circles", conditionId: "c1", score10: 10 };
-    }
-    return _saQuickDrafts[recId];
-  }
-
+  // ---------- 8.4 ПОДДЕРЖКА ССЫЛОК И 11 КАТЕГОРИЙ ПРИ ПРОДОЛЖЕНИИ ЗАПИСИ В КАРТОЧКЕ ----------
   function renderSaQuickControls(rec) {
     const recId = rec.id;
     const noteInp = document.getElementById(`noteInput_${recId}`);
     if (!noteInp) return;
 
-    // Скрываем нерелевантные селекторы категории долга/курения и галочку снятия с учёта для годовой карты соц. активности
     const oldCatWrap = document.getElementById(`monQuickCatWrap_${recId}`);
     if (oldCatWrap) oldCatWrap.classList.add("hidden");
     const posCheck = document.getElementById(`posCheck_${recId}`);
@@ -3643,92 +3934,16 @@
     if (!panel) {
       panel = document.createElement("div");
       panel.id = `monSaQuickPanel_${recId}`;
-      panel.className = "sa-create-panel";
+      panel.className = "sa-multi-builder";
       panel.style.marginTop = "8px";
       panel.style.marginBottom = "8px";
       noteInp.parentNode.insertBefore(panel, noteInp);
     }
 
-    const draft = getSaQuickDraft(recId);
-    const allCrits = getSaAllCriterionItems();
-    const crit = getSaCriterionByKey(draft.criterionKey);
-    const conds = crit.conditions || [];
-    if (!conds.some(c => c.id === draft.conditionId)) {
-      draft.conditionId = conds[0] ? conds[0].id : "";
-      if (conds[0]) draft.score10 = conds[0].score10;
-    }
-
-    const critOpts = allCrits.map(c => ({
-      value: c.key,
-      label: `${getSaCriterionLabel(c)} (${c.key === "penalty" ? "-15" : c.maxPoints} ${tr("б.", "ball")})`
-    }));
-    const condOpts = conds.map(c => ({
-      value: c.id,
-      label: getSaConditionLabel(c)
-    }));
-
-    const regPts = score10ToRegulationPoints(crit.key, draft.score10);
-    const pills1to10 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `
-      <button type="button" class="sa-score-pill ${Number(draft.score10) === n ? "active" : ""}" data-sa-q-pill="${n}">${n}</button>
-    `).join("");
-
-    panel.innerHTML = `
-      <div class="sa-create-head">
-        <span class="sa-create-title">${tr("Новая оценка активности (0–10)", "Yangi faollik bahosi (0–10)")}</span>
-        <span class="sa-reg-preview-pill" id="monSaQuickRegPill_${recId}">${crit.key === "penalty" ? "-" : ""}${formatCleanNum(regPts)} / ${crit.maxPoints} ${tr("б.", "ball")}</span>
-      </div>
-      <div class="form-group" style="margin-bottom:8px;">
-        <div class="custom-select" id="monSaQuickCritWrap_${recId}"></div>
-      </div>
-      <div class="form-group" style="margin-bottom:8px;">
-        <div class="custom-select" id="monSaQuickCondWrap_${recId}"></div>
-      </div>
-      <div class="sa-score-pills-row">${pills1to10}</div>
-      <div class="sa-score-input-row">
-        <input type="number" id="monSaQuickScoreInput_${recId}" class="form-input sa-score-num-input" min="0" max="10" step="0.5" value="${draft.score10}" />
-        <input type="url" id="monSaQuickLinkInput_${recId}" class="form-input" style="flex:1 1 180px;" placeholder="${tr("Ссылка на подтверждение (https://...)", "Asoslovçi havola (https://...)")}" />
-      </div>
-    `;
-
-    if (typeof window.renderCustomSelect === "function") {
-      window.renderCustomSelect(`monSaQuickCritWrap_${recId}`, critOpts, draft.criterionKey, (val) => {
-        draft.criterionKey = val;
-        const nc = getSaCriterionByKey(val);
-        const fc = nc.conditions && nc.conditions[0];
-        draft.conditionId = fc ? fc.id : "";
-        draft.score10 = fc ? fc.score10 : 10;
-        renderSaQuickControls(rec);
-      });
-      window.renderCustomSelect(`monSaQuickCondWrap_${recId}`, condOpts, draft.conditionId, (val) => {
-        draft.conditionId = val;
-        const pc = conds.find(x => x.id === val);
-        if (pc) draft.score10 = pc.score10;
-        renderSaQuickControls(rec);
-      });
-    }
-
-    panel.querySelectorAll("[data-sa-q-pill]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        draft.score10 = clampScore10(btn.getAttribute("data-sa-q-pill"));
-        renderSaQuickControls(rec);
-      });
+    const draft = getSaQuickMultiDraft(recId);
+    renderSaMultiChecklistUi(panel, draft, rec.studentId, `saQ_${recId}`, () => {
+      renderSaQuickControls(rec);
     });
-
-    const qNum = document.getElementById(`monSaQuickScoreInput_${recId}`);
-    if (qNum) {
-      qNum.addEventListener("input", () => {
-        draft.score10 = clampScore10(qNum.value);
-        const pill = document.getElementById(`monSaQuickRegPill_${recId}`);
-        const pts = score10ToRegulationPoints(draft.criterionKey, draft.score10);
-        const c = getSaCriterionByKey(draft.criterionKey);
-        if (pill) {
-          pill.textContent = `${c.key === "penalty" ? "-" : ""}${formatCleanNum(pts)} / ${c.maxPoints} ${tr("б.", "ball")}`;
-        }
-        panel.querySelectorAll("[data-sa-q-pill]").forEach(b => {
-          b.classList.toggle("active", Number(b.getAttribute("data-sa-q-pill")) === Number(draft.score10));
-        });
-      });
-    }
   }
 
   function enhanceRenderedSocialActivityCards() {
@@ -3736,6 +3951,10 @@
     const stState = getState();
     const container = document.getElementById("monitoringCardsContainer");
     if (!container) return;
+
+    const ratingList = computeAllStudentsSocialRating();
+    const ratingMap = new Map();
+    ratingList.forEach(x => ratingMap.set(x.student.id, x));
 
     container.querySelectorAll(".diary-card[data-diary-rec-id]").forEach(card => {
       const recId = card.getAttribute("data-diary-rec-id");
@@ -3756,11 +3975,10 @@
         topActions.insertBefore(sumBtn, topActions.firstChild);
       }
 
-      // Информационная плашка текущего индекса и статуса гранта в верхней части карточки
+      // Плашка с текущим рейтингом студента, показателем и накопленными баллами по критериям
       const topRow = card.querySelector(".st-card-top");
       if (topRow && !card.querySelector(".sa-card-summary-banner")) {
-        const ratingList = computeAllStudentsSocialRating();
-        const rItem = ratingList.find(x => x.student.id === rec.studentId);
+        const rItem = ratingMap.get(rec.studentId);
         const rankStr = rItem ? `#${rItem.globalRank} / ${rItem.globalTotal}` : "—";
         const grantHtml = sum.grantTier === "100"
           ? `<span class="sa-grant-pill g100">${tr("Достоин 100% гранта", "100% grantga munosib")}</span>`
@@ -3768,27 +3986,38 @@
               ? `<span class="sa-grant-pill">${tr("Достоин 50% гранта", "50% grantga munosib")}</span>`
               : "");
 
+        const evaluatedChips = sum.breakdown
+          .filter(b => b.evaluated)
+          .map(b => `<span class="sa-mini-cat-chip">${esc(getSaCriterionShortLabel(b))}: <strong>${formatCleanNum(b.points)}/${b.maxPoints}</strong></span>`)
+          .join("");
+        const penChip = sum.penaltyPoints > 0
+          ? `<span class="sa-mini-cat-chip" style="border-color:rgba(239,68,68,0.35); color:#dc2626;">${tr("Штраф", "Çegirma")}: <strong>-${formatCleanNum(sum.penaltyPoints)}</strong></span>`
+          : "";
+
         const banner = document.createElement("div");
         banner.className = "sa-card-summary-banner";
         banner.innerHTML = `
-          <div class="sa-card-score-main">
-            <div class="sa-card-score-ring-mini">${sum.percentage}%</div>
-            <div>
-              <div style="font-weight:800; font-size:13px; color:var(--text);">
-                ${tr(sum.levelRu, sum.levelOz)} • <span style="color:var(--accent);">${tr("Рейтинг", "Reyting")}: ${rankStr}</span>
+          <div class="sa-card-summary-top">
+            <div class="sa-card-score-main">
+              <div class="sa-card-score-ring-mini">${sum.percentage}%</div>
+              <div>
+                <div style="font-weight:800; font-size:13.5px; color:var(--text);">
+                  ${formatCleanNum(sum.totalScore)} / 100 ${tr("баллов", "ball")} • <span style="color:var(--accent);">${tr("Рейтинг", "Reyting")}: ${rankStr}</span>
+                </div>
+                <div class="st-meta">${tr(sum.levelRu, sum.levelOz)} • ${tr("Заполнено критериев", "Töldirilgan mezonlar")}: ${sum.evaluatedCount} / 11</div>
               </div>
-              <div class="st-meta">${tr("Оценено критериев", "Baholangan mezonlar")}: ${sum.evaluatedCount} / 11 (${formatCleanNum(sum.totalScore)} / 100 ${tr("б.", "ball")})</div>
+            </div>
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              ${grantHtml}
+              <button type="button" class="btn-export sm" onclick="window.openSocialActivityRatingModal()">${tr("Рейтинг", "Reyting")}</button>
             </div>
           </div>
-          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-            ${grantHtml}
-            <button type="button" class="btn-export sm" onclick="window.openSocialActivityRatingModal()">${tr("Рейтинг", "Reyting")}</button>
-          </div>
+          ${(evaluatedChips || penChip) ? `<div class="sa-card-chips-wrap">${evaluatedChips}${penChip}</div>` : ""}
         `;
         topRow.insertAdjacentElement("afterend", banner);
       }
 
-      // Обогащаем каждую запись внутри карточки: бейдж критерия, оценка X/10, балл по методике и ссылка
+      // Обогащаем каждую запись внутри карточки: бейджи всех оценённых в этой записи критериев + ссылка
       const sortedEntries = typeof sortDiaryEntriesNewestFirst === "function"
         ? sortDiaryEntriesNewestFirst(rec.entries || [])
         : (rec.entries || []).map((ent, origIdx) => ({ ent, origIdx }));
@@ -3800,25 +4029,18 @@
         const ent = pair ? pair.ent : null;
         if (!ent) return;
 
-        if (ent.saCriterion) {
-          const cMeta = getSaCriterionByKey(ent.saCriterion);
-          const dateRow = el.querySelector(".diary-entry-date");
-          if (dateRow) {
-            const regPts = ent.saRegPoints !== undefined ? ent.saRegPoints : score10ToRegulationPoints(ent.saCriterion, ent.saScore10);
+        const items = extractSaItemsFromEntry(ent);
+        const dateRow = el.querySelector(".diary-entry-date");
+        if (items.length && dateRow) {
+          items.forEach(it => {
+            const cMeta = getSaCriterionByKey(it.criterion);
+            const regPts = it.regPoints !== undefined ? it.regPoints : score10ToRegulationPoints(it.criterion, it.score10);
             const scoreBadge = document.createElement("span");
-            scoreBadge.className = "badge-pill work";
+            scoreBadge.className = it.criterion === "penalty" ? "badge-pill rent" : "badge-pill work";
             scoreBadge.style.cssText = "font-size:10.5px; padding:1px 8px;";
-            scoreBadge.textContent = `${getSaCriterionLabel(cMeta)}: ${formatCleanNum(ent.saScore10)}/10 → ${ent.saCriterion === "penalty" ? "-" : ""}${formatCleanNum(regPts)}/${cMeta.maxPoints} ${tr("б.", "ball")}`;
+            scoreBadge.textContent = `${getSaCriterionShortLabel(cMeta)}: ${formatCleanNum(it.score10)}/10 → ${it.criterion === "penalty" ? "-" : ""}${formatCleanNum(regPts)}/${cMeta.maxPoints} ${tr("б.", "ball")}`;
             dateRow.appendChild(scoreBadge);
-          }
-          if (ent.saConditionText) {
-            const condDiv = document.createElement("div");
-            condDiv.className = "st-meta";
-            condDiv.style.marginBottom = "4px";
-            condDiv.textContent = ent.saConditionText;
-            const textDiv = el.querySelector(":scope > div:nth-child(2)");
-            if (textDiv) el.insertBefore(condDiv, textDiv);
-          }
+          });
         }
 
         if (ent.link && /^https?:\/\//i.test(String(ent.link).trim())) {
@@ -3897,7 +4119,7 @@
       const y = 198 + idx * 45;
       const barW = 540;
       const fillW = Math.round((item.pct / 100) * barW);
-      const label = esc(getSaCriterionLabel(item));
+      const label = esc(getSaCriterionShortLabel(item));
       const scoreTxt = `${formatCleanNum(item.points)} / ${item.maxPoints}`;
       return `
         <g transform="translate(360, ${y})">
@@ -4077,7 +4299,7 @@
         </div>
         <div class="sa-crit-body">
           <div class="sa-crit-top">
-            <span class="sa-crit-name" title="${esc(getSaCriterionLabel(item))}">${esc(getSaCriterionLabel(item))}</span>
+            <span class="sa-crit-name" title="${esc(getSaCriterionLabel(item))}">${esc(getSaCriterionShortLabel(item))}</span>
             <span class="sa-crit-val">${formatCleanNum(item.points)} <span>/ ${item.maxPoints}</span></span>
           </div>
           <div class="sa-crit-track">
@@ -4387,7 +4609,6 @@
       </div>
     `;
 
-    // Заполняем дизайнерские селекты фильтров
     const tutors = (stState.users || []).filter(u => u.role === "tutor");
     const tutorOpts = [{ value: "all", label: tr("Все тюторы", "Barça tyutorlar") }, ...tutors.map(u => ({ value: u.id, label: u.name }))];
     const courseOpts = [
@@ -4499,7 +4720,82 @@
     }
   }
 
-  // ---------- 8.8 ПЕРЕХВАТ СОХРАНЕНИЯ И РЕНДЕРА МОНИТОРИНГА ----------
+  // ---------- 8.8 ВНЕДРЕНИЕ ПОКАЗАТЕЛЯ СОЦИАЛЬНОЙ АКТИВНОСТИ В WORD-КАРТОЧКУ СТУДЕНТА (DOCX) ----------
+  function buildStudentCardDocxSocialActivityXml(studentId) {
+    const sum = computeStudentSocialActivitySummary(studentId);
+    const ratingList = computeAllStudentsSocialRating();
+    const rItem = ratingList.find(x => x.student.id === studentId);
+    const rankStr = rItem ? `#${rItem.globalRank} ${tr("из", "dan")} ${rItem.globalTotal}` : "—";
+
+    const parts = [];
+    if (typeof docxPara === "function" && typeof docxRun === "function") {
+      parts.push(docxPara(
+        docxRun(tr("Индекс социальной активности (Приказ №186 / ПКМ №149):", "Ijtimoiy faollik indeksi (186-buyruq / VM 149-qaror):"), { bold: true, sz: 26, color: "14171F" }),
+        { before: 160, after: 50 }
+      ));
+
+      const mainLine = `${tr("Итоговый показатель", "Yakuniy körsatkiç")}: ${formatCleanNum(sum.totalScore)} / 100 ${tr("баллов", "ball")} (${sum.percentage}%)  •  ${tr(sum.levelRu, sum.levelOz)}  •  ${tr("Место в рейтинге", "Reytingdagi örni")}: ${rankStr}`;
+      parts.push(docxPara(
+        docxRun(mainLine, { bold: true, sz: 24, color: sum.totalScore >= 70 ? "059669" : "2563EB" }),
+        { left: 260, after: 40 }
+      ));
+
+      if (sum.grantTier === "100") {
+        parts.push(docxPara(
+          docxRun(tr("Рекомендация по рейтингу: студент достоин перевода на 100% образовательный грант.", "Reyting böyiça tavsiya: talaba 100% ta’lim grantiga ötkazişga munosib."), { bold: true, sz: 23, color: "047857" }),
+          { left: 260, after: 40 }
+        ));
+      } else if (sum.grantTier === "50") {
+        parts.push(docxPara(
+          docxRun(tr("Рекомендация по рейтингу: студент достоин перевода на 50% образовательный грант.", "Reyting böyiça tavsiya: talaba 50% ta’lim grantiga ötkazişga munosib."), { bold: true, sz: 23, color: "047857" }),
+          { left: 260, after: 40 }
+        ));
+      }
+
+      const evaluated = sum.breakdown.filter(b => b.evaluated);
+      if (evaluated.length) {
+        evaluated.forEach(b => {
+          parts.push(docxPara(
+            docxRun(`• ${getSaCriterionShortLabel(b)}: `, { bold: true, sz: 22 }) +
+            docxRun(`${formatCleanNum(b.points)} / ${b.maxPoints} ${tr("б.", "ball")} (${tr("оценка тютора", "tyutor bahosi")}: ${formatCleanNum(b.score10)}/10)`, { sz: 22 }),
+            { left: 340, before: 10, after: 25 }
+          ));
+        });
+        if (sum.penaltyPoints > 0) {
+          parts.push(docxPara(
+            docxRun(`• ${tr("Дисциплинарный вычет", "Intizomiy çegirma")}: -${formatCleanNum(sum.penaltyPoints)} ${tr("б.", "ball")}`, { bold: true, sz: 22, color: "DC2626" }),
+            { left: 340, before: 10, after: 25 }
+          ));
+        }
+      } else {
+        parts.push(docxPara(
+          docxRun(tr("Оценки по критериям социальной активности ещё не выставлены.", "Ijtimoiy faollik mezonlari böyiça baholar hali qöyilmagan."), { italic: true, sz: 22, color: "6B7280" }),
+          { left: 260, after: 40 }
+        ));
+      }
+    }
+    return parts.join("");
+  }
+
+  // ---------- 8.9 ПЕРЕХВАТ МОДАЛКИ МОНИТОРИНГА, СОХРАНЕНИЯ И ЭКСПОРТА DOCX ----------
+  function collectCheckedSaItems(draftObj) {
+    const items = [];
+    getSaAllCriterionItems().forEach(c => {
+      const d = draftObj.items[c.key];
+      if (!d || !d.enabled) return;
+      const cond = (c.conditions || []).find(x => x.id === d.conditionId);
+      const s10 = clampScore10(d.score10);
+      items.push({
+        criterion: c.key,
+        conditionId: cond ? cond.id : "",
+        conditionText: cond ? getSaConditionLabel(cond) : "",
+        score10: s10,
+        regPoints: score10ToRegulationPoints(c.key, s10)
+      });
+    });
+    return items;
+  }
+
   function installSocialActivityHooks() {
     ensureSocialActivityCategoryRegistered();
     ensureSocialActivityStyles();
@@ -4521,6 +4817,7 @@
     if (typeof origOpenMon === "function" && !origOpenMon.__saWrapped) {
       const w = function() {
         ensureSocialActivityCategoryRegistered();
+        _saCreateMultiDraft = createEmptySaDraftMap();
         const res = origOpenMon.apply(this, arguments);
         syncMonitoringModalSocialActivityUi();
         return res;
@@ -4529,29 +4826,55 @@
       window.openMonitoringModal = w;
     }
 
+    // Мгновенно ловим выбор «Ijtimoiy faollik» / «Социальная активность» в кастомном селекте модалки мониторинга
+    document.addEventListener("click", (e) => {
+      if (!e.target || !e.target.closest) return;
+      if (e.target.closest("#monCategorySelectWrap") || e.target.closest("#monStudentSelectWrap")) {
+        setTimeout(() => syncMonitoringModalSocialActivityUi(), 0);
+      }
+      if (e.target.closest("header.topbar")) {
+        setTimeout(() => injectMethodologyHandbookLink(), 25);
+      }
+    });
+
     const origSaveMon = window.saveMonitoringRecord;
     if (typeof origSaveMon === "function" && !origSaveMon.__saWrapped) {
       const w = function() {
+        const isSa = typeof monModalCategory !== "undefined" && monModalCategory === SA_CATEGORY_KEY && typeof monModalStudentId !== "undefined";
+        const checkedItems = isSa ? collectCheckedSaItems(_saCreateMultiDraft) : [];
+        const linkVal = isSa ? String(_saCreateMultiDraft.link || "").trim() : "";
+
+        // Если заметка не заполнена вручную — подставляем краткий перечень выбранных критериев
+        const initNoteEl = document.getElementById("monInitialNote");
+        if (isSa && initNoteEl && !initNoteEl.value.trim() && checkedItems.length) {
+          initNoteEl.value = checkedItems.map(it => {
+            const cm = getSaCriterionByKey(it.criterion);
+            return `${getSaCriterionShortLabel(cm)} (${formatCleanNum(it.score10)}/10)`;
+          }).join("; ");
+        }
+
         const res = origSaveMon.apply(this, arguments);
-        if (typeof monModalCategory !== "undefined" && monModalCategory === SA_CATEGORY_KEY && typeof monModalStudentId !== "undefined") {
+
+        if (isSa) {
           const stState = getState();
           const rec = (stState.monitoring || []).find(m => m && m.studentId === monModalStudentId && isSocialActivityRecord(m));
           if (rec && Array.isArray(rec.entries) && rec.entries.length) {
             rec.cardType = "social_activity";
+            rec.status = "active";
             const lastEnt = rec.entries[rec.entries.length - 1];
-            const crit = getSaCriterionByKey(_saCreateDraft.criterionKey);
-            const cond = (crit.conditions || []).find(c => c.id === _saCreateDraft.conditionId);
-            const s10 = clampScore10(_saCreateDraft.score10);
-            const regPts = score10ToRegulationPoints(crit.key, s10);
-            const linkVal = String(document.getElementById("monSaCreateLinkInput")?.value || "").trim();
-
-            lastEnt.saCriterion = crit.key;
-            lastEnt.saConditionId = cond ? cond.id : "";
-            lastEnt.saConditionText = cond ? getSaConditionLabel(cond) : "";
-            lastEnt.saScore10 = s10;
-            lastEnt.saRegPoints = regPts;
+            lastEnt.type = "normal";
+            lastEnt.category = SA_CATEGORY_KEY;
+            if (checkedItems.length) {
+              lastEnt.saItems = checkedItems;
+              lastEnt.saCriterion = checkedItems[0].criterion;
+              lastEnt.saConditionId = checkedItems[0].conditionId;
+              lastEnt.saConditionText = checkedItems[0].conditionText;
+              lastEnt.saScore10 = checkedItems[0].score10;
+              lastEnt.saRegPoints = checkedItems[0].regPoints;
+            }
             if (linkVal) lastEnt.link = linkVal;
 
+            _saCreateMultiDraft = createEmptySaDraftMap();
             if (typeof window.saveState === "function") window.saveState();
             if (typeof window.syncSpecificTutorFolder === "function") window.syncSpecificTutorFolder(rec.tutorId);
             evaluateAndNotifyGrantEligibility(rec.studentId, true);
@@ -4570,45 +4893,41 @@
         const stState = getState();
         const rec = (stState.monitoring || []).find(m => m && m.id === recId);
         const isSa = isSocialActivityRecord(rec);
-        let saSnap = null;
+        let checkedItems = [];
+        let linkVal = "";
+
         if (isSa) {
-          const draft = getSaQuickDraft(recId);
-          const crit = getSaCriterionByKey(draft.criterionKey);
-          const cond = (crit.conditions || []).find(c => c.id === draft.conditionId);
-          const scoreInp = document.getElementById(`monSaQuickScoreInput_${recId}`);
-          const linkInp = document.getElementById(`monSaQuickLinkInput_${recId}`);
-          const s10 = clampScore10(scoreInp ? scoreInp.value : draft.score10);
-          saSnap = {
-            saCriterion: crit.key,
-            saConditionId: cond ? cond.id : "",
-            saConditionText: cond ? getSaConditionLabel(cond) : "",
-            saScore10: s10,
-            saRegPoints: score10ToRegulationPoints(crit.key, s10),
-            link: String(linkInp ? linkInp.value : "").trim()
-          };
-          // Если текст заметки оставили пустым — автоматически подставляем название условия по методике
+          const draft = getSaQuickMultiDraft(recId);
+          checkedItems = collectCheckedSaItems(draft);
+          linkVal = String(draft.link || "").trim();
           const noteEl = document.getElementById(`noteInput_${recId}`);
-          if (noteEl && !noteEl.value.trim() && saSnap.saConditionText) {
-            noteEl.value = saSnap.saConditionText;
+          if (noteEl && !noteEl.value.trim() && checkedItems.length) {
+            noteEl.value = checkedItems.map(it => {
+              const cm = getSaCriterionByKey(it.criterion);
+              return `${getSaCriterionShortLabel(cm)} (${formatCleanNum(it.score10)}/10)`;
+            }).join("; ");
           }
         }
 
         const prevLen = rec && Array.isArray(rec.entries) ? rec.entries.length : 0;
         const res = origAddEntry.apply(this, arguments);
 
-        if (isSa && rec && Array.isArray(rec.entries) && rec.entries.length > prevLen && saSnap) {
+        if (isSa && rec && Array.isArray(rec.entries) && rec.entries.length > prevLen) {
           const addedEnt = rec.entries[rec.entries.length - 1];
           addedEnt.category = SA_CATEGORY_KEY;
-          addedEnt.saCriterion = saSnap.saCriterion;
-          addedEnt.saConditionId = saSnap.saConditionId;
-          addedEnt.saConditionText = saSnap.saConditionText;
-          addedEnt.saScore10 = saSnap.saScore10;
-          addedEnt.saRegPoints = saSnap.saRegPoints;
-          if (saSnap.link) addedEnt.link = saSnap.link;
-          // Социальная активность — накопительная карта за учебный год, не уводим в архив по автословам
           addedEnt.type = "normal";
           rec.status = "active";
+          if (checkedItems.length) {
+            addedEnt.saItems = checkedItems;
+            addedEnt.saCriterion = checkedItems[0].criterion;
+            addedEnt.saConditionId = checkedItems[0].conditionId;
+            addedEnt.saConditionText = checkedItems[0].conditionText;
+            addedEnt.saScore10 = checkedItems[0].score10;
+            addedEnt.saRegPoints = checkedItems[0].regPoints;
+          }
+          if (linkVal) addedEnt.link = linkVal;
 
+          _saQuickMultiDrafts[recId] = createEmptySaDraftMap();
           if (typeof window.saveState === "function") window.saveState();
           if (typeof window.syncSpecificTutorFolder === "function") window.syncSpecificTutorFolder(rec.tutorId);
           evaluateAndNotifyGrantEligibility(rec.studentId, true);
@@ -4618,6 +4937,55 @@
       };
       w.__saWrapped = true;
       window.addMonitoringEntry = w;
+    }
+
+    // Внедряем показатель социальной активности в экспорт карточки студента в Word (DOCX)
+    const origExportStudentDocx = window.exportStudentCardDocx;
+    if (typeof origExportStudentDocx === "function" && !origExportStudentDocx.__saWrapped) {
+      const w = async function(studentId) {
+        const origZip = window.buildDocxZipBlob;
+        if (typeof origZip === "function" && studentId) {
+          window.buildDocxZipBlob = function(entries) {
+            try {
+              if (Array.isArray(entries)) {
+                const docEntry = entries.find(e => e && e.name === "word/document.xml" && typeof e.data === "string");
+                if (docEntry) {
+                  const saXml = buildStudentCardDocxSocialActivityXml(studentId);
+                  if (saXml) {
+                    const anchorRu = "<w:p><w:pPr><w:spacing w:before=\"180\" w:after=\"60\"/><w:ind w:left=\"0\"/></w:pPr><w:r><w:rPr>";
+                    const markerIdx = docEntry.data.indexOf("Записи из мониторинга и дневников:");
+                    const markerOzIdx = docEntry.data.indexOf("Monitoring va kundalik qaydlari:");
+                    const targetIdx = markerIdx !== -1 ? markerIdx : markerOzIdx;
+                    if (targetIdx !== -1) {
+                      const pStart = docEntry.data.lastIndexOf("<w:p>", targetIdx);
+                      if (pStart !== -1) {
+                        docEntry.data = docEntry.data.slice(0, pStart) + saXml + docEntry.data.slice(pStart);
+                      }
+                    } else {
+                      const sectIdx = docEntry.data.indexOf("<w:sectPr>");
+                      if (sectIdx !== -1) {
+                        docEntry.data = docEntry.data.slice(0, sectIdx) + saXml + docEntry.data.slice(sectIdx);
+                      }
+                    }
+                  }
+                }
+              }
+            } catch (err) {
+              console.warn("DOCX social activity injection fallback:", err);
+            }
+            return origZip.apply(this, arguments);
+          };
+        }
+        try {
+          return await origExportStudentDocx.apply(this, arguments);
+        } finally {
+          if (typeof origZip === "function") {
+            window.buildDocxZipBlob = origZip;
+          }
+        }
+      };
+      w.__saWrapped = true;
+      window.exportStudentCardDocx = w;
     }
 
     const origRenderMonList = window.renderMonitoringCardsList;
@@ -4654,12 +5022,6 @@
       w.__saWrapped = true;
       window.loadFromGoogleDrive = w;
     }
-
-    document.addEventListener("click", (e) => {
-      if (e.target && e.target.closest && e.target.closest("header.topbar")) {
-        setTimeout(() => injectMethodologyHandbookLink(), 25);
-      }
-    });
   }
 
   installSocialActivityHooks();
@@ -4669,5 +5031,4 @@
     enhanceRenderedSocialActivityCards();
     scanAllStudentsGrantNotifications();
   }
-
 })();
