@@ -179,6 +179,98 @@
     return best;
   }
 
+  function buildRentLastVisitIndex(rentLogs) {
+    const byId = new Map();
+    const byName = new Map();
+    const aptByStudentId = new Map();
+
+    const putId = (id, ts) => {
+      const k = String(id || "").trim();
+      if (k && ts > (byId.get(k) || 0)) byId.set(k, ts);
+    };
+    const putName = (rawName, ts) => {
+      const nn = normSimpleName(rawName || "");
+      if (nn && ts > (byName.get(nn) || 0)) byName.set(nn, ts);
+    };
+
+    (rentLogs || []).forEach(log => {
+      if (!log) return;
+      const logTs = getLatestEntryTimestamp(log);
+      const currentResIds = new Set();
+
+      if (log.studentId) {
+        currentResIds.add(String(log.studentId).trim());
+        putId(log.studentId, logTs);
+      }
+      if (Array.isArray(log.studentIds)) {
+        log.studentIds.forEach(sid => {
+          const cleanId = String(sid || "").trim();
+          if (cleanId) {
+            currentResIds.add(cleanId);
+            putId(cleanId, logTs);
+          }
+        });
+      }
+      if (Array.isArray(log.residents)) {
+        log.residents.forEach(res => {
+          if (!res) return;
+          if (res.id) {
+            const cleanId = String(res.id).trim();
+            if (cleanId) {
+              currentResIds.add(cleanId);
+              putId(cleanId, logTs);
+            }
+          }
+          if (res.name) putName(res.name, logTs);
+        });
+      }
+      if (log.studentName) {
+        const rawStr = String(log.studentName);
+        if (rawStr.includes(",")) {
+          rawStr.split(",").forEach(part => putName(part, logTs));
+        }
+        putName(rawStr, logTs);
+      }
+
+      // Учитываем также целевых жильцов внутри конкретных записей (включая прошлые записи до выезда)
+      if (Array.isArray(log.entries)) {
+        log.entries.forEach(ent => {
+          if (!ent) return;
+          const d = parseDateSafe(ent.date);
+          const eTs = d ? d.getTime() : 0;
+          if (!eTs) return;
+          if (Array.isArray(ent.targetStudentIds)) {
+            ent.targetStudentIds.forEach(sid => putId(sid, eTs));
+          }
+          if (Array.isArray(ent.targetStudents)) {
+            ent.targetStudents.forEach(tsObj => {
+              if (!tsObj) return;
+              if (tsObj.id) putId(tsObj.id, eTs);
+              if (tsObj.name) putName(tsObj.name, eTs);
+            });
+          }
+        });
+      }
+
+      if (currentResIds.size > 1 || log.isApartmentCard === true) {
+        const aptInfo = {
+          logId: log.id || "",
+          address: String(log.address || "").trim(),
+          count: currentResIds.size,
+          ts: logTs
+        };
+        currentResIds.forEach(sid => {
+          const prev = aptByStudentId.get(sid);
+          if (!prev || aptInfo.ts >= prev.ts) {
+            aptByStudentId.set(sid, aptInfo);
+          }
+        });
+      }
+    });
+
+    return { byId, byName, aptByStudentId };
+  }
+
   function getUnreadMessagesSummary() {
     const me = getMe();
     const st = getState();
@@ -2413,19 +2505,7 @@
       if (ts > (roomLastMap.get(r) || 0)) roomLastMap.set(r, ts);
     });
 
-    const rentByStId = new Map();
-    const rentByName = new Map();
-    rentLogs.forEach(log => {
-      if (!log) return;
-      const ts = getLatestEntryTimestamp(log);
-      if (log.studentId && ts > (rentByStId.get(log.studentId) || 0)) {
-        rentByStId.set(log.studentId, ts);
-      }
-      const nn = normSimpleName(log.studentName || "");
-      if (nn && ts > (rentByName.get(nn) || 0)) {
-        rentByName.set(nn, ts);
-      }
-    });
+    const rentIdx = buildRentLastVisitIndex(rentLogs);
 
     const pendingRounds = [];
     const dormRooms = [...new Set(students.filter(s => s.housingType === "dorm" && String(s.room || "").trim()).map(s => String(s.room).trim()))];
@@ -2441,16 +2521,31 @@
       }
     });
 
+    const seenSharedAptIds = new Set();
     students.filter(s => s.housingType === "rent").forEach(s => {
-      const lastTs = Math.max(rentByStId.get(s.id) || 0, rentByName.get(normSimpleName(s.name)) || 0);
+      const lastTs = Math.max(rentIdx.byId.get(s.id) || 0, rentIdx.byName.get(normSimpleName(s.name)) || 0);
       const daysAgo = lastTs ? Math.floor((nowMs - lastTs) / 86400000) : 999;
       if (daysAgo >= 14) {
-        const shortName = String(s.name || "—").split(" ").slice(0, 2).join(" ");
-        pendingRounds.push({
-          kind: "rent",
-          label: `${tr("Аренда", "Ijara")}: ${shortName}`,
-          daysAgo
-        });
+        const sharedApt = rentIdx.aptByStudentId.get(s.id);
+        if (sharedApt && sharedApt.logId) {
+          if (seenSharedAptIds.has(sharedApt.logId)) return;
+          seenSharedAptIds.add(sharedApt.logId);
+          const aptLabel = sharedApt.address
+            ? (sharedApt.address.length > 32 ? sharedApt.address.slice(0, 30) + "…" : sharedApt.address)
+            : String(s.name || "—").split(" ").slice(0, 2).join(" ");
+          pendingRounds.push({
+            kind: "rent",
+            label: `${tr("Аренда", "Ijara")}: ${aptLabel} (${sharedApt.count})`,
+            daysAgo
+          });
+        } else {
+          const shortName = String(s.name || "—").split(" ").slice(0, 2).join(" ");
+          pendingRounds.push({
+            kind: "rent",
+            label: `${tr("Аренда", "Ijara")}: ${shortName}`,
+            daysAgo
+          });
+        }
       }
     });
     pendingRounds.sort((a, b) => b.daysAgo - a.daysAgo);
@@ -2740,15 +2835,7 @@
       const ts = getLatestEntryTimestamp(l);
       if (ts > (roomLast.get(r) || 0)) roomLast.set(r, ts);
     });
-    const rentLastById = new Map();
-    const rentLastByName = new Map();
-    rentLogs.forEach(l => {
-      if (!l) return;
-      const ts = getLatestEntryTimestamp(l);
-      if (l.studentId && ts > (rentLastById.get(l.studentId) || 0)) rentLastById.set(l.studentId, ts);
-      const nn = normSimpleName(l.studentName || "");
-      if (nn && ts > (rentLastByName.get(nn) || 0)) rentLastByName.set(nn, ts);
-    });
+    const rentIdx = buildRentLastVisitIndex(rentLogs);
     const dormRooms = [...new Set(students.filter(s => s.housingType === "dorm" && String(s.room || "").trim()).map(s => String(s.room).trim()))];
     let totalHousingTargets = dormRooms.length + rentStudents.length;
     let freshHousingTargets = 0;
@@ -2757,7 +2844,7 @@
       if (ts && (nowMs - ts) <= 30 * 86400000) freshHousingTargets++;
     });
     rentStudents.forEach(s => {
-      const ts = Math.max(rentLastById.get(s.id) || 0, rentLastByName.get(normSimpleName(s.name)) || 0);
+      const ts = Math.max(rentIdx.byId.get(s.id) || 0, rentIdx.byName.get(normSimpleName(s.name)) || 0);
       if (ts && (nowMs - ts) <= 30 * 86400000) freshHousingTargets++;
     });
     const b4Pct = totalHousingTargets ? Math.round((freshHousingTargets / totalHousingTargets) * 100) : 0;
@@ -2781,7 +2868,7 @@
       let c = 0;
       (list || []).forEach(rec => {
         if (!rec) return;
-        const involved = isLeader() || (typeof isUserInvolvedInLog === "function" ? isUserInvolvedInLog(rec, me?.id) : rec.tutorId === me?.id);
+        const involved = isLeader() || (typeof isUserInvolvedInLog === "function" ? isUserInvolvedInLog(rec, me?.id) : (rec.tutorId === me?.id || (Array.isArray(rec.tutorIds) && rec.tutorIds.includes(me?.id))));
         if (!involved) return;
         c += (Array.isArray(rec.entries) && rec.entries.length) ? rec.entries.length : 1;
       });
@@ -5291,6 +5378,23 @@
       w.__atmWrapped = true;
       window.saveStudent = w;
     }
+
+    // Хуки на сохранение и обновление записей обходов жилья (обновляют «Мой день» и достижения)
+    ["saveRentLog", "addRentQuickEntry", "addResidentToRentCard", "removeResidentFromRentCard", "deleteRentLog", "saveDormLog", "addDormQuickEntry"].forEach(fnName => {
+      const origFn = window[fnName];
+      if (typeof origFn === "function" && !origFn.__atmWrapped) {
+        const w = function() {
+          const res = origFn.apply(this, arguments);
+          setTimeout(() => {
+            computeUserAchievements(false);
+            renderMyDayDashboardWidget();
+          }, 120);
+          return res;
+        };
+        w.__atmWrapped = true;
+        window[fnName] = w;
+      }
+    });
 
     // Хук на updateChatIndicators (звук нового входящего сообщения + обновление ленты «Мой день»)
     const origChatInd = window.updateChatIndicators;
