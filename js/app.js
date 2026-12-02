@@ -2943,14 +2943,29 @@ function renderStudentsSection() {
                   }))
             : "";
 
+          ensureGoodHousingStyles();
+          const isGoodDormCard = s.housingType === "dorm" && s.room && isDormRoomMarkedGood(s.room);
+          const isGoodRentCard = s.housingType === "rent" && isStudentRentMarkedGood(s);
+          const goodBadgeHtml = isGoodDormCard
+            ? `<span class="good-housing-pill" style="margin-top:6px;">${GOOD_HOUSING_SHIELD_SVG}<span>${t("Хорошая комната", "Yaxşi xona")}</span></span>`
+            : (isGoodRentCard
+                ? `<span class="good-housing-pill" style="margin-top:6px;">${GOOD_HOUSING_SHIELD_SVG}<span>${t("Хорошая квартира", "Yaxşi ijara xonadon")}</span></span>`
+                : "");
+          const goodActionBtnHtml = (s.housingType === "dorm" && s.room)
+            ? `<button type="button" class="st-housing-good-btn ${isGoodDormCard ? 'active' : ''}" onclick="toggleDormRoomGoodByRoom('${String(s.room).replace(/'/g, "\'")}')" title="${t("Отметить / снять статус «Хорошая комната»", "«Yaxşi xona» holatini yoqiş / öçiriş")}">${GOOD_HOUSING_SHIELD_SVG}<span>${t("Хорошая", "Yaxşi")}</span></button>`
+            : (s.housingType === "rent"
+                ? `<button type="button" class="st-housing-good-btn ${isGoodRentCard ? 'active' : ''}" onclick="toggleStudentRentGoodByStudent('${s.id}')" title="${t("Отметить / снять статус «Хорошая съемная квартира»", "«Yaxşi ijara xonadon» holatini yoqiş / öçiriş")}">${GOOD_HOUSING_SHIELD_SVG}<span>${t("Хорошая", "Yaxşi")}</span></button>`
+                : "");
+
           return `
-            <div class="student-card">
+            <div class="student-card" ${(isGoodDormCard || isGoodRentCard) ? 'style="border-color:rgba(16,185,129,0.38);"' : ''}>
               <div>
                 <div class="st-card-top">
                   <div>
                     <div class="st-name">${s.name}</div>
                     <div class="st-meta">${s.group} • ${s.course} ${t("курс", "kurs")}</div>
                     ${tutorPillHtml ? `<div style="margin-top:6px;">${tutorPillHtml}</div>` : ""}
+                    ${goodBadgeHtml}
                   </div>
                   ${formatHousingBadge(s)}
                 </div>
@@ -2958,7 +2973,8 @@ function renderStudentsSection() {
               </div>
               <div class="st-card-actions">
                 <span class="st-meta">${s.phone || ""}</span>
-                <div>
+                <div style="display:flex; align-items:center; gap:8px;">
+                  ${goodActionBtnHtml}
                   <button type="button" class="btn-link-orange" onclick="openStudentModal('${s.id}')">${t("Подробнее", "Batafsil")}</button>
                 </div>
               </div>
@@ -7071,6 +7087,10 @@ function renderDiariesSection() {
           <div class="custom-select ${isTutorOnly() ? 'hidden' : ''}" id="dormListTutorFilterWrap"></div>
           <div class="custom-select" id="dormListRoomFilterWrap"></div>
           <div class="custom-select" id="dormListCatFilterWrap"></div>
+          <button type="button" id="dormListGoodFilterBtn" class="diary-good-filter-btn ${dormListFilters.goodOnly ? 'active' : ''}" onclick="toggleDormGoodFilter()" title="${t("Показать только хорошие комнаты", "Faqat yaxşi xonalarni körsatiş")}">
+            ${GOOD_HOUSING_SHIELD_SVG}
+            <span>${t("Хорошие комнаты", "Yaxşi xonalar")}</span>
+          </button>
           <input type="date" id="dormListDateFrom" class="form-input diary-date-input" value="${dormListFilters.dateFrom}" title="${t("Дата с", "Sana (dan)")}" onchange="dormListFilters.dateFrom=this.value; renderDormLogsList()" />
           <input type="date" id="dormListDateTo" class="form-input diary-date-input" value="${dormListFilters.dateTo}" title="${t("Дата по", "Sana (gaça)")}" onchange="dormListFilters.dateTo=this.value; renderDormLogsList()" />
           <button type="button" id="dormListResetBtn" class="btn-export sm hidden" onclick="resetDormListFilters()">${t("Сбросить", "Tozalaş")}</button>
@@ -7103,6 +7123,10 @@ function renderDiariesSection() {
         <div class="diary-list-filters">
           <div class="custom-select ${isTutorOnly() ? 'hidden' : ''}" id="rentListTutorFilterWrap"></div>
           <div class="custom-select" id="rentListCatFilterWrap"></div>
+          <button type="button" id="rentListGoodFilterBtn" class="diary-good-filter-btn ${rentListFilters.goodOnly ? 'active' : ''}" onclick="toggleRentGoodFilter()" title="${t("Показать только хорошие съемные квартиры", "Faqat yaxşi ijara xonadonlarni körsatiş")}">
+            ${GOOD_HOUSING_SHIELD_SVG}
+            <span>${t("Хорошие квартиры", "Yaxşi xonadonlar")}</span>
+          </button>
           <input type="date" id="rentListDateFrom" class="form-input diary-date-input" value="${rentListFilters.dateFrom}" title="${t("Дата с", "Sana (dan)")}" onchange="rentListFilters.dateFrom=this.value; renderRentLogsList()" />
           <input type="date" id="rentListDateTo" class="form-input diary-date-input" value="${rentListFilters.dateTo}" title="${t("Дата по", "Sana (gaça)")}" onchange="rentListFilters.dateTo=this.value; renderRentLogsList()" />
           <button type="button" id="rentListResetBtn" class="btn-export sm hidden" onclick="resetRentListFilters()">${t("Сбросить", "Tozalaş")}</button>
@@ -8239,7 +8263,415 @@ function deleteParentMeeting(id, btnEl) {
 
 
 // ==================== ЗАПИСИ ПО ОБЩЕЖИТИЮ (ДНЕВНИК КОМНАТ) ====================
-let dormListFilters = { search: "", tutors: [], rooms: [], categories: [], dateFrom: "", dateTo: "" };
+// ==================== СТАТУСЫ «ХОРОШАЯ КОМНАТА» И «ХОРОШАЯ СЪЕМНАЯ КВАРТИРА» ====================
+const GOOD_HOUSING_SHIELD_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3"/><path d="M9 12l2 2l4 -4"/></svg>`;
+
+function ensureGoodHousingStyles() {
+  if (document.getElementById("goodHousingStatusStyles")) return;
+  const st = document.createElement("style");
+  st.id = "goodHousingStatusStyles";
+  st.textContent = `
+    .good-housing-toggle-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .good-housing-toggle-btn:hover {
+      border-color: #10b981;
+      color: #059669;
+      background: rgba(16, 185, 129, 0.08);
+    }
+    .good-housing-toggle-btn.active {
+      border-color: rgba(16, 185, 129, 0.45);
+      background: rgba(16, 185, 129, 0.14);
+      color: #059669;
+    }
+    body.dark .good-housing-toggle-btn:hover,
+    body.dark .good-housing-toggle-btn.active {
+      color: #34d399;
+      background: rgba(16, 185, 129, 0.2);
+    }
+    .good-housing-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.34);
+      color: #059669;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    body.dark .good-housing-pill {
+      background: rgba(16, 185, 129, 0.2);
+      color: #34d399;
+    }
+    .diary-card.is-good-housing {
+      border-color: rgba(16, 185, 129, 0.38);
+    }
+    .diary-good-filter-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 38px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .diary-good-filter-btn:hover {
+      border-color: #10b981;
+      color: #059669;
+    }
+    .diary-good-filter-btn.active {
+      background: rgba(16, 185, 129, 0.14);
+      border-color: rgba(16, 185, 129, 0.45);
+      color: #059669;
+    }
+    body.dark .diary-good-filter-btn.active,
+    body.dark .diary-good-filter-btn:hover {
+      color: #34d399;
+    }
+    .good-modal-check-card {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .good-modal-check-card.checked {
+      border-color: rgba(16, 185, 129, 0.45);
+      background: rgba(16, 185, 129, 0.09);
+    }
+    .good-modal-check-card input[type="checkbox"] {
+      width: 17px;
+      height: 17px;
+      accent-color: #10b981;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .good-modal-check-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .good-modal-check-sub {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+    .dorm-room-tile.status-good {
+      border-color: rgba(16, 185, 129, 0.45);
+      background: linear-gradient(180deg, rgba(16, 185, 129, 0.07) 0%, var(--surface) 100%);
+    }
+    .st-housing-good-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 26px;
+      padding: 0 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .st-housing-good-btn:hover {
+      border-color: #10b981;
+      color: #059669;
+    }
+    .st-housing-good-btn.active {
+      background: rgba(16, 185, 129, 0.14);
+      border-color: rgba(16, 185, 129, 0.42);
+      color: #059669;
+    }
+    body.dark .st-housing-good-btn.active,
+    body.dark .st-housing-good-btn:hover {
+      color: #34d399;
+    }
+  `;
+  document.head.appendChild(st);
+}
+
+function isDormRoomMarkedGood(roomNum) {
+  const rStr = String(roomNum || "").trim();
+  if (!rStr) return false;
+  return (appState.dormLogs || []).some(d => d && String(d.room || "").trim() === rStr && d.isGood === true);
+}
+
+function isStudentRentMarkedGood(studentOrId) {
+  if (!studentOrId) return false;
+  const st = typeof studentOrId === "string"
+    ? (appState.students || []).find(s => s.id === studentOrId)
+    : studentOrId;
+  const stId = typeof studentOrId === "string" ? studentOrId : (st ? st.id : "");
+  const normAddr = st && st.address ? normalizeRentAddressKey(st.address) : "";
+
+  return (appState.rentLogs || []).some(r => {
+    if (!r || r.isGood !== true) return false;
+    if (stId && rentLogIncludesStudent(r, stId)) return true;
+    if (normAddr && normAddr.length >= 6 && normalizeRentAddressKey(r.address || "") === normAddr) return true;
+    return false;
+  });
+}
+
+function ensureDormGoodToggleField() {
+  ensureGoodHousingStyles();
+  let wrap = document.getElementById("dormGoodStatusWrap");
+  if (!wrap) {
+    const notesEl = document.getElementById("dormNotesInput");
+    const notesGroup = notesEl ? notesEl.closest(".form-group") : null;
+    if (notesGroup && notesGroup.parentNode) {
+      wrap = document.createElement("div");
+      wrap.className = "form-group";
+      wrap.id = "dormGoodStatusWrap";
+      wrap.innerHTML = `
+        <label class="good-modal-check-card" id="dormGoodCheckCard">
+          <input type="checkbox" id="dormGoodStatusCheck" onchange="onDormGoodModalToggle(this.checked)" />
+          <div>
+            <div class="good-modal-check-title">
+              <span style="display:inline-flex; color:#10b981;">${GOOD_HOUSING_SHIELD_SVG}</span>
+              <span id="dormGoodCheckTitle"></span>
+            </div>
+            <div class="good-modal-check-sub" id="dormGoodCheckSub"></div>
+          </div>
+        </label>
+      `;
+      notesGroup.parentNode.insertBefore(wrap, notesGroup);
+    }
+  }
+  const tEl = document.getElementById("dormGoodCheckTitle");
+  const sEl = document.getElementById("dormGoodCheckSub");
+  const cb = document.getElementById("dormGoodStatusCheck");
+  const card = document.getElementById("dormGoodCheckCard");
+  if (tEl) tEl.textContent = t("Хорошая комната", "Yaxşi xona");
+  if (sEl) sEl.textContent = t("Не требовать плановых посещений (дневник можно продолжать вручную)", "Rejali tekşiruv talab etilmaydi (kundalikni qölda davom ettiriş mumkin)");
+  const checked = Boolean(dormModalState && dormModalState.isGood);
+  if (cb) cb.checked = checked;
+  if (card) card.classList.toggle("checked", checked);
+  return wrap;
+}
+
+function onDormGoodModalToggle(val) {
+  dormModalState.isGood = Boolean(val);
+  const card = document.getElementById("dormGoodCheckCard");
+  if (card) card.classList.toggle("checked", dormModalState.isGood);
+}
+
+function ensureRentGoodToggleField() {
+  ensureGoodHousingStyles();
+  let wrap = document.getElementById("rentGoodStatusWrap");
+  if (!wrap) {
+    const notesEl = document.getElementById("rentNotesInput");
+    const notesGroup = notesEl ? notesEl.closest(".form-group") : null;
+    if (notesGroup && notesGroup.parentNode) {
+      wrap = document.createElement("div");
+      wrap.className = "form-group";
+      wrap.id = "rentGoodStatusWrap";
+      wrap.innerHTML = `
+        <label class="good-modal-check-card" id="rentGoodCheckCard">
+          <input type="checkbox" id="rentGoodStatusCheck" onchange="onRentGoodModalToggle(this.checked)" />
+          <div>
+            <div class="good-modal-check-title">
+              <span style="display:inline-flex; color:#10b981;">${GOOD_HOUSING_SHIELD_SVG}</span>
+              <span id="rentGoodCheckTitle"></span>
+            </div>
+            <div class="good-modal-check-sub" id="rentGoodCheckSub"></div>
+          </div>
+        </label>
+      `;
+      notesGroup.parentNode.insertBefore(wrap, notesGroup);
+    }
+  }
+  const tEl = document.getElementById("rentGoodCheckTitle");
+  const sEl = document.getElementById("rentGoodCheckSub");
+  const cb = document.getElementById("rentGoodStatusCheck");
+  const card = document.getElementById("rentGoodCheckCard");
+  if (tEl) tEl.textContent = t("Хорошая съемная квартира", "Yaxşi ijara xonadon");
+  if (sEl) sEl.textContent = t("Не требовать плановых посещений (дневник можно продолжать вручную)", "Rejali tekşiruv talab etilmaydi (kundalikni qölda davom ettiriş mumkin)");
+  const checked = Boolean(rentModalState && rentModalState.isGood);
+  if (cb) cb.checked = checked;
+  if (card) card.classList.toggle("checked", checked);
+  return wrap;
+}
+
+function onRentGoodModalToggle(val) {
+  rentModalState.isGood = Boolean(val);
+  rentModalState.isGoodTouched = true;
+  const card = document.getElementById("rentGoodCheckCard");
+  if (card) card.classList.toggle("checked", rentModalState.isGood);
+}
+
+function toggleDormLogGoodStatus(logId) {
+  const rec = (appState.dormLogs || []).find(d => d.id === logId);
+  if (!rec) return;
+  const nextVal = !Boolean(rec.isGood);
+  const rStr = String(rec.room || "").trim();
+  const tutorsToSync = new Set();
+  (appState.dormLogs || []).forEach(d => {
+    if (d && String(d.room || "").trim() === rStr) {
+      d.isGood = nextVal;
+      if (d.tutorId) tutorsToSync.add(d.tutorId);
+    }
+  });
+  saveState();
+  tutorsToSync.forEach(tid => syncSpecificTutorFolder(tid));
+  if (activeTab === "diaries" && activeDiarySubtab === "dorm") renderDormLogsList();
+  if (activeTab === "students" && activeStudentSubtab === "housing") renderStudentsSection();
+  if (activeTab === "dashboard") renderDashboard();
+  showToast(nextVal
+    ? `${t("Отмечено как «Хорошая комната»", "«Yaxşi xona» sifatida belgilandi")}: № ${rStr}`
+    : `${t("Статус «Хорошая комната» снят", "«Yaxşi xona» holati bekor qilindi")}: № ${rStr}`);
+}
+
+function toggleDormRoomGoodByRoom(roomNum) {
+  const rStr = String(roomNum || "").trim();
+  if (!rStr) return;
+  const existing = (appState.dormLogs || []).find(d => d && String(d.room || "").trim() === rStr);
+  if (existing) {
+    toggleDormLogGoodStatus(existing.id);
+    return;
+  }
+  const split = getDormRoomResidentsSplit(rStr);
+  const today = new Date().toISOString().slice(0, 10);
+  const nowTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const rec = {
+    id: `dorm_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+    tutorId: currentUser.id,
+    room: rStr,
+    date: today,
+    category: "Санитарно-гигиеническая ситуация",
+    isGood: true,
+    residents: split.all.map(s => ({ id: s.id, name: s.name, group: s.group, tutorId: s.tutorId })),
+    entries: [{
+      date: today,
+      time: nowTime,
+      authorId: currentUser.id,
+      category: "Санитарно-гигиеническая ситуация",
+      notes: t("Комната отмечена как «Хорошая комната» (плановые посещения не требуются).", "Xona «Yaxşi xona» sifatida belgilandi (rejali taşrif talab etilmaydi).")
+    }]
+  };
+  appState.dormLogs.unshift(rec);
+  saveState();
+  syncSpecificTutorFolder(rec.tutorId);
+  if (activeTab === "students" && activeStudentSubtab === "housing") renderStudentsSection();
+  if (activeTab === "diaries" && activeDiarySubtab === "dorm") renderDormLogsList();
+  if (activeTab === "dashboard") renderDashboard();
+  showToast(`${t("Отмечено как «Хорошая комната»", "«Yaxşi xona» sifatida belgilandi")}: № ${rStr}`);
+}
+
+function toggleRentLogGoodStatus(logId) {
+  const rec = (appState.rentLogs || []).find(r => r.id === logId);
+  if (!rec) return;
+  const nextVal = !Boolean(rec.isGood);
+  rec.isGood = nextVal;
+  saveState();
+  getRentLogTutorIds(rec).forEach(tid => syncSpecificTutorFolder(tid));
+  if (activeTab === "diaries" && activeDiarySubtab === "rent") renderRentLogsList();
+  if (activeTab === "students" && activeStudentSubtab === "housing") renderStudentsSection();
+  if (activeTab === "dashboard") renderDashboard();
+  showToast(nextVal
+    ? t("Отмечено как «Хорошая съемная квартира»", "«Yaxşi ijara xonadon» sifatida belgilandi")
+    : t("Статус «Хорошая съемная квартира» снят", "«Yaxşi ijara xonadon» holati bekor qilindi"));
+}
+
+function toggleStudentRentGoodByStudent(studentId) {
+  const st = (appState.students || []).find(s => s.id === studentId);
+  if (!st) return;
+  const normAddr = normalizeRentAddressKey(st.address || "");
+  const existing = (appState.rentLogs || []).find(r => {
+    if (rentLogIncludesStudent(r, st.id)) return true;
+    if (normAddr && normAddr.length >= 6 && normalizeRentAddressKey(r.address || "") === normAddr) return true;
+    return false;
+  });
+  if (existing) {
+    toggleRentLogGoodStatus(existing.id);
+    return;
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  const nowTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const rec = {
+    id: `rent_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+    tutorId: st.tutorId || currentUser.id,
+    tutorIds: [...new Set([st.tutorId, currentUser.id].filter(Boolean))],
+    studentId: st.id,
+    studentIds: [st.id],
+    residents: [{ id: st.id, name: st.name, group: st.group || "", tutorId: st.tutorId || "" }],
+    isApartmentCard: false,
+    isGood: true,
+    studentName: st.name,
+    studentGroup: st.group || "",
+    address: st.address || "",
+    landlord: st.landlord || "",
+    mapLink: st.mapLink || "",
+    date: today,
+    category: "Санитарно-гигиеническая ситуация",
+    entries: [{
+      date: today,
+      time: nowTime,
+      authorId: currentUser.id,
+      category: "Санитарно-гигиеническая ситуация",
+      targetStudentIds: [st.id],
+      targetStudents: [{ id: st.id, name: st.name, group: st.group || "" }],
+      notes: t("Квартира отмечена как «Хорошая съемная квартира» (плановые посещения не требуются).", "Xonadon «Yaxşi ijara xonadon» sifatida belgilandi (rejali taşrif talab etilmaydi).")
+    }]
+  };
+  appState.rentLogs.unshift(rec);
+  saveState();
+  getRentLogTutorIds(rec).forEach(tid => syncSpecificTutorFolder(tid));
+  if (activeTab === "students" && activeStudentSubtab === "housing") renderStudentsSection();
+  if (activeTab === "diaries" && activeDiarySubtab === "rent") renderRentLogsList();
+  if (activeTab === "dashboard") renderDashboard();
+  showToast(t("Отмечено как «Хорошая съемная квартира»", "«Yaxşi ijara xonadon» sifatida belgilandi"));
+}
+
+function toggleDormGoodFilter() {
+  dormListFilters.goodOnly = !Boolean(dormListFilters.goodOnly);
+  const btn = document.getElementById("dormListGoodFilterBtn");
+  if (btn) btn.classList.toggle("active", dormListFilters.goodOnly);
+  renderDormLogsList();
+}
+
+function toggleRentGoodFilter() {
+  rentListFilters.goodOnly = !Boolean(rentListFilters.goodOnly);
+  const btn = document.getElementById("rentListGoodFilterBtn");
+  if (btn) btn.classList.toggle("active", rentListFilters.goodOnly);
+  renderRentLogsList();
+}
+
+let dormListFilters = { search: "", tutors: [], rooms: [], categories: [], dateFrom: "", dateTo: "", goodOnly: false };
 let dormModalState = {
   room: "",
   roomSearch: "",
@@ -8369,6 +8801,8 @@ function selectDormModalRoom(roomNum) {
   const wrap = document.getElementById("dormRoomSelectWrap");
   if (wrap) wrap.classList.remove("open");
   renderDormRoomSelect(false);
+  dormModalState.isGood = isDormRoomMarkedGood(roomNum);
+  ensureDormGoodToggleField();
   renderDormModalResidentsPreview();
   renderDormProblemResidentsCheckboxes();
   renderDormDebtStudentSelect();
@@ -8395,8 +8829,9 @@ function openDormLogModal(preselectRoom = "") {
     return;
   }
 
+  const cleanPreRoom = preselectRoom ? String(preselectRoom).trim() : "";
   dormModalState = {
-    room: preselectRoom ? String(preselectRoom).trim() : "",
+    room: cleanPreRoom,
     roomSearch: "",
     roomTutorFilter: "all",
     category: DORM_CHECK_CATEGORIES[0].value,
@@ -8404,7 +8839,8 @@ function openDormLogModal(preselectRoom = "") {
     debtStudentId: "",
     collaborators: [],
     collabSearch: "",
-    conflictStudentId: ""
+    conflictStudentId: "",
+    isGood: cleanPreRoom ? isDormRoomMarkedGood(cleanPreRoom) : false
   };
 
   document.getElementById("dormDateInput").value = new Date().toISOString().slice(0, 10);
@@ -8432,6 +8868,7 @@ function openDormLogModal(preselectRoom = "") {
   renderDormProblemResidentsCheckboxes();
   renderDormCollabSelect();
   updateDormCategoryFieldsVisibility();
+  ensureDormGoodToggleField();
 
   document.getElementById("dormDiaryModal").classList.remove("hidden");
 }
@@ -8818,6 +9255,7 @@ function saveDormLog() {
     existing.entries.push(newEntry);
     existing.date = entryDate;
     existing.category = dormModalState.category;
+    existing.isGood = Boolean(dormModalState.isGood);
     existing.residents = split.all.map(s => ({ id: s.id, name: s.name, group: s.group, tutorId: s.tutorId }));
     saveState();
     syncSpecificTutorFolder(existing.tutorId);
@@ -8828,6 +9266,7 @@ function saveDormLog() {
       room,
       date: entryDate,
       category: dormModalState.category,
+      isGood: Boolean(dormModalState.isGood),
       residents: split.all.map(s => ({ id: s.id, name: s.name, group: s.group, tutorId: s.tutorId })),
       entries: [newEntry]
     };
@@ -8977,8 +9416,9 @@ function renderDormListFilterControls(keepOpenId = null) {
 }
 
 function resetDormListFilters() {
-  dormListFilters = { search: "", tutors: [], rooms: [], categories: [], dateFrom: "", dateTo: "" };
+  dormListFilters = { search: "", tutors: [], rooms: [], categories: [], dateFrom: "", dateTo: "", goodOnly: false };
   const s = document.getElementById("dormListSearchInput"); if (s) s.value = "";
+  const gb = document.getElementById("dormListGoodFilterBtn"); if (gb) gb.classList.remove("active");
   const df = document.getElementById("dormListDateFrom"); if (df) df.value = "";
   const dt = document.getElementById("dormListDateTo"); if (dt) dt.value = "";
   renderDormListFilterControls();
@@ -8986,6 +9426,7 @@ function resetDormListFilters() {
 }
 
 function renderDormLogsList() {
+  ensureGoodHousingStyles();
   const container = document.getElementById("dormLogsCardsContainer");
   const resetBtn = document.getElementById("dormListResetBtn");
   if (!container) return;
@@ -9025,7 +9466,10 @@ function renderDormLogsList() {
     });
   }
 
-  const hasFilter = Boolean(q || dormListFilters.tutors.length || dormListFilters.rooms.length || dormListFilters.categories.length || dormListFilters.dateFrom || dormListFilters.dateTo);
+  if (dormListFilters.goodOnly) {
+    list = list.filter(d => d && d.isGood === true);
+  }
+  const hasFilter = Boolean(q || dormListFilters.goodOnly || dormListFilters.tutors.length || dormListFilters.rooms.length || dormListFilters.categories.length || dormListFilters.dateFrom || dormListFilters.dateTo);
   if (resetBtn) resetBtn.classList.toggle("hidden", !hasFilter);
 
   if (!list.length) {
@@ -9041,13 +9485,20 @@ function renderDormLogsList() {
         const entries = getDormLogEntries(d);
         const resNames = (d.residents || []).map(r => `${r.name} (${r.group})`).join(", ");
         return `
-          <div class="diary-card" data-diary-rec-id="${d.id}">
+          <div class="diary-card ${d.isGood ? 'is-good-housing' : ''}" data-diary-rec-id="${d.id}">
             <div class="st-card-top">
               <div>
-                <div class="st-name">${t("Комната №", "Xona №")} ${d.room}</div>
+                <div class="st-name" style="display:flex; align-items:center; flex-wrap:wrap; gap:7px;">
+                  <span>${t("Комната №", "Xona №")} ${d.room}</span>
+                  ${d.isGood ? `<span class="good-housing-pill">${GOOD_HOUSING_SHIELD_SVG}<span>${t("Хорошая комната", "Yaxşi xona")}</span></span>` : ""}
+                </div>
                 <div class="st-meta">${t("Тютор", "Tyutor")}: ${renderClickableDiaryTutorPill("dorm", d.tutorId)} • ${t("Записей в дневнике", "Kundalik qaydlari")}: ${entries.length}</div>
               </div>
-              <div style="display:flex; align-items:center; gap:8px;">
+              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
+                <button type="button" class="good-housing-toggle-btn ${d.isGood ? 'active' : ''}" onclick="toggleDormLogGoodStatus('${d.id}')" title="${d.isGood ? t("Плановые обходы отключены — нажмите, чтобы снять статус", "Rejali obxod öçirilgan — holatni bekor qiliş uçun bosing") : t("Отметить как хорошую комнату (убрать из напоминаний об обходе)", "Yaxşi xona sifatida belgilaş (obxod eslatmalaridan çiqariş)")}">
+                  ${GOOD_HOUSING_SHIELD_SVG}
+                  <span>${t("Хорошая комната", "Yaxşi xona")}</span>
+                </button>
                 ${canDeleteData(d.tutorId) ? `<button type="button" class="btn-del-icon" data-del-trigger="1" onclick="deleteDormLog('${d.id}', this)" title="${t("Удалить дневник комнаты", "Xona kundaligini öçiriş")}">
                   <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg>
                 </button>` : ""}
@@ -9199,7 +9650,7 @@ function renderDormLogsList() {
 }
 
 // ==================== ЗАМЕТКИ ПО СЪЕМНЫМ КВАРТИРАМ (МУЛЬТИВЫБОР КВАРТИР И ЖИЛЬЦОВ) ====================
-let rentListFilters = { search: "", tutors: [], categories: [], dateFrom: "", dateTo: "" };
+let rentListFilters = { search: "", tutors: [], categories: [], dateFrom: "", dateTo: "", goodOnly: false };
 let rentModalState = {
   studentIds: [],
   studentId: "",
@@ -9738,7 +10189,9 @@ function openRentLogModal() {
     collabSearch: "",
     addressEditedManually: false,
     landlordEditedManually: false,
-    gpsMapLink: ""
+    gpsMapLink: "",
+    isGood: false,
+    isGoodTouched: false
   };
 
   document.getElementById("rentDateInput").value = new Date().toISOString().slice(0, 10);
@@ -9778,6 +10231,7 @@ function openRentLogModal() {
 
   renderRentCollabSelect(false);
   updateRentCategoryFieldsVisibility();
+  ensureRentGoodToggleField();
   document.getElementById("rentDiaryModal").classList.remove("hidden");
 }
 
@@ -9955,6 +10409,10 @@ function toggleRentModalStudent(stId, keepOpen = true) {
   if (!rentModalState.studentIds.length) {
     rentModalState.addressEditedManually = false;
     rentModalState.landlordEditedManually = false;
+  }
+  if (!rentModalState.isGoodTouched) {
+    rentModalState.isGood = rentModalState.studentIds.some(sid => isStudentRentMarkedGood(sid));
+    ensureRentGoodToggleField();
   }
   syncRentAddressAndLandlordFromSelection();
   renderRentSelectedStudentsChipsBar();
@@ -10198,6 +10656,7 @@ function saveRentLog() {
     existing.studentGroup = mergedGroups.join(", ");
     existing.tutorIds = mergedTutorIds;
     existing.isApartmentCard = mergedResidents.length > 1;
+    existing.isGood = Boolean(rentModalState.isGood);
     if (address) existing.address = address;
     if (landlord) existing.landlord = landlord;
     if (mapLink) existing.mapLink = mapLink;
@@ -10226,6 +10685,7 @@ function saveRentLog() {
       studentIds: residents.map(x => x.id),
       residents,
       isApartmentCard: residents.length > 1,
+      isGood: Boolean(rentModalState.isGood),
       studentName: residents.map(x => x.name).join(", "),
       studentGroup: uniqueGroups.join(", "),
       address,
@@ -10568,8 +11028,9 @@ function renderRentListFilterControls(keepOpenId = null) {
 }
 
 function resetRentListFilters() {
-  rentListFilters = { search: "", tutors: [], categories: [], dateFrom: "", dateTo: "" };
+  rentListFilters = { search: "", tutors: [], categories: [], dateFrom: "", dateTo: "", goodOnly: false };
   const s = document.getElementById("rentListSearchInput"); if (s) s.value = "";
+  const gb = document.getElementById("rentListGoodFilterBtn"); if (gb) gb.classList.remove("active");
   const df = document.getElementById("rentListDateFrom"); if (df) df.value = "";
   const dt = document.getElementById("rentListDateTo"); if (dt) dt.value = "";
   renderRentListFilterControls();
@@ -10578,6 +11039,7 @@ function resetRentListFilters() {
 
 function renderRentLogsList() {
   ensureRentMultiStudentStyles();
+  ensureGoodHousingStyles();
   const container = document.getElementById("rentLogsCardsContainer");
   const resetBtn = document.getElementById("rentListResetBtn");
   if (!container) return;
@@ -10623,7 +11085,10 @@ function renderRentLogsList() {
     });
   }
 
-  const hasFilter = Boolean(q || rentListFilters.tutors.length || rentListFilters.categories.length || rentListFilters.dateFrom || rentListFilters.dateTo);
+  if (rentListFilters.goodOnly) {
+    list = list.filter(r => r && r.isGood === true);
+  }
+  const hasFilter = Boolean(q || rentListFilters.goodOnly || rentListFilters.tutors.length || rentListFilters.categories.length || rentListFilters.dateFrom || rentListFilters.dateTo);
   if (resetBtn) resetBtn.classList.toggle("hidden", !hasFilter);
 
   if (!list.length) {
@@ -10702,16 +11167,23 @@ function renderRentLogsList() {
         `;
 
         return `
-          <div class="diary-card" data-diary-rec-id="${r.id}">
+          <div class="diary-card ${r.isGood ? 'is-good-housing' : ''}" data-diary-rec-id="${r.id}">
             <div class="st-card-top">
               <div>
                 ${headerTitleHtml}
-                ${ml ? `<a href="${ml.replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="btn-map-link">
-                  <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0z"/></svg>
-                  <span>${t("Открыть на карте", "Xaritada oçiş")}</span>
-                </a>` : ""}
+                <div style="display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-top:4px;">
+                  ${r.isGood ? `<span class="good-housing-pill">${GOOD_HOUSING_SHIELD_SVG}<span>${t("Хорошая съемная квартира", "Yaxşi ijara xonadon")}</span></span>` : ""}
+                  ${ml ? `<a href="${ml.replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="btn-map-link" style="margin-top:0;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0z"/></svg>
+                    <span>${t("Открыть на карте", "Xaritada oçiş")}</span>
+                  </a>` : ""}
+                </div>
               </div>
-              <div style="display:flex; align-items:center; gap:8px;">
+              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
+                <button type="button" class="good-housing-toggle-btn ${r.isGood ? 'active' : ''}" onclick="toggleRentLogGoodStatus('${r.id}')" title="${r.isGood ? t("Плановые обходы отключены — нажмите, чтобы снять статус", "Rejali obxod öçirilgan — holatni bekor qiliş uçun bosing") : t("Отметить как хорошую съемную квартиру (убрать из напоминаний об обходе)", "Yaxşi ijara xonadon sifatida belgilaş (obxod eslatmalaridan çiqariş)")}">
+                  ${GOOD_HOUSING_SHIELD_SVG}
+                  <span>${t("Хорошая квартира", "Yaxşi xonadon")}</span>
+                </button>
                 ${canDeleteData(r.tutorId) ? `<button type="button" class="btn-del-icon" data-del-trigger="1" onclick="deleteRentLog('${r.id}', this)" title="${t("Удалить дневник", "Kundalikni öçiriş")}">
                   <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg>
                 </button>` : ""}
@@ -17180,6 +17652,7 @@ function renderAttentionAlerts() {
   // Съёмные квартиры без проверки > 30 дней
   const rentStudents = students.filter(s => s.housingType === "rent");
   const overdueRent = rentStudents.filter(s => {
+    if (isStudentRentMarkedGood(s)) return false;
     const logs = (appState.rentLogs || []).filter(r => rentLogIncludesStudent(r, s.id));
     if (!logs.length) return true;
     let latestMs = 0;
@@ -17200,6 +17673,7 @@ function renderAttentionAlerts() {
   // Комнаты общежития без проверки > 30 дней
   const dormRooms = [...new Set(students.filter(s => s.housingType === "dorm" && String(s.room || "").trim()).map(s => String(s.room).trim()))];
   const overdueDorm = dormRooms.filter(roomNum => {
+    if (isDormRoomMarkedGood(roomNum)) return false;
     const log = (appState.dormLogs || []).find(d => String(d.room || "").trim() === roomNum);
     if (!log || !log.date) return true;
     return (nowMs - new Date(log.date).getTime()) / dayMs > 30;
@@ -18914,8 +19388,9 @@ function getDormRoomMeta(roomNum, roomStudents) {
 
   const nowMs = Date.now();
   const dayMs = 86400000;
+  const isGood = logs.some(d => d && d.isGood === true);
   const daysSince = lastDate ? Math.floor((nowMs - new Date(lastDate).getTime()) / dayMs) : null;
-  const isOverdue = daysSince === null || daysSince > 30;
+  const isOverdue = !isGood && (daysSince === null || daysSince > 30);
 
   const problemCategories = new Set([
     "Коммунальные проблемы",
@@ -18928,6 +19403,7 @@ function getDormRoomMeta(roomNum, roomStudents) {
 
   let status = "ok";
   if (hasOpenProblem) status = "danger";
+  else if (isGood) status = "good";
   else if (isOverdue) status = "warn";
 
   return {
@@ -18937,6 +19413,7 @@ function getDormRoomMeta(roomNum, roomStudents) {
     lastEntry,
     lastDate,
     daysSince,
+    isGood,
     isOverdue,
     hasOpenProblem,
     status
@@ -18987,10 +19464,12 @@ function renderDormChessboardHtml(list) {
         </div>
         <div class="dorm-chess-grid">
           ${rooms.map(r => {
-            const stClass = r.status === "danger" ? "status-danger" : (r.status === "warn" ? "status-warn" : "");
+            const stClass = r.status === "danger" ? "status-danger" : (r.status === "good" ? "status-good" : (r.status === "warn" ? "status-warn" : ""));
             const statusText = r.hasOpenProblem
               ? getLabelFromDict(DORM_CHECK_CATEGORIES, r.lastEntry.category)
-              : (r.lastDate ? `${t("Обход", "Tekşiruv")}: ${r.lastDate}` : t("Обхода не было", "Tekşirilmagan"));
+              : (r.isGood
+                  ? t("Хорошая комната", "Yaxşi xona")
+                  : (r.lastDate ? `${t("Обход", "Tekşiruv")}: ${r.lastDate}` : t("Обхода не было", "Tekşirilmagan")));
             const safeRoomArg = r.room.replace(/'/g, "\\'");
             return `
               <div class="dorm-room-tile ${stClass}" onclick="openDormRoomDetailModal('${safeRoomArg}')">
@@ -19084,7 +19563,16 @@ function openDormRoomDetailModal(roomNum) {
       `).join("")
     : `<div class="st-meta">${t("Проверок этой комнаты ещё не проводилось.", "Bu xonada hali tekşiruv ötkazilmagan.")}</div>`;
 
+  ensureGoodHousingStyles();
+  const safeRoomEsc = rStr.replace(/'/g, "\'");
   document.getElementById("dormRoomDetailBody").innerHTML = `
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+      <span class="st-meta">${meta.isGood ? t("Плановые обходы для этой комнаты отключены", "Bu xona uçun rejali obxodlar öçirilgan") : t("Комната участвует в плановом мониторинге обходов", "Xona rejali obxod monitoringida qatnaşadi")}</span>
+      <button type="button" class="good-housing-toggle-btn ${meta.isGood ? 'active' : ''}" onclick="toggleDormRoomGoodByRoom('${safeRoomEsc}'); openDormRoomDetailModal('${safeRoomEsc}');">
+        ${GOOD_HOUSING_SHIELD_SVG}
+        <span>${t("Хорошая комната", "Yaxşi xona")}</span>
+      </button>
+    </div>
     <div class="form-label mb-8">${t("ПРОЖИВАЮЩИЕ СТУДЕНТЫ", "YAŞOVÇI TALABALAR")} (${residents.length})</div>
     <div class="mb-16">${resHtml}</div>
     <div class="form-label mb-8">${t("ИСТОРИЯ ПРОВЕРОК КОМНАТЫ", "XONA TEKŞIRUVLARI TARIXI")} (${meta.allEntries.length})</div>
@@ -19175,6 +19663,7 @@ function checkForgottenCasesBellNotifications() {
   const dayMs = 86400000;
   const dormRooms = [...new Set(students.filter(s => s.housingType === "dorm" && String(s.room || "").trim()).map(s => String(s.room).trim()))];
   const overdueDormCount = dormRooms.filter(roomNum => {
+    if (isDormRoomMarkedGood(roomNum)) return false;
     const log = (appState.dormLogs || []).find(d => String(d.room || "").trim() === roomNum);
     if (!log || !log.date) return true;
     return (nowMs - new Date(log.date).getTime()) / dayMs > 30;
@@ -20336,7 +20825,7 @@ function computeStudentRisk(s) {
     reasons.push(t("На учёте у инспектора", "Inspektor nazoratida"));
   }
 
-  if (s.housingType === "rent") {
+  if (s.housingType === "rent" && !isStudentRentMarkedGood(s)) {
     const rLogs = (appState.rentLogs || []).filter(r => rentLogIncludesStudent(r, s.id));
     let lastMs = 0;
     rLogs.forEach(rLog => {
@@ -22963,6 +23452,7 @@ function renderInspectionPlanWidget() {
   });
 
   dormRoomsMap.forEach((resList, room) => {
+    if (isDormRoomMarkedGood(room)) return;
     const logs = (appState.dormLogs || []).filter(d => String(d.room).trim() === room);
     let lastDate = "";
     logs.forEach(d => {
@@ -22985,6 +23475,7 @@ function renderInspectionPlanWidget() {
 
   // 2. Съёмные квартиры
   students.filter(s => s.housingType === "rent").forEach(s => {
+    if (isStudentRentMarkedGood(s)) return;
     const logs = (appState.rentLogs || []).filter(r => rentLogIncludesStudent(r, s.id));
     let lastDate = "";
     logs.forEach(r => {
