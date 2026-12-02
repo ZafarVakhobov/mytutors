@@ -2597,4 +2597,2077 @@
     });
     opsObs.observe(document.body, { childList: true, subtree: true });
   }
+
+  // =================================================================================================
+  // 8. ИНДЕКС СОЦИАЛЬНОЙ АКТИВНОСТИ СТУДЕНТА (ПРИКАЗ №186 ОТ 16.05.2025 / ПКМ №149) + РЕЙТИНГ И ГРАНТЫ
+  // =================================================================================================
+  const SA_CATEGORY_KEY = "Социальная активность";
+  const SA_GRANT_NOTIF_PREFIX = "mytutors_sa_grant_notif_v1_";
+
+  const SA_CRITERIA = [
+    {
+      key: "circles",
+      maxPoints: 20,
+      color: "#10b981",
+      bg: "rgba(16, 185, 129, 0.14)",
+      icon: "heart",
+      ru: "Участие в кружках (5 инициатив)",
+      oz: "Tögaraklarda iştiroki",
+      conditions: [
+        { id: "c1", score10: 10, ru: "Организовал собственный кружок с эффективной работой (20/20)", oz: "Talaba tomonidan tögarak taşkil etilganligi (20/20)" },
+        { id: "c2", score10: 10, ru: "Активное участие в 2 и более кружках 5 инициатив (20/20)", oz: "2 va undan ortiq tögarakda faol iştirok (20/20)" },
+        { id: "c3", score10: 5, ru: "Активное участие в 1 кружке (культура, спорт, IT, чтение, занятость) (10/20)", oz: "1 ta tögarakda faol iştirok (madaniyat, sport, IT, kitobxonlik, bandlik) (10/20)" },
+        { id: "c4", score10: 2.5, ru: "Эпизодическое посещение кружков (5/20)", oz: "Tögaraklarda qisman iştirok (5/20)" }
+      ]
+    },
+    {
+      key: "reading",
+      maxPoints: 20,
+      color: "#f59e0b",
+      bg: "rgba(245, 158, 11, 0.14)",
+      icon: "book",
+      ru: "Культура чтения (100 книг)",
+      oz: "Kitobxonlik madaniyati",
+      conditions: [
+        { id: "r1", score10: 10, ru: "Прочитано 10–12 художественных книг и сданы тесты в ИРЦ (20/20)", oz: "10–12 ta badiiy adabiyot öqilgan va ARM testidan ötgan (20/20)" },
+        { id: "r2", score10: 7.5, ru: "Прочитано 7–9 художественных книг и сданы тесты (15/20)", oz: "7–9 ta badiiy adabiyot öqilgan va test topshirilgan (15/20)" },
+        { id: "r3", score10: 5, ru: "Прочитано 4–6 художественных книг и сданы тесты (10/20)", oz: "4–6 ta badiiy adabiyot öqilgan va test topshirilgan (10/20)" },
+        { id: "r4", score10: 0, ru: "Прочитано менее 4 книг за учебный год (0/20)", oz: "Öquv yilida 4 tadan kam kitob öqilgan (0/20)" }
+      ]
+    },
+    {
+      key: "gpa",
+      maxPoints: 10,
+      color: "#06b6d4",
+      bg: "rgba(6, 182, 212, 0.14)",
+      icon: "chart",
+      ru: "Академическая успеваемость (GPA)",
+      oz: "Akademik özlaştiriş",
+      conditions: [
+        { id: "g1", score10: 10, ru: "GPA 5.0 (10/10 баллов)", oz: "GPA 5.0 (10/10 ball)" },
+        { id: "g2", score10: 9.5, ru: "GPA 4.7 – 4.9 (9.0–9.7/10 баллов)", oz: "GPA 4.7 – 4.9 (9.0–9.7/10 ball)" },
+        { id: "g3", score10: 8.5, ru: "GPA 4.4 – 4.6 (8.0–8.7/10 баллов)", oz: "GPA 4.4 – 4.6 (8.0–8.7/10 ball)" },
+        { id: "g4", score10: 7, ru: "GPA 4.0 – 4.3 (6.7–7.7/10 баллов)", oz: "GPA 4.0 – 4.3 (6.7–7.7/10 ball)" },
+        { id: "g5", score10: 5.5, ru: "GPA 3.5 – 3.9 (5.0–6.3/10 баллов)", oz: "GPA 3.5 – 3.9 (5.0–6.3/10 ball)" },
+        { id: "g6", score10: 0, ru: "GPA ниже 3.5 (0/10 баллов)", oz: "GPA 3.5 dan past (0/10 ball)" }
+      ]
+    },
+    {
+      key: "competitions",
+      maxPoints: 10,
+      color: "#f97316",
+      bg: "rgba(249, 115, 22, 0.14)",
+      icon: "trophy",
+      ru: "Конкурсы, олимпиады и соревнования",
+      oz: "Tanlov va musobaqalar",
+      conditions: [
+        { id: "cmp1", score10: 10, ru: "Международный уровень: 1, 2 или 3 место (10/10)", oz: "Xalqaro miqyosda 1, 2, 3-örin (10/10)" },
+        { id: "cmp2", score10: 8, ru: "Республиканский этап: 1, 2 или 3 место (7–9/10)", oz: "Respublika bosqichida 1, 2, 3-örin (7–9/10)" },
+        { id: "cmp3", score10: 5, ru: "Областной / региональный этап: 1, 2 или 3 место (4–6/10)", oz: "Viloyat / hududiy bosqichda 1, 2, 3-örin (4–6/10)" },
+        { id: "cmp4", score10: 2, ru: "Вузовский этап: 1, 2 или 3 место (1–3/10)", oz: "OTM bosqichida 1, 2, 3-örin (1–3/10)" }
+      ]
+    },
+    {
+      key: "marifat",
+      maxPoints: 10,
+      color: "#10b981",
+      bg: "rgba(16, 185, 129, 0.14)",
+      icon: "sparkles",
+      ru: "Участие в «Уроках просвещения»",
+      oz: "Ma’rifat darsida iştiroki",
+      conditions: [
+        { id: "m1", score10: 10, ru: "Посещаемость 90–100% + высокая активность (10/10)", oz: "90–100% davomat + yuqori faollik (10/10)" },
+        { id: "m2", score10: 7, ru: "Посещаемость 70–80% + участие в обсуждениях (7/10)", oz: "70–80% davomat + faol iştirok (7/10)" },
+        { id: "m3", score10: 6, ru: "Посещаемость 90–100% без доп. выступлений (6/10)", oz: "90–100% davomat (6/10)" },
+        { id: "m4", score10: 3, ru: "Посещаемость 60–70% (2–4/10)", oz: "60–70% davomat (2–4/10)" }
+      ]
+    },
+    {
+      key: "ethics",
+      maxPoints: 5,
+      color: "#3b82f6",
+      bg: "rgba(59, 130, 246, 0.14)",
+      icon: "shield",
+      ru: "Поведение и Кодекс этики",
+      oz: "Xulqi va odob-axloqi",
+      conditions: [
+        { id: "e1", score10: 10, ru: "Полное соблюдение дресс-кода (2) и Кодекса этики (3) (5/5)", oz: "Kiyiniş madaniyati (2) va Odob-axloq kodeksiga töliq rioya (3) (5/5)" },
+        { id: "e2", score10: 7, ru: "Незначительные замечания по внутреннему распорядку (3.5/5)", oz: "Içki tartib böyiça kiçik e’tirozlar mavjud (3.5/5)" },
+        { id: "e3", score10: 0, ru: "Зафиксировано нарушение правил / этики (0/5)", oz: "Tartib-qoida yoki odob-axloq buzilişi qayd etilgan (0/5)" }
+      ]
+    },
+    {
+      key: "attendance",
+      maxPoints: 5,
+      color: "#6366f1",
+      bg: "rgba(99, 102, 241, 0.14)",
+      icon: "clock",
+      ru: "Посещаемость и пунктуальность",
+      oz: "Darslarga töliq va kechikmasdan kelişi",
+      conditions: [
+        { id: "a1", score10: 10, ru: "Пропусков до 10 часов за семестр (5/5)", oz: "1 semestrda 10 soatgaça dars qoldirilgan (5/5)" },
+        { id: "a2", score10: 7, ru: "Пропусков от 10 до 20 часов за семестр (3–4/5)", oz: "1 semestrda 10–20 soatgaça dars qoldirilgan (3–4/5)" },
+        { id: "a3", score10: 5, ru: "Пропусков от 20 до 30 часов за семестр (2–3/5)", oz: "1 semestrda 20–30 soatgaça dars qoldirilgan (2–3/5)" },
+        { id: "a4", score10: 0, ru: "Более 30 часов пропусков за семестр (0/5)", oz: "1 semestrda 30 soatdan ortiq dars qoldirilgan (0/5)" }
+      ]
+    },
+    {
+      key: "volunteering",
+      maxPoints: 5,
+      color: "#ec4899",
+      bg: "rgba(236, 72, 153, 0.14)",
+      icon: "users",
+      ru: "Волонтёрство и общественная работа",
+      oz: "Volontyorlik va jamoat işlaridagi faolligi",
+      conditions: [
+        { id: "v1", score10: 10, ru: "Инициативное волонтёрство, хашары, праздники и мероприятия вуза (5/5)", oz: "Tadbirlar, umumxalq bayramlari, haşarlar va volontyorlikda taşabbuskor (5/5)" },
+        { id: "v2", score10: 7, ru: "Регулярное участие в общественных работах группы/факультета (3.5/5)", oz: "Jamoatchilik va ma’naviy-ma’rifiy işlarda muntazam iştirok (3.5/5)" },
+        { id: "v3", score10: 4, ru: "Разовое участие в субботниках / мероприятиях (2/5)", oz: "Ayrim jamoat işlarida qatnaşgan (2/5)" }
+      ]
+    },
+    {
+      key: "culture_visits",
+      maxPoints: 5,
+      color: "#8b5cf6",
+      bg: "rgba(139, 92, 246, 0.14)",
+      icon: "map",
+      ru: "Театры, музеи, кино и памятники",
+      oz: "Teatr, muzey, xiyobon va tarixiy qadamjolar",
+      conditions: [
+        { id: "cv1", score10: 10, ru: "Посещение не реже 1 раза в месяц (с фото и геолокацией) (5/5)", oz: "Har oyda kamida 1 marta taşrif (foto va geolokatsiya bilan) (5/5)" },
+        { id: "cv2", score10: 6, ru: "Посещение не реже 1 раза в два месяца (3/5)", oz: "Har ikki oyda kamida 1 marta taşrif (3/5)" },
+        { id: "cv3", score10: 2, ru: "Посещение не реже 1 раза в семестр (1/5)", oz: "Semestrda kamida 1 marta taşrif (1/5)" }
+      ]
+    },
+    {
+      key: "sport_health",
+      maxPoints: 5,
+      color: "#14b8a6",
+      bg: "rgba(20, 184, 166, 0.14)",
+      icon: "activity",
+      ru: "Спорт и здоровый образ жизни",
+      oz: "Sport va soğlom turmuş tarzi",
+      conditions: [
+        { id: "sh1", score10: 10, ru: "Член спортклуба / сборной вуза + отсутствие вредных привычек и опрятность (5/5)", oz: "Sport klubi / OTM terma jamoasi a’zosi + zararli odatlardan xoli (5/5)" },
+        { id: "sh2", score10: 8, ru: "Регулярные занятия в секции + опрятность в общежитии/аренде (4/5)", oz: "Sport seksiyasida muntazam şuğullaniş + ozodalik (4/5)" },
+        { id: "sh3", score10: 5, ru: "Участие в вузовских соревнованиях и соблюдение ЗОЖ (2.5/5)", oz: "OTM sport musobaqalari va soğlom turmuş tarziga amal qiliş (2.5/5)" }
+      ]
+    },
+    {
+      key: "other_initiatives",
+      maxPoints: 5,
+      color: "#0ea5e9",
+      bg: "rgba(14, 165, 233, 0.14)",
+      icon: "megaphone",
+      ru: "Иная духовно-просветительская активность",
+      oz: "Ma’naviy-ma’rifiy boşqa yöналишlardagi faolligi",
+      conditions: [
+        { id: "oi1", score10: 10, ru: "Организация мероприятий с партнёрами, на Аллее литераторов и в соцсетях (5/5)", oz: "Hamkor taşkilotlar bilan va Adiblar xiyobonida tadbirlar taşkil etiş (5/5)" },
+        { id: "oi2", score10: 6, ru: "Активная просветительская и медиа-деятельность среди сверстников (3/5)", oz: "Tengdoşlari va ijtimoiy tarmoqlarda faol targ‘ibot işlari (3/5)" },
+        { id: "oi3", score10: 2, ru: "Участие в организации духовно-просветительских мероприятий (1/5)", oz: "Ma’naviy-ma’rifiy tadbirlarni taşkil etişda faol iştirok (1/5)" }
+      ]
+    }
+  ];
+
+  const SA_PENALTY_META = {
+    key: "penalty",
+    maxPoints: 15,
+    color: "#ef4444",
+    bg: "rgba(239, 68, 68, 0.14)",
+    icon: "alert",
+    ru: "Дисциплинарный вычет (до -15 баллов)",
+    oz: "Intizomiy jazo chegirmasi (-15 ballgaça)",
+    conditions: [
+      { id: "p1", score10: 10, ru: "Грубое нарушение правил внутреннего распорядка / Кодекса этики (-15 баллов)", oz: "Içki tartib-qoida / Odob-axloq kodeksini qöpol buziş (-15 ball)" },
+      { id: "p2", score10: 5, ru: "Выговор / дисциплинарное взыскание средней тяжести (-7.5 баллов)", oz: "Hayfsan / intizomiy jazo qöllanilgan (-7.5 ball)" },
+      { id: "p3", score10: 0, ru: "Снятие дисциплинарного вычета (0 баллов)", oz: "Intizomiy çegirmani bekor qiliş (0 ball)" }
+    ]
+  };
+
+  function getSaAllCriterionItems() {
+    return [...SA_CRITERIA, SA_PENALTY_META];
+  }
+
+  function getSaCriterionByKey(key) {
+    return getSaAllCriterionItems().find(c => c.key === key) || SA_CRITERIA[0];
+  }
+
+  function getSaCriterionLabel(c) {
+    return isOz() ? c.oz : c.ru;
+  }
+
+  function getSaConditionLabel(cond) {
+    return isOz() ? cond.oz : cond.ru;
+  }
+
+  function clampScore10(val) {
+    const num = Number(String(val ?? "").replace(",", "."));
+    if (isNaN(num)) return 0;
+    return Math.max(0, Math.min(10, Math.round(num * 10) / 10));
+  }
+
+  function score10ToRegulationPoints(criterionKey, score10) {
+    const c = getSaCriterionByKey(criterionKey);
+    const s10 = clampScore10(score10);
+    const raw = (s10 / 10) * c.maxPoints;
+    return Math.round(raw * 10) / 10;
+  }
+
+  function formatCleanNum(n) {
+    const r = Math.round((Number(n) || 0) * 10) / 10;
+    return Number.isInteger(r) ? String(r) : r.toFixed(1);
+  }
+
+  function getSaVectorIconSvg(iconKey, color = "#10b981", size = 18) {
+    const common = `xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`;
+    switch (iconKey) {
+      case "heart":
+        return `<svg ${common}><path d="M19.5 12.572l-7.5 7.428l-7.5 -7.428a5 5 0 1 1 7.5 -6.566a5 5 0 1 1 7.5 6.572"/><path d="M12 6l-2 4l4 3l-2 4"/></svg>`;
+      case "book":
+        return `<svg ${common}><path d="M3 19a9 9 0 0 1 9 0a9 9 0 0 1 9 0"/><path d="M3 6a9 9 0 0 1 9 0a9 9 0 0 1 9 0"/><path d="M3 6l0 13"/><path d="M12 6l0 13"/><path d="M21 6l0 13"/></svg>`;
+      case "chart":
+        return `<svg ${common}><path d="M3 4m0 1a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1z"/><path d="M7 20l10 0"/><path d="M9 16l0 4"/><path d="M15 16l0 4"/><path d="M8 12l3 -3l2 2l3 -3"/></svg>`;
+      case "trophy":
+        return `<svg ${common}><path d="M8 21l8 0"/><path d="M12 17l0 4"/><path d="M7 4l10 0"/><path d="M17 4v8a5 5 0 0 1 -10 0v-8"/><path d="M5 9m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M19 9m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/></svg>`;
+      case "sparkles":
+        return `<svg ${common}><path d="M12 3l1.9 5.1l5.1 1.9l-5.1 1.9l-1.9 5.1l-1.9 -5.1l-5.1 -1.9l5.1 -1.9z"/><path d="M5 3v4"/><path d="M3 5h4"/><path d="M19 17v4"/><path d="M17 19h4"/></svg>`;
+      case "shield":
+        return `<svg ${common}><path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3"/><path d="M9 12l2 2l4 -4"/></svg>`;
+      case "clock":
+        return `<svg ${common}><path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M12 7l0 5l3 3"/></svg>`;
+      case "users":
+        return `<svg ${common}><path d="M9 7m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><path d="M21 21v-2a4 4 0 0 0 -3 -3.85"/></svg>`;
+      case "map":
+        return `<svg ${common}><path d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0z"/></svg>`;
+      case "activity":
+        return `<svg ${common}><path d="M3 12h4l3 8l4 -16l3 8h4"/></svg>`;
+      case "megaphone":
+        return `<svg ${common}><path d="M18 8a3 3 0 0 1 0 6"/><path d="M10 8v11a1 1 0 0 1 -1 1h-1a1 1 0 0 1 -1 -1v-5"/><path d="M12 8h0l4.524 -3.77a.9 .9 0 0 1 1.476 .692v12.156a.9 .9 0 0 1 -1.476 .692l-4.524 -3.77h-8a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h8"/></svg>`;
+      default:
+        return `<svg ${common}><path d="M12 9v4"/><path d="M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0z"/><path d="M12 16h.01"/></svg>`;
+    }
+  }
+
+  // ---------- 8.1 ПОДСЧЁТ ИНДЕКСА СОЦИАЛЬНОЙ АКТИВНОСТИ И ПРАВА НА ГРАНТ (50% / 100%) ----------
+  function isSocialActivityRecord(rec) {
+    return Boolean(rec && (rec.category === SA_CATEGORY_KEY || rec.cardType === "social_activity"));
+  }
+
+  function computeStudentSocialActivitySummary(studentId) {
+    const stState = getState();
+    const recs = (stState.monitoring || []).filter(m => m && m.studentId === studentId && isSocialActivityRecord(m));
+    const latestByCrit = new Map();
+
+    recs.forEach(rec => {
+      const entries = Array.isArray(rec.entries) ? rec.entries : [];
+      entries.forEach((ent, idx) => {
+        if (!ent || !ent.saCriterion) return;
+        const tsKey = `${ent.date || ""}_${String(idx).padStart(4, "0")}`;
+        const prev = latestByCrit.get(ent.saCriterion);
+        if (!prev || tsKey >= prev.tsKey) {
+          const s10 = clampScore10(ent.saScore10);
+          const regPts = ent.saRegPoints !== undefined
+            ? Math.round(Number(ent.saRegPoints) * 10) / 10
+            : score10ToRegulationPoints(ent.saCriterion, s10);
+          latestByCrit.set(ent.saCriterion, {
+            tsKey,
+            score10: s10,
+            regPoints: regPts,
+            date: ent.date || "",
+            conditionText: ent.saConditionText || "",
+            link: ent.link || ""
+          });
+        }
+      });
+    });
+
+    let rawSum = 0;
+    let evaluatedCount = 0;
+    const breakdown = SA_CRITERIA.map(c => {
+      const found = latestByCrit.get(c.key);
+      const pts = found ? Math.min(c.maxPoints, Math.max(0, found.regPoints)) : 0;
+      if (found) evaluatedCount++;
+      rawSum += pts;
+      return {
+        ...c,
+        score10: found ? found.score10 : null,
+        points: Math.round(pts * 10) / 10,
+        pct: c.maxPoints > 0 ? Math.round((pts / c.maxPoints) * 100) : 0,
+        lastDate: found ? found.date : "",
+        conditionText: found ? found.conditionText : ""
+      };
+    });
+
+    const penaltyFound = latestByCrit.get("penalty");
+    const penaltyPoints = penaltyFound ? Math.min(15, Math.max(0, penaltyFound.regPoints)) : 0;
+    const totalScore = Math.max(0, Math.min(100, Math.round((rawSum - penaltyPoints) * 10) / 10));
+    const percentage = Math.round(totalScore);
+
+    let levelRu = "Низкая активность";
+    let levelOz = "Past faollik";
+    let levelColor = "#f59e0b";
+    if (totalScore >= 70) {
+      levelRu = "Высокая активность";
+      levelOz = "Yuqori faollik";
+      levelColor = "#10b981";
+    } else if (totalScore >= 45) {
+      levelRu = "Средняя активность";
+      levelOz = "Örta faollik";
+      levelColor = "#3b82f6";
+    }
+
+    const st = (stState.students || []).find(s => s.id === studentId);
+    const studyForm = (st && st.studyForm) ? st.studyForm : "contract";
+    const isContractBased = studyForm === "contract" || studyForm === "half_grant";
+    let grantTier = "none"; // "100" | "50" | "none"
+    if (isContractBased && evaluatedCount > 0) {
+      if (totalScore >= 85) {
+        grantTier = "100";
+      } else if (totalScore >= 70) {
+        grantTier = "50";
+      }
+    }
+
+    return {
+      studentId,
+      hasCard: recs.length > 0,
+      cardId: recs[0] ? recs[0].id : "",
+      totalScore,
+      percentage,
+      evaluatedCount,
+      penaltyPoints,
+      breakdown,
+      levelRu,
+      levelOz,
+      levelColor,
+      grantTier,
+      isContractBased
+    };
+  }
+
+  function computeAllStudentsSocialRating(filters = {}) {
+    const stState = getState();
+    let students = typeof getRoleScopedStudents === "function"
+      ? [...getRoleScopedStudents()]
+      : [...(stState.students || [])];
+
+    // Общий ранг в рамках доступного контингента (до применения локальных фильтров модалки)
+    const allWithSummary = students.map(s => ({
+      student: s,
+      summary: computeStudentSocialActivitySummary(s.id)
+    }));
+    allWithSummary.sort((a, b) => {
+      if (b.summary.totalScore !== a.summary.totalScore) return b.summary.totalScore - a.summary.totalScore;
+      return String(a.student.name || "").localeCompare(String(b.student.name || ""));
+    });
+
+    const globalRankMap = new Map();
+    const totalCohort = allWithSummary.length;
+    allWithSummary.forEach((item, idx) => {
+      globalRankMap.set(item.student.id, { rank: idx + 1, total: totalCohort });
+    });
+
+    let filtered = allWithSummary.map(item => ({
+      ...item,
+      globalRank: globalRankMap.get(item.student.id)?.rank || 1,
+      globalTotal: totalCohort
+    }));
+
+    if (filters.tutor && filters.tutor !== "all") {
+      filtered = filtered.filter(x => x.student.tutorId === filters.tutor);
+    }
+    if (filters.group && filters.group !== "all") {
+      filtered = filtered.filter(x => x.student.group === filters.group);
+    }
+    if (filters.course && filters.course !== "all") {
+      filtered = filtered.filter(x => String(x.student.course || "") === String(filters.course));
+    }
+    if (filters.gender && filters.gender !== "all") {
+      filtered = filtered.filter(x => x.student.gender === filters.gender);
+    }
+    if (filters.studyForm && filters.studyForm !== "all") {
+      filtered = filtered.filter(x => (x.student.studyForm || "contract") === filters.studyForm);
+    }
+    if (filters.grantOnly) {
+      filtered = filtered.filter(x => x.summary.grantTier === "100" || x.summary.grantTier === "50");
+    }
+    const q = String(filters.search || "").trim().toLowerCase();
+    if (q) {
+      filtered = filtered.filter(x =>
+        String(x.student.name || "").toLowerCase().includes(q) ||
+        String(x.student.group || "").toLowerCase().includes(q)
+      );
+    }
+
+    const sortDir = filters.sort === "asc" ? "asc" : "desc";
+    filtered.sort((a, b) => {
+      const diff = a.summary.totalScore - b.summary.totalScore;
+      if (diff !== 0) return sortDir === "asc" ? diff : -diff;
+      return String(a.student.name || "").localeCompare(String(b.student.name || ""));
+    });
+
+    return filtered;
+  }
+
+  function evaluateAndNotifyGrantEligibility(studentId, showImmediateToast = false) {
+    const stState = getState();
+    const st = (stState.students || []).find(s => s.id === studentId);
+    if (!st) return;
+    const sum = computeStudentSocialActivitySummary(studentId);
+    if (sum.grantTier !== "100" && sum.grantTier !== "50") return;
+
+    const now = new Date();
+    const yearKey = now.getFullYear();
+    const isEndOfAcademicYear = (now.getMonth() + 1) >= 5 && (now.getMonth() + 1) <= 7;
+    const notifStorageKey = `${SA_GRANT_NOTIF_PREFIX}${st.id}_${sum.grantTier}_${yearKey}`;
+
+    const grantLabelRu = sum.grantTier === "100" ? "100% образовательный грант" : "50% образовательный грант";
+    const grantLabelOz = sum.grantTier === "100" ? "100% ta’lim grantiga" : "50% ta’lim grantiga";
+    const periodNoteRu = isEndOfAcademicYear
+      ? "По итогам окончания курса"
+      : "По текущему рейтингу социальной активности (к окончанию курса)";
+    const periodNoteOz = isEndOfAcademicYear
+      ? "Kurs yakuni natijalariga köra"
+      : "Joriy ijtimoiy faollik reytingi böyiça (kurs yakunida)";
+
+    const msgText = tr(
+      `${periodNoteRu}: контрактный студент ${st.name} (${st.group}, ${st.course} курс) набрал ${formatCleanNum(sum.totalScore)}/100 баллов и достоин перевода на ${grantLabelRu}!`,
+      `${periodNoteOz}: kontrakt asosida öqiyotgan talaba ${st.name} (${st.group}, ${st.course}-kurs) ${formatCleanNum(sum.totalScore)}/100 ball töpladi va ${grantLabelOz} tavsiya etilişga munosib!`
+    );
+
+    if (showImmediateToast && typeof window.showToast === "function") {
+      window.showToast(msgText);
+    }
+
+    if (localStorage.getItem(notifStorageKey)) return;
+    localStorage.setItem(notifStorageKey, "1");
+
+    const me = getMe();
+    const recipients = new Set();
+    if (st.tutorId) recipients.add(st.tutorId);
+    if (me && me.id) recipients.add(me.id);
+
+    if (!Array.isArray(stState.notifications)) stState.notifications = [];
+    const nowStr = now.toLocaleString();
+    recipients.forEach(uid => {
+      stState.notifications.unshift({
+        id: `notif_grant_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        userId: uid,
+        text: msgText,
+        refType: "monitoring",
+        refId: sum.cardId || "tasks",
+        read: false,
+        time: nowStr
+      });
+    });
+
+    if (typeof window.saveState === "function") window.saveState();
+    if (typeof window.updateChatIndicators === "function") window.updateChatIndicators();
+  }
+
+  function scanAllStudentsGrantNotifications() {
+    const stState = getState();
+    const students = typeof getRoleScopedStudents === "function"
+      ? getRoleScopedStudents()
+      : (stState.students || []);
+    students.forEach(s => {
+      if (s && (s.studyForm === "contract" || s.studyForm === "half_grant")) {
+        evaluateAndNotifyGrantEligibility(s.id, false);
+      }
+    });
+  }
+
+  // ---------- 8.2 СТИЛИ МОДУЛЯ СОЦИАЛЬНОЙ АКТИВНОСТИ, СВОДКИ И РЕЙТИНГА ----------
+  function ensureSocialActivityStyles() {
+    if (document.getElementById("saModuleStyles")) return;
+    const st = document.createElement("style");
+    st.id = "saModuleStyles";
+    st.textContent = `
+      .sa-create-panel {
+        padding: 13px 14px;
+        border-radius: 14px;
+        background: rgba(16, 185, 129, 0.06);
+        border: 1px solid rgba(16, 185, 129, 0.25);
+        margin-bottom: 12px;
+      }
+      .sa-create-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 10px;
+      }
+      .sa-create-title {
+        font-size: 12px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: #059669;
+      }
+      body.dark .sa-create-title {
+        color: #34d399;
+      }
+      .sa-score-pills-row {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 5px;
+        margin-top: 6px;
+      }
+      .sa-score-pill {
+        min-width: 30px;
+        height: 30px;
+        padding: 0 7px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text);
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.14s ease;
+      }
+      .sa-score-pill:hover {
+        border-color: #10b981;
+        color: #059669;
+      }
+      .sa-score-pill.active {
+        background: #10b981;
+        border-color: #10b981;
+        color: #ffffff;
+      }
+      .sa-score-input-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-top: 8px;
+      }
+      .sa-score-num-input {
+        width: 96px !important;
+        text-align: center;
+        font-weight: 800;
+      }
+      .sa-reg-preview-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 11px;
+        border-radius: 999px;
+        background: rgba(37, 99, 235, 0.1);
+        border: 1px solid rgba(37, 99, 235, 0.25);
+        color: #2563eb;
+        font-size: 12px;
+        font-weight: 700;
+      }
+      body.dark .sa-reg-preview-pill {
+        color: #60a5fa;
+      }
+      .sa-card-summary-banner {
+        margin-top: 10px;
+        padding: 10px 12px;
+        border-radius: 12px;
+        background: linear-gradient(135deg, rgba(37, 99, 235, 0.07), rgba(16, 185, 129, 0.08));
+        border: 1px solid rgba(16, 185, 129, 0.26);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .sa-card-score-main {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .sa-card-score-ring-mini {
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        background: var(--surface);
+        border: 2.5px solid #10b981;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 13px;
+        font-weight: 800;
+        color: #059669;
+        flex-shrink: 0;
+      }
+      body.dark .sa-card-score-ring-mini {
+        color: #34d399;
+      }
+      .sa-grant-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 9px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 800;
+        background: rgba(16, 185, 129, 0.15);
+        border: 1px solid rgba(16, 185, 129, 0.38);
+        color: #047857;
+      }
+      body.dark .sa-grant-pill {
+        color: #34d399;
+      }
+      .sa-grant-pill.g100 {
+        background: linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(5, 150, 105, 0.18));
+        border-color: #10b981;
+      }
+      .sa-link-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        margin-top: 6px;
+        padding: 4px 10px;
+        border-radius: 8px;
+        background: rgba(37, 99, 235, 0.09);
+        border: 1px solid rgba(37, 99, 235, 0.24);
+        color: #2563eb;
+        font-size: 12px;
+        font-weight: 600;
+        text-decoration: none;
+        word-break: break-all;
+      }
+      .sa-link-pill:hover {
+        background: rgba(37, 99, 235, 0.16);
+      }
+      body.dark .sa-link-pill {
+        color: #60a5fa;
+      }
+
+      /* Модальное окно визуальной сводки (по образцу Ijtimoiy faollik) */
+      #saSummaryModal .modal-box {
+        max-width: 880px;
+        width: min(95vw, 880px);
+      }
+      .sa-sum-meta-strip {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 10px 14px;
+        border-radius: 12px;
+        background: var(--surface-alt);
+        border: 1px solid var(--border);
+        margin-bottom: 14px;
+        font-size: 12.5px;
+      }
+      .sa-sum-hero-card {
+        padding: 20px 22px;
+        border-radius: 18px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        box-shadow: 0 8px 26px rgba(15, 23, 42, 0.05);
+      }
+      .sa-sum-top-brand {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 18px;
+      }
+      .sa-sum-brand-left {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .sa-sum-blue-badge {
+        width: 44px;
+        height: 44px;
+        border-radius: 13px;
+        background: #3b82f6;
+        color: #ffffff;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 6px 16px rgba(59, 130, 246, 0.28);
+        flex-shrink: 0;
+      }
+      .sa-sum-grid {
+        display: grid;
+        grid-template-columns: 230px 1fr;
+        gap: 24px;
+        align-items: start;
+      }
+      @media (max-width: 740px) {
+        .sa-sum-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+      .sa-sum-gauge-col {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        padding: 12px 10px;
+      }
+      .sa-sum-gauge-title {
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--text);
+        margin-bottom: 14px;
+      }
+      .sa-sum-donut-wrap {
+        position: relative;
+        width: 158px;
+        height: 158px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .sa-sum-donut-pct {
+        position: absolute;
+        font-size: 30px;
+        font-weight: 800;
+        color: var(--text);
+      }
+      .sa-sum-level-lbl {
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--text);
+        margin-top: 12px;
+      }
+      .sa-sum-rank-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 8px;
+        padding: 5px 12px;
+        border-radius: 999px;
+        border: 1px solid rgba(245, 158, 11, 0.35);
+        background: rgba(245, 158, 11, 0.1);
+        color: #b45309;
+        font-family: inherit;
+        font-size: 12.5px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.15s ease;
+      }
+      body.dark .sa-sum-rank-btn {
+        color: #fbbf24;
+      }
+      .sa-sum-rank-btn:hover {
+        background: rgba(245, 158, 11, 0.2);
+      }
+      .sa-sum-bars-title {
+        font-size: 14.5px;
+        font-weight: 700;
+        color: var(--text);
+        margin-bottom: 14px;
+      }
+      .sa-crit-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 13px;
+      }
+      .sa-crit-ico-box {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+      .sa-crit-body {
+        flex: 1;
+        min-width: 0;
+      }
+      .sa-crit-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 5px;
+        font-size: 13px;
+      }
+      .sa-crit-name {
+        font-weight: 600;
+        color: var(--text);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .sa-crit-val {
+        font-weight: 700;
+        color: var(--text);
+        white-space: nowrap;
+      }
+      .sa-crit-val span {
+        color: var(--text-muted);
+        font-weight: 600;
+      }
+      .sa-crit-track {
+        width: 100%;
+        height: 7px;
+        border-radius: 999px;
+        background: var(--surface-alt);
+        overflow: hidden;
+      }
+      .sa-crit-fill {
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #10b981 0%, #3b82f6 100%);
+        transition: width 0.3s ease;
+      }
+      .sa-expand-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 4px;
+        padding: 4px 2px;
+        border: none;
+        background: transparent;
+        color: #10b981;
+        font-family: inherit;
+        font-size: 13.5px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .sa-expand-btn:hover {
+        text-decoration: underline;
+      }
+      .sa-sum-notice-box {
+        margin-top: 16px;
+        padding: 13px 16px;
+        border-radius: 12px;
+        background: rgba(16, 185, 129, 0.09);
+        border: 1px solid rgba(16, 185, 129, 0.24);
+        color: var(--text);
+        font-size: 12.5px;
+        line-height: 1.5;
+      }
+
+      /* Модальное окно рейтинга социальной активности */
+      #saRatingModal .modal-box {
+        max-width: 1060px;
+        width: min(96vw, 1060px);
+      }
+      .sa-rating-filters {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+      @media (max-width: 920px) {
+        .sa-rating-filters {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      .sa-rank-num {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 28px;
+        height: 24px;
+        padding: 0 7px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 800;
+        background: var(--surface-alt);
+        color: var(--text);
+      }
+      .sa-rank-num.top1 { background: rgba(245, 158, 11, 0.18); color: #b45309; }
+      .sa-rank-num.top2 { background: rgba(148, 163, 184, 0.22); color: #475569; }
+      .sa-rank-num.top3 { background: rgba(234, 88, 12, 0.16); color: #c2410c; }
+      body.dark .sa-rank-num.top1 { color: #fbbf24; }
+      body.dark .sa-rank-num.top2 { color: #cbd5e1; }
+      body.dark .sa-rank-num.top3 { color: #fdba74; }
+    `;
+    document.head.appendChild(st);
+  }
+
+  // ---------- 8.3 ДОБАВЛЕНИЕ КАТЕГОРИИ «СОЦИАЛЬНАЯ АКТИВНОСТЬ» И ПОЛЕЙ В МОДАЛКУ МОНИТОРИНГА ----------
+  function ensureSocialActivityCategoryRegistered() {
+    if (typeof MONITORING_CATEGORIES !== "undefined" && Array.isArray(MONITORING_CATEGORIES)) {
+      if (!MONITORING_CATEGORIES.some(c => c.value === SA_CATEGORY_KEY)) {
+        MONITORING_CATEGORIES.unshift({
+          value: SA_CATEGORY_KEY,
+          ru: "Социальная активность",
+          oz: "Ijtimoiy faollik"
+        });
+      }
+    }
+  }
+
+  let _saCreateDraft = {
+    criterionKey: "circles",
+    conditionId: "c1",
+    score10: 10
+  };
+
+  function renderSaCreateFields() {
+    const host = document.getElementById("monSocialActivityCreateWrap");
+    if (!host) return;
+    const allCrits = getSaAllCriterionItems();
+    const crit = getSaCriterionByKey(_saCreateDraft.criterionKey);
+    const conds = crit.conditions || [];
+    if (!conds.some(c => c.id === _saCreateDraft.conditionId)) {
+      _saCreateDraft.conditionId = conds[0] ? conds[0].id : "";
+      if (conds[0]) _saCreateDraft.score10 = conds[0].score10;
+    }
+
+    const critOpts = allCrits.map(c => ({
+      value: c.key,
+      label: `${getSaCriterionLabel(c)} (${c.key === "penalty" ? "-15" : c.maxPoints} ${tr("б.", "ball")})`
+    }));
+    const condOpts = conds.map(c => ({
+      value: c.id,
+      label: getSaConditionLabel(c)
+    }));
+
+    const regPts = score10ToRegulationPoints(crit.key, _saCreateDraft.score10);
+    const pills1to10 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `
+      <button type="button" class="sa-score-pill ${Number(_saCreateDraft.score10) === n ? "active" : ""}" data-sa-create-pill="${n}">${n}</button>
+    `).join("");
+
+    host.innerHTML = `
+      <div class="sa-create-head">
+        <span class="sa-create-title">${tr("Оценка социальной активности (Приказ №186 / ПКМ №149)", "Ijtimoiy faollikni baholaş (186-buyruq / VM 149-qaror)")}</span>
+        <span class="sa-reg-preview-pill">${crit.key === "penalty" ? "-" : ""}${formatCleanNum(regPts)} / ${crit.maxPoints} ${tr("баллов по регламенту", "ball (metodika böyiça)")}</span>
+      </div>
+      <div class="form-group" style="margin-bottom:10px;">
+        <label class="form-label">${tr("Критерий активности", "Faoliyat mezoni")}</label>
+        <div class="custom-select" id="monSaCreateCritWrap"></div>
+      </div>
+      <div class="form-group" style="margin-bottom:10px;">
+        <label class="form-label">${tr("Условие по методике оценивания", "Baholaş metodikasi böyiça şart")}</label>
+        <div class="custom-select" id="monSaCreateCondWrap"></div>
+      </div>
+      <div class="form-group" style="margin-bottom:10px;">
+        <label class="form-label">${tr("Оценка тютора по 10-бальной шкале (0–10)", "Tyutor bahosi 10 ballik şkala böyiça (0–10)")}</label>
+        <div class="sa-score-pills-row">${pills1to10}</div>
+        <div class="sa-score-input-row">
+          <input type="number" id="monSaCreateScoreInput" class="form-input sa-score-num-input" min="0" max="10" step="0.5" value="${_saCreateDraft.score10}" />
+          <span class="st-meta">${tr("из 10 баллов (можно указывать дробные, напр. 7.5)", "10 balldan (kasr son kiritiş mumkin, masalan 7.5)")}</span>
+        </div>
+      </div>
+      <div class="form-group" style="margin-bottom:0;">
+        <label class="form-label">${tr("Подтверждающая ссылка (необязательно)", "Asoslovçi havola (ixtiyoriy)")}</label>
+        <input type="url" id="monSaCreateLinkInput" class="form-input" placeholder="https://t.me/... или ссылка на сертификат / протокол" />
+      </div>
+    `;
+
+    if (typeof window.renderCustomSelect === "function") {
+      window.renderCustomSelect("monSaCreateCritWrap", critOpts, _saCreateDraft.criterionKey, (val) => {
+        _saCreateDraft.criterionKey = val;
+        const nextCrit = getSaCriterionByKey(val);
+        const firstCond = nextCrit.conditions && nextCrit.conditions[0];
+        _saCreateDraft.conditionId = firstCond ? firstCond.id : "";
+        _saCreateDraft.score10 = firstCond ? firstCond.score10 : 10;
+        renderSaCreateFields();
+      });
+      window.renderCustomSelect("monSaCreateCondWrap", condOpts, _saCreateDraft.conditionId, (val) => {
+        _saCreateDraft.conditionId = val;
+        const picked = conds.find(x => x.id === val);
+        if (picked) _saCreateDraft.score10 = picked.score10;
+        renderSaCreateFields();
+      });
+    }
+
+    host.querySelectorAll("[data-sa-create-pill]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        _saCreateDraft.score10 = clampScore10(btn.getAttribute("data-sa-create-pill"));
+        renderSaCreateFields();
+      });
+    });
+
+    const numInp = document.getElementById("monSaCreateScoreInput");
+    if (numInp) {
+      numInp.addEventListener("input", () => {
+        _saCreateDraft.score10 = clampScore10(numInp.value);
+        const pill = host.querySelector(".sa-reg-preview-pill");
+        const pts = score10ToRegulationPoints(_saCreateDraft.criterionKey, _saCreateDraft.score10);
+        const c = getSaCriterionByKey(_saCreateDraft.criterionKey);
+        if (pill) {
+          pill.textContent = `${c.key === "penalty" ? "-" : ""}${formatCleanNum(pts)} / ${c.maxPoints} ${tr("баллов по регламенту", "ball (metodika böyiça)")}`;
+        }
+        host.querySelectorAll("[data-sa-create-pill]").forEach(b => {
+          b.classList.toggle("active", Number(b.getAttribute("data-sa-create-pill")) === Number(_saCreateDraft.score10));
+        });
+      });
+    }
+  }
+
+  function syncMonitoringModalSocialActivityUi() {
+    ensureSocialActivityStyles();
+    const modal = document.getElementById("monitoringModal");
+    if (!modal) return;
+    let wrap = document.getElementById("monSocialActivityCreateWrap");
+    if (!wrap) {
+      const debtWrap = document.getElementById("monDebtWrap");
+      wrap = document.createElement("div");
+      wrap.id = "monSocialActivityCreateWrap";
+      wrap.className = "sa-create-panel hidden";
+      if (debtWrap && debtWrap.parentNode) {
+        debtWrap.insertAdjacentElement("afterend", wrap);
+      }
+    }
+    const isSa = typeof monModalCategory !== "undefined" && monModalCategory === SA_CATEGORY_KEY;
+    wrap.classList.toggle("hidden", !isSa);
+    if (isSa) {
+      renderSaCreateFields();
+    }
+  }
+
+  // ---------- 8.4 ПОДДЕРЖКА ССЫЛОК В ЗАПИСЯХ МОНИТОРИНГА + БЫСТРОЕ ОЦЕНИВАНИЕ В КАРТОЧКЕ ----------
+  const _saQuickDrafts = {};
+
+  function getSaQuickDraft(recId) {
+    if (!_saQuickDrafts[recId]) {
+      _saQuickDrafts[recId] = { criterionKey: "circles", conditionId: "c1", score10: 10 };
+    }
+    return _saQuickDrafts[recId];
+  }
+
+  function renderSaQuickControls(rec) {
+    const recId = rec.id;
+    const noteInp = document.getElementById(`noteInput_${recId}`);
+    if (!noteInp) return;
+
+    // Скрываем нерелевантные селекторы категории долга/курения и галочку снятия с учёта для годовой карты соц. активности
+    const oldCatWrap = document.getElementById(`monQuickCatWrap_${recId}`);
+    if (oldCatWrap) oldCatWrap.classList.add("hidden");
+    const posCheck = document.getElementById(`posCheck_${recId}`);
+    if (posCheck && posCheck.parentElement) posCheck.parentElement.classList.add("hidden");
+
+    let panel = document.getElementById(`monSaQuickPanel_${recId}`);
+    if (!panel) {
+      panel = document.createElement("div");
+      panel.id = `monSaQuickPanel_${recId}`;
+      panel.className = "sa-create-panel";
+      panel.style.marginTop = "8px";
+      panel.style.marginBottom = "8px";
+      noteInp.parentNode.insertBefore(panel, noteInp);
+    }
+
+    const draft = getSaQuickDraft(recId);
+    const allCrits = getSaAllCriterionItems();
+    const crit = getSaCriterionByKey(draft.criterionKey);
+    const conds = crit.conditions || [];
+    if (!conds.some(c => c.id === draft.conditionId)) {
+      draft.conditionId = conds[0] ? conds[0].id : "";
+      if (conds[0]) draft.score10 = conds[0].score10;
+    }
+
+    const critOpts = allCrits.map(c => ({
+      value: c.key,
+      label: `${getSaCriterionLabel(c)} (${c.key === "penalty" ? "-15" : c.maxPoints} ${tr("б.", "ball")})`
+    }));
+    const condOpts = conds.map(c => ({
+      value: c.id,
+      label: getSaConditionLabel(c)
+    }));
+
+    const regPts = score10ToRegulationPoints(crit.key, draft.score10);
+    const pills1to10 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `
+      <button type="button" class="sa-score-pill ${Number(draft.score10) === n ? "active" : ""}" data-sa-q-pill="${n}">${n}</button>
+    `).join("");
+
+    panel.innerHTML = `
+      <div class="sa-create-head">
+        <span class="sa-create-title">${tr("Новая оценка активности (0–10)", "Yangi faollik bahosi (0–10)")}</span>
+        <span class="sa-reg-preview-pill" id="monSaQuickRegPill_${recId}">${crit.key === "penalty" ? "-" : ""}${formatCleanNum(regPts)} / ${crit.maxPoints} ${tr("б.", "ball")}</span>
+      </div>
+      <div class="form-group" style="margin-bottom:8px;">
+        <div class="custom-select" id="monSaQuickCritWrap_${recId}"></div>
+      </div>
+      <div class="form-group" style="margin-bottom:8px;">
+        <div class="custom-select" id="monSaQuickCondWrap_${recId}"></div>
+      </div>
+      <div class="sa-score-pills-row">${pills1to10}</div>
+      <div class="sa-score-input-row">
+        <input type="number" id="monSaQuickScoreInput_${recId}" class="form-input sa-score-num-input" min="0" max="10" step="0.5" value="${draft.score10}" />
+        <input type="url" id="monSaQuickLinkInput_${recId}" class="form-input" style="flex:1 1 180px;" placeholder="${tr("Ссылка на подтверждение (https://...)", "Asoslovçi havola (https://...)")}" />
+      </div>
+    `;
+
+    if (typeof window.renderCustomSelect === "function") {
+      window.renderCustomSelect(`monSaQuickCritWrap_${recId}`, critOpts, draft.criterionKey, (val) => {
+        draft.criterionKey = val;
+        const nc = getSaCriterionByKey(val);
+        const fc = nc.conditions && nc.conditions[0];
+        draft.conditionId = fc ? fc.id : "";
+        draft.score10 = fc ? fc.score10 : 10;
+        renderSaQuickControls(rec);
+      });
+      window.renderCustomSelect(`monSaQuickCondWrap_${recId}`, condOpts, draft.conditionId, (val) => {
+        draft.conditionId = val;
+        const pc = conds.find(x => x.id === val);
+        if (pc) draft.score10 = pc.score10;
+        renderSaQuickControls(rec);
+      });
+    }
+
+    panel.querySelectorAll("[data-sa-q-pill]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        draft.score10 = clampScore10(btn.getAttribute("data-sa-q-pill"));
+        renderSaQuickControls(rec);
+      });
+    });
+
+    const qNum = document.getElementById(`monSaQuickScoreInput_${recId}`);
+    if (qNum) {
+      qNum.addEventListener("input", () => {
+        draft.score10 = clampScore10(qNum.value);
+        const pill = document.getElementById(`monSaQuickRegPill_${recId}`);
+        const pts = score10ToRegulationPoints(draft.criterionKey, draft.score10);
+        const c = getSaCriterionByKey(draft.criterionKey);
+        if (pill) {
+          pill.textContent = `${c.key === "penalty" ? "-" : ""}${formatCleanNum(pts)} / ${c.maxPoints} ${tr("б.", "ball")}`;
+        }
+        panel.querySelectorAll("[data-sa-q-pill]").forEach(b => {
+          b.classList.toggle("active", Number(b.getAttribute("data-sa-q-pill")) === Number(draft.score10));
+        });
+      });
+    }
+  }
+
+  function enhanceRenderedSocialActivityCards() {
+    ensureSocialActivityStyles();
+    const stState = getState();
+    const container = document.getElementById("monitoringCardsContainer");
+    if (!container) return;
+
+    container.querySelectorAll(".diary-card[data-diary-rec-id]").forEach(card => {
+      const recId = card.getAttribute("data-diary-rec-id");
+      const rec = (stState.monitoring || []).find(m => m && m.id === recId);
+      if (!rec || !isSocialActivityRecord(rec)) return;
+
+      const sum = computeStudentSocialActivitySummary(rec.studentId);
+      const topActions = card.querySelector(".st-card-top > div:last-child");
+      if (topActions && !topActions.querySelector(".sa-open-summary-btn")) {
+        const sumBtn = document.createElement("button");
+        sumBtn.type = "button";
+        sumBtn.className = "btn-orange sm sa-open-summary-btn";
+        sumBtn.innerHTML = `
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M12 3v9l6.3 6.3"/></svg>
+          <span>${tr("Общая сводка", "Umumiy xulosa")}</span>
+        `;
+        sumBtn.onclick = () => window.openSocialActivitySummaryModal(rec.studentId);
+        topActions.insertBefore(sumBtn, topActions.firstChild);
+      }
+
+      // Информационная плашка текущего индекса и статуса гранта в верхней части карточки
+      const topRow = card.querySelector(".st-card-top");
+      if (topRow && !card.querySelector(".sa-card-summary-banner")) {
+        const ratingList = computeAllStudentsSocialRating();
+        const rItem = ratingList.find(x => x.student.id === rec.studentId);
+        const rankStr = rItem ? `#${rItem.globalRank} / ${rItem.globalTotal}` : "—";
+        const grantHtml = sum.grantTier === "100"
+          ? `<span class="sa-grant-pill g100">${tr("Достоин 100% гранта", "100% grantga munosib")}</span>`
+          : (sum.grantTier === "50"
+              ? `<span class="sa-grant-pill">${tr("Достоин 50% гранта", "50% grantga munosib")}</span>`
+              : "");
+
+        const banner = document.createElement("div");
+        banner.className = "sa-card-summary-banner";
+        banner.innerHTML = `
+          <div class="sa-card-score-main">
+            <div class="sa-card-score-ring-mini">${sum.percentage}%</div>
+            <div>
+              <div style="font-weight:800; font-size:13px; color:var(--text);">
+                ${tr(sum.levelRu, sum.levelOz)} • <span style="color:var(--accent);">${tr("Рейтинг", "Reyting")}: ${rankStr}</span>
+              </div>
+              <div class="st-meta">${tr("Оценено критериев", "Baholangan mezonlar")}: ${sum.evaluatedCount} / 11 (${formatCleanNum(sum.totalScore)} / 100 ${tr("б.", "ball")})</div>
+            </div>
+          </div>
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            ${grantHtml}
+            <button type="button" class="btn-export sm" onclick="window.openSocialActivityRatingModal()">${tr("Рейтинг", "Reyting")}</button>
+          </div>
+        `;
+        topRow.insertAdjacentElement("afterend", banner);
+      }
+
+      // Обогащаем каждую запись внутри карточки: бейдж критерия, оценка X/10, балл по методике и ссылка
+      const sortedEntries = typeof sortDiaryEntriesNewestFirst === "function"
+        ? sortDiaryEntriesNewestFirst(rec.entries || [])
+        : (rec.entries || []).map((ent, origIdx) => ({ ent, origIdx }));
+      const entryEls = card.querySelectorAll(".diary-entries .diary-entry-item");
+      entryEls.forEach((el, domIdx) => {
+        if (el.dataset.saDecorated === "1") return;
+        el.dataset.saDecorated = "1";
+        const pair = sortedEntries[domIdx];
+        const ent = pair ? pair.ent : null;
+        if (!ent) return;
+
+        if (ent.saCriterion) {
+          const cMeta = getSaCriterionByKey(ent.saCriterion);
+          const dateRow = el.querySelector(".diary-entry-date");
+          if (dateRow) {
+            const regPts = ent.saRegPoints !== undefined ? ent.saRegPoints : score10ToRegulationPoints(ent.saCriterion, ent.saScore10);
+            const scoreBadge = document.createElement("span");
+            scoreBadge.className = "badge-pill work";
+            scoreBadge.style.cssText = "font-size:10.5px; padding:1px 8px;";
+            scoreBadge.textContent = `${getSaCriterionLabel(cMeta)}: ${formatCleanNum(ent.saScore10)}/10 → ${ent.saCriterion === "penalty" ? "-" : ""}${formatCleanNum(regPts)}/${cMeta.maxPoints} ${tr("б.", "ball")}`;
+            dateRow.appendChild(scoreBadge);
+          }
+          if (ent.saConditionText) {
+            const condDiv = document.createElement("div");
+            condDiv.className = "st-meta";
+            condDiv.style.marginBottom = "4px";
+            condDiv.textContent = ent.saConditionText;
+            const textDiv = el.querySelector(":scope > div:nth-child(2)");
+            if (textDiv) el.insertBefore(condDiv, textDiv);
+          }
+        }
+
+        if (ent.link && /^https?:\/\//i.test(String(ent.link).trim())) {
+          const safeUrl = String(ent.link).trim();
+          const a = document.createElement("a");
+          a.href = safeUrl;
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+          a.className = "sa-link-pill";
+          a.innerHTML = `
+            <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M9 15l6 -6"/><path d="M11 6l.463 -.536a5 5 0 0 1 7.071 7.072l-.534 .464"/><path d="M13 18l-.397 .534a5.068 5.068 0 0 1 -7.127 0a4.972 4.972 0 0 1 0 -7.071l.524 -.463"/></svg>
+            <span>${tr("Подтверждающая ссылка", "Asoslovçi havola")}</span>
+          `;
+          el.appendChild(a);
+        }
+      });
+
+      if (rec.status === "active") {
+        renderSaQuickControls(rec);
+      }
+    });
+  }
+
+  // ---------- 8.5 МОДАЛКА ВИЗУАЛЬНОЙ СВОДКИ (КАК НА СКРИНШОТЕ) + ЭКСПОРТ В PNG (2K) И SVG ----------
+  let _saSummaryModalState = {
+    studentId: "",
+    expanded: false
+  };
+
+  function getStudyFormLabelSafe(studyForm) {
+    const sf = studyForm || "contract";
+    if (typeof STUDY_FORMS !== "undefined" && Array.isArray(STUDY_FORMS)) {
+      const f = STUDY_FORMS.find(x => x.value === sf);
+      if (f) return isOz() ? f.oz : f.ru;
+    }
+    return sf;
+  }
+
+  function buildSocialActivityExportSvgString(studentId) {
+    const stState = getState();
+    const st = (stState.students || []).find(s => s.id === studentId);
+    if (!st) return "";
+    const sum = computeStudentSocialActivitySummary(studentId);
+    const ratingList = computeAllStudentsSocialRating();
+    const rItem = ratingList.find(x => x.student.id === studentId);
+    const rankStr = rItem ? `#${rItem.globalRank} / ${rItem.globalTotal}` : "#1 / 1";
+    const tutor = (stState.users || []).find(u => u.id === st.tutorId);
+    const tutorName = tutor ? tutor.name : "—";
+    const studyFormLabel = getStudyFormLabelSafe(st.studyForm);
+    const createdDateStr = new Date().toLocaleDateString("ru-RU");
+
+    const titleMain = tr("Индекс социальной активности", "Ijtimoiy faollik indeksi");
+    const gaugeTitle = tr("Уровень активности", "Faollik darajasi");
+    const levelLabel = tr(sum.levelRu, sum.levelOz);
+    const rankLabel = `${tr("Рейтинг", "Reyting")}: ${rankStr}`;
+    const listTitle = tr("Виды деятельности (Методика №186)", "Faoliyat turlari (186-son Metodika)");
+
+    const metaLine1 = `${tr("Студент", "Talaba")}: ${st.name || "—"}   |   ${tr("Курс", "Kurs")}: ${st.course || "—"}   |   ${tr("Группа", "Guruh")}: ${st.group || "—"}`;
+    const metaLine2 = `${tr("Тютор", "Tyutor")}: ${tutorName}   |   ${tr("Форма обучения", "Ta’lim şakli")}: ${studyFormLabel}   |   ${tr("Дата создания схемы", "Sxema yaratilgan sana")}: ${createdDateStr}`;
+
+    let footerNote = tr(
+      "Конкурентоспособный кандидат на грант — важно своевременно загрузить подтверждающие документы на платформу (ежегодно до 10 июля).",
+      "Grant tanlovida raqobatbardosh nomzod — asoslovçi hujjatlarni platformaga öz vaqtida yuklaş (har yili 10-iyulga qadar) muhim."
+    );
+    if (sum.grantTier === "100") {
+      footerNote += "  •  " + tr("РЕКОМЕНДАЦИЯ: Достоин перевода на 100% образовательный грант!", "TAVSIYA: 100% ta’lim grantiga ötkazişga munosib!");
+    } else if (sum.grantTier === "50") {
+      footerNote += "  •  " + tr("РЕКОМЕНДАЦИЯ: Достоин перевода на 50% образовательный грант!", "TAVSIYA: 50% ta’lim grantiga ötkazişga munosib!");
+    }
+
+    const r = 68;
+    const circ = 2 * Math.PI * r;
+    const dashOffset = circ * (1 - Math.max(0, Math.min(100, sum.percentage)) / 100);
+
+    const rowsSvg = sum.breakdown.map((item, idx) => {
+      const y = 198 + idx * 45;
+      const barW = 540;
+      const fillW = Math.round((item.pct / 100) * barW);
+      const label = esc(getSaCriterionLabel(item));
+      const scoreTxt = `${formatCleanNum(item.points)} / ${item.maxPoints}`;
+      return `
+        <g transform="translate(360, ${y})">
+          <rect x="0" y="-15" width="24" height="24" rx="7" fill="${item.bg}"/>
+          <circle cx="12" cy="-3" r="5" fill="${item.color}"/>
+          <text x="34" y="1" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="14" font-weight="600" fill="#0f172a">${label}</text>
+          <text x="574" y="1" text-anchor="end" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="14" font-weight="700" fill="#0f172a">${scoreTxt}</text>
+          <rect x="34" y="10" width="${barW}" height="7" rx="3.5" fill="#e2e8f0"/>
+          ${fillW > 0 ? `<rect x="34" y="10" width="${fillW}" height="7" rx="3.5" fill="url(#saBarGrad)"/>` : ""}
+        </g>
+      `;
+    }).join("");
+
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1020" height="780" viewBox="0 0 1020 780">
+  <defs>
+    <linearGradient id="saBarGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#3b82f6"/>
+    </linearGradient>
+    <linearGradient id="saHeaderBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#eff6ff"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="0" y="0" width="1020" height="780" rx="24" fill="#ffffff"/>
+  <rect x="12" y="12" width="996" height="756" rx="20" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+
+  <!-- Шапка с полными метаданными студента -->
+  <rect x="32" y="28" width="956" height="106" rx="16" fill="url(#saHeaderBg)" stroke="#dbeafe" stroke-width="1.2"/>
+  <rect x="48" y="44" width="44" height="44" rx="12" fill="#3b82f6"/>
+  <circle cx="65" cy="61" r="5" fill="none" stroke="#ffffff" stroke-width="2"/>
+  <path d="M57 75c0-4 3.5-6 8-6s8 2 8 6" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="77" cy="62" r="3.5" fill="none" stroke="#ffffff" stroke-width="1.8"/>
+
+  <text x="106" y="64" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="21" font-weight="800" fill="#0f172a">${esc(titleMain)}</text>
+  <text x="970" y="63" text-anchor="end" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="14" font-weight="800" fill="#059669">${formatCleanNum(sum.totalScore)} / 100 ${esc(tr("баллов", "ball"))}</text>
+  <text x="106" y="92" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="13.5" font-weight="700" fill="#1e293b">${esc(metaLine1)}</text>
+  <text x="106" y="114" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#475569">${esc(metaLine2)}</text>
+
+  <!-- Левая колонка: кольцевой индикатор -->
+  <text x="190" y="176" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="16" font-weight="700" fill="#0f172a">${esc(gaugeTitle)}</text>
+  <circle cx="190" cy="275" r="${r}" fill="none" stroke="#e5e7eb" stroke-width="16"/>
+  <circle cx="190" cy="275" r="${r}" fill="none" stroke="${sum.levelColor}" stroke-width="16" stroke-linecap="round"
+    stroke-dasharray="${circ.toFixed(2)}" stroke-dashoffset="${dashOffset.toFixed(2)}" transform="rotate(-90 190 275)"/>
+  <text x="190" y="286" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="34" font-weight="800" fill="#0f172a">${sum.percentage}%</text>
+  <text x="190" y="382" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="16" font-weight="700" fill="#0f172a">${esc(levelLabel)}</text>
+  <rect x="102" y="398" width="176" height="30" rx="15" fill="#fef3c7" stroke="#fcd34d" stroke-width="1"/>
+  <text x="190" y="418" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="13" font-weight="800" fill="#b45309">${esc(rankLabel)}</text>
+  ${sum.penaltyPoints > 0 ? `<text x="190" y="452" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="12.5" font-weight="700" fill="#dc2626">${esc(tr("Штрафной вычет", "Intizomiy çegirma"))}: -${formatCleanNum(sum.penaltyPoints)}</text>` : ""}
+
+  <!-- Правая колонка: шкалы по 11 критериям -->
+  <text x="394" y="168" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="16" font-weight="700" fill="#0f172a">${esc(listTitle)}</text>
+  ${rowsSvg}
+
+  <!-- Нижний информационный блок -->
+  <rect x="32" y="704" width="956" height="46" rx="12" fill="#ecfdf5" stroke="#a7f3d0" stroke-width="1.2"/>
+  <text x="50" y="732" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="12" font-weight="600" fill="#065f46">${esc(footerNote)}</text>
+</svg>`;
+  }
+
+  window.downloadSocialActivityDiagramSvg = function(studentId) {
+    const stState = getState();
+    const st = (stState.students || []).find(s => s.id === studentId);
+    if (!st) return;
+    const svgStr = buildSocialActivityExportSvgString(studentId);
+    if (!svgStr) return;
+    const blob = new Blob([svgStr], { type: "image/svg+xml;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const safeName = String(st.name || "student").replace(/[\\/:*?"<>|]/g, "").replace(/\s+/g, "_").slice(0, 40);
+    if (typeof window.triggerDownload === "function") {
+      window.triggerDownload(url, `Ijtimoiy_faollik_${safeName}_${new Date().toISOString().slice(0, 10)}.svg`);
+    }
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    if (typeof window.showToast === "function") {
+      window.showToast(tr("Схема сохранена в векторном формате SVG", "Sxema vektorli SVG formatida saqlandi"));
+    }
+  };
+
+  window.downloadSocialActivityDiagramPng = function(studentId) {
+    const stState = getState();
+    const st = (stState.students || []).find(s => s.id === studentId);
+    if (!st) return;
+    const svgStr = buildSocialActivityExportSvgString(studentId);
+    if (!svgStr) return;
+
+    const svgBlob = new Blob([svgStr], { type: "image/svg+xml;charset=utf-8" });
+    const svgUrl = URL.createObjectURL(svgBlob);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const scale = 2; // 2040x1560 (2K Retina PNG)
+        const canvas = document.createElement("canvas");
+        canvas.width = 1020 * scale;
+        canvas.height = 780 * scale;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        URL.revokeObjectURL(svgUrl);
+
+        canvas.toBlob((pngBlob) => {
+          if (!pngBlob) return;
+          const pngUrl = URL.createObjectURL(pngBlob);
+          const safeName = String(st.name || "student").replace(/[\\/:*?"<>|]/g, "").replace(/\s+/g, "_").slice(0, 40);
+          if (typeof window.triggerDownload === "function") {
+            window.triggerDownload(pngUrl, `Ijtimoiy_faollik_${safeName}_${new Date().toISOString().slice(0, 10)}.png`);
+          }
+          setTimeout(() => URL.revokeObjectURL(pngUrl), 5000);
+          if (typeof window.showToast === "function") {
+            window.showToast(tr("Схема сохранена в высоком качестве PNG", "Sxema yuqori sifatli PNG formatida saqlandi"));
+          }
+        }, "image/png");
+      } catch (err) {
+        URL.revokeObjectURL(svgUrl);
+        console.warn("PNG render error:", err);
+      }
+    };
+    img.onerror = () => URL.revokeObjectURL(svgUrl);
+    img.src = svgUrl;
+  };
+
+  window.openSocialActivitySummaryModal = function(studentId) {
+    ensureSocialActivityStyles();
+    const stState = getState();
+    const st = (stState.students || []).find(s => s.id === studentId);
+    if (!st) return;
+
+    _saSummaryModalState.studentId = studentId;
+    _saSummaryModalState.expanded = false;
+
+    let modal = document.getElementById("saSummaryModal");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "saSummaryModal";
+      modal.className = "modal-backdrop hidden";
+      modal.style.zIndex = "1550";
+      modal.addEventListener("click", () => {
+        if (typeof window.closeModal === "function") window.closeModal("saSummaryModal");
+        else modal.classList.add("hidden");
+      });
+      document.body.appendChild(modal);
+    }
+
+    renderSocialActivitySummaryModalBody();
+    modal.classList.remove("hidden");
+  };
+
+  function renderSocialActivitySummaryModalBody() {
+    const modal = document.getElementById("saSummaryModal");
+    if (!modal) return;
+    const studentId = _saSummaryModalState.studentId;
+    const stState = getState();
+    const st = (stState.students || []).find(s => s.id === studentId);
+    if (!st) return;
+
+    const sum = computeStudentSocialActivitySummary(studentId);
+    const ratingList = computeAllStudentsSocialRating();
+    const rItem = ratingList.find(x => x.student.id === studentId);
+    const rankStr = rItem ? `#${rItem.globalRank} / ${rItem.globalTotal}` : "#1 / 1";
+    const tutor = (stState.users || []).find(u => u.id === st.tutorId);
+    const studyFormLabel = getStudyFormLabelSafe(st.studyForm);
+    const createdDateStr = new Date().toLocaleDateString("ru-RU");
+
+    const r = 64;
+    const circ = 2 * Math.PI * r;
+    const dashOffset = circ * (1 - Math.max(0, Math.min(100, sum.percentage)) / 100);
+
+    const visibleItems = _saSummaryModalState.expanded ? sum.breakdown : sum.breakdown.slice(0, 6);
+    const hiddenCount = Math.max(0, sum.breakdown.length - 6);
+
+    const rowsHtml = visibleItems.map(item => `
+      <div class="sa-crit-row">
+        <div class="sa-crit-ico-box" style="background:${item.bg};">
+          ${getSaVectorIconSvg(item.icon, item.color, 18)}
+        </div>
+        <div class="sa-crit-body">
+          <div class="sa-crit-top">
+            <span class="sa-crit-name" title="${esc(getSaCriterionLabel(item))}">${esc(getSaCriterionLabel(item))}</span>
+            <span class="sa-crit-val">${formatCleanNum(item.points)} <span>/ ${item.maxPoints}</span></span>
+          </div>
+          <div class="sa-crit-track">
+            <div class="sa-crit-fill" style="width:${item.pct}%;"></div>
+          </div>
+        </div>
+      </div>
+    `).join("");
+
+    const grantCalloutHtml = sum.grantTier === "100"
+      ? `<div style="margin-top:8px; font-weight:800; color:#047857;">${tr("Статус гранта: студент на контрактной основе набрал 85+ баллов и достоин 100% образовательного гранта по окончанию курса!", "Grant maqomi: kontrakt asosida öqiyotgan talaba 85+ ball töpladi va kurs yakunida 100% ta’lim grantiga munosib!")}</div>`
+      : (sum.grantTier === "50"
+          ? `<div style="margin-top:8px; font-weight:800; color:#047857;">${tr("Статус гранта: студент на контрактной основе набрал 70+ баллов и достоин 50% образовательного гранта по окончанию курса!", "Grant maqomi: kontrakt asosida öqiyotgan talaba 70+ ball töpladi va kurs yakunida 50% ta’lim grantiga munosib!")}</div>`
+          : "");
+
+    modal.innerHTML = `
+      <div class="modal-box lg" onclick="event.stopPropagation()">
+        <div class="modal-head">
+          <div>
+            <h3 class="modal-title">${tr("Сводная схема индекса социальной активности", "Ijtimoiy faollik indeksi yiğma sxemasi")}</h3>
+            <div class="st-meta">${tr("Приказ Минвуза №186 от 16.05.2025 и ПКМ №149 от 14.03.2025", "Oliy ta’lim vazirligining 16.05.2025-yildagi 186-son buyruği va VM 149-son qarori")}</div>
+          </div>
+          <button type="button" class="icon-circle-btn sm" onclick="closeModal('saSummaryModal')">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <div class="modal-body">
+          <div class="sa-sum-meta-strip">
+            <div>
+              <strong>${esc(st.name)}</strong> • ${esc(st.course || "—")} ${tr("курс", "kurs")} • ${esc(st.group || "—")}
+            </div>
+            <div>
+              ${tr("Тютор", "Tyutor")}: <strong>${esc(tutor ? tutor.name : "—")}</strong> • <strong>${esc(studyFormLabel)}</strong> • ${tr("Дата", "Sana")}: <strong>${createdDateStr}</strong>
+            </div>
+          </div>
+
+          <div class="sa-sum-hero-card">
+            <div class="sa-sum-top-brand">
+              <div class="sa-sum-brand-left">
+                <span class="sa-sum-blue-badge">
+                  ${getSaVectorIconSvg("users", "#ffffff", 22)}
+                </span>
+                <div>
+                  <div style="font-size:18px; font-weight:800; color:var(--text);">${tr("Социальная активность", "Ijtimoiy faollik")}</div>
+                  <div class="st-meta">${tr("Итоговый индекс", "Yakuniy indeks")}: <strong>${formatCleanNum(sum.totalScore)} / 100</strong></div>
+                </div>
+              </div>
+              ${sum.grantTier !== "none" ? `<span class="sa-grant-pill g100">${sum.grantTier === "100" ? tr("Кандидат на 100% грант", "100% grantga nomzod") : tr("Кандидат на 50% грант", "50% grantga nomzod")}</span>` : ""}
+            </div>
+
+            <div class="sa-sum-grid">
+              <div class="sa-sum-gauge-col">
+                <div class="sa-sum-gauge-title">${tr("Уровень активности", "Faollik darajasi")}</div>
+                <div class="sa-sum-donut-wrap">
+                  <svg width="158" height="158" viewBox="0 0 158 158">
+                    <circle cx="79" cy="79" r="${r}" fill="none" stroke="var(--surface-alt)" stroke-width="15"/>
+                    <circle cx="79" cy="79" r="${r}" fill="none" stroke="${sum.levelColor}" stroke-width="15" stroke-linecap="round"
+                      stroke-dasharray="${circ.toFixed(2)}" stroke-dashoffset="${dashOffset.toFixed(2)}" transform="rotate(-90 79 79)"/>
+                  </svg>
+                  <div class="sa-sum-donut-pct">${sum.percentage}%</div>
+                </div>
+                <div class="sa-sum-level-lbl">${tr(sum.levelRu, sum.levelOz)}</div>
+                <button type="button" class="sa-sum-rank-btn" onclick="closeModal('saSummaryModal'); window.openSocialActivityRatingModal();">
+                  ${getSaVectorIconSvg("trophy", "#d97706", 15)}
+                  <span>${tr("Рейтинг", "Reyting")}: ${rankStr}</span>
+                </button>
+                ${sum.penaltyPoints > 0 ? `<div class="st-meta mt-6" style="color:#ef4444; font-weight:700;">${tr("Дисциплинарный вычет", "Intizomiy çegirma")}: -${formatCleanNum(sum.penaltyPoints)}</div>` : ""}
+              </div>
+
+              <div>
+                <div class="sa-sum-bars-title">${tr("Виды деятельности", "Faoliyat turlari")}</div>
+                ${rowsHtml}
+                ${hiddenCount > 0 ? `
+                  <button type="button" class="sa-expand-btn" id="saToggleExpandCriteriaBtn">
+                    <span>${_saSummaryModalState.expanded
+                      ? tr("Свернуть список", "Röyxatni yiğib qöyiş")
+                      : tr(`Ещё ${hiddenCount} критериев`, `Yana ${hiddenCount} ta mezon`)}</span>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" style="transform:${_saSummaryModalState.expanded ? "rotate(180deg)" : "none"};"><path d="M6 9l6 6l6 -6"/></svg>
+                  </button>
+                ` : ""}
+              </div>
+            </div>
+
+            <div class="sa-sum-notice-box">
+              <div>${tr(
+                "Конкурентоспособный кандидат на грант — важно своевременно загрузить подтверждающие документы на платформу (ежегодно до 10 июля).",
+                "Grant tanlovida raqobatbardosh nomzod — asoslovçi hujjatlarni platformaga öz vaqtida yuklaş (har yili 10-iyulga qadar) muhim."
+              )}</div>
+              ${grantCalloutHtml}
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-foot" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
+          <button type="button" class="btn-export" onclick="closeModal('saSummaryModal')">${tr("Закрыть", "Yopiş")}</button>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn-export" onclick="window.downloadSocialActivityDiagramSvg('${st.id}')">
+              <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 11l5 5l5 -5"/><path d="M12 4l0 12"/></svg>
+              <span>${tr("Скачать SVG", "SVG yuklab oliş")}</span>
+            </button>
+            <button type="button" class="btn-orange" onclick="window.downloadSocialActivityDiagramPng('${st.id}')">
+              <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 8h.01"/><path d="M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12z"/><path d="M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5"/></svg>
+              <span>${tr("Скачать PNG (2K)", "PNG yuklab oliş (2K)")}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const expBtn = document.getElementById("saToggleExpandCriteriaBtn");
+    if (expBtn) {
+      expBtn.onclick = () => {
+        _saSummaryModalState.expanded = !_saSummaryModalState.expanded;
+        renderSocialActivitySummaryModalBody();
+      };
+    }
+  }
+
+  // ---------- 8.6 МОДАЛЬНОЕ ОКНО РЕЙТИНГА СТУДЕНТОВ (ПО ТЮТОРУ, ГРУППЕ, КУРСУ, ПОЛУ, ТИПУ ОБУЧЕНИЯ) ----------
+  const _saRatingFilters = {
+    tutor: "all",
+    group: "all",
+    course: "all",
+    gender: "all",
+    studyForm: "all",
+    sort: "desc",
+    grantOnly: false,
+    search: ""
+  };
+
+  window.openSocialActivityRatingModal = function() {
+    ensureSocialActivityStyles();
+    if (typeof isTutorOnly === "function" && isTutorOnly() && getMe()) {
+      _saRatingFilters.tutor = getMe().id;
+    }
+
+    let modal = document.getElementById("saRatingModal");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "saRatingModal";
+      modal.className = "modal-backdrop hidden";
+      modal.style.zIndex = "1545";
+      modal.addEventListener("click", () => {
+        if (typeof window.closeModal === "function") window.closeModal("saRatingModal");
+        else modal.classList.add("hidden");
+      });
+      document.body.appendChild(modal);
+    }
+
+    renderSocialActivityRatingModalBody();
+    modal.classList.remove("hidden");
+  };
+
+  function exportSocialRatingToExcel() {
+    const rowsData = computeAllStudentsSocialRating(_saRatingFilters);
+    if (!rowsData.length) {
+      if (typeof window.showToast === "function") window.showToast(tr("Нет данных для выгрузки", "Yuklaş uçun ma’lumot yöq"));
+      return;
+    }
+    const headers = [
+      tr("Место", "Örin"),
+      tr("Ф.И.О. студента", "Talaba F.I.Ş."),
+      tr("Группа", "Guruh"),
+      tr("Курс", "Kurs"),
+      tr("Пол", "Jinsi"),
+      tr("Форма обучения", "Ta’lim şakli"),
+      tr("Тютор", "Tyutor"),
+      tr("Индекс (из 100)", "Indeks (100 dan)"),
+      tr("Уровень", "Daraja"),
+      tr("Рекомендация на грант", "Grant tavsiyasi")
+    ];
+    const stState = getState();
+    const rows = rowsData.map((item, i) => {
+      const s = item.student;
+      const sum = item.summary;
+      const trObj = (stState.users || []).find(u => u.id === s.tutorId);
+      const grantTxt = sum.grantTier === "100"
+        ? tr("100% грант", "100% grant")
+        : (sum.grantTier === "50" ? tr("50% грант", "50% grant") : "—");
+      return [
+        String(i + 1),
+        s.name || "",
+        s.group || "",
+        String(s.course || ""),
+        s.gender || "",
+        getStudyFormLabelSafe(s.studyForm),
+        trObj ? trObj.name : "",
+        formatCleanNum(sum.totalScore),
+        tr(sum.levelRu, sum.levelOz),
+        grantTxt
+      ];
+    });
+
+    const dateStr = new Date().toISOString().slice(0, 10);
+    const csv = "\uFEFF" + [headers, ...rows].map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";")).join("\r\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+    if (typeof window.triggerDownload === "function") {
+      window.triggerDownload(url, `Ijtimoiy_faollik_reyting_${dateStr}.csv`);
+    }
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    if (typeof window.showToast === "function") {
+      window.showToast(`${tr("Рейтинг выгружен в Excel", "Reyting Excel ga yuklandi")}: ${rows.length}`);
+    }
+  }
+
+  function renderSocialActivityRatingModalBody() {
+    const modal = document.getElementById("saRatingModal");
+    if (!modal) return;
+    const stState = getState();
+    const rows = computeAllStudentsSocialRating(_saRatingFilters);
+
+    const g100Count = rows.filter(r => r.summary.grantTier === "100").length;
+    const g50Count = rows.filter(r => r.summary.grantTier === "50").length;
+
+    modal.innerHTML = `
+      <div class="modal-box lg" onclick="event.stopPropagation()">
+        <div class="modal-head">
+          <div>
+            <h3 class="modal-title">${tr("Рейтинг социальной активности студентов", "Talabalarning ijtimoiy faollik reytingi")}</h3>
+            <div class="st-meta">${tr("Отбор претендентов на 50% и 100% образовательные гранты (Приказ №186 / ПКМ №149)", "50% va 100% ta’lim grantlariga nomzodlarni saralaş (186-buyruq / VM 149-qaror)")}</div>
+          </div>
+          <button type="button" class="icon-circle-btn sm" onclick="closeModal('saRatingModal')">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <div class="modal-body">
+          <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <div class="st-search-box" style="flex:1 1 240px;">
+              <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></svg>
+              <input type="text" id="saRatingSearchInp" placeholder="${tr("Поиск студента по Ф.И.О. или группе...", "Talabani F.I.Ş. yoki guruh böyiça qidiriş...")}" value="${esc(_saRatingFilters.search)}" />
+            </div>
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <button type="button" id="saRatingGrantOnlyBtn" class="dh-chip ${_saRatingFilters.grantOnly ? "active" : ""}">
+                <span>${tr("Кандидаты на грант (50% / 100%)", "Grantga nomzodlar (50% / 100%)")}</span>
+                <span class="dh-chip-cnt" style="background:rgba(16,185,129,0.16); color:#059669;">${g100Count + g50Count}</span>
+              </button>
+              <button type="button" class="btn-export sm" id="saRatingExportExcelBtn">
+                <span>${tr("Экспорт Excel", "Excel ga yuklaş")}</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="sa-rating-filters">
+            <div class="custom-select ${typeof isTutorOnly === "function" && isTutorOnly() ? "hidden" : ""}" id="saRatTutorWrap"></div>
+            <div class="custom-select" id="saRatCourseWrap"></div>
+            <div class="custom-select" id="saRatGroupWrap"></div>
+            <div class="custom-select" id="saRatGenderWrap"></div>
+            <div class="custom-select" id="saRatStudyFormWrap"></div>
+            <div class="custom-select" id="saRatSortWrap"></div>
+          </div>
+
+          <div class="table-responsive" style="max-height:54vh;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th style="width:64px;">#</th>
+                  <th>${tr("Студент", "Talaba")}</th>
+                  <th>${tr("Группа / Курс", "Guruh / Kurs")}</th>
+                  <th>${tr("Форма обучения", "Ta’lim şakli")}</th>
+                  <th>${tr("Тютор", "Tyutor")}</th>
+                  <th>${tr("Индекс", "Indeks")}</th>
+                  <th>${tr("Статус гранта", "Grant maqomi")}</th>
+                  <th style="text-align:right;">${tr("Схема", "Sxema")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rows.length ? rows.map((item, idx) => {
+                  const s = item.student;
+                  const sum = item.summary;
+                  const trObj = (stState.users || []).find(u => u.id === s.tutorId);
+                  const posNum = _saRatingFilters.sort === "desc" ? (idx + 1) : item.globalRank;
+                  const topCls = posNum === 1 ? "top1" : (posNum === 2 ? "top2" : (posNum === 3 ? "top3" : ""));
+                  const grantBadge = sum.grantTier === "100"
+                    ? `<span class="sa-grant-pill g100">${tr("100% грант", "100% grant")}</span>`
+                    : (sum.grantTier === "50"
+                        ? `<span class="sa-grant-pill">${tr("50% грант", "50% grant")}</span>`
+                        : `<span class="st-meta">—</span>`);
+                  return `
+                    <tr>
+                      <td><span class="sa-rank-num ${topCls}">#${posNum}</span></td>
+                      <td><strong>${esc(s.name || "—")}</strong></td>
+                      <td>${esc(s.group || "—")} • ${esc(s.course || "—")} ${tr("к.", "k.")}</td>
+                      <td>${esc(getStudyFormLabelSafe(s.studyForm))}</td>
+                      <td>${esc(trObj ? trObj.name : "—")}</td>
+                      <td>
+                        <strong style="color:${sum.levelColor};">${formatCleanNum(sum.totalScore)}</strong> <span class="st-meta">/ 100 (${sum.percentage}%)</span>
+                      </td>
+                      <td>${grantBadge}</td>
+                      <td style="text-align:right;">
+                        <button type="button" class="btn-export sm" onclick="window.openSocialActivitySummaryModal('${s.id}')">${tr("Сводка", "Xulosa")}</button>
+                      </td>
+                    </tr>
+                  `;
+                }).join("") : `
+                  <tr><td colspan="8" style="text-align:center; padding:24px;" class="st-meta">${tr("По выбранным фильтрам студентов не найдено", "Tanlangan filtrlar böyiça talabalar topilmadi")}</td></tr>
+                `}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="modal-foot">
+          <button type="button" class="btn-export" onclick="closeModal('saRatingModal')">${tr("Закрыть", "Yopiş")}</button>
+        </div>
+      </div>
+    `;
+
+    // Заполняем дизайнерские селекты фильтров
+    const tutors = (stState.users || []).filter(u => u.role === "tutor");
+    const tutorOpts = [{ value: "all", label: tr("Все тюторы", "Barça tyutorlar") }, ...tutors.map(u => ({ value: u.id, label: u.name }))];
+    const courseOpts = [
+      { value: "all", label: tr("Все курсы", "Barça kurslar") },
+      { value: "1", label: `1 ${tr("курс", "kurs")}` },
+      { value: "2", label: `2 ${tr("курс", "kurs")}` },
+      { value: "3", label: `3 ${tr("курс", "kurs")}` },
+      { value: "4", label: `4 ${tr("курс", "kurs")}` }
+    ];
+    const scoped = typeof getRoleScopedStudents === "function" ? getRoleScopedStudents() : (stState.students || []);
+    const grpPool = _saRatingFilters.tutor !== "all" ? scoped.filter(s => s.tutorId === _saRatingFilters.tutor) : scoped;
+    const grpSet = [...new Set(grpPool.map(s => s.group).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    if (_saRatingFilters.group !== "all" && !grpSet.includes(_saRatingFilters.group)) _saRatingFilters.group = "all";
+    const groupOpts = [{ value: "all", label: tr("Все группы", "Barça guruhlar") }, ...grpSet.map(g => ({ value: g, label: g }))];
+
+    const genderOpts = [
+      { value: "all", label: tr("Пол: Все", "Jinsi: Barça") },
+      { value: "М", label: tr("Мужской (М)", "Erkak (E)") },
+      { value: "Ж", label: tr("Женский (Ж)", "Ayol (A)") }
+    ];
+    const sfOpts = [
+      { value: "all", label: tr("Обучение: Все", "Ta’lim: Barça") },
+      ...(typeof STUDY_FORMS !== "undefined" ? STUDY_FORMS.map(f => ({ value: f.value, label: isOz() ? f.oz : f.ru })) : [])
+    ];
+    const sortOpts = [
+      { value: "desc", label: tr("Лучшие (по убыванию)", "Eng yaxşilar (kamayiş)") },
+      { value: "asc", label: tr("Худшие (по возрастанию)", "Past ballar (ösiş)") }
+    ];
+
+    if (typeof window.renderCustomSelect === "function") {
+      window.renderCustomSelect("saRatTutorWrap", tutorOpts, _saRatingFilters.tutor, (v) => { _saRatingFilters.tutor = v; renderSocialActivityRatingModalBody(); });
+      window.renderCustomSelect("saRatCourseWrap", courseOpts, _saRatingFilters.course, (v) => { _saRatingFilters.course = v; renderSocialActivityRatingModalBody(); });
+      window.renderCustomSelect("saRatGroupWrap", groupOpts, _saRatingFilters.group, (v) => { _saRatingFilters.group = v; renderSocialActivityRatingModalBody(); });
+      window.renderCustomSelect("saRatGenderWrap", genderOpts, _saRatingFilters.gender, (v) => { _saRatingFilters.gender = v; renderSocialActivityRatingModalBody(); });
+      window.renderCustomSelect("saRatStudyFormWrap", sfOpts, _saRatingFilters.studyForm, (v) => { _saRatingFilters.studyForm = v; renderSocialActivityRatingModalBody(); });
+      window.renderCustomSelect("saRatSortWrap", sortOpts, _saRatingFilters.sort, (v) => { _saRatingFilters.sort = v; renderSocialActivityRatingModalBody(); });
+    }
+
+    const sInp = document.getElementById("saRatingSearchInp");
+    if (sInp) {
+      sInp.addEventListener("input", () => {
+        _saRatingFilters.search = sInp.value;
+        renderSocialActivityRatingModalBody();
+        const nextInp = document.getElementById("saRatingSearchInp");
+        if (nextInp) { nextInp.focus(); nextInp.setSelectionRange(nextInp.value.length, nextInp.value.length); }
+      });
+    }
+    const gBtn = document.getElementById("saRatingGrantOnlyBtn");
+    if (gBtn) {
+      gBtn.onclick = () => {
+        _saRatingFilters.grantOnly = !_saRatingFilters.grantOnly;
+        renderSocialActivityRatingModalBody();
+      };
+    }
+    const expBtn = document.getElementById("saRatingExportExcelBtn");
+    if (expBtn) expBtn.onclick = exportSocialRatingToExcel;
+  }
+
+  // ---------- 8.7 ДОБАВЛЕНИЕ ССЫЛКИ НА МЕТОДИКУ В МЕНЮ ПРОФИЛЯ И КНОПКИ РЕЙТИНГА В МОНИТОРИНГ ----------
+  function injectMethodologyHandbookLink() {
+    const lists = document.querySelectorAll(".ud-handbooks-list");
+    lists.forEach(list => {
+      if (list.querySelector('[data-sa-handbook="1"]')) return;
+      const a = document.createElement("a");
+      a.className = "ud-handbook-btn";
+      a.setAttribute("data-sa-handbook", "1");
+      a.href = "handbooks/Ijtimoiy%20faollik%20indeksini%20baholash%20metodikasi.pdf";
+      a.setAttribute("download", "Ijtimoiy faollik indeksini baholash metodikasi.pdf");
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.onclick = () => {
+        if (typeof window.closeUserDropdown === "function") window.closeUserDropdown();
+      };
+      a.innerHTML = `
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M5 18h1.5a1.5 1.5 0 0 0 0 -3h-1.5v6"/><path d="M17 18h2"/><path d="M20 15h-3v6"/><path d="M11 15v6h1a2 2 0 0 0 2 -2v-2a2 2 0 0 0 -2 -2h-1z"/></svg>
+        <span>Ijtimoiy faollik metodikasi (186-buyruq)</span>
+      `;
+      list.appendChild(a);
+    });
+  }
+
+  function injectMonitoringRatingHeaderButton() {
+    if (typeof activeDiarySubtab === "undefined" || activeDiarySubtab !== "monitoring") return;
+    const area = document.getElementById("diariesContentArea");
+    if (!area) return;
+    const row = area.querySelector(".subtabs-row");
+    if (!row || row.querySelector("#saOpenRatingHeaderBtn")) return;
+
+    const addBtn = row.querySelector("button.btn-orange");
+    const wrap = document.createElement("div");
+    wrap.style.cssText = "display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap;";
+
+    const ratingBtn = document.createElement("button");
+    ratingBtn.type = "button";
+    ratingBtn.id = "saOpenRatingHeaderBtn";
+    ratingBtn.className = "btn-export";
+    ratingBtn.innerHTML = `
+      ${getSaVectorIconSvg("trophy", "#d97706", 16)}
+      <span>${tr("Рейтинг соц. активности", "Ijtimoiy faollik reytingi")}</span>
+    `;
+    ratingBtn.onclick = () => window.openSocialActivityRatingModal();
+
+    if (addBtn && addBtn.parentNode === row) {
+      row.insertBefore(wrap, addBtn);
+      wrap.appendChild(ratingBtn);
+      wrap.appendChild(addBtn);
+    } else {
+      row.appendChild(ratingBtn);
+    }
+  }
+
+  // ---------- 8.8 ПЕРЕХВАТ СОХРАНЕНИЯ И РЕНДЕРА МОНИТОРИНГА ----------
+  function installSocialActivityHooks() {
+    ensureSocialActivityCategoryRegistered();
+    ensureSocialActivityStyles();
+    injectMethodologyHandbookLink();
+
+    const origRenderMonCat = window.renderMonCategorySelect;
+    if (typeof origRenderMonCat === "function" && !origRenderMonCat.__saWrapped) {
+      const w = function() {
+        ensureSocialActivityCategoryRegistered();
+        const res = origRenderMonCat.apply(this, arguments);
+        syncMonitoringModalSocialActivityUi();
+        return res;
+      };
+      w.__saWrapped = true;
+      window.renderMonCategorySelect = w;
+    }
+
+    const origOpenMon = window.openMonitoringModal;
+    if (typeof origOpenMon === "function" && !origOpenMon.__saWrapped) {
+      const w = function() {
+        ensureSocialActivityCategoryRegistered();
+        const res = origOpenMon.apply(this, arguments);
+        syncMonitoringModalSocialActivityUi();
+        return res;
+      };
+      w.__saWrapped = true;
+      window.openMonitoringModal = w;
+    }
+
+    const origSaveMon = window.saveMonitoringRecord;
+    if (typeof origSaveMon === "function" && !origSaveMon.__saWrapped) {
+      const w = function() {
+        const res = origSaveMon.apply(this, arguments);
+        if (typeof monModalCategory !== "undefined" && monModalCategory === SA_CATEGORY_KEY && typeof monModalStudentId !== "undefined") {
+          const stState = getState();
+          const rec = (stState.monitoring || []).find(m => m && m.studentId === monModalStudentId && isSocialActivityRecord(m));
+          if (rec && Array.isArray(rec.entries) && rec.entries.length) {
+            rec.cardType = "social_activity";
+            const lastEnt = rec.entries[rec.entries.length - 1];
+            const crit = getSaCriterionByKey(_saCreateDraft.criterionKey);
+            const cond = (crit.conditions || []).find(c => c.id === _saCreateDraft.conditionId);
+            const s10 = clampScore10(_saCreateDraft.score10);
+            const regPts = score10ToRegulationPoints(crit.key, s10);
+            const linkVal = String(document.getElementById("monSaCreateLinkInput")?.value || "").trim();
+
+            lastEnt.saCriterion = crit.key;
+            lastEnt.saConditionId = cond ? cond.id : "";
+            lastEnt.saConditionText = cond ? getSaConditionLabel(cond) : "";
+            lastEnt.saScore10 = s10;
+            lastEnt.saRegPoints = regPts;
+            if (linkVal) lastEnt.link = linkVal;
+
+            if (typeof window.saveState === "function") window.saveState();
+            if (typeof window.syncSpecificTutorFolder === "function") window.syncSpecificTutorFolder(rec.tutorId);
+            evaluateAndNotifyGrantEligibility(rec.studentId, true);
+            if (typeof window.renderDiariesSection === "function") window.renderDiariesSection();
+          }
+        }
+        return res;
+      };
+      w.__saWrapped = true;
+      window.saveMonitoringRecord = w;
+    }
+
+    const origAddEntry = window.addMonitoringEntry;
+    if (typeof origAddEntry === "function" && !origAddEntry.__saWrapped) {
+      const w = function(recId) {
+        const stState = getState();
+        const rec = (stState.monitoring || []).find(m => m && m.id === recId);
+        const isSa = isSocialActivityRecord(rec);
+        let saSnap = null;
+        if (isSa) {
+          const draft = getSaQuickDraft(recId);
+          const crit = getSaCriterionByKey(draft.criterionKey);
+          const cond = (crit.conditions || []).find(c => c.id === draft.conditionId);
+          const scoreInp = document.getElementById(`monSaQuickScoreInput_${recId}`);
+          const linkInp = document.getElementById(`monSaQuickLinkInput_${recId}`);
+          const s10 = clampScore10(scoreInp ? scoreInp.value : draft.score10);
+          saSnap = {
+            saCriterion: crit.key,
+            saConditionId: cond ? cond.id : "",
+            saConditionText: cond ? getSaConditionLabel(cond) : "",
+            saScore10: s10,
+            saRegPoints: score10ToRegulationPoints(crit.key, s10),
+            link: String(linkInp ? linkInp.value : "").trim()
+          };
+          // Если текст заметки оставили пустым — автоматически подставляем название условия по методике
+          const noteEl = document.getElementById(`noteInput_${recId}`);
+          if (noteEl && !noteEl.value.trim() && saSnap.saConditionText) {
+            noteEl.value = saSnap.saConditionText;
+          }
+        }
+
+        const prevLen = rec && Array.isArray(rec.entries) ? rec.entries.length : 0;
+        const res = origAddEntry.apply(this, arguments);
+
+        if (isSa && rec && Array.isArray(rec.entries) && rec.entries.length > prevLen && saSnap) {
+          const addedEnt = rec.entries[rec.entries.length - 1];
+          addedEnt.category = SA_CATEGORY_KEY;
+          addedEnt.saCriterion = saSnap.saCriterion;
+          addedEnt.saConditionId = saSnap.saConditionId;
+          addedEnt.saConditionText = saSnap.saConditionText;
+          addedEnt.saScore10 = saSnap.saScore10;
+          addedEnt.saRegPoints = saSnap.saRegPoints;
+          if (saSnap.link) addedEnt.link = saSnap.link;
+          // Социальная активность — накопительная карта за учебный год, не уводим в архив по автословам
+          addedEnt.type = "normal";
+          rec.status = "active";
+
+          if (typeof window.saveState === "function") window.saveState();
+          if (typeof window.syncSpecificTutorFolder === "function") window.syncSpecificTutorFolder(rec.tutorId);
+          evaluateAndNotifyGrantEligibility(rec.studentId, true);
+          if (typeof window.renderDiariesSection === "function") window.renderDiariesSection();
+        }
+        return res;
+      };
+      w.__saWrapped = true;
+      window.addMonitoringEntry = w;
+    }
+
+    const origRenderMonList = window.renderMonitoringCardsList;
+    if (typeof origRenderMonList === "function" && !origRenderMonList.__saWrapped) {
+      const w = function() {
+        const res = origRenderMonList.apply(this, arguments);
+        injectMonitoringRatingHeaderButton();
+        enhanceRenderedSocialActivityCards();
+        return res;
+      };
+      w.__saWrapped = true;
+      window.renderMonitoringCardsList = w;
+    }
+
+    const origRenderDiaries = window.renderDiariesSection;
+    if (typeof origRenderDiaries === "function" && !origRenderDiaries.__saWrapped) {
+      const w = function() {
+        const res = origRenderDiaries.apply(this, arguments);
+        injectMonitoringRatingHeaderButton();
+        enhanceRenderedSocialActivityCards();
+        return res;
+      };
+      w.__saWrapped = true;
+      window.renderDiariesSection = w;
+    }
+
+    const origLoadDrive = window.loadFromGoogleDrive;
+    if (typeof origLoadDrive === "function" && !origLoadDrive.__saWrapped) {
+      const w = async function() {
+        const res = await origLoadDrive.apply(this, arguments);
+        scanAllStudentsGrantNotifications();
+        return res;
+      };
+      w.__saWrapped = true;
+      window.loadFromGoogleDrive = w;
+    }
+
+    document.addEventListener("click", (e) => {
+      if (e.target && e.target.closest && e.target.closest("header.topbar")) {
+        setTimeout(() => injectMethodologyHandbookLink(), 25);
+      }
+    });
+  }
+
+  installSocialActivityHooks();
+  if (getMe()) {
+    injectMethodologyHandbookLink();
+    injectMonitoringRatingHeaderButton();
+    enhanceRenderedSocialActivityCards();
+    scanAllStudentsGrantNotifications();
+  }
+
 })();
