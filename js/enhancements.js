@@ -3858,7 +3858,6 @@
         filtersBar.insertBefore(gpBtn, document.getElementById("stExportCsvBtn"));
       }
       injectDuplicateAuditorButtons();
-  injectUrgentTableBuilderButton();
       injectUrgentTableBuilderButton();
     }
     upgradePlainEmptyStates();
@@ -12008,6 +12007,10 @@ ${docRelsItems}
     const filtersBar = document.querySelector("#studentsAllToolbar .st-all-filters");
     if (!filtersBar) return;
     let btn = document.getElementById("stUrgentTableBuilderBtn");
+    const langKey = typeof currentLang !== "undefined" ? String(currentLang) : "ru";
+    if (btn && btn.parentElement === filtersBar && btn.dataset.utbLang === langKey) {
+      return;
+    }
     if (!btn) {
       btn = document.createElement("button");
       btn.type = "button";
@@ -12026,6 +12029,7 @@ ${docRelsItems}
       "Конструктор срочных таблиц: выбор нужных столбцов, порядок и экспорт в Excel / Word",
       "Tezkor jadvallar konstruktori: kerakli ustunlarni tanlaş, tartib va Excel / Word ga yuklaş"
     );
+    btn.dataset.utbLang = langKey;
     btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14z"/><path d="M3 10h18"/><path d="M10 3v18"/></svg><span>${lbl}</span>`;
     btn.setAttribute(btn.hasAttribute("data-smart-title") ? "data-smart-title" : "title", tip);
   }
@@ -12062,19 +12066,34 @@ ${docRelsItems}
   window.addEventListener("resize", fitTutorKpiTableHeight);
   const shellEl = document.getElementById("appShell");
   if (shellEl && typeof MutationObserver !== "undefined") {
+    let _emptyObsRaf = 0;
     const emptyObs = new MutationObserver(() => {
-      transformStudentRowActionsToDropdown();
-      enhanceRenderedTelegramPosts();
-      syncProfileMenuMindmapAndDrive();
-      normalizeExcelCsvButtonLabels(shellEl);
-      hideHemisScheduleSubtab();
-      if (activeStudentSubtab === "all") { injectBulkCheckboxesIntoStudentsTable(); injectUrgentTableBuilderButton(); }
-      else { ensureSubtabSmartToolbar(); stretchSubtabSearchInputs(); }
-      fixReactionFilterMenuAlignment();
-      injectExecutiveOnePagerButton();
-      patchStudentHousingModalUi();
-      upgradePlainEmptyStates();
-      fitTutorKpiTableHeight();
+      if (_emptyObsRaf) return;
+      _emptyObsRaf = requestAnimationFrame(() => {
+        _emptyObsRaf = 0;
+        emptyObs.disconnect();
+        try {
+          transformStudentRowActionsToDropdown();
+          enhanceRenderedTelegramPosts();
+          syncProfileMenuMindmapAndDrive();
+          normalizeExcelCsvButtonLabels(shellEl);
+          hideHemisScheduleSubtab();
+          if (activeStudentSubtab === "all") {
+            injectBulkCheckboxesIntoStudentsTable();
+            injectUrgentTableBuilderButton();
+          } else {
+            ensureSubtabSmartToolbar();
+            stretchSubtabSearchInputs();
+          }
+          fixReactionFilterMenuAlignment();
+          injectExecutiveOnePagerButton();
+          patchStudentHousingModalUi();
+          upgradePlainEmptyStates();
+          fitTutorKpiTableHeight();
+        } finally {
+          emptyObs.observe(shellEl, { childList: true, subtree: true });
+        }
+      });
     });
     emptyObs.observe(shellEl, { childList: true, subtree: true });
   }
