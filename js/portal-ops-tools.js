@@ -2761,7 +2761,7 @@
       bg: "rgba(14, 165, 233, 0.14)",
       icon: "megaphone",
       ru: "11. Иная духовно-просветительская активность",
-      oz: "11. Ma’naviy-ma’rifiy boşqa yönalişlardagi faolligi",
+      oz: "11. Ma’naviy-ma’rifiy boşqa yöналишlardagi faolligi",
       conditions: [
         { id: "oi1", score10: 10, ru: "Организация мероприятий с партнёрами, на Аллее литераторов и в соцсетях (5/5)", oz: "Hamkor taşkilotlar bilan va Adiblar xiyobonida tadbirlar taşkil etiş (5/5)" },
         { id: "oi2", score10: 6, ru: "Активная просветительская и медиа-деятельность среди сверстников (3/5)", oz: "Tengdoşlari va ijtimoiy tarmoqlarda faol targ‘ibot işlari (3/5)" },
@@ -4539,7 +4539,12 @@
                 <span class="dh-chip-cnt" style="background:rgba(16,185,129,0.16); color:#059669;">${g100Count + g50Count}</span>
               </button>
               <button type="button" class="btn-export sm" id="saRatingExportExcelBtn">
+                ${getExcelIcon(15)}
                 <span>${tr("Экспорт Excel", "Excel ga yuklaş")}</span>
+              </button>
+              <button type="button" class="btn-blue sm" id="saRatingExportDocxBtn" style="height:32px; padding:0 11px; font-size:12px;">
+                ${getWordIcon(15)}
+                <span>${tr("Ведомость DOCX", "Qaydnoma DOCX")}</span>
               </button>
             </div>
           </div>
@@ -4665,6 +4670,8 @@
     }
     const expBtn = document.getElementById("saRatingExportExcelBtn");
     if (expBtn) expBtn.onclick = exportSocialRatingToExcel;
+    const docxBtn = document.getElementById("saRatingExportDocxBtn");
+    if (docxBtn) docxBtn.onclick = () => window.exportSocialRatingDocx(_saRatingFilters);
   }
 
   // ---------- 8.7 ДОБАВЛЕНИЕ ССЫЛКИ НА МЕТОДИКУ В МЕНЮ ПРОФИЛЯ И КНОПКИ РЕЙТИНГА В МОНИТОРИНГ ----------
@@ -5030,5 +5037,622 @@
     injectMonitoringRatingHeaderButton();
     enhanceRenderedSocialActivityCards();
     scanAllStudentsGrantNotifications();
+  }
+
+  // ---------- 8.10 ВИДЖЕТ РЕЙТИНГА НА ДАШБОРДЕ, СВОДНАЯ ВЕДОМОСТЬ DOCX И КОЛОНКИ В КОНСТРУКТОР ТАБЛИЦ ----------
+  function ensureSaV4Styles() {
+    if (document.getElementById("saV4WidgetStyles")) return;
+    const st = document.createElement("style");
+    st.id = "saV4WidgetStyles";
+    st.textContent = `
+      .sa-dash-widget-grid {
+        display: grid;
+        grid-template-columns: 1.25fr 1fr;
+        gap: 14px;
+        margin-top: 12px;
+      }
+      @media (max-width: 860px) {
+        .sa-dash-widget-grid { grid-template-columns: 1fr; }
+      }
+      .sa-dash-subbox {
+        padding: 13px 14px;
+        border-radius: 14px;
+        background: var(--surface-alt);
+        border: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .sa-dash-subbox-title {
+        font-size: 11.5px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--text-muted);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .sa-dash-top-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 10px;
+        border-radius: 11px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        cursor: pointer;
+        transition: border-color 0.15s ease, transform 0.14s ease;
+      }
+      .sa-dash-top-row:hover {
+        border-color: var(--accent, #ff6b3d);
+        transform: translateY(-1px);
+      }
+      .sa-dash-row-main {
+        flex: 1;
+        min-width: 0;
+      }
+      .sa-dash-row-name {
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--text);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .sa-dash-row-meta {
+        font-size: 11.5px;
+        color: var(--text-muted);
+        margin-top: 1px;
+      }
+      .sa-dash-bar-mini {
+        width: 100%;
+        height: 5px;
+        border-radius: 999px;
+        background: var(--surface-alt);
+        overflow: hidden;
+        margin-top: 5px;
+      }
+      .sa-dash-bar-fill {
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #10b981, #3b82f6);
+      }
+      .sa-dash-score-col {
+        text-align: right;
+        flex-shrink: 0;
+      }
+      .sa-dash-score-val {
+        font-size: 14px;
+        font-weight: 800;
+        color: var(--text);
+      }
+      .sa-utb-extra-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        padding: 9px 11px;
+        margin-bottom: 10px;
+        border-radius: 12px;
+        background: rgba(16, 185, 129, 0.07);
+        border: 1px solid rgba(16, 185, 129, 0.28);
+      }
+      .sa-utb-col-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text);
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        user-select: none;
+        transition: all 0.14s ease;
+      }
+      .sa-utb-col-chip.checked {
+        border-color: #10b981;
+        background: rgba(16, 185, 129, 0.14);
+        color: #059669;
+      }
+      body.dark .sa-utb-col-chip.checked {
+        color: #34d399;
+      }
+    `;
+    document.head.appendChild(st);
+  }
+
+  // --- 1. СВОДНАЯ ВЕДОМОСТЬ РЕЙТИНГА СОЦИАЛЬНОЙ АКТИВНОСТИ В WORD (DOCX) ---
+  window.exportSocialRatingDocx = function(customFilters = null) {
+    if (typeof buildDocxZipBlob !== "function" || typeof docxPara !== "function" || typeof docxRun !== "function") {
+      toast(tr("Модуль DOCX недоступен", "DOCX moduli mavjud emas"), { type: "error" });
+      return;
+    }
+    const f = customFilters || {
+      tutor: (typeof dashFilters !== "undefined" && dashFilters.tutor) ? dashFilters.tutor : "all",
+      course: (typeof dashFilters !== "undefined" && dashFilters.course) ? dashFilters.course : "all",
+      group: (typeof dashFilters !== "undefined" && dashFilters.group) ? dashFilters.group : "all",
+      gender: (typeof dashFilters !== "undefined" && dashFilters.gender) ? dashFilters.gender : "all",
+      studyForm: "all",
+      sort: "desc"
+    };
+
+    const rowsData = computeAllStudentsSocialRating(f);
+    if (!rowsData.length) {
+      toast(tr("Нет студентов для формирования ведомости", "Qaydnoma tuziş uçun talabalar topilmadi"), { type: "warning" });
+      return;
+    }
+    if (window.portalProgressBar) window.portalProgressBar.pulse();
+
+    const stState = getState();
+    const todayStr = new Date().toLocaleDateString("ru-RU");
+    const g100 = rowsData.filter(r => r.summary.grantTier === "100").length;
+    const g50 = rowsData.filter(r => r.summary.grantTier === "50").length;
+    const evaluatedCnt = rowsData.filter(r => r.summary.evaluatedCount > 0).length;
+
+    const uniTitle = tr(
+      "МЕЖДУНАРОДНЫЙ УНИВЕРСИТЕТ ТУРИЗМА И КУЛЬТУРНОГО НАСЛЕДИЯ «ШЁЛКОВЫЙ ПУТЬ»",
+      "“IPAK YÖLI” TURIZM VA MADANIY MEROS XALQARO UNIVERSITETI"
+    );
+    const docTitle = tr(
+      "СВОДНАЯ ВЕДОМОСТЬ РЕЙТИНГА ИНДЕКСА СОЦИАЛЬНОЙ АКТИВНОСТИ СТУДЕНТОВ",
+      "TALABALARNING IJTIMOIY FAOLLIK INDEKSI REYTINGI YIĞMA QAYDNOMASI"
+    );
+    const regNote = tr(
+      "Основание: Приказ Минвуза №186 от 16.05.2025 и ПКМ №149 от 14.03.2025",
+      "Asos: Oliy ta’lim, fan va innovatsiyalar vazirligining 16.05.2025-yildagi 186-son buyruği va VM 149-son qarori"
+    );
+
+    const parts = [];
+    parts.push(docxPara(docxRun(uniTitle, { bold: true, sz: 20, color: "475569" }), { align: "center", after: 50 }));
+    parts.push(docxPara(docxRun(docTitle, { bold: true, sz: 26, color: "0F172A" }), { align: "center", after: 50 }));
+    parts.push(docxPara(docxRun(regNote, { italic: true, sz: 19, color: "475569" }), { align: "center", after: 110 }));
+
+    const metaStr = `${tr("Дата формирования", "Tuzilgan sana")}: ${todayStr}  |  ${tr("Всего студентов", "Jami talabalar")}: ${rowsData.length} (${tr("оценено", "baholangan")}: ${evaluatedCnt})  |  ${tr("Кандидаты на 100% грант", "100% grantga nomzodlar")}: ${g100}  |  ${tr("на 50% грант", "50% grantga")}: ${g50}`;
+    parts.push(docxPara(docxRun(metaStr, { bold: true, sz: 20, color: "1E293B" }), { align: "center", after: 150 }));
+
+    // Таблица ведомости (альбомная ширина ~14800 dxa)
+    const colW = [620, 3200, 1450, 2100, 2200, 1650, 3580];
+    const hdrRow = `<w:tr><w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>${[
+      buildDocxTableCell("№", { bold: true, color: "FFFFFF", fill: "1E293B", width: colW[0], align: "center", sz: 19 }),
+      buildDocxTableCell(tr("Ф.И.О. студента", "Talaba F.I.Ş."), { bold: true, color: "FFFFFF", fill: "1E293B", width: colW[1], sz: 19 }),
+      buildDocxTableCell(tr("Группа / Курс", "Guruh / Kurs"), { bold: true, color: "FFFFFF", fill: "1E293B", width: colW[2], align: "center", sz: 19 }),
+      buildDocxTableCell(tr("Форма обучения", "Ta’lim şakli"), { bold: true, color: "FFFFFF", fill: "1E293B", width: colW[3], sz: 19 }),
+      buildDocxTableCell(tr("Тютор", "Tyutor"), { bold: true, color: "FFFFFF", fill: "1E293B", width: colW[4], sz: 19 }),
+      buildDocxTableCell(tr("Индекс (100)", "Indeks (100)"), { bold: true, color: "FFFFFF", fill: "1E293B", width: colW[5], align: "center", sz: 19 }),
+      buildDocxTableCell(tr("Рекомендация / Статус", "Tavsiya / Holati"), { bold: true, color: "FFFFFF", fill: "1E293B", width: colW[6], sz: 19 })
+    ].join("")}</w:tr>`;
+
+    const bodyRows = rowsData.map((item, idx) => {
+      const s = item.student;
+      const sum = item.summary;
+      const trObj = (stState.users || []).find(u => u.id === s.tutorId);
+      const rowBg = idx % 2 === 1 ? "F8FAFC" : "FFFFFF";
+      const recCell = sum.grantTier === "100"
+        ? { fill: "D1FAE5", color: "065F46", text: tr("Достоин 100% гранта", "100% grantga munosib"), bold: true }
+        : (sum.grantTier === "50"
+          ? { fill: "E0F2FE", color: "075985", text: tr("Достоин 50% гранта", "50% grantga munosib"), bold: true }
+          : { fill: rowBg, color: "475569", text: tr(sum.levelRu, sum.levelOz), bold: false });
+
+      return `<w:tr><w:trPr><w:cantSplit/></w:trPr>${[
+        buildDocxTableCell(String(idx + 1), { fill: rowBg, width: colW[0], align: "center", sz: 18 }),
+        buildDocxTableCell(s.name || "—", { bold: sum.totalScore >= 70, fill: rowBg, width: colW[1], sz: 18 }),
+        buildDocxTableCell(`${s.group || "—"} (${s.course || "—"})`, { fill: rowBg, width: colW[2], align: "center", sz: 18 }),
+        buildDocxTableCell(getStudyFormLabelSafe(s.studyForm), { fill: rowBg, width: colW[3], sz: 18 }),
+        buildDocxTableCell(trObj ? trObj.name : "—", { fill: rowBg, width: colW[4], sz: 18 }),
+        buildDocxTableCell(`${formatCleanNum(sum.totalScore)} (${sum.percentage}%)`, { bold: true, fill: rowBg, color: sum.totalScore >= 70 ? "059669" : "0F172A", width: colW[5], align: "center", sz: 18 }),
+        buildDocxTableCell(recCell.text, { bold: recCell.bold, fill: recCell.fill, color: recCell.color, width: colW[6], sz: 18 })
+      ].join("")}</w:tr>`;
+    }).join("");
+
+    const tblXml = `<w:tbl>
+      <w:tblPr>
+        <w:tblW w:w="14800" w:type="dxa"/>
+        <w:tblLayout w:type="fixed"/>
+        <w:tblBorders>
+          <w:top w:val="single" w:sz="6" w:space="0" w:color="CBD5E1"/>
+          <w:left w:val="single" w:sz="6" w:space="0" w:color="CBD5E1"/>
+          <w:bottom w:val="single" w:sz="6" w:space="0" w:color="CBD5E1"/>
+          <w:right w:val="single" w:sz="6" w:space="0" w:color="CBD5E1"/>
+          <w:insideH w:val="single" w:sz="4" w:space="0" w:color="E2E8F0"/>
+          <w:insideV w:val="single" w:sz="4" w:space="0" w:color="E2E8F0"/>
+        </w:tblBorders>
+      </w:tblPr>
+      <w:tblGrid>${colW.map(w => `<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid>
+      ${hdrRow}
+      ${bodyRows}
+    </w:tbl>`;
+
+    parts.push(tblXml);
+    parts.push(docxPara(docxRun("", { sz: 16 }), { before: 160, after: 60 }));
+    parts.push(docxPara(docxRun(`${tr("Председатель комиссии (Проректор по делам молодёжи)", "Komissiya raisi (Yoşlar masalalari böyiça prorektor)")}: _________________________`, { sz: 21 }), { after: 70 }));
+    parts.push(docxPara(docxRun(`${tr("Ответственный секретарь / Тютор", "Mas’ul kotib / Tyutor")}: _________________________   (${getMe() ? (getMe().name || "") : ""})`, { sz: 21 }), { after: 60 }));
+
+    const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    ${parts.join("")}
+    <w:sectPr>
+      <w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/>
+      <w:pgMar w:top="850" w:right="950" w:bottom="850" w:left="950" w:header="450" w:footer="450" w:gutter="0"/>
+    </w:sectPr>
+  </w:body>
+</w:document>`;
+    const ctXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`;
+    const relsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`;
+
+    const zipBlob = buildDocxZipBlob([
+      { name: "[Content_Types].xml", data: ctXml },
+      { name: "_rels/.rels", data: relsXml },
+      { name: "word/document.xml", data: documentXml }
+    ]);
+    const docxBlob = new Blob([zipBlob], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
+    triggerBlobDownload(docxBlob, `Vedomost_Ijtimoiy_faollik_${todayIso()}.docx`);
+    playOpsSound("complete");
+    toast(`${tr("Сводная ведомость выгружена в Word (DOCX)", "Yiğma qaydnoma Word (DOCX) da yuklandi")} (${rowsData.length})`);
+  };
+
+  // --- 2. ВИДЖЕТ РЕЙТИНГА СОЦИАЛЬНОЙ АКТИВНОСТИ НА ДАШБОРДЕ (#view-dashboard) ---
+  function renderSocialActivityDashboardWidget() {
+    ensureSocialActivityStyles();
+    ensureSaV4Styles();
+    const dash = document.getElementById("view-dashboard");
+    if (!dash || !getMe()) return;
+
+    let host = document.getElementById("saDashboardRatingWidgetContainer");
+    if (!host) {
+      host = document.createElement("div");
+      host.id = "saDashboardRatingWidgetContainer";
+      host.className = "mt-16";
+      const kpiAnchor = document.getElementById("tutorKpiRatingContainer");
+      if (kpiAnchor && kpiAnchor.parentNode) {
+        kpiAnchor.parentNode.insertBefore(host, kpiAnchor);
+      } else {
+        dash.appendChild(host);
+      }
+    }
+
+    const df = (typeof dashFilters !== "undefined" && dashFilters) ? dashFilters : {};
+    const ratingList = computeAllStudentsSocialRating({
+      tutor: df.tutor || "all",
+      course: df.course || "all",
+      group: df.group || "all",
+      gender: df.gender || "all",
+      studyForm: "all",
+      sort: "desc"
+    });
+
+    const evaluated = ratingList.filter(x => x.summary.evaluatedCount > 0);
+    const top5 = (evaluated.length ? evaluated : ratingList).slice(0, 5);
+    const grantCandidates = ratingList.filter(x => x.summary.grantTier === "100" || x.summary.grantTier === "50");
+    const contractLeaders = ratingList.filter(x => x.summary.isContractBased && x.summary.evaluatedCount > 0);
+    const bestContract = contractLeaders[0] || null;
+
+    const topRowsHtml = top5.length
+      ? top5.map((item, idx) => {
+          const s = item.student;
+          const sum = item.summary;
+          const topCls = idx === 0 ? "top1" : (idx === 1 ? "top2" : (idx === 2 ? "top3" : ""));
+          const grantTag = sum.grantTier === "100"
+            ? `<span class="sa-grant-pill g100" style="font-size:10px; padding:1px 6px;">100%</span>`
+            : (sum.grantTier === "50" ? `<span class="sa-grant-pill" style="font-size:10px; padding:1px 6px;">50%</span>` : "");
+          return `
+            <div class="sa-dash-top-row" onclick="window.openSocialActivitySummaryModal('${esc(s.id)}')">
+              <span class="sa-rank-num ${topCls}">#${idx + 1}</span>
+              <div class="sa-dash-row-main">
+                <div class="sa-dash-row-name">${esc(s.name || "—")} ${grantTag}</div>
+                <div class="sa-dash-row-meta">${esc(s.group || "—")} • ${esc(s.course || "—")} ${tr("курс", "kurs")} • ${esc(getStudyFormLabelSafe(s.studyForm))}</div>
+                <div class="sa-dash-bar-mini"><div class="sa-dash-bar-fill" style="width:${sum.percentage}%;"></div></div>
+              </div>
+              <div class="sa-dash-score-col">
+                <div class="sa-dash-score-val" style="color:${sum.levelColor};">${formatCleanNum(sum.totalScore)}</div>
+                <div class="st-meta" style="font-size:10.5px;">${sum.percentage}%</div>
+              </div>
+            </div>
+          `;
+        }).join("")
+      : `<div class="st-meta" style="padding:14px 4px;">${tr("Оценки социальной активности ещё не выставлены.", "Ijtimoiy faollik baholari hali qöyilmagan.")}</div>`;
+
+    let grantBoxHtml = "";
+    if (grantCandidates.length) {
+      grantBoxHtml = grantCandidates.slice(0, 5).map(item => {
+        const s = item.student;
+        const sum = item.summary;
+        return `
+          <div class="sa-dash-top-row" onclick="window.openSocialActivitySummaryModal('${esc(s.id)}')">
+            <div class="sa-dash-row-main">
+              <div class="sa-dash-row-name">${esc(s.name || "—")}</div>
+              <div class="sa-dash-row-meta">${esc(s.group || "—")} • ${esc(s.course || "—")} ${tr("курс", "kurs")} • ${formatCleanNum(sum.totalScore)} / 100 ${tr("б.", "ball")}</div>
+            </div>
+            <span class="sa-grant-pill ${sum.grantTier === "100" ? "g100" : ""}">
+              ${sum.grantTier === "100" ? tr("100% грант", "100% grant") : tr("50% грант", "50% grant")}
+            </span>
+          </div>
+        `;
+      }).join("");
+    } else if (bestContract) {
+      const gap = Math.max(0, Math.round((70 - bestContract.summary.totalScore) * 10) / 10);
+      grantBoxHtml = `
+        <div class="st-meta" style="padding:10px 4px; line-height:1.5;">
+          ${tr(
+            `Пока ни один контрактный студент не достиг порога 70 баллов. Лидер среди контрактников: <strong>${esc(bestContract.student.name)}</strong> (${formatCleanNum(bestContract.summary.totalScore)} б., до 50% гранта не хватает ${formatCleanNum(gap)} б.).`,
+            `Hozirça birorta kontrakt talaba 70 balllik çegaraga yetmagan. Kontrakt talabalar yetakçisi: <strong>${esc(bestContract.student.name)}</strong> (${formatCleanNum(bestContract.summary.totalScore)} ball, 50% grantgaça ${formatCleanNum(gap)} ball qoldi).`
+          )}
+        </div>
+      `;
+    } else {
+      grantBoxHtml = `
+        <div class="st-meta" style="padding:10px 4px; line-height:1.5;">
+          ${tr(
+            "Кандидаты на 50% (≥70 б.) и 100% (≥85 б.) грант появятся здесь автоматически после выставления оценок социальной активности в разделе «Дневники → Мониторинг».",
+            "50% (≥70 ball) va 100% (≥85 ball) grantga nomzodlar «Kundaliklar → Monitoring» bölimida ijtimoiy faollik baholari qöyilgandan söng avtomatik paydo böladi."
+          )}
+        </div>
+      `;
+    }
+
+    host.innerHTML = `
+      <div class="bento-card">
+        <div class="card-head" style="margin-bottom:4px;">
+          <div>
+            <h3 class="card-title" style="display:flex; align-items:center; gap:8px;">
+              ${getSaVectorIconSvg("trophy", "#d97706", 19)}
+              <span>${tr("Рейтинг социальной активности студентов (Приказ №186)", "Talabalarning ijtimoiy faollik reytingi (186-buyruq)")}</span>
+            </h3>
+            <p class="card-sub">${tr("Оценено студентов", "Baholangan talabalar")}: <strong>${evaluated.length}</strong> / ${ratingList.length} • ${tr("Кандидаты на грант", "Grantga nomzodlar")}: <strong>${grantCandidates.length}</strong></p>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn-blue sm" style="height:36px; padding:0 12px; font-size:12.5px;" onclick="window.exportSocialRatingDocx()">
+              ${getWordIcon(16)}
+              <span>${tr("Ведомость DOCX", "Qaydnoma DOCX")}</span>
+            </button>
+            <button type="button" class="btn-export sm" style="height:36px;" onclick="window.openSocialActivityRatingModal()">
+              <span>${tr("Весь рейтинг", "Töliq reyting")}</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="sa-dash-widget-grid">
+          <div class="sa-dash-subbox">
+            <div class="sa-dash-subbox-title">
+              <span>${tr("ТОП-5 по индексу активности", "Faollik indeksi böyiça TOP-5")}</span>
+              <span>${tr("Нажмите для сводки", "Xulosa uçun bosing")}</span>
+            </div>
+            ${topRowsHtml}
+          </div>
+
+          <div class="sa-dash-subbox">
+            <div class="sa-dash-subbox-title">
+              <span>${tr("Кандидаты на грант (50% / 100%)", "Grantga nomzodlar (50% / 100%)")}</span>
+              <span>${grantCandidates.length}</span>
+            </div>
+            ${grantBoxHtml}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  // --- 3. ИНТЕГРАЦИЯ 4 КОЛОНОК СОЦ. АКТИВНОСТИ И ПРЕСЕТА В «КОНСТРУКТОР ТАБЛИЦ» (БЕЗ ПРАВКИ ENHANCEMENTS.JS) ---
+  const SA_UTB_EXTRA_COLS = [
+    {
+      key: "sa_score",
+      ru: "Индекс соц. активности (балл)",
+      oz: "Ijtimoiy faollik (ball)",
+      get: (s, ratingMap) => {
+        const item = ratingMap.get(s.id);
+        return item && item.summary.evaluatedCount > 0 ? `${formatCleanNum(item.summary.totalScore)} / 100` : "0 / 100";
+      }
+    },
+    {
+      key: "sa_pct",
+      ru: "Соц. активность (%)",
+      oz: "Ijtimoiy faollik (%)",
+      get: (s, ratingMap) => {
+        const item = ratingMap.get(s.id);
+        return item ? `${item.summary.percentage}%` : "0%";
+      }
+    },
+    {
+      key: "sa_rank",
+      ru: "Рейтинг соц. активности",
+      oz: "Ijtimoiy faollik reytingi",
+      get: (s, ratingMap) => {
+        const item = ratingMap.get(s.id);
+        return item ? `#${item.globalRank} / ${item.globalTotal}` : "—";
+      }
+    },
+    {
+      key: "sa_grant",
+      ru: "Рекомендация на грант",
+      oz: "Grant tavsiyasi",
+      get: (s, ratingMap) => {
+        const item = ratingMap.get(s.id);
+        if (!item) return "—";
+        if (item.summary.grantTier === "100") return tr("100% грант", "100% grant");
+        if (item.summary.grantTier === "50") return tr("50% грант", "50% grant");
+        return "—";
+      }
+    }
+  ];
+
+  const _saUtbSelectedExtraKeys = new Set();
+
+  function getSaUtbActiveExtraCols() {
+    return SA_UTB_EXTRA_COLS.filter(c => _saUtbSelectedExtraKeys.has(c.key));
+  }
+
+  function buildSaUtbRatingMap() {
+    const map = new Map();
+    computeAllStudentsSocialRating().forEach(x => map.set(x.student.id, x));
+    return map;
+  }
+
+  function injectSocialColumnsIntoUrgentTableBuilder() {
+    const modal = document.getElementById("urgentTableBuilderModal");
+    if (!modal || modal.classList.contains("hidden")) return;
+
+    // 1. Кнопка-пресет «Рейтинг соц. активности и гранты»
+    const presetsRow = document.getElementById("utbPresetsRow");
+    if (presetsRow && !document.getElementById("saUtbPresetChip")) {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.id = "saUtbPresetChip";
+      chip.className = "utb-preset-chip";
+      chip.innerHTML = `${getSaVectorIconSvg("trophy", "#d97706", 13)}<span>${tr("Рейтинг соц. активности и гранты", "Ijtimoiy faollik reytingi va grantlar")}</span>`;
+      chip.onclick = () => {
+        SA_UTB_EXTRA_COLS.forEach(c => _saUtbSelectedExtraKeys.add(c.key));
+        const titleInp = document.getElementById("utbDocTitleInput");
+        if (titleInp) {
+          titleInp.value = tr("Рейтинг социальной активности студентов и кандидаты на грант", "Talabalarning ijtimoiy faollik reytingi va grantga nomzodlar");
+          titleInp.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+        renderSaUtbExtraBar();
+        syncSaColsIntoUtbPreview();
+        toast(tr("Подключены 4 колонки социальной активности", "Ijtimoiy faollikning 4 ta ustuni ulandi"));
+      };
+      const saveBtn = document.getElementById("utbToggleSavePresetBtn");
+      if (saveBtn && saveBtn.parentElement === presetsRow) {
+        presetsRow.insertBefore(chip, saveBtn);
+      } else {
+        presetsRow.appendChild(chip);
+      }
+    }
+
+    renderSaUtbExtraBar();
+    syncSaColsIntoUtbPreview();
+  }
+
+  function renderSaUtbExtraBar() {
+    const split = document.querySelector("#urgentTableBuilderModal .utb-cols-split");
+    if (!split) return;
+    let bar = document.getElementById("saUtbExtraColsBar");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "saUtbExtraColsBar";
+      bar.className = "sa-utb-extra-bar";
+      split.insertAdjacentElement("afterend", bar);
+    }
+
+    bar.innerHTML = `
+      <span style="font-size:11.5px; font-weight:800; color:#059669; text-transform:uppercase; margin-right:4px;">
+        ${tr("Колонки соц. активности:", "Ijtimoiy faollik ustunlari:")}
+      </span>
+      ${SA_UTB_EXTRA_COLS.map(c => {
+        const checked = _saUtbSelectedExtraKeys.has(c.key);
+        return `
+          <label class="sa-utb-col-chip ${checked ? "checked" : ""}">
+            <input type="checkbox" data-sa-utb-cb="${c.key}" ${checked ? "checked" : ""} style="accent-color:#10b981; margin:0;" />
+            <span>${esc(isOz() ? c.oz : c.ru)}</span>
+          </label>
+        `;
+      }).join("")}
+    `;
+
+    bar.querySelectorAll("[data-sa-utb-cb]").forEach(cb => {
+      cb.addEventListener("change", () => {
+        const key = cb.getAttribute("data-sa-utb-cb");
+        if (cb.checked) _saUtbSelectedExtraKeys.add(key);
+        else _saUtbSelectedExtraKeys.delete(key);
+        renderSaUtbExtraBar();
+        syncSaColsIntoUtbPreview();
+      });
+    });
+  }
+
+  function syncSaColsIntoUtbPreview() {
+    const extraCols = getSaUtbActiveExtraCols();
+    const previewBox = document.getElementById("utbPreviewBox");
+    if (!previewBox || !extraCols.length) return;
+    const table = previewBox.querySelector("table.utb-preview-table");
+    if (!table || table.dataset.saColsApplied === extraCols.map(c => c.key).join(",")) return;
+
+    // Убираем ранее добавленные SA-колонки перед перерисовкой
+    table.querySelectorAll("[data-sa-utb-cell='1']").forEach(el => el.remove());
+
+    const headRow = table.querySelector("thead tr");
+    const bodyRows = Array.from(table.querySelectorAll("tbody tr"));
+    if (!headRow || !bodyRows.length) return;
+
+    const ratingMap = buildSaUtbRatingMap();
+    const allStudents = getState().students || [];
+    const byName = new Map();
+    allStudents.forEach(s => { if (s && s.name) byName.set(String(s.name).trim(), s); });
+
+    extraCols.forEach(c => {
+      const th = document.createElement("th");
+      th.setAttribute("data-sa-utb-cell", "1");
+      th.textContent = isOz() ? c.oz : c.ru;
+      headRow.appendChild(th);
+    });
+
+    bodyRows.forEach(trEl => {
+      const cells = Array.from(trEl.querySelectorAll("td"));
+      let matchedSt = null;
+      for (const td of cells) {
+        const txt = String(td.textContent || "").trim();
+        if (byName.has(txt)) { matchedSt = byName.get(txt); break; }
+      }
+      extraCols.forEach(c => {
+        const td = document.createElement("td");
+        td.setAttribute("data-sa-utb-cell", "1");
+        td.textContent = matchedSt ? c.get(matchedSt, ratingMap) : "—";
+        trEl.appendChild(td);
+      });
+    });
+
+    table.dataset.saColsApplied = extraCols.map(c => c.key).join(",");
+  }
+
+  // Перехватываем выгрузку из Конструктора таблиц (Excel / Word / Копировать), если отмечены колонки соц. активности
+  function installSaV4Hooks() {
+    const origRenderDash = window.renderDashboard;
+    if (typeof origRenderDash === "function" && !origRenderDash.__saV4Wrapped) {
+      const w = function() {
+        const res = origRenderDash.apply(this, arguments);
+        renderSocialActivityDashboardWidget();
+        return res;
+      };
+      w.__saV4Wrapped = true;
+      window.renderDashboard = w;
+    }
+
+    const origOpenUtb = window.openUrgentTableBuilderModal;
+    if (typeof origOpenUtb === "function" && !origOpenUtb.__saV4Wrapped) {
+      const w = function() {
+        const res = origOpenUtb.apply(this, arguments);
+        setTimeout(() => injectSocialColumnsIntoUrgentTableBuilder(), 30);
+        return res;
+      };
+      w.__saV4Wrapped = true;
+      window.openUrgentTableBuilderModal = w;
+    }
+
+    const origSetLang = window.setLanguage;
+    if (typeof origSetLang === "function" && !origSetLang.__saV4Wrapped) {
+      const w = function() {
+        const res = origSetLang.apply(this, arguments);
+        renderSocialActivityDashboardWidget();
+        return res;
+      };
+      w.__saV4Wrapped = true;
+      window.setLanguage = w;
+    }
+
+    // При обновлении предпросмотра внутри открытого Конструктора таблиц подклеиваем SA-колонки
+    document.addEventListener("click", (e) => {
+      if (e.target && e.target.closest && e.target.closest("#urgentTableBuilderModal")) {
+        setTimeout(() => syncSaColsIntoUtbPreview(), 35);
+      }
+    });
+  }
+
+  installSaV4Hooks();
+  if (getMe()) {
+    renderSocialActivityDashboardWidget();
   }
 })();
