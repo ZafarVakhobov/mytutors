@@ -2678,7 +2678,7 @@
         <div class="modal-head">
           <div>
             <h3 class="modal-title">${tr("Значки достижений", "Yutuq nişonlari")}</h3>
-            <div class="st-meta">${esc(me ? (me.name || "") : "")} • ${tr("Тихая геймификация за реальные результаты работы", "Real natijalar uçun sokin geymifikatsiya")}</div>
+            <div class="st-meta">${esc(me ? (me.name || "") : "")} • ${tr("Мои личные достижения в портале", "Portaldagi mening şaxsiy yutuqlarim")}</div>
           </div>
           <button type="button" class="icon-circle-btn sm" onclick="document.getElementById('atmAchievementsModal')?.classList.add('hidden')">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>
