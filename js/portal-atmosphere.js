@@ -1348,8 +1348,16 @@
         overflow: hidden;
         display: flex;
         align-items: center;
+        cursor: grab;
+        user-select: none;
+        -webkit-user-select: none;
+        touch-action: pan-y;
         -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 3%, #000 97%, transparent 100%);
         mask-image: linear-gradient(90deg, transparent 0%, #000 3%, #000 97%, transparent 100%);
+      }
+      .atm-news-marquee-wrap.is-dragging,
+      .atm-news-marquee-wrap.is-dragging * {
+        cursor: grabbing !important;
       }
       .atm-news-track {
         display: inline-flex;
@@ -1357,15 +1365,6 @@
         gap: 0;
         white-space: nowrap;
         will-change: transform;
-        animation: atmMarqueeScroll var(--atm-marquee-dur, 90s) linear infinite;
-      }
-      .atm-news-ticker-bar.is-paused .atm-news-track,
-      .atm-news-marquee-wrap:hover .atm-news-track {
-        animation-play-state: paused !important;
-      }
-      @keyframes atmMarqueeScroll {
-        0%   { transform: translate3d(0, 0, 0); }
-        100% { transform: translate3d(-50%, 0, 0); }
       }
       .atm-news-item {
         display: inline-flex;
@@ -1379,6 +1378,7 @@
         font-size: 12.5px;
         font-weight: 600;
         cursor: pointer;
+        -webkit-user-drag: none;
         transition: background-color 0.14s ease, color 0.14s ease;
       }
       .atm-news-item:hover {
@@ -2678,7 +2678,7 @@
         <div class="modal-head">
           <div>
             <h3 class="modal-title">${tr("Значки достижений", "Yutuq nişonlari")}</h3>
-            <div class="st-meta">${esc(me ? (me.name || "") : "")} • ${tr("Мои личные достижения в портале", "Portaldagi mening şaxsiy yutuqlarim")}</div>
+            <div class="st-meta">${esc(me ? (me.name || "") : "")} • ${tr("Мои достижения в портале", "Portaldagi şaxsiy yutuqlarim")}</div>
           </div>
           <button type="button" class="icon-circle-btn sm" onclick="document.getElementById('atmAchievementsModal')?.classList.add('hidden')">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>
@@ -3425,15 +3425,127 @@
     return tr("Быстро", "Tez");
   }
 
-  function applyRssMarqueeSpeedToTrack() {
-    const track = document.querySelector("#atmNewsTickerBar .atm-news-track");
+  const _marquee = {
+    offset: 0,
+    rafId: 0,
+    lastTs: 0,
+    hovering: false,
+    previewHovering: false,
+    dragging: false,
+    dragMoved: false,
+    startX: 0,
+    startOffset: 0,
+    suppressClickUntil: 0,
+    globalBound: false
+  };
+
+  function getMarqueeTrackEl() {
+    return document.querySelector("#atmNewsTickerBar .atm-news-track");
+  }
+
+  function wrapMarqueeOffset(val, halfW) {
+    if (!halfW || halfW <= 0) return 0;
+    return ((val % halfW) + halfW) % halfW;
+  }
+
+  function applyMarqueeTransform(trackEl) {
+    const track = trackEl || getMarqueeTrackEl();
     if (!track) return;
-    const speed = loadRssMarqueeSpeed();
-    const halfPx = track.scrollWidth / 2;
-    if (halfPx > 60) {
-      const durSec = Math.max(18, +(halfPx / speed).toFixed(2));
-      track.style.setProperty("--atm-marquee-dur", `${durSec}s`);
+    const halfW = track.scrollWidth / 2;
+    if (halfW > 20) {
+      _marquee.offset = wrapMarqueeOffset(_marquee.offset, halfW);
     }
+    track.style.transform = `translate3d(${-_marquee.offset.toFixed(2)}px, 0, 0)`;
+  }
+
+  function stepNewsMarqueeRaf(now) {
+    _marquee.rafId = requestAnimationFrame(stepNewsMarqueeRaf);
+    if (!_marquee.lastTs) {
+      _marquee.lastTs = now;
+      return;
+    }
+    const dt = Math.min(0.08, Math.max(0, (now - _marquee.lastTs) / 1000));
+    _marquee.lastTs = now;
+
+    if (
+      document.hidden ||
+      _rssManualPaused ||
+      _marquee.hovering ||
+      _marquee.previewHovering ||
+      _marquee.dragging
+    ) {
+      return;
+    }
+
+    const dash = document.getElementById("view-dashboard");
+    if (!dash || dash.classList.contains("hidden")) return;
+    const track = getMarqueeTrackEl();
+    if (!track) return;
+    const halfW = track.scrollWidth / 2;
+    if (halfW <= 40) return;
+
+    _marquee.offset = wrapMarqueeOffset(_marquee.offset + loadRssMarqueeSpeed() * dt, halfW);
+    track.style.transform = `translate3d(${-_marquee.offset.toFixed(2)}px, 0, 0)`;
+  }
+
+  function ensureMarqueeRafRunning() {
+    if (_marquee.rafId) return;
+    _marquee.lastTs = performance.now();
+    _marquee.rafId = requestAnimationFrame(stepNewsMarqueeRaf);
+  }
+
+  function ensureMarqueeGlobalDragListeners() {
+    if (_marquee.globalBound) return;
+    _marquee.globalBound = true;
+
+    const handleMove = (clientX) => {
+      if (!_marquee.dragging) return;
+      const dx = clientX - _marquee.startX;
+      if (!_marquee.dragMoved && Math.abs(dx) >= 5) {
+        _marquee.dragMoved = true;
+        hideNewsPreviewNow();
+        const wrap = document.getElementById("atmNewsMarqueeWrap");
+        if (wrap) wrap.classList.add("is-dragging");
+        document.body.style.userSelect = "none";
+      }
+      if (_marquee.dragMoved) {
+        const track = getMarqueeTrackEl();
+        if (!track) return;
+        const halfW = track.scrollWidth / 2;
+        if (halfW > 20) {
+          _marquee.offset = wrapMarqueeOffset(_marquee.startOffset - dx, halfW);
+          track.style.transform = `translate3d(${-_marquee.offset.toFixed(2)}px, 0, 0)`;
+        }
+      }
+    };
+
+    const handleEnd = () => {
+      if (!_marquee.dragging) return;
+      const wasMoved = _marquee.dragMoved;
+      _marquee.dragging = false;
+      _marquee.dragMoved = false;
+      const wrap = document.getElementById("atmNewsMarqueeWrap");
+      if (wrap) wrap.classList.remove("is-dragging");
+      document.body.style.userSelect = "";
+      if (wasMoved) {
+        _marquee.suppressClickUntil = Date.now() + 260;
+      }
+    };
+
+    window.addEventListener("mousemove", (e) => handleMove(e.clientX));
+    window.addEventListener("mouseup", handleEnd);
+    window.addEventListener("blur", handleEnd);
+    window.addEventListener("touchmove", (e) => {
+      if (!_marquee.dragging || !e.touches || e.touches.length !== 1) return;
+      handleMove(e.touches[0].clientX);
+    }, { passive: true });
+    window.addEventListener("touchend", handleEnd);
+    window.addEventListener("touchcancel", handleEnd);
+  }
+
+  function applyRssMarqueeSpeedToTrack() {
+    applyMarqueeTransform();
+    ensureMarqueeRafRunning();
   }
 
   window.setRssMarqueeSpeed = function(newSpeed, fromSlider = false) {
@@ -3752,10 +3864,12 @@
     card.className = "atm-news-preview-card hidden";
     card.addEventListener("mouseenter", () => {
       clearTimeout(_npHideTimer);
+      _marquee.previewHovering = true;
       const bar = document.getElementById("atmNewsTickerBar");
       if (bar) bar.classList.add("is-paused");
     });
     card.addEventListener("mouseleave", () => {
+      _marquee.previewHovering = false;
       scheduleHideNewsPreview();
     });
     document.body.appendChild(card);
@@ -3777,6 +3891,7 @@
     clearTimeout(_npShowTimer);
     clearTimeout(_npHideTimer);
     _npActiveItem = null;
+    _marquee.previewHovering = false;
     const card = document.getElementById("atmNewsPreviewCard");
     if (card) card.classList.add("hidden");
     const bar = document.getElementById("atmNewsTickerBar");
@@ -3948,7 +4063,7 @@
       const renderChunk = () => _rssItems.map((it, idx) => {
         const tm = formatNewsShortTime(it.pubDate, it.ts);
         return `
-          <a href="${esc(it.link || "#")}" target="_blank" rel="noopener noreferrer" class="atm-news-item" data-rss-idx="${idx}">
+          <a href="${esc(it.link || "#")}" target="_blank" rel="noopener noreferrer" draggable="false" class="atm-news-item" data-rss-idx="${idx}">
             <span class="atm-news-src-pill">${esc(it.sourceName)}</span>
             <span>${esc(it.title)}</span>
             ${tm ? `<span class="atm-news-time">${esc(tm)}</span>` : ""}
@@ -3956,11 +4071,8 @@
           <span class="atm-news-sep" aria-hidden="true"></span>
         `;
       }).join("");
-      const curSpeed = loadRssMarqueeSpeed();
-      const approxHalfPx = _rssItems.reduce((acc, it) => acc + 170 + (String(it.title || "").length * 7.4), 0);
-      const estDurSec = Math.max(24, Math.round(approxHalfPx / curSpeed));
-      // Две идентичные копии трека для бесшовного цикличного движения
-      marqueeInner = `<div class="atm-news-track" style="--atm-marquee-dur:${estDurSec}s;">${renderChunk()}${renderChunk()}</div>`;
+      // Две идентичные копии трека для бесшовного цикличного движения и ручной перемотки в обе стороны
+      marqueeInner = `<div class="atm-news-track" style="transform:translate3d(${-_marquee.offset.toFixed(2)}px, 0, 0);">${renderChunk()}${renderChunk()}</div>`;
     } else if (_rssFetching) {
       marqueeInner = `<span style="font-size:12.5px; color:var(--text-muted); padding-left:6px;">${tr("Загрузка новостных RSS-лент Узбекистана...", "Özbekiston RSS yangiliklar lentasi yuklanmoqda...")}</span>`;
     } else {
@@ -4011,15 +4123,62 @@
       };
     }
 
+    // Ручная прокрутка ленты новостей зажатой ЛКМ (и свайпом / горизонтальным колёсиком)
+    ensureMarqueeGlobalDragListeners();
+    const wrapEl = document.getElementById("atmNewsMarqueeWrap");
+    if (wrapEl) {
+      wrapEl.addEventListener("mouseenter", () => { _marquee.hovering = true; });
+      wrapEl.addEventListener("mouseleave", () => { _marquee.hovering = false; });
+      wrapEl.addEventListener("dragstart", (e) => e.preventDefault());
+      wrapEl.addEventListener("mousedown", (e) => {
+        if (e.button !== 0 || !_rssItems.length) return;
+        e.preventDefault();
+        _marquee.dragging = true;
+        _marquee.dragMoved = false;
+        _marquee.startX = e.clientX;
+        _marquee.startOffset = _marquee.offset;
+      });
+      wrapEl.addEventListener("touchstart", (e) => {
+        if (!_rssItems.length || !e.touches || e.touches.length !== 1) return;
+        _marquee.dragging = true;
+        _marquee.dragMoved = false;
+        _marquee.startX = e.touches[0].clientX;
+        _marquee.startOffset = _marquee.offset;
+      }, { passive: true });
+      wrapEl.addEventListener("wheel", (e) => {
+        if (!_rssItems.length) return;
+        if (Math.abs(e.deltaX) > 0 || e.shiftKey) {
+          e.preventDefault();
+          hideNewsPreviewNow();
+          const track = getMarqueeTrackEl();
+          if (!track) return;
+          const halfW = track.scrollWidth / 2;
+          const delta = Math.abs(e.deltaX) > 0 ? e.deltaX : e.deltaY;
+          if (halfW > 20) {
+            _marquee.offset = wrapMarqueeOffset(_marquee.offset + delta, halfW);
+            track.style.transform = `translate3d(${-_marquee.offset.toFixed(2)}px, 0, 0)`;
+          }
+        }
+      }, { passive: false });
+      wrapEl.addEventListener("click", (e) => {
+        if (Date.now() < _marquee.suppressClickUntil) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }, true);
+    }
+
     // Привязываем hover-предпросмотр к заголовкам статей
     bar.querySelectorAll(".atm-news-item").forEach(aEl => {
       aEl.addEventListener("mouseenter", () => {
+        if (_marquee.dragging) return;
         const idx = Number(aEl.dataset.rssIdx);
         const item = _rssItems[idx];
         if (!item) return;
         clearTimeout(_npHideTimer);
         clearTimeout(_npShowTimer);
         _npShowTimer = setTimeout(() => {
+          if (_marquee.dragging) return;
           showNewsPreviewFor(aEl, item);
         }, 230);
       });
