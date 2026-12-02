@@ -7641,6 +7641,11 @@ ${docRelsItems}
           phoneDigits,
           st.hemisId || "",
           st.pinfl || "",
+          st.passport || "",
+          String(st.passport || "").replace(/\s+/g, ""),
+          st.foreignPassport || "",
+          String(st.foreignPassport || "").replace(/\s+/g, ""),
+          st.foreignPassport ? "выездной красный загранпаспорт xorijga qizil pasport" : "",
           st.room ? `xona ${st.room} комн ${st.room} ${st.room}` : "",
           st.address || "",
           housingWords,
@@ -8146,6 +8151,12 @@ ${docRelsItems}
       ru: "Трудоустроенные",
       oz: "Iş bilan band",
       test: (s) => s.employed === true
+    },
+    {
+      key: "foreign_passport_any",
+      ru: "Выездной паспорт",
+      oz: "Xorijga çiqiş pasporti",
+      test: (s) => Boolean(String(s && s.foreignPassport || "").trim())
     }
   ];
 
@@ -8731,7 +8742,12 @@ ${docRelsItems}
       t("Дата рождения", "Tuğilgan sana"),
       t("Телефон", "Telefon"),
       "HEMIS ID",
+      t("ID паспорт", "Pasport ID"),
+      t("Срок ID паспорта", "Pasport ID muddati"),
+      t("Выездной паспорт", "Xorijga çiqiş pasporti"),
+      t("Срок выездного паспорта", "Xorijga çiqiş pasporti muddati"),
       t("ПИНФЛ", "JŞŞIR"),
+      t("Стоимость контракта (UZS)", "Kontrakt summasi (UZS)"),
       t("Тютор", "Tyutor"),
       t("Жильё", "Turar joy"),
       t("Комната / Адрес", "Xona / Manzil"),
@@ -8762,7 +8778,12 @@ ${docRelsItems}
         s.birthDate || "",
         s.phone || "",
         s.hemisId || "",
+        s.passport || "",
+        s.passportExpiry || "",
+        s.foreignPassport || "",
+        s.foreignPassportExpiry || "",
         s.pinfl || "",
+        (s.studyForm === "contract" || s.studyForm === "half_grant" || !s.studyForm) ? (s.contractAmount || "") : "",
         tr ? tr.name : "",
         housingLbl,
         loc,
