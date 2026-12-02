@@ -9366,21 +9366,57 @@ function ensureRentMultiStudentStyles() {
     .rent-res-chip {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      padding: 3px 9px;
+      gap: 3px;
+      padding: 2px 4px 2px 9px;
       border-radius: 999px;
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--text);
-      font-family: inherit;
       font-size: 11.5px;
       font-weight: 600;
-      cursor: pointer;
-      transition: border-color 0.14s ease, color 0.14s ease;
+      transition: border-color 0.14s ease;
+    }
+    .rent-res-chip.no-rm {
+      padding-right: 9px;
     }
     .rent-res-chip:hover {
       border-color: var(--accent, #ff6b3d);
+    }
+    .rent-res-chip-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 1px 2px 1px 0;
+      border: none;
+      background: transparent;
+      color: inherit;
+      font-family: inherit;
+      font-size: inherit;
+      font-weight: inherit;
+      cursor: pointer;
+      transition: color 0.14s ease;
+    }
+    .rent-res-chip-btn:hover {
       color: var(--accent, #ff6b3d);
+    }
+    .rent-res-chip-rm {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      border: none;
+      border-radius: 50%;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 0;
+      flex-shrink: 0;
+      transition: background-color 0.14s ease, color 0.14s ease;
+    }
+    .rent-res-chip-rm:hover {
+      background: rgba(239, 68, 68, 0.14);
+      color: #ef4444;
     }
     .rent-add-res-btn {
       display: inline-flex;
@@ -10375,6 +10411,72 @@ function addResidentToRentCard(logId, studentId) {
   showToast(`${t("Жилец добавлен в квартиру", "Xonadonga talaba qöşildi")}: ${st.name}`);
 }
 
+function removeResidentFromRentCard(logId, studentId, btnEl) {
+  const rec = (appState.rentLogs || []).find(r => r.id === logId);
+  if (!rec) return;
+
+  const curResidents = getRentLogResidents(rec);
+  if (curResidents.length <= 1) {
+    showToast(t("В карточке должен остаться хотя бы один жилец", "Kartada kamida bitta yaşovçi qolişi kerak"));
+    return;
+  }
+
+  const target = curResidents.find(x => (studentId && x.id === studentId) || (!studentId && x.name === studentId));
+  if (!target) return;
+
+  const msg = t(
+    `Убрать студента «${target.name}» из списка жильцов этой квартиры?`,
+    `«${target.name}» ni uşbu xonadon yaşovçilari röyxatidan çiqarasizmi?`
+  );
+
+  askConfirmDelete(btnEl, () => {
+    const tutorsBefore = getRentLogTutorIds(rec);
+    const nextResidents = curResidents
+      .filter(x => x.id !== target.id)
+      .map(x => ({ id: x.id, name: x.name, group: x.group, tutorId: x.tutorId }));
+
+    if (!nextResidents.length) return;
+
+    const nextIds = nextResidents.map(x => x.id).filter(Boolean);
+    const nextGroups = [...new Set(nextResidents.map(x => x.group).filter(Boolean))];
+    const nextTutorIds = [...new Set(nextResidents.map(x => x.tutorId).filter(Boolean))];
+
+    if (!Array.isArray(rec.formerResidents)) rec.formerResidents = [];
+    if (!rec.formerResidents.some(f => f && f.id === target.id)) {
+      rec.formerResidents.push({
+        id: target.id,
+        name: target.name,
+        group: target.group || "",
+        leftDate: new Date().toISOString().slice(0, 10)
+      });
+    }
+
+    rec.residents = nextResidents;
+    rec.studentIds = nextIds;
+    rec.studentId = nextIds[0] || "";
+    rec.studentName = nextResidents.map(x => x.name).join(", ");
+    rec.studentGroup = nextGroups.join(", ");
+    if (!nextTutorIds.includes(rec.tutorId) && nextTutorIds.length) {
+      rec.tutorId = nextTutorIds[0];
+    }
+    rec.tutorIds = [...new Set([rec.tutorId, ...nextTutorIds].filter(Boolean))];
+    rec.isApartmentCard = nextResidents.length > 1;
+
+    // Сбрасываем/обновляем локальный выбор жильцов для формы продолжения записи
+    const curQuick = rentQuickTargetState[logId];
+    if (Array.isArray(curQuick)) {
+      const cleanedQuick = curQuick.filter(id => nextIds.includes(id));
+      rentQuickTargetState[logId] = (cleanedQuick.length && cleanedQuick.length < nextIds.length) ? cleanedQuick : "all";
+    }
+
+    saveState();
+    const tutorsToSync = [...new Set([...tutorsBefore, ...rec.tutorIds].filter(Boolean))];
+    tutorsToSync.forEach(tid => syncSpecificTutorFolder(tid));
+    renderRentLogsList();
+    showToast(`${t("Студент убран из квартиры", "Talaba xonadondan çiqarildi")}: ${target.name}`);
+  }, msg);
+}
+
 function addRentQuickEntry(logId) {
   const rec = (appState.rentLogs || []).find(r => r.id === logId);
   if (!rec) return;
@@ -10573,12 +10675,22 @@ function renderRentLogsList() {
               </button>
             </div>
             <div class="rent-residents-chips">
-              ${residents.map(res => `
-                <button type="button" class="rent-res-chip" ${res.id ? `onclick="openStudentModal('${res.id}')"` : ""} title="${t("Открыть карточку студента", "Talaba kartasini oçiş")}">
-                  ${userSmSvg}
-                  <span>${res.name}${res.group ? ` (${res.group})` : ""}</span>
-                </button>
-              `).join("")}
+              ${residents.map(res => {
+                const canRemoveRes = residents.length > 1 && Boolean(res.id) && (hasAdminPrivileges() || isUserInvolvedInLog(r, currentUser.id));
+                return `
+                  <span class="rent-res-chip ${canRemoveRes ? "" : "no-rm"}">
+                    <button type="button" class="rent-res-chip-btn" ${res.id ? `onclick="openStudentModal('${res.id}')"` : ""} title="${t("Открыть карточку студента", "Talaba kartasini oçiş")}">
+                      ${userSmSvg}
+                      <span>${res.name}${res.group ? ` (${res.group})` : ""}</span>
+                    </button>
+                    ${canRemoveRes ? `
+                      <button type="button" class="rent-res-chip-rm" data-del-trigger="1" onclick="removeResidentFromRentCard('${r.id}', '${res.id}', this)" title="${t("Убрать выехавшего студента из квартиры", "Köçib ketgan talabani xonadondan çiqariş")}">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>
+                      </button>
+                    ` : ""}
+                  </span>
+                `;
+              }).join("")}
             </div>
             ${isPickerOpen ? `
               <div class="rent-add-res-picker">
@@ -10640,19 +10752,20 @@ function renderRentLogsList() {
                   : "";
 
                 let targetsHtml = "";
-                if (residents.length > 1) {
-                  const tList = Array.isArray(ent.targetStudents) && ent.targetStudents.length
-                    ? ent.targetStudents
-                    : (Array.isArray(ent.targetStudentIds) && ent.targetStudentIds.length
-                        ? residents.filter(res => ent.targetStudentIds.includes(res.id))
-                        : []);
-                  const coversAll = !tList.length || tList.length >= residents.length;
+                const entTargetList = Array.isArray(ent.targetStudents) && ent.targetStudents.length
+                  ? ent.targetStudents
+                  : (Array.isArray(ent.targetStudentIds) && ent.targetStudentIds.length
+                      ? residents.filter(res => ent.targetStudentIds.includes(res.id))
+                      : []);
+                const hasFormerInEntry = entTargetList.some(ts => ts.id && !residents.some(res => res.id === ts.id));
+                if (residents.length > 1 || hasFormerInEntry) {
+                  const coversAll = !hasFormerInEntry && (!entTargetList.length || entTargetList.length >= residents.length);
                   targetsHtml = `
                     <div class="rent-entry-targets">
                       <span>${t("По студентам", "Talabalar böyiça")}:</span>
                       ${coversAll
                         ? `<span class="rent-entry-target-pill all">${t("Все жильцы", "Barça yaşovçilar")} (${residents.length})</span>`
-                        : tList.map(ts => `<span class="rent-entry-target-pill">${userSmSvg}<span>${ts.name}</span></span>`).join("")}
+                        : entTargetList.map(ts => `<span class="rent-entry-target-pill">${userSmSvg}<span>${ts.name}</span></span>`).join("")}
                     </div>
                   `;
                 }
