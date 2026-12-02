@@ -2657,6 +2657,458 @@
         border: none !important;
       }
 
+      /* ---------- 40. КОНСТРУКТОР «СРОЧНЫХ ТАБЛИЦ» (ВЫБОР КОЛОНОК + DRAG-AND-DROP + ПРЕСЕТЫ + XLSX/DOCX) ---------- */
+      #urgentTableBuilderModal {
+        z-index: 1560 !important;
+      }
+      #urgentTableBuilderModal .modal-box {
+        max-width: 1020px;
+        width: min(95vw, 1020px);
+      }
+      .utb-btn-trigger {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        height: 40px;
+        padding: 0 13px;
+        border-radius: 12px;
+        border: 1px solid rgba(var(--accent-rgb, 255, 107, 61), 0.34);
+        background: rgba(var(--accent-rgb, 255, 107, 61), 0.08);
+        color: var(--accent, #ff6b3d);
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: all 0.16s ease;
+      }
+      .utb-btn-trigger:hover {
+        background: var(--accent, #ff6b3d);
+        border-color: var(--accent, #ff6b3d);
+        color: #ffffff;
+        transform: translateY(-1px);
+      }
+      .utb-section {
+        padding: 13px 15px;
+        border-radius: 14px;
+        background: var(--surface-alt);
+        border: 1px solid var(--border);
+        margin-bottom: 12px;
+      }
+      .utb-section-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+      .utb-section-title {
+        font-size: 11.5px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--text-muted);
+      }
+      .utb-presets-row {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .utb-preset-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 31px;
+        padding: 0 11px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text);
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.15s ease;
+      }
+      .utb-preset-chip:hover {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+      .utb-preset-chip.active {
+        background: rgba(var(--accent-rgb, 255, 107, 61), 0.14);
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+      .utb-preset-chip .utb-preset-x {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 16px;
+        height: 16px;
+        margin-right: -4px;
+        border-radius: 50%;
+        font-size: 13px;
+        color: var(--text-muted);
+      }
+      .utb-preset-chip .utb-preset-x:hover {
+        background: rgba(239, 68, 68, 0.16);
+        color: #ef4444;
+      }
+      .utb-source-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 10px;
+      }
+      .utb-seg-group {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 3px;
+        border-radius: 11px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        flex-wrap: wrap;
+      }
+      .utb-seg-btn {
+        height: 30px;
+        padding: 0 11px;
+        border: none;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--text-muted);
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.15s ease;
+      }
+      .utb-seg-btn.active {
+        background: var(--accent, #ff6b3d);
+        color: #ffffff;
+      }
+      .utb-seg-btn:disabled {
+        opacity: 0.42;
+        cursor: not-allowed;
+      }
+      .utb-count-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 32px;
+        padding: 0 12px;
+        border-radius: 999px;
+        background: rgba(16, 185, 129, 0.12);
+        border: 1px solid rgba(16, 185, 129, 0.32);
+        color: #059669;
+        font-size: 12.5px;
+        font-weight: 700;
+      }
+      body.dark .utb-count-badge {
+        color: #34d399;
+      }
+      .utb-count-badge.empty {
+        background: rgba(239, 68, 68, 0.1);
+        border-color: rgba(239, 68, 68, 0.28);
+        color: #dc2626;
+      }
+      body.dark .utb-count-badge.empty {
+        color: #f87171;
+      }
+      .utb-filters-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 8px;
+      }
+      @media (max-width: 820px) {
+        .utb-filters-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      .utb-filters-grid .custom-select {
+        width: 100%;
+      }
+      .utb-debt-toggle {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        height: 40px;
+        padding: 0 11px;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text);
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.15s ease;
+      }
+      .utb-debt-toggle.active {
+        border-color: #ef4444;
+        background: rgba(239, 68, 68, 0.1);
+        color: #dc2626;
+      }
+      body.dark .utb-debt-toggle.active {
+        color: #f87171;
+      }
+      .utb-cols-split {
+        display: grid;
+        grid-template-columns: 1.15fr 1fr;
+        gap: 12px;
+        margin-bottom: 12px;
+      }
+      @media (max-width: 820px) {
+        .utb-cols-split {
+          grid-template-columns: 1fr;
+        }
+      }
+      .utb-col-box {
+        padding: 12px 14px;
+        border-radius: 14px;
+        background: var(--surface-alt);
+        border: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        min-width: 0;
+      }
+      .utb-field-search {
+        width: 100%;
+        height: 34px;
+        padding: 0 11px;
+        border-radius: 9px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text);
+        font-family: inherit;
+        font-size: 12.5px;
+        outline: none;
+      }
+      .utb-field-search:focus {
+        border-color: var(--accent);
+      }
+      .utb-avail-list {
+        max-height: 270px;
+        overflow-y: auto;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 5px;
+        padding-right: 2px;
+      }
+      @media (max-width: 560px) {
+        .utb-avail-list {
+          grid-template-columns: 1fr;
+        }
+      }
+      .utb-avail-item {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        padding: 6px 8px;
+        border-radius: 9px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--text);
+        cursor: pointer;
+        user-select: none;
+        transition: border-color 0.14s ease, background 0.14s ease;
+      }
+      .utb-avail-item:hover {
+        border-color: var(--accent);
+      }
+      .utb-avail-item.checked {
+        border-color: rgba(var(--accent-rgb, 255, 107, 61), 0.45);
+        background: rgba(var(--accent-rgb, 255, 107, 61), 0.08);
+      }
+      .utb-avail-item input {
+        width: 15px;
+        height: 15px;
+        accent-color: var(--accent, #ff6b3d);
+        margin: 0;
+        flex-shrink: 0;
+        cursor: pointer;
+      }
+      .utb-avail-item span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .utb-order-list {
+        max-height: 270px;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        padding-right: 2px;
+      }
+      .utb-order-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 8px;
+        border-radius: 9px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--text);
+        cursor: grab;
+        transition: border-color 0.14s ease, transform 0.14s ease, opacity 0.14s ease, box-shadow 0.14s ease;
+      }
+      .utb-order-item:active {
+        cursor: grabbing;
+      }
+      .utb-order-item.dragging {
+        opacity: 0.45;
+        transform: scale(0.98);
+      }
+      .utb-order-item.drag-over-top {
+        box-shadow: inset 0 2.5px 0 var(--accent, #ff6b3d);
+      }
+      .utb-order-item.drag-over-bottom {
+        box-shadow: inset 0 -2.5px 0 var(--accent, #ff6b3d);
+      }
+      .utb-drag-handle {
+        display: inline-flex;
+        align-items: center;
+        color: var(--text-muted);
+        flex-shrink: 0;
+      }
+      .utb-order-num {
+        width: 20px;
+        height: 20px;
+        border-radius: 6px;
+        background: var(--surface-alt);
+        border: 1px solid var(--border);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 10.5px;
+        font-weight: 800;
+        color: var(--text-muted);
+        flex-shrink: 0;
+      }
+      .utb-order-name {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .utb-order-acts {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        flex-shrink: 0;
+      }
+      .utb-mini-btn {
+        width: 24px;
+        height: 24px;
+        padding: 0;
+        border-radius: 6px;
+        border: 1px solid var(--border);
+        background: var(--surface-alt);
+        color: var(--text-muted);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.13s ease;
+      }
+      .utb-mini-btn:hover:not(:disabled) {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+      .utb-mini-btn.del:hover {
+        border-color: #ef4444;
+        background: rgba(239, 68, 68, 0.12);
+        color: #ef4444;
+      }
+      .utb-mini-btn:disabled {
+        opacity: 0.35;
+        cursor: not-allowed;
+      }
+      .utb-meta-row {
+        display: grid;
+        grid-template-columns: 1.5fr auto;
+        gap: 10px;
+        align-items: end;
+        margin-bottom: 12px;
+      }
+      @media (max-width: 680px) {
+        .utb-meta-row {
+          grid-template-columns: 1fr;
+        }
+      }
+      .utb-preview-box {
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        overflow: auto;
+        max-height: 210px;
+      }
+      .utb-preview-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 11.5px;
+      }
+      .utb-preview-table th {
+        position: sticky;
+        top: 0;
+        background: var(--surface-alt);
+        color: var(--text);
+        font-weight: 800;
+        text-align: left;
+        padding: 7px 10px;
+        border-bottom: 1px solid var(--border);
+        white-space: nowrap;
+      }
+      .utb-preview-table td {
+        padding: 6px 10px;
+        border-bottom: 1px solid var(--border);
+        color: var(--text);
+        white-space: nowrap;
+        max-width: 240px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .utb-preview-table tr:last-child td {
+        border-bottom: none;
+      }
+      .utb-save-preset-inline {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 10px 12px;
+        margin-top: 8px;
+        border-radius: 11px;
+        background: var(--surface);
+        border: 1px dashed var(--accent);
+      }
+      .utb-foot-wrap {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+        width: 100%;
+      }
+      .utb-foot-actions {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
       /* Оформленные пустые состояния (Empty States) */
       .empty-state-rich {
         display: flex;
@@ -3406,6 +3858,8 @@
         filtersBar.insertBefore(gpBtn, document.getElementById("stExportCsvBtn"));
       }
       injectDuplicateAuditorButtons();
+  injectUrgentTableBuilderButton();
+      injectUrgentTableBuilderButton();
     }
     upgradePlainEmptyStates();
   };
@@ -3582,6 +4036,7 @@
       if (typeof fixReactionFilterMenuAlignment === "function") fixReactionFilterMenuAlignment();
       if (typeof injectExecutiveOnePagerButton === "function") injectExecutiveOnePagerButton();
       if (typeof patchStudentHousingModalUi === "function") patchStudentHousingModalUi();
+      if (typeof injectUrgentTableBuilderButton === "function") injectUrgentTableBuilderButton();
       const stBtn = document.getElementById("scrollTopProgressBtn");
       if (stBtn) stBtn.setAttribute(stBtn.hasAttribute("data-smart-title") ? "data-smart-title" : "title", t("Наверх", "Yuqoriga"));
       const uDupBtn = document.getElementById("usersDupAuditorBtn");
@@ -4883,6 +5338,15 @@ ${docRelsItems}
   function getCommandPaletteCatalog() {
     const cmds = [
       {
+        cmd: "/таблица",
+        aliases: ["/таблица", "/jadval", "/конструктор", "/export", "/table"],
+        title: t("Конструктор «Срочных таблиц» (Excel / DOCX)", "«Tezkor jadvallar» konstruktori (Excel / DOCX)"),
+        hint: t("Выбор нужных столбцов, порядок drag-and-drop и сохранение пресетов", "Kerakli ustunlarni tanlaş, drag-and-drop tartib va şablonlar"),
+        badge: "XLSX/DOCX",
+        icon: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14z"/><path d="M3 10h18"/><path d="M10 3v18"/></svg>`,
+        run: () => openUrgentTableBuilderModal()
+      },
+      {
         cmd: "/паспорт",
         aliases: ["/паспорт", "/pasport", "/passport"],
         title: t("Паспорт группы (сводка и DOCX)", "Guruh pasporti (hisobot va DOCX)"),
@@ -5814,6 +6278,7 @@ ${docRelsItems}
     if (typeof fixReactionFilterMenuAlignment === "function") fixReactionFilterMenuAlignment();
     if (typeof injectExecutiveOnePagerButton === "function") injectExecutiveOnePagerButton();
     if (typeof patchStudentHousingModalUi === "function") patchStudentHousingModalUi();
+      if (typeof injectUrgentTableBuilderButton === "function") injectUrgentTableBuilderButton();
     upgradePlainEmptyStates();
     syncScrollVisuals();
     requestAnimationFrame(fitTutorKpiTableHeight);
@@ -8611,6 +9076,10 @@ ${docRelsItems}
         ${getBrandIconSvg("word", 15, 15)}
         <span>DOCX</span>
       </button>
+      <button type="button" class="bulk-act-btn" onclick="openUrgentTableBuilderModal('selected')">
+        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14z"/><path d="M3 10h18"/><path d="M10 3v18"/></svg>
+        <span>${t("Конструктор", "Konstruktor")}</span>
+      </button>
       <button type="button" class="bulk-act-btn close-btn" onclick="clearBulkStudentSelection()" title="${t("Снять выделение", "Tanlovni bekor qiliş")}">
         <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>
       </button>
@@ -10421,6 +10890,1146 @@ ${docRelsItems}
     };
   }
 
+// ---------- 40. КОНСТРУКТОР «СРОЧНЫХ ТАБЛИЦ» (ВЫБОР СТОЛБЦОВ + DRAG-AND-DROP + ПРЕСЕТЫ + XLSX / DOCX) ----------
+  const UTB_PRESETS_KEY = "mytutors_urgent_table_presets_v1";
+
+  function getUtbStudentContractDebt(s) {
+    if (!s || !s.id) return { amount: 0, paidPct: null, debtPct: null };
+    const monRec = (appState.monitoring || []).find(m => {
+      if (!m || m.status !== "active" || m.studentId !== s.id) return false;
+      if (typeof getMonitoringEffectiveDebtState === "function") {
+        const ds = getMonitoringEffectiveDebtState(m);
+        return ds.hasDebtRecord && ds.amount > 0;
+      }
+      return m.category === "Долг по контракту" && Number(m.debtAmount) > 0;
+    });
+    if (!monRec) return { amount: 0, paidPct: null, debtPct: null };
+    const amt = typeof getMonitoringEffectiveDebtState === "function"
+      ? getMonitoringEffectiveDebtState(monRec).amount
+      : (Number(monRec.debtAmount) || 0);
+    const metrics = typeof getStudentContractDebtMetrics === "function"
+      ? getStudentContractDebtMetrics(s, amt)
+      : null;
+    return {
+      amount: amt,
+      paidPct: metrics ? metrics.paidPct : null,
+      debtPct: metrics ? metrics.debtPct : null
+    };
+  }
+
+  function formatUtbDate(iso) {
+    if (!iso) return "";
+    if (typeof formatIsoToDDMMYYYY === "function") {
+      try { return formatIsoToDDMMYYYY(iso); } catch (_) {}
+    }
+    const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? `${m[3]}.${m[2]}.${m[1]}` : String(iso);
+  }
+
+  function formatUtbAmount(val) {
+    const clean = String(val === undefined || val === null ? "" : val).replace(/\D/g, "");
+    if (!clean) return "";
+    return clean.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  }
+
+  function getUtbStudentLangs(s) {
+    if (typeof getStudentLanguages === "function") return getStudentLanguages(s);
+    return getStudentLanguagesListSafe(s, null);
+  }
+
+  function getUtbForeignPassportInfo(s) {
+    if (typeof getStudentForeignPassportStatus === "function") {
+      return getStudentForeignPassportStatus(s);
+    }
+    const num = String((s && s.foreignPassport) || "").trim();
+    const exp = String((s && s.foreignPassportExpiry) || "").trim();
+    if (!num) return { hasPassport: false, isValid: false, isExpired: false, isExpiringSoon: false };
+    if (!exp) return { hasPassport: true, isValid: true, isExpired: false, isExpiringSoon: false };
+    const ms = new Date(`${exp}T23:59:59`).getTime();
+    const days = isNaN(ms) ? 999 : Math.floor((ms - Date.now()) / 86400000);
+    return { hasPassport: true, isValid: days >= 0, isExpired: days < 0, isExpiringSoon: days >= 0 && days <= 180 };
+  }
+
+  const UTB_COLUMNS_CATALOG = [
+    { key: "num", weight: 5, ru: "№", oz: "№", get: (_s, i) => String(i + 1) },
+    { key: "name", weight: 22, ru: "Ф.И.О. студента", oz: "Talaba F.I.Ş.", get: (s) => s.name || "" },
+    { key: "group", weight: 10, ru: "Группа", oz: "Guruh", get: (s) => s.group || "" },
+    { key: "course", weight: 7, ru: "Курс", oz: "Kurs", get: (s) => s.course ? String(s.course) : "" },
+    { key: "gender", weight: 7, ru: "Пол", oz: "Jinsi", get: (s) => typeof formatGenderShort === "function" ? formatGenderShort(s.gender) : (s.gender || "") },
+    { key: "birthDate", weight: 11, ru: "Дата рождения", oz: "Tuğilgan sana", get: (s) => formatUtbDate(s.birthDate) },
+    { key: "phone", weight: 14, ru: "Телефон", oz: "Telefon", get: (s) => s.phone || "" },
+    { key: "tutor", weight: 14, ru: "Тютор", oz: "Tyutor", get: (s) => { const u = (appState.users || []).find(x => x.id === s.tutorId); return u ? u.name : ""; } },
+    { key: "studyForm", weight: 13, ru: "Форма обучения", oz: "Ta’lim şakli", get: (s) => getLabelFromDict(STUDY_FORMS, s.studyForm || "contract") },
+    { key: "contractAmount", weight: 13, ru: "Сумма контракта", oz: "Kontrakt summasi", get: (s) => { const sf = s.studyForm || "contract"; return (sf === "contract" || sf === "half_grant") ? formatUtbAmount(s.contractAmount) : ""; } },
+    { key: "contractDebt", weight: 13, ru: "Долг по контракту", oz: "Kontrakt qarzi", get: (s) => { const d = getUtbStudentContractDebt(s); return d.amount > 0 ? formatUtbAmount(d.amount) : ""; } },
+    { key: "contractPaidPct", weight: 10, ru: "Оплачено (%)", oz: "Tölangan (%)", get: (s) => { const d = getUtbStudentContractDebt(s); return d.paidPct !== null ? `${d.paidPct}%` : ""; } },
+    { key: "passport", weight: 12, ru: "ID паспорт", oz: "Pasport ID", get: (s) => s.passport || "" },
+    { key: "passportExpiry", weight: 11, ru: "Срок ID паспорта", oz: "Pasport ID muddati", get: (s) => formatUtbDate(s.passportExpiry) },
+    { key: "foreignPassport", weight: 13, ru: "Выездной паспорт", oz: "Xorijga çiqiş pasporti", get: (s) => s.foreignPassport || "" },
+    { key: "foreignPassportExpiry", weight: 12, ru: "Срок выездного", oz: "Xorijga çiqiş muddati", get: (s) => formatUtbDate(s.foreignPassportExpiry) },
+    { key: "pinfl", weight: 14, ru: "ПИНФЛ (JŞŞIR)", oz: "JŞŞIR (PINFL)", get: (s) => s.pinfl || "" },
+    { key: "hemisId", weight: 12, ru: "HEMIS ID", oz: "HEMIS ID", get: (s) => s.hemisId || "" },
+    { key: "region", weight: 15, ru: "Регион / Страна", oz: "Hudud / Davlat", get: (s) => s.region || "" },
+    { key: "homeAddress", weight: 20, ru: "Адрес по прописке", oz: "Doimiy manzil (propiska)", get: (s) => s.homeAddress || "" },
+    { key: "housingType", weight: 12, ru: "Тип жилья", oz: "Turar joy turi", get: (s) => s.housingType === "dorm" ? t("Общежитие", "Yotoqxona") : (s.housingType === "rent" ? t("Съёмная кв.", "Ijara xonadon") : (s.housingType === "relatives" ? t("У родственников", "Qarindoşinikida") : t("Свой дом", "Öz uyi"))) },
+    { key: "housingLoc", weight: 18, ru: "Комната / Адрес", oz: "Xona / Manzil", get: (s) => s.housingType === "dorm" ? (s.room ? `${t("Комн.", "Xona")} ${s.room}` : "") : (s.address || "") },
+    { key: "landlord", weight: 16, ru: "Владелец / Родственник", oz: "Uy egasi / Qarindoş", get: (s) => s.housingType === "rent" ? (s.landlord || "") : (s.housingType === "relatives" ? (s.relativeHost || "") : "") },
+    { key: "social", weight: 16, ru: "Социальный реестр", oz: "Ijtimoiy reestr", get: (s) => Array.isArray(s.social) && s.social.length ? s.social.map(c => getLabelFromDict(SOCIAL_CATEGORIES, c)).join(", ") : "" },
+    { key: "volunteer", weight: 16, ru: "Волонтёрство", oz: "Volontyorlik", get: (s) => typeof getStudentVolunteers === "function" ? getStudentVolunteers(s).map(v => getLabelFromDict(VOLUNTEER_DIRECTIONS, v)).join(", ") : "" },
+    { key: "languages", weight: 14, ru: "Языки", oz: "Tillar", get: (s) => getUtbStudentLangs(s).map(l => typeof VOLUNTEER_LANGUAGES !== "undefined" ? getLabelFromDict(VOLUNTEER_LANGUAGES, l) : l).join(", ") },
+    { key: "employment", weight: 16, ru: "Трудоустройство", oz: "Bandlik / Iş joyi", get: (s) => s.employed ? `${t("Работает", "Işlaydi")}${s.empOrg ? ` (${s.empOrg})` : ""}` : t("Не работает", "Işlamaydi") },
+    { key: "marital", weight: 12, ru: "Семейный статус", oz: "Oilaviy holati", get: (s) => s.maritalStatus === "married" ? t("Семейный(ая)", "Oilali") : (s.maritalStatus === "divorced" ? t("Разведён(а)", "Ajraşgan") : t("Не женат / Не замужем", "Turmuş qurmagan")) },
+    { key: "parents", weight: 20, ru: "Контакты родителей", oz: "Ota-ona kontaktlari", get: (s) => Array.isArray(s.family) ? s.family.filter(m => m && (m.name || m.phone)).map(m => `${m.relation === "Другое..." ? (m.customRelation || "") : getLabelFromDict(RELATIVE_TYPES, m.relation)}: ${m.name || ""} ${m.phone || ""}`.trim()).join("; ") : "" },
+    { key: "monitoring", weight: 15, ru: "Учёт в мониторинге", oz: "Monitoring hisobi", get: (s) => {
+      const p = [];
+      if ((appState.monitoring || []).some(m => m.studentId === s.id && m.status === "active")) p.push(t("Тютор", "Tyutor"));
+      if ((appState.psychLogs || []).some(x => x.studentId === s.id && x.status !== "archived")) p.push(t("Психолог", "Psixolog"));
+      if ((appState.preventiveLogs || []).some(x => x.studentId === s.id && x.status !== "archived")) p.push(t("Инспектор", "Inspektor"));
+      return p.join(", ");
+    }},
+    { key: "roles", weight: 11, ru: "Староста / Qalqon", oz: "Sardor / Qalqon", get: (s) => [s.isLeader ? t("Староста", "Sardor") : "", s.isQalqon ? "Qalqon" : ""].filter(Boolean).join(", ") }
+  ];
+
+  const UTB_BUILTIN_PRESETS = [
+    {
+      id: "builtin_mobility",
+      builtin: true,
+      ru: "Запрос Минвуза — мобильность",
+      oz: "Vazirlik — xorijga çiqiş",
+      titleRu: "Список студентов для академической мобильности",
+      titleOz: "Akademik mobillik uçun talabalar röyxati",
+      columns: ["num", "name", "group", "course", "foreignPassport", "foreignPassportExpiry", "languages", "phone"],
+      orientation: "landscape",
+      filters: { foreignPassport: "valid" }
+    },
+    {
+      id: "builtin_contracts",
+      builtin: true,
+      ru: "Сводка по контрактам",
+      oz: "Kontraktlar hisoboti",
+      titleRu: "Сводка по оплате контрактов студентов",
+      titleOz: "Talabalar kontrakt tölovi böyiça hisobot",
+      columns: ["num", "name", "group", "course", "studyForm", "contractAmount", "contractDebt", "contractPaidPct", "phone", "tutor"],
+      orientation: "landscape",
+      filters: {}
+    },
+    {
+      id: "builtin_med",
+      builtin: true,
+      ru: "Список для медпункта / деканата",
+      oz: "Tibbiyot / Dekanat röyxati",
+      titleRu: "Список студентов (медпункт / деканат)",
+      titleOz: "Talabalar röyxati (tibbiyot / dekanat)",
+      columns: ["num", "name", "birthDate", "gender", "group", "course", "pinfl", "housingLoc", "phone", "parents"],
+      orientation: "landscape",
+      filters: {}
+    },
+    {
+      id: "builtin_housing_contacts",
+      builtin: true,
+      ru: "Контакты и жильё",
+      oz: "Kontaktlar va turar joy",
+      titleRu: "Контакты и проживание студентов",
+      titleOz: "Talabalarning kontaktlari va turar joyi",
+      columns: ["num", "name", "group", "phone", "housingType", "housingLoc", "landlord", "region", "tutor"],
+      orientation: "landscape",
+      filters: {}
+    }
+  ];
+
+  const utbState = {
+    source: "filtered", // "filtered" | "selected" | "all"
+    columns: ["num", "name", "group", "course", "foreignPassport", "phone"],
+    docTitle: "",
+    orientation: "auto", // "auto" | "portrait" | "landscape"
+    activePresetId: "",
+    fieldSearch: "",
+    savePresetOpen: false,
+    filters: {
+      gender: "all",
+      course: "all",
+      regionMode: "all",
+      language: "all",
+      foreignPassport: "all",
+      studyForm: "all",
+      housing: "all",
+      debtOnly: false
+    }
+  };
+
+  let _utbDragKey = null;
+
+  function loadUtbUserPresets() {
+    try {
+      const arr = JSON.parse(localStorage.getItem(UTB_PRESETS_KEY) || "[]");
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveUtbUserPresets(list) {
+    try {
+      localStorage.setItem(UTB_PRESETS_KEY, JSON.stringify(list.slice(0, 20)));
+    } catch (_) {}
+  }
+
+  function getUtbColumnDef(key) {
+    return UTB_COLUMNS_CATALOG.find(c => c.key === key) || null;
+  }
+
+  function getUtbColumnLabel(col) {
+    return currentLang === "oz" ? col.oz : col.ru;
+  }
+
+  function getUtbBaseSourceList(sourceMode) {
+    if (sourceMode === "selected") {
+      return getSelectedStudentsObjects();
+    }
+    if (sourceMode === "all") {
+      return typeof getRoleScopedStudents === "function" ? getRoleScopedStudents() : (appState.students || []);
+    }
+    return typeof getFilteredStudentsForTable === "function" ? getFilteredStudentsForTable() : (appState.students || []);
+  }
+
+  function getUtbFinalStudentsList() {
+    let list = [...getUtbBaseSourceList(utbState.source)];
+    const f = utbState.filters;
+
+    if (f.gender !== "all") {
+      list = list.filter(s => s.gender === f.gender);
+    }
+    if (f.course !== "all") {
+      list = list.filter(s => String(s.course || "") === String(f.course));
+    }
+    if (f.regionMode !== "all") {
+      const uzSet = new Set(typeof UZ_REGIONS !== "undefined" ? UZ_REGIONS : []);
+      const isSam = (reg) => /samarqand|самарканд/i.test(String(reg || ""));
+      if (f.regionMode === "samarkand") {
+        list = list.filter(s => isSam(s.region));
+      } else if (f.regionMode === "uz_other") {
+        list = list.filter(s => s.region && uzSet.has(s.region) && !isSam(s.region));
+      } else if (f.regionMode === "foreign") {
+        list = list.filter(s => s.region && !uzSet.has(s.region));
+      } else {
+        list = list.filter(s => s.region === f.regionMode);
+      }
+    }
+    if (f.language !== "all") {
+      list = list.filter(s => getUtbStudentLangs(s).includes(f.language));
+    }
+    if (f.foreignPassport !== "all") {
+      list = list.filter(s => {
+        const info = getUtbForeignPassportInfo(s);
+        if (f.foreignPassport === "valid") return info.hasPassport && info.isValid;
+        if (f.foreignPassport === "has_any") return info.hasPassport;
+        if (f.foreignPassport === "expiring") return info.hasPassport && (info.isExpired || info.isExpiringSoon);
+        if (f.foreignPassport === "none") return !info.hasPassport;
+        return true;
+      });
+    }
+    if (f.studyForm !== "all") {
+      list = list.filter(s => (s.studyForm || "contract") === f.studyForm);
+    }
+    if (f.housing !== "all") {
+      list = list.filter(s => s.housingType === f.housing);
+    }
+    if (f.debtOnly) {
+      list = list.filter(s => getUtbStudentContractDebt(s).amount > 0);
+    }
+
+    return list;
+  }
+
+  function hasActiveUtbExpressFilters() {
+    const f = utbState.filters;
+    return Boolean(
+      f.gender !== "all" ||
+      f.course !== "all" ||
+      f.regionMode !== "all" ||
+      f.language !== "all" ||
+      f.foreignPassport !== "all" ||
+      f.studyForm !== "all" ||
+      f.housing !== "all" ||
+      f.debtOnly
+    );
+  }
+
+  function resetUtbExpressFilters() {
+    utbState.filters = {
+      gender: "all",
+      course: "all",
+      regionMode: "all",
+      language: "all",
+      foreignPassport: "all",
+      studyForm: "all",
+      housing: "all",
+      debtOnly: false
+    };
+    renderUtbExpressFilters();
+    renderUtbDynamicSections();
+  }
+
+  function buildUtbTableData() {
+    const cols = utbState.columns.map(getUtbColumnDef).filter(Boolean);
+    const students = getUtbFinalStudentsList();
+    const headers = cols.map(getUtbColumnLabel);
+    const rows = students.map((s, idx) => cols.map(c => String(c.get(s, idx) ?? "")));
+    return { cols, students, headers, rows };
+  }
+
+  function buildUrgentTableDocxBlob(docTitle, cols, headers, rows, orientationMode) {
+    const isLandscape = orientationMode === "landscape" || (orientationMode === "auto" && cols.length > 6);
+    const pgW = isLandscape ? 16838 : 11906;
+    const pgH = isLandscape ? 11906 : 16838;
+    const orientAttr = isLandscape ? ' w:orient="landscape"' : "";
+    const marginLR = 850;
+    const marginTB = 850;
+    const usableW = pgW - marginLR * 2;
+
+    const totalWeight = cols.reduce((acc, c) => acc + (c.weight || 12), 0) || 1;
+    const colWidths = cols.map(c => Math.max(460, Math.round(((c.weight || 12) / totalWeight) * usableW)));
+    const diffW = usableW - colWidths.reduce((a, b) => a + b, 0);
+    if (colWidths.length) colWidths[colWidths.length - 1] += diffW;
+
+    const fontSz = cols.length >= 10 ? 16 : (cols.length >= 8 ? 18 : 20); // half-points (8pt / 9pt / 10pt)
+    const headFontSz = Math.min(20, fontSz);
+
+    const makeCell = (text, w, opts = {}) => {
+      const fill = opts.fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${opts.fill}"/>` : "";
+      const align = opts.align ? `<w:jc w:val="${opts.align}"/>` : "";
+      const run = docxRun(String(text || ""), {
+        bold: Boolean(opts.bold),
+        sz: opts.sz || fontSz,
+        color: opts.color || "0F172A"
+      });
+      return `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${fill}<w:vAlign w:val="center"/><w:tcMar><w:top w:w="70" w:type="dxa"/><w:bottom w:w="70" w:type="dxa"/><w:left w:w="95" w:type="dxa"/><w:right w:w="95" w:type="dxa"/></w:tcMar></w:tcPr><w:p><w:pPr>${align}<w:spacing w:before="0" w:after="0" w:line="220" w:lineRule="auto"/></w:pPr>${run}</w:p></w:tc>`;
+    };
+
+    const gridColsXml = colWidths.map(w => `<w:gridCol w:w="${w}"/>`).join("");
+    const headRowXml = `<w:tr><w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>${headers.map((h, i) => makeCell(h, colWidths[i], { bold: true, fill: "EEF2F7", sz: headFontSz, align: cols[i].key === "num" ? "center" : "left" })).join("")}</w:tr>`;
+    const bodyRowsXml = rows.map((row, rIdx) => {
+      const fill = rIdx % 2 === 1 ? "F8FAFC" : "";
+      const cells = row.map((val, cIdx) => makeCell(val, colWidths[cIdx], { fill, align: cols[cIdx].key === "num" ? "center" : "left" })).join("");
+      return `<w:tr><w:trPr><w:cantSplit/></w:trPr>${cells}</w:tr>`;
+    }).join("");
+
+    const tblXml = `<w:tbl>
+      <w:tblPr>
+        <w:tblW w:w="${usableW}" w:type="dxa"/>
+        <w:tblLayout w:type="fixed"/>
+        <w:tblBorders>
+          <w:top w:val="single" w:sz="6" w:space="0" w:color="CBD5E1"/>
+          <w:left w:val="single" w:sz="6" w:space="0" w:color="CBD5E1"/>
+          <w:bottom w:val="single" w:sz="6" w:space="0" w:color="CBD5E1"/>
+          <w:right w:val="single" w:sz="6" w:space="0" w:color="CBD5E1"/>
+          <w:insideH w:val="single" w:sz="4" w:space="0" w:color="E2E8F0"/>
+          <w:insideV w:val="single" w:sz="4" w:space="0" w:color="E2E8F0"/>
+        </w:tblBorders>
+      </w:tblPr>
+      <w:tblGrid>${gridColsXml}</w:tblGrid>
+      ${headRowXml}
+      ${bodyRowsXml}
+    </w:tbl>`;
+
+    const todayStr = new Date().toLocaleDateString("ru-RU");
+    const titleXml = docxPara(docxRun(docTitle || t("Список студентов", "Talabalar röyxati"), { bold: true, sz: 28, color: "0F172A" }), { align: "center", after: 60 });
+    const metaXml = docxPara(docxRun(`${t("Сформировано", "Tuzilgan sana")}: ${todayStr}  |  ${t("Всего записей", "Jami yozuvlar")}: ${rows.length}`, { sz: 20, color: "475569" }), { align: "center", after: 160 });
+
+    const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    ${titleXml}
+    ${metaXml}
+    ${tblXml}
+    <w:p><w:pPr><w:spacing w:before="120" w:after="0"/></w:pPr></w:p>
+    <w:sectPr>
+      <w:pgSz w:w="${pgW}" w:h="${pgH}"${orientAttr}/>
+      <w:pgMar w:top="${marginTB}" w:right="${marginLR}" w:bottom="${marginTB}" w:left="${marginLR}" w:header="450" w:footer="450" w:gutter="0"/>
+    </w:sectPr>
+  </w:body>
+</w:document>`;
+
+    const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+</Types>`;
+
+    const rootRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+</Relationships>`;
+
+    const zipBlob = buildDocxZipBlob([
+      { name: "[Content_Types].xml", data: contentTypesXml },
+      { name: "_rels/.rels", data: rootRelsXml },
+      { name: "word/document.xml", data: documentXml }
+    ]);
+    return new Blob([zipBlob], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
+  }
+
+  function sanitizeUtbFilename(str) {
+    const clean = String(str || "MyTutors_Table")
+      .replace(/[\\/:*?"<>|]/g, "")
+      .replace(/\s+/g, "_")
+      .slice(0, 48);
+    return clean || "MyTutors_Table";
+  }
+
+  window.exportUrgentTableXlsx = function() {
+    const { cols, students, headers, rows } = buildUtbTableData();
+    if (!cols.length) {
+      showToast(t("Выберите хотя бы один столбец", "Kamida bitta ustun tanlang"), { type: "warning" });
+      return;
+    }
+    if (!students.length) {
+      showToast(t("По выбранным фильтрам студентов не найдено", "Tanlangan filtrlar böyiça talabalar topilmadi"), { type: "warning" });
+      return;
+    }
+    if (window.portalProgressBar) window.portalProgressBar.pulse();
+    const title = (utbState.docTitle || "").trim() || t("Список студентов", "Talabalar röyxati");
+    const dateStr = new Date().toISOString().slice(0, 10);
+    const fname = `${sanitizeUtbFilename(title)}_${dateStr}.xlsx`;
+    const blob = buildSimpleXlsxBlob(title, headers, rows);
+    if (blob) {
+      const url = URL.createObjectURL(blob);
+      triggerDownload(url, fname);
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      showToast(`${t("Таблица выгружена в Excel (.xlsx)", "Jadval Excel (.xlsx) ga yuklandi")}: ${students.length}`);
+    } else {
+      const csv = "\uFEFF" + [headers, ...rows].map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";")).join("\r\n");
+      const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+      triggerDownload(url, fname.replace(/\.xlsx$/, ".csv"));
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      showToast(`${t("Таблица выгружена в CSV", "Jadval CSV ga yuklandi")}: ${students.length}`);
+    }
+  };
+
+  window.exportUrgentTableDocx = function() {
+    const { cols, students, headers, rows } = buildUtbTableData();
+    if (!cols.length) {
+      showToast(t("Выберите хотя бы один столбец", "Kamida bitta ustun tanlang"), { type: "warning" });
+      return;
+    }
+    if (!students.length) {
+      showToast(t("По выбранным фильтрам студентов не найдено", "Tanlangan filtrlar böyiça talabalar topilmadi"), { type: "warning" });
+      return;
+    }
+    if (window.portalProgressBar) window.portalProgressBar.pulse();
+    const title = (utbState.docTitle || "").trim() || t("Список студентов", "Talabalar röyxati");
+    const dateStr = new Date().toISOString().slice(0, 10);
+    const blob = buildUrgentTableDocxBlob(title, cols, headers, rows, utbState.orientation);
+    const url = URL.createObjectURL(blob);
+    triggerDownload(url, `${sanitizeUtbFilename(title)}_${dateStr}.docx`);
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    showToast(`${t("Таблица выгружена в Word (.docx)", "Jadval Word (.docx) ga yuklandi")}: ${students.length}`);
+  };
+
+  window.copyUrgentTableTsv = async function() {
+    const { cols, students, headers, rows } = buildUtbTableData();
+    if (!cols.length || !students.length) {
+      showToast(t("Нет данных для копирования", "Nusxalaş uçun ma’lumot yöq"), { type: "warning" });
+      return;
+    }
+    const cleanCell = (v) => String(v ?? "").replace(/[\t\r\n]+/g, " ").trim();
+    const tsv = [headers, ...rows].map(r => r.map(cleanCell).join("\t")).join("\n");
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(tsv);
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = tsv;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+      }
+      showToast(`${t("Таблица скопирована (вставьте в Excel / Google Sheets)", "Jadval nusxalandi (Excel / Google Sheets ga qöying)")} (${students.length})`);
+    } catch (_) {
+      showToast(t("Не удалось скопировать таблицу", "Jadvalni nusxalab bölmadi"), { type: "error" });
+    }
+  };
+
+  function applyUtbPresetById(presetId) {
+    const allPresets = [...UTB_BUILTIN_PRESETS, ...loadUtbUserPresets()];
+    const p = allPresets.find(x => x.id === presetId);
+    if (!p) return;
+    utbState.activePresetId = p.id;
+    utbState.columns = (Array.isArray(p.columns) ? p.columns : []).filter(k => Boolean(getUtbColumnDef(k)));
+    if (!utbState.columns.length) utbState.columns = ["num", "name", "group", "phone"];
+    utbState.orientation = p.orientation || "auto";
+    utbState.docTitle = p.builtin
+      ? (currentLang === "oz" ? (p.titleOz || p.oz) : (p.titleRu || p.ru))
+      : (p.docTitle || p.name || "");
+
+    utbState.filters = {
+      gender: "all",
+      course: "all",
+      regionMode: "all",
+      language: "all",
+      foreignPassport: "all",
+      studyForm: "all",
+      housing: "all",
+      debtOnly: false,
+      ...(p.filters && typeof p.filters === "object" ? p.filters : {})
+    };
+
+    const titleInp = document.getElementById("utbDocTitleInput");
+    if (titleInp) titleInp.value = utbState.docTitle;
+    renderUtbPresetsBar();
+    renderUtbExpressFilters();
+    renderUtbColumnsPanels();
+    renderUtbDynamicSections();
+  }
+
+  function renderUtbPresetsBar() {
+    const host = document.getElementById("utbPresetsRow");
+    if (!host) return;
+    const userPresets = loadUtbUserPresets();
+
+    const builtinHtml = UTB_BUILTIN_PRESETS.map(p => `
+      <button type="button" class="utb-preset-chip ${utbState.activePresetId === p.id ? "active" : ""}" data-utb-preset="${p.id}">
+        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14z"/><path d="M3 10h18"/><path d="M10 3v18"/></svg>
+        <span>${t(p.ru, p.oz)}</span>
+      </button>
+    `).join("");
+
+    const userHtml = userPresets.map(p => `
+      <button type="button" class="utb-preset-chip ${utbState.activePresetId === p.id ? "active" : ""}" data-utb-preset="${escHtmlAttr(p.id)}">
+        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 4h6a2 2 0 0 1 2 2v14l-5 -3l-5 3v-14a2 2 0 0 1 2 -2"/></svg>
+        <span>${escapeHtmlFast(p.name)}</span>
+        <span class="utb-preset-x" data-utb-del="${escHtmlAttr(p.id)}" title="${t("Удалить пресет", "Şablonni öçiriş")}">×</span>
+      </button>
+    `).join("");
+
+    const saveBtnHtml = `
+      <button type="button" class="st-preset-save-btn" id="utbToggleSavePresetBtn" style="margin-left:auto;">
+        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M12 5l0 14"/><path d="M5 12l14 0"/></svg>
+        <span>${t("Сохранить пресет", "Şablonni saqlaş")}</span>
+      </button>
+    `;
+
+    host.innerHTML = builtinHtml + userHtml + saveBtnHtml;
+
+    host.querySelectorAll("[data-utb-preset]").forEach(btn => {
+      btn.addEventListener("click", (e) => {
+        const del = e.target.closest("[data-utb-del]");
+        if (del) {
+          e.stopPropagation();
+          const delId = del.getAttribute("data-utb-del");
+          const next = loadUtbUserPresets().filter(x => x.id !== delId);
+          saveUtbUserPresets(next);
+          if (utbState.activePresetId === delId) utbState.activePresetId = "";
+          renderUtbPresetsBar();
+          showToast(t("Пресет удалён", "Şablon öçirildi"));
+          return;
+        }
+        applyUtbPresetById(btn.getAttribute("data-utb-preset"));
+      });
+    });
+
+    const toggleSaveBtn = document.getElementById("utbToggleSavePresetBtn");
+    const saveBox = document.getElementById("utbSavePresetInline");
+    if (toggleSaveBtn && saveBox) {
+      toggleSaveBtn.onclick = () => {
+        utbState.savePresetOpen = !utbState.savePresetOpen;
+        saveBox.classList.toggle("hidden", !utbState.savePresetOpen);
+        if (utbState.savePresetOpen) {
+          const inp = document.getElementById("utbNewPresetNameInput");
+          if (inp) {
+            inp.value = utbState.docTitle || "";
+            inp.focus();
+            inp.select();
+          }
+        }
+      };
+    }
+  }
+
+  function escHtmlAttr(s) {
+    return String(s ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+
+  function renderUtbExpressFilters() {
+    const f = utbState.filters;
+    const baseStudents = getUtbBaseSourceList("all");
+
+    const genderOpts = [
+      { value: "all", label: t("Пол: Все", "Jinsi: Barça") },
+      { value: "М", label: t("Мужской (М)", "Erkak (E)") },
+      { value: "Ж", label: t("Женский (Ж)", "Ayol (A)") }
+    ];
+    renderCustomSelect("utbFilterGenderWrap", genderOpts, f.gender, (v) => {
+      f.gender = v;
+      renderUtbExpressFilters();
+      renderUtbDynamicSections();
+    });
+
+    const courseOpts = [
+      { value: "all", label: t("Курс: Все", "Kurs: Barça") },
+      { value: "1", label: `1 ${t("курс", "kurs")}` },
+      { value: "2", label: `2 ${t("курс", "kurs")}` },
+      { value: "3", label: `3 ${t("курс", "kurs")}` },
+      { value: "4", label: `4 ${t("курс", "kurs")}` }
+    ];
+    renderCustomSelect("utbFilterCourseWrap", courseOpts, f.course, (v) => {
+      f.course = v;
+      renderUtbExpressFilters();
+      renderUtbDynamicSections();
+    });
+
+    const uniqueRegions = [...new Set(baseStudents.map(s => s.region).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    const regionOpts = [
+      { value: "all", label: t("Регион: Все", "Hudud: Barça") },
+      { value: "uz_other", label: t("Из областей (не Самарканд)", "Viloyatlardan (Samarqand emas)") },
+      { value: "samarkand", label: t("Самарканд (город/обл.)", "Samarqand (şahar/vil.)") },
+      { value: "foreign", label: t("Иностранные студенты", "Xorijiy talabalar") },
+      ...uniqueRegions.map(r => ({ value: r, label: r }))
+    ];
+    renderCustomSelect("utbFilterRegionWrap", regionOpts, f.regionMode, (v) => {
+      f.regionMode = v;
+      renderUtbExpressFilters();
+      renderUtbDynamicSections();
+    });
+
+    const langCatalog = typeof getAllVolunteerLanguages === "function"
+      ? getAllVolunteerLanguages()
+      : (typeof VOLUNTEER_LANGUAGES !== "undefined" ? VOLUNTEER_LANGUAGES.map(l => ({ value: l.value, label: currentLang === "oz" ? l.oz : l.ru })) : []);
+    const langOpts = [
+      { value: "all", label: t("Язык: Все", "Til: Barçasi") },
+      ...langCatalog
+    ];
+    renderCustomSelect("utbFilterLangWrap", langOpts, f.language, (v) => {
+      f.language = v;
+      renderUtbExpressFilters();
+      renderUtbDynamicSections();
+    });
+
+    const fpOpts = [
+      { value: "all", label: t("Выездной: Все", "Xorijga çiqiş: Barça") },
+      { value: "valid", label: t("Есть (действ.)", "Bor (amal qiluvçi)") },
+      { value: "has_any", label: t("Есть (любой)", "Bor (barçasi)") },
+      { value: "expiring", label: t("Истекает / просрочен", "Muddati tugamoqda / ötgan") },
+      { value: "none", label: t("Нет выездного", "Yöq") }
+    ];
+    renderCustomSelect("utbFilterFpWrap", fpOpts, f.foreignPassport, (v) => {
+      f.foreignPassport = v;
+      renderUtbExpressFilters();
+      renderUtbDynamicSections();
+    });
+
+    const sfOpts = [
+      { value: "all", label: t("Обучение: Все", "Ta’lim: Barça") },
+      ...(typeof STUDY_FORMS !== "undefined" ? STUDY_FORMS.map(x => ({ value: x.value, label: currentLang === "oz" ? x.oz : x.ru })) : [])
+    ];
+    renderCustomSelect("utbFilterStudyFormWrap", sfOpts, f.studyForm, (v) => {
+      f.studyForm = v;
+      renderUtbExpressFilters();
+      renderUtbDynamicSections();
+    });
+
+    const hOpts = [
+      { value: "all", label: t("Жильё: Все", "Turar joy: Barça") },
+      { value: "dorm", label: t("Общежитие", "Yotoqxona") },
+      { value: "rent", label: t("Съёмная кв.", "Ijara xonadon") },
+      { value: "relatives", label: t("У родственников", "Qarindoşinikida") },
+      { value: "own", label: t("Свой дом", "Öz uyi") }
+    ];
+    renderCustomSelect("utbFilterHousingWrap", hOpts, f.housing, (v) => {
+      f.housing = v;
+      renderUtbExpressFilters();
+      renderUtbDynamicSections();
+    });
+
+    const debtBtn = document.getElementById("utbDebtOnlyToggleBtn");
+    if (debtBtn) {
+      debtBtn.classList.toggle("active", Boolean(f.debtOnly));
+    }
+
+    const resetBtn = document.getElementById("utbResetExpressFiltersBtn");
+    if (resetBtn) {
+      resetBtn.classList.toggle("hidden", !hasActiveUtbExpressFilters());
+    }
+  }
+
+  function renderUtbColumnsPanels() {
+    const availHost = document.getElementById("utbAvailColsList");
+    const orderHost = document.getElementById("utbOrderColsList");
+    const selCountEl = document.getElementById("utbSelectedColsCount");
+    if (!availHost || !orderHost) return;
+
+    const q = (utbState.fieldSearch || "").trim().toLowerCase();
+    const filteredCatalog = q
+      ? UTB_COLUMNS_CATALOG.filter(c => c.ru.toLowerCase().includes(q) || c.oz.toLowerCase().includes(q) || c.key.toLowerCase().includes(q))
+      : UTB_COLUMNS_CATALOG;
+
+    availHost.innerHTML = filteredCatalog.map(c => {
+      const checked = utbState.columns.includes(c.key);
+      return `
+        <label class="utb-avail-item ${checked ? "checked" : ""}">
+          <input type="checkbox" data-utb-col-cb="${c.key}" ${checked ? "checked" : ""} />
+          <span title="${escHtmlAttr(getUtbColumnLabel(c))}">${escapeHtmlFast(getUtbColumnLabel(c))}</span>
+        </label>
+      `;
+    }).join("") || `<div class="st-meta" style="padding:8px;">${t("Поля не найдены", "Maydonlar topilmadi")}</div>`;
+
+    availHost.querySelectorAll("[data-utb-col-cb]").forEach(cb => {
+      cb.addEventListener("change", () => {
+        const key = cb.getAttribute("data-utb-col-cb");
+        if (cb.checked) {
+          if (!utbState.columns.includes(key)) utbState.columns.push(key);
+        } else {
+          utbState.columns = utbState.columns.filter(k => k !== key);
+        }
+        utbState.activePresetId = "";
+        renderUtbPresetsBar();
+        renderUtbColumnsPanels();
+        renderUtbDynamicSections();
+      });
+    });
+
+    if (selCountEl) selCountEl.textContent = String(utbState.columns.length);
+
+    if (!utbState.columns.length) {
+      orderHost.innerHTML = `<div class="st-meta" style="padding:18px 10px; text-align:center;">${t("Отметьте нужные столбцы слева", "Çap tomondan kerakli ustunlarni belgilang")}</div>`;
+      return;
+    }
+
+    const dragSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="5" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="19" r="1"/></svg>`;
+    const upSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 15l6 -6l6 6"/></svg>`;
+    const downSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 9l6 6l6 -6"/></svg>`;
+    const xSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>`;
+
+    orderHost.innerHTML = utbState.columns.map((key, idx) => {
+      const col = getUtbColumnDef(key);
+      if (!col) return "";
+      return `
+        <div class="utb-order-item" draggable="true" data-utb-order-key="${key}">
+          <span class="utb-drag-handle" title="${t("Перетащите для смены порядка", "Tartibni özgartiriş uçun sudrang")}">${dragSvg}</span>
+          <span class="utb-order-num">${idx + 1}</span>
+          <span class="utb-order-name">${escapeHtmlFast(getUtbColumnLabel(col))}</span>
+          <div class="utb-order-acts">
+            <button type="button" class="utb-mini-btn" data-utb-move="-1" data-utb-idx="${idx}" ${idx === 0 ? "disabled" : ""} title="${t("Выше", "Yuqoriga")}">${upSvg}</button>
+            <button type="button" class="utb-mini-btn" data-utb-move="1" data-utb-idx="${idx}" ${idx === utbState.columns.length - 1 ? "disabled" : ""} title="${t("Ниже", "Pastga")}">${downSvg}</button>
+            <button type="button" class="utb-mini-btn del" data-utb-remove="${key}" title="${t("Убрать столбец", "Ustunni olib taşlaş")}">${xSvg}</button>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    // Кнопки вверх/вниз/удалить
+    orderHost.querySelectorAll("[data-utb-move]").forEach(btn => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const idx = Number(btn.getAttribute("data-utb-idx"));
+        const delta = Number(btn.getAttribute("data-utb-move"));
+        const target = idx + delta;
+        if (target < 0 || target >= utbState.columns.length) return;
+        const arr = [...utbState.columns];
+        const [moved] = arr.splice(idx, 1);
+        arr.splice(target, 0, moved);
+        utbState.columns = arr;
+        utbState.activePresetId = "";
+        renderUtbPresetsBar();
+        renderUtbColumnsPanels();
+        renderUtbDynamicSections();
+      });
+    });
+
+    orderHost.querySelectorAll("[data-utb-remove]").forEach(btn => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const key = btn.getAttribute("data-utb-remove");
+        utbState.columns = utbState.columns.filter(k => k !== key);
+        utbState.activePresetId = "";
+        renderUtbPresetsBar();
+        renderUtbColumnsPanels();
+        renderUtbDynamicSections();
+      });
+    });
+
+    // HTML5 Drag-and-Drop перестановка столбцов
+    orderHost.querySelectorAll(".utb-order-item").forEach(item => {
+      item.addEventListener("dragstart", (e) => {
+        _utbDragKey = item.getAttribute("data-utb-order-key");
+        item.classList.add("dragging");
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = "move";
+          try { e.dataTransfer.setData("text/plain", _utbDragKey); } catch (_) {}
+        }
+      });
+      item.addEventListener("dragend", () => {
+        _utbDragKey = null;
+        orderHost.querySelectorAll(".utb-order-item").forEach(el => {
+          el.classList.remove("dragging", "drag-over-top", "drag-over-bottom");
+        });
+      });
+      item.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        if (!_utbDragKey) return;
+        const targetKey = item.getAttribute("data-utb-order-key");
+        if (targetKey === _utbDragKey) return;
+        const rect = item.getBoundingClientRect();
+        const isTop = (e.clientY - rect.top) < (rect.height / 2);
+        item.classList.toggle("drag-over-top", isTop);
+        item.classList.toggle("drag-over-bottom", !isTop);
+      });
+      item.addEventListener("dragleave", () => {
+        item.classList.remove("drag-over-top", "drag-over-bottom");
+      });
+      item.addEventListener("drop", (e) => {
+        e.preventDefault();
+        const targetKey = item.getAttribute("data-utb-order-key");
+        if (!_utbDragKey || !targetKey || _utbDragKey === targetKey) return;
+        const rect = item.getBoundingClientRect();
+        const insertBefore = (e.clientY - rect.top) < (rect.height / 2);
+        const arr = utbState.columns.filter(k => k !== _utbDragKey);
+        let targetIdx = arr.indexOf(targetKey);
+        if (targetIdx === -1) return;
+        if (!insertBefore) targetIdx += 1;
+        arr.splice(targetIdx, 0, _utbDragKey);
+        utbState.columns = arr;
+        utbState.activePresetId = "";
+        renderUtbPresetsBar();
+        renderUtbColumnsPanels();
+        renderUtbDynamicSections();
+      });
+    });
+  }
+
+  function renderUtbDynamicSections() {
+    const { cols, students, headers, rows } = buildUtbTableData();
+    const countBadge = document.getElementById("utbResultCountBadge");
+    if (countBadge) {
+      countBadge.classList.toggle("empty", students.length === 0);
+      countBadge.textContent = `${t("В таблице", "Jadvalda")}: ${students.length} ${t("студ.", "talaba")} • ${cols.length} ${t("стлб.", "ustun")}`;
+    }
+
+    const srcBtns = document.querySelectorAll("[data-utb-source]");
+    srcBtns.forEach(b => b.classList.toggle("active", b.getAttribute("data-utb-source") === utbState.source));
+
+    const orientBtns = document.querySelectorAll("[data-utb-orient]");
+    orientBtns.forEach(b => b.classList.toggle("active", b.getAttribute("data-utb-orient") === utbState.orientation));
+
+    const previewBox = document.getElementById("utbPreviewBox");
+    if (!previewBox) return;
+
+    if (!cols.length) {
+      previewBox.innerHTML = `<div class="st-meta" style="padding:18px; text-align:center;">${t("Выберите столбцы для предпросмотра", "Köriniş uçun ustunlarni tanlang")}</div>`;
+      return;
+    }
+    if (!students.length) {
+      previewBox.innerHTML = `<div class="st-meta" style="padding:18px; text-align:center;">${t("По текущим условиям студентов не найдено. Попробуйте ослабить экспресс-фильтры.", "Joriy şartlar böyiça talabalar topilmadi. Tezkor filtrlarni yumşatib köring.")}</div>`;
+      return;
+    }
+
+    const sample = rows.slice(0, 5);
+    previewBox.innerHTML = `
+      <table class="utb-preview-table">
+        <thead>
+          <tr>${headers.map(h => `<th>${escapeHtmlFast(h)}</th>`).join("")}</tr>
+        </thead>
+        <tbody>
+          ${sample.map(r => `<tr>${r.map(v => `<td title="${escHtmlAttr(v)}">${escapeHtmlFast(v || "—")}</td>`).join("")}</tr>`).join("")}
+        </tbody>
+      </table>
+    `;
+  }
+
+  window.openUrgentTableBuilderModal = function(preferredSource = "") {
+    if (!currentUser) return;
+    const filteredCnt = getUtbBaseSourceList("filtered").length;
+    const selectedCnt = getUtbBaseSourceList("selected").length;
+    const allCnt = getUtbBaseSourceList("all").length;
+
+    if (preferredSource === "selected" && selectedCnt > 0) {
+      utbState.source = "selected";
+    } else if (preferredSource === "all") {
+      utbState.source = "all";
+    } else {
+      utbState.source = selectedCnt > 0 && preferredSource === "selected" ? "selected" : "filtered";
+    }
+    if (!utbState.docTitle) {
+      utbState.docTitle = t("Список студентов", "Talabalar röyxati");
+    }
+    utbState.savePresetOpen = false;
+    utbState.fieldSearch = "";
+
+    let modal = document.getElementById("urgentTableBuilderModal");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "urgentTableBuilderModal";
+      modal.className = "modal-backdrop hidden";
+      modal.addEventListener("click", () => closeModal("urgentTableBuilderModal"));
+      document.body.appendChild(modal);
+    }
+
+    modal.innerHTML = `
+      <div class="modal-box lg" onclick="event.stopPropagation()">
+        <div class="modal-head">
+          <div>
+            <h3 class="modal-title">${t("Конструктор «Срочных таблиц»", "«Tezkor jadvallar» konstruktori")}</h3>
+            <div class="st-meta">${t("Выберите нужные столбцы, перетащите для порядка и выгрузите чистый Excel или Word за секунды", "Kerakli ustunlarni tanlang, tartibni sudrab özgartiring va bir neça soniyada Excel yoki Word ga yuklang")}</div>
+          </div>
+          <button type="button" class="icon-circle-btn sm" onclick="closeModal('urgentTableBuilderModal')">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <div class="modal-body">
+          <!-- 1. Пресеты колонок -->
+          <div class="utb-section">
+            <div class="utb-section-head">
+              <span class="utb-section-title">${t("Готовые и сохранённые пресеты", "Tayyor va saqlangan şablonlar")}</span>
+            </div>
+            <div class="utb-presets-row" id="utbPresetsRow"></div>
+            <div id="utbSavePresetInline" class="utb-save-preset-inline hidden">
+              <input type="text" id="utbNewPresetNameInput" class="utb-field-search" style="flex:1 1 220px;" maxlength="48" placeholder="${t("Название пресета (напр. Запрос Минвуза — мобильность)", "Şablon nomi (masalan: Vazirlik — xorijga çiqiş)")}" />
+              <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:600; cursor:pointer; user-select:none;">
+                <input type="checkbox" id="utbSavePresetWithFilters" style="accent-color:var(--accent);" checked />
+                <span>${t("С фильтрами", "Filtrlar bilan")}</span>
+              </label>
+              <button type="button" class="btn-orange sm" id="utbConfirmSavePresetBtn">${t("Сохранить", "Saqlaş")}</button>
+            </div>
+          </div>
+
+          <!-- 2. Источник и экспресс-фильтры -->
+          <div class="utb-section">
+            <div class="utb-source-row">
+              <div class="utb-seg-group">
+                <button type="button" class="utb-seg-btn" data-utb-source="filtered">${t("Текущий фильтр", "Joriy filtr")} (${filteredCnt})</button>
+                <button type="button" class="utb-seg-btn" data-utb-source="selected" ${selectedCnt === 0 ? "disabled" : ""}>${t("Выбранные", "Tanlanganlar")} (${selectedCnt})</button>
+                <button type="button" class="utb-seg-btn" data-utb-source="all">${t("Вся база", "Barça baza")} (${allCnt})</button>
+              </div>
+              <div style="display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <button type="button" id="utbResetExpressFiltersBtn" class="btn-export sm hidden">${t("Сбросить фильтры", "Filtrlarni tozalaş")}</button>
+                <span class="utb-count-badge" id="utbResultCountBadge"></span>
+              </div>
+            </div>
+            <div class="utb-filters-grid">
+              <div class="custom-select" id="utbFilterGenderWrap"></div>
+              <div class="custom-select" id="utbFilterCourseWrap"></div>
+              <div class="custom-select" id="utbFilterRegionWrap"></div>
+              <div class="custom-select" id="utbFilterLangWrap"></div>
+              <div class="custom-select" id="utbFilterFpWrap"></div>
+              <div class="custom-select" id="utbFilterStudyFormWrap"></div>
+              <div class="custom-select" id="utbFilterHousingWrap"></div>
+              <button type="button" class="utb-debt-toggle" id="utbDebtOnlyToggleBtn">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M12 9v4"/><path d="M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0z"/><path d="M12 16h.01"/></svg>
+                <span>${t("Только должники", "Faqat qarzdorlar")}</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 3. Выбор столбцов и порядок Drag-and-Drop -->
+          <div class="utb-cols-split">
+            <div class="utb-col-box">
+              <div class="utb-section-head" style="margin-bottom:0;">
+                <span class="utb-section-title">${t("Доступные столбцы", "Mavjud ustunlar")}</span>
+                <div style="display:inline-flex; gap:6px;">
+                  <button type="button" class="btn-export sm" id="utbSelectAllColsBtn">${t("Все", "Barçasi")}</button>
+                  <button type="button" class="btn-export sm" id="utbClearColsBtn">${t("Очистить", "Tozalaş")}</button>
+                </div>
+              </div>
+              <input type="text" id="utbFieldSearchInput" class="utb-field-search" placeholder="${t("Поиск столбца (паспорт, язык, контракт)...", "Ustun qidiriş (pasport, til, kontrakt)...")}" autocomplete="off" />
+              <div class="utb-avail-list" id="utbAvailColsList"></div>
+            </div>
+
+            <div class="utb-col-box">
+              <div class="utb-section-head" style="margin-bottom:0;">
+                <span class="utb-section-title">${t("Порядок столбцов (перетаскивайте)", "Ustunlar tartibi (sudrab özgartiring)")} (<span id="utbSelectedColsCount">0</span>)</span>
+              </div>
+              <div class="utb-order-list" id="utbOrderColsList"></div>
+            </div>
+          </div>
+
+          <!-- 4. Заголовок документа и ориентация DOCX -->
+          <div class="utb-meta-row">
+            <div class="eh-field-group">
+              <label class="eh-field-label" for="utbDocTitleInput">${t("Заголовок таблицы / имя файла", "Jadval sarlavhasi / fayl nomi")}</label>
+              <input type="text" id="utbDocTitleInput" class="eh-text-input" style="height:38px;" value="${escHtmlAttr(utbState.docTitle)}" placeholder="${t("Например: Список студентов для мобильности", "Masalan: Mobillik uçun talabalar röyxati")}" />
+            </div>
+            <div class="eh-field-group">
+              <span class="eh-field-label">${t("Ориентация Word (DOCX)", "Word (DOCX) yöni")}</span>
+              <div class="utb-seg-group">
+                <button type="button" class="utb-seg-btn" data-utb-orient="auto">${t("Авто", "Avto")}</button>
+                <button type="button" class="utb-seg-btn" data-utb-orient="portrait">${t("Книжная", "Kitob")}</button>
+                <button type="button" class="utb-seg-btn" data-utb-orient="landscape">${t("Альбом", "Albom")}</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 5. Живой предпросмотр -->
+          <div class="utb-section-head" style="margin-bottom:6px;">
+            <span class="utb-section-title">${t("Предпросмотр таблицы (первые 5 строк)", "Jadval körinişi (dastlabki 5 qator)")}</span>
+          </div>
+          <div class="utb-preview-box" id="utbPreviewBox"></div>
+        </div>
+
+        <div class="modal-foot">
+          <div class="utb-foot-wrap">
+            <button type="button" class="btn-export" onclick="closeModal('urgentTableBuilderModal')">${t("Закрыть", "Yopiş")}</button>
+            <div class="utb-foot-actions">
+              <button type="button" class="btn-export" onclick="copyUrgentTableTsv()" title="${t("Скопировать таблицу для вставки в Excel / Google Sheets", "Excel / Google Sheets ga qöyiş uçun nusxalaş")}">
+                <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 8m0 2a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2z"/><path d="M16 8v-2a2 2 0 0 0 -2 -2h-8a2 2 0 0 0 -2 2v8a2 2 0 0 0 2 2h2"/></svg>
+                <span>${t("Копировать", "Nusxalaş")}</span>
+              </button>
+              <button type="button" class="btn-export btn-export-excel" onclick="exportUrgentTableXlsx()">
+                ${getSafeExcelIconSvg(17)}
+                <span>${t("Скачать Excel (.xlsx)", "Excel yuklaş (.xlsx)")}</span>
+              </button>
+              <button type="button" class="btn-blue" onclick="exportUrgentTableDocx()">
+                ${getBrandIconSvg("word", 16, 16)}
+                <span>${t("Скачать Word (.docx)", "Word yuklaş (.docx)")}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    // Привязка обработчиков модалки
+    modal.querySelectorAll("[data-utb-source]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        if (btn.disabled) return;
+        utbState.source = btn.getAttribute("data-utb-source");
+        renderUtbDynamicSections();
+      });
+    });
+
+    modal.querySelectorAll("[data-utb-orient]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        utbState.orientation = btn.getAttribute("data-utb-orient");
+        renderUtbDynamicSections();
+      });
+    });
+
+    const resetExpBtn = document.getElementById("utbResetExpressFiltersBtn");
+    if (resetExpBtn) resetExpBtn.onclick = resetUtbExpressFilters;
+
+    const debtBtn = document.getElementById("utbDebtOnlyToggleBtn");
+    if (debtBtn) {
+      debtBtn.onclick = () => {
+        utbState.filters.debtOnly = !utbState.filters.debtOnly;
+        renderUtbExpressFilters();
+        renderUtbDynamicSections();
+      };
+    }
+
+    const searchInp = document.getElementById("utbFieldSearchInput");
+    if (searchInp) {
+      searchInp.addEventListener("input", () => {
+        utbState.fieldSearch = searchInp.value;
+        renderUtbColumnsPanels();
+      });
+    }
+
+    const selAllBtn = document.getElementById("utbSelectAllColsBtn");
+    if (selAllBtn) {
+      selAllBtn.onclick = () => {
+        utbState.columns = UTB_COLUMNS_CATALOG.map(c => c.key);
+        utbState.activePresetId = "";
+        renderUtbPresetsBar();
+        renderUtbColumnsPanels();
+        renderUtbDynamicSections();
+      };
+    }
+
+    const clearColsBtn = document.getElementById("utbClearColsBtn");
+    if (clearColsBtn) {
+      clearColsBtn.onclick = () => {
+        utbState.columns = ["num", "name"];
+        utbState.activePresetId = "";
+        renderUtbPresetsBar();
+        renderUtbColumnsPanels();
+        renderUtbDynamicSections();
+      };
+    }
+
+    const titleInp = document.getElementById("utbDocTitleInput");
+    if (titleInp) {
+      titleInp.addEventListener("input", () => {
+        utbState.docTitle = titleInp.value;
+      });
+    }
+
+    const savePresetBtn = document.getElementById("utbConfirmSavePresetBtn");
+    const newPresetInp = document.getElementById("utbNewPresetNameInput");
+    const savePresetAction = () => {
+      const name = String(newPresetInp ? newPresetInp.value : "").trim();
+      if (!name) {
+        showToast(t("Введите название пресета", "Şablon nomini kiriting"), { type: "warning" });
+        return;
+      }
+      if (!utbState.columns.length) {
+        showToast(t("Выберите хотя бы один столбец", "Kamida bitta ustun tanlang"), { type: "warning" });
+        return;
+      }
+      const includeFilters = Boolean(document.getElementById("utbSavePresetWithFilters")?.checked);
+      const list = loadUtbUserPresets();
+      const item = {
+        id: `utb_pr_${Date.now()}`,
+        builtin: false,
+        name,
+        docTitle: (utbState.docTitle || "").trim() || name,
+        columns: [...utbState.columns],
+        orientation: utbState.orientation,
+        filters: includeFilters ? { ...utbState.filters } : {}
+      };
+      list.unshift(item);
+      saveUtbUserPresets(list);
+      utbState.activePresetId = item.id;
+      utbState.savePresetOpen = false;
+      const box = document.getElementById("utbSavePresetInline");
+      if (box) box.classList.add("hidden");
+      renderUtbPresetsBar();
+      showToast(`${t("Пресет сохранён", "Şablon saqlandi")}: «${name}»`);
+    };
+    if (savePresetBtn) savePresetBtn.onclick = savePresetAction;
+    if (newPresetInp) {
+      newPresetInp.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") { e.preventDefault(); savePresetAction(); }
+      });
+    }
+
+    renderUtbPresetsBar();
+    renderUtbExpressFilters();
+    renderUtbColumnsPanels();
+    renderUtbDynamicSections();
+    modal.classList.remove("hidden");
+  };
+
+  function injectUrgentTableBuilderButton() {
+    if (activeStudentSubtab !== "all") return;
+    const filtersBar = document.querySelector("#studentsAllToolbar .st-all-filters");
+    if (!filtersBar) return;
+    let btn = document.getElementById("stUrgentTableBuilderBtn");
+    if (!btn) {
+      btn = document.createElement("button");
+      btn.type = "button";
+      btn.id = "stUrgentTableBuilderBtn";
+      btn.className = "utb-btn-trigger";
+      btn.onclick = () => openUrgentTableBuilderModal("filtered");
+      const csvBtn = document.getElementById("stExportCsvBtn");
+      if (csvBtn && csvBtn.parentElement === filtersBar) {
+        filtersBar.insertBefore(btn, csvBtn);
+      } else {
+        filtersBar.appendChild(btn);
+      }
+    }
+    const lbl = t("Конструктор таблиц", "Jadval konstruktori");
+    const tip = t(
+      "Конструктор срочных таблиц: выбор нужных столбцов, порядок и экспорт в Excel / Word",
+      "Tezkor jadvallar konstruktori: kerakli ustunlarni tanlaş, tartib va Excel / Word ga yuklaş"
+    );
+    btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14z"/><path d="M3 10h18"/><path d="M10 3v18"/></svg><span>${lbl}</span>`;
+    btn.setAttribute(btn.hasAttribute("data-smart-title") ? "data-smart-title" : "title", tip);
+  }
+
   ensureEnhancementsStyles();
   restoreSavedThemePreference();
   ensureAuthMeshAura();
@@ -10459,7 +12068,7 @@ ${docRelsItems}
       syncProfileMenuMindmapAndDrive();
       normalizeExcelCsvButtonLabels(shellEl);
       hideHemisScheduleSubtab();
-      if (activeStudentSubtab === "all") injectBulkCheckboxesIntoStudentsTable();
+      if (activeStudentSubtab === "all") { injectBulkCheckboxesIntoStudentsTable(); injectUrgentTableBuilderButton(); }
       else { ensureSubtabSmartToolbar(); stretchSubtabSearchInputs(); }
       fixReactionFilterMenuAlignment();
       injectExecutiveOnePagerButton();
