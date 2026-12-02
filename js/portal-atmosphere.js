@@ -271,6 +271,32 @@
     return { byId, byName, aptByStudentId };
   }
 
+  function isDormRoomGoodSafe(roomNum, dormLogs) {
+    const rStr = String(roomNum || "").trim();
+    if (!rStr) return false;
+    if (typeof window.isDormRoomMarkedGood === "function") {
+      try { if (window.isDormRoomMarkedGood(rStr)) return true; } catch (_) {}
+    }
+    return (dormLogs || []).some(d => d && String(d.room || "").trim() === rStr && d.isGood === true);
+  }
+
+  function isStudentRentGoodSafe(student, rentLogs) {
+    if (!student) return false;
+    if (typeof window.isStudentRentMarkedGood === "function") {
+      try { if (window.isStudentRentMarkedGood(student)) return true; } catch (_) {}
+    }
+    const stId = String(student.id || "").trim();
+    const stNameNorm = normSimpleName(student.name || "");
+    return (rentLogs || []).some(log => {
+      if (!log || log.isGood !== true) return false;
+      if (stId && log.studentId === stId) return true;
+      if (stId && Array.isArray(log.studentIds) && log.studentIds.includes(stId)) return true;
+      if (Array.isArray(log.residents) && log.residents.some(res => res && ((stId && res.id === stId) || (stNameNorm && normSimpleName(res.name || "") === stNameNorm)))) return true;
+      if (stNameNorm && log.studentName && normSimpleName(log.studentName).includes(stNameNorm)) return true;
+      return false;
+    });
+  }
+
   function getUnreadMessagesSummary() {
     const me = getMe();
     const st = getState();
@@ -2510,6 +2536,7 @@
     const pendingRounds = [];
     const dormRooms = [...new Set(students.filter(s => s.housingType === "dorm" && String(s.room || "").trim()).map(s => String(s.room).trim()))];
     dormRooms.forEach(room => {
+      if (isDormRoomGoodSafe(room, dormLogs)) return;
       const lastTs = roomLastMap.get(room) || 0;
       const daysAgo = lastTs ? Math.floor((nowMs - lastTs) / 86400000) : 999;
       if (daysAgo >= 14) {
@@ -2523,6 +2550,7 @@
 
     const seenSharedAptIds = new Set();
     students.filter(s => s.housingType === "rent").forEach(s => {
+      if (isStudentRentGoodSafe(s, rentLogs)) return;
       const lastTs = Math.max(rentIdx.byId.get(s.id) || 0, rentIdx.byName.get(normSimpleName(s.name)) || 0);
       const daysAgo = lastTs ? Math.floor((nowMs - lastTs) / 86400000) : 999;
       if (daysAgo >= 14) {
@@ -2840,10 +2868,12 @@
     let totalHousingTargets = dormRooms.length + rentStudents.length;
     let freshHousingTargets = 0;
     dormRooms.forEach(r => {
+      if (isDormRoomGoodSafe(r, dormLogs)) { freshHousingTargets++; return; }
       const ts = roomLast.get(r) || 0;
       if (ts && (nowMs - ts) <= 30 * 86400000) freshHousingTargets++;
     });
     rentStudents.forEach(s => {
+      if (isStudentRentGoodSafe(s, rentLogs)) { freshHousingTargets++; return; }
       const ts = Math.max(rentIdx.byId.get(s.id) || 0, rentIdx.byName.get(normSimpleName(s.name)) || 0);
       if (ts && (nowMs - ts) <= 30 * 86400000) freshHousingTargets++;
     });
@@ -5380,7 +5410,7 @@
     }
 
     // Хуки на сохранение и обновление записей обходов жилья (обновляют «Мой день» и достижения)
-    ["saveRentLog", "addRentQuickEntry", "addResidentToRentCard", "removeResidentFromRentCard", "deleteRentLog", "saveDormLog", "addDormQuickEntry"].forEach(fnName => {
+    ["saveRentLog", "addRentQuickEntry", "addResidentToRentCard", "removeResidentFromRentCard", "deleteRentLog", "saveDormLog", "addDormQuickEntry", "toggleDormLogGoodStatus", "toggleDormRoomGoodByRoom", "toggleRentLogGoodStatus", "toggleStudentRentGoodByStudent"].forEach(fnName => {
       const origFn = window[fnName];
       if (typeof origFn === "function" && !origFn.__atmWrapped) {
         const w = function() {
