@@ -139,7 +139,7 @@ const I18N = {
     lbl_st_phone: "Телефон студента",
     lbl_st_tutor: "Закрепленный тютор",
     lbl_st_study_form: "Форма обучения",
-    lbl_st_passport: "Паспортные данные",
+    lbl_st_passport: "ID паспорт",
     lbl_st_pinfl: "ПИНФЛ (JŞŞIR)",
     lbl_st_hemis_id: "HEMIS ID",
     sec_origin: "ДАННЫЕ О ПРОИСХОЖДЕНИИ",
@@ -406,7 +406,7 @@ const I18N = {
     lbl_st_phone: "Talaba telefoni",
     lbl_st_tutor: "Biriktirilgan tyutor",
     lbl_st_study_form: "Ta’lim şakli",
-    lbl_st_passport: "Pasport ma’lumotlari",
+    lbl_st_passport: "Pasport ID",
     lbl_st_pinfl: "JŞŞIR (PINFL)",
     lbl_st_hemis_id: "HEMIS ID",
     sec_origin: "KELIB ÇIQIŞI (HUDUD)",
@@ -1378,7 +1378,7 @@ let distSelectedGroup = "all";
 let blogActiveMode = "note";
 
 let dashFilters = { tutor: "all", course: "all", group: "all", gender: "all" };
-let studentListFilters = { search: "", leadersOnly: false, qalqonOnly: false, tutors: [], course: "all", group: "all", gender: "all", marital: "all", risk: "all" };
+let studentListFilters = { search: "", leadersOnly: false, qalqonOnly: false, tutors: [], course: "all", group: "all", gender: "all", marital: "all", foreignPassport: "all", risk: "all" };
 let stFilterTutorSearch = "";
 const _initToday = new Date();
 let calYear = _initToday.getFullYear();
@@ -2785,6 +2785,7 @@ function renderStudentsSection() {
           <div class="custom-select" id="stFilterGroupWrap"></div>
           <div class="custom-select" id="stFilterGenderWrap"></div>
           <div class="custom-select" id="stFilterMaritalWrap"></div>
+          <div class="custom-select" id="stFilterForeignPassportWrap"></div>
           <button type="button" id="stFilterResetBtn" class="btn-export sm hidden" onclick="resetStudentListFilters()">${t("Сбросить", "Tozalaş")}</button>
           <button type="button" id="stExportCsvBtn" class="btn-export btn-export-excel" style="height:40px;" onclick="exportFilteredStudentsToCsv()" title="${t("Скачать текущий отфильтрованный список в CSV для Excel", "Filtrlangan röyxatni Excel uçun CSV formatida yuklab oliş")}">
             ${getBrandIconSvg("excel", 18, 18)}
@@ -3323,7 +3324,7 @@ function toggleStudentLeadersFilter() {
 }
 
 function resetStudentListFilters() {
-  studentListFilters = { search: "", leadersOnly: false, qalqonOnly: false, tutors: [], course: "all", group: "all", gender: "all", marital: "all", risk: "all" };
+  studentListFilters = { search: "", leadersOnly: false, qalqonOnly: false, tutors: [], course: "all", group: "all", gender: "all", marital: "all", foreignPassport: "all", risk: "all" };
   const qBtn = document.getElementById("stQalqonOnlyBtn"); if (qBtn) qBtn.classList.remove("active");
   selectedStudentIds.clear();
   stFilterTutorSearch = "";
@@ -3618,6 +3619,21 @@ function renderStudentListFilterControls(keepTutorOpen = false) {
     renderStudentListFilterControls();
     renderStudentsAllTable();
   });
+
+  // 6. Фильтр по выездному («красному») паспорту
+  const fpOpts = [
+    { value: "all", label: t("Выездной паспорт: Все", "Xorijga çiqiş pasporti: Barça") },
+    { value: "valid", label: t("Есть выездной (действ.)", "Bor (amal qiluvçi)") },
+    { value: "has_any", label: t("Есть выездной (все)", "Bor (barçasi)") },
+    { value: "expiring_or_expired", label: t("Истекает < 6 мес. / просрочен", "Muddati tugamoqda / ötgan") },
+    { value: "none", label: t("Нет выездного паспорта", "Xorijga çiqiş pasporti yöq") }
+  ];
+  renderCustomSelect("stFilterForeignPassportWrap", fpOpts, studentListFilters.foreignPassport || "all", (val) => {
+    studentListFilters.foreignPassport = val;
+    paginationState.students = 1;
+    renderStudentListFilterControls();
+    renderStudentsAllTable();
+  });
 }
 
 function renderStudentMonitoringBadgesHtml(studentId) {
@@ -3721,15 +3737,30 @@ function getFilteredStudentsForTable() {
   if (studentListFilters.marital && studentListFilters.marital !== "all") {
     list = list.filter(s => (s.maritalStatus || "single") === studentListFilters.marital);
   }
+  if (studentListFilters.foreignPassport && studentListFilters.foreignPassport !== "all") {
+    const fpMode = studentListFilters.foreignPassport;
+    list = list.filter(s => {
+      const info = getStudentForeignPassportStatus(s);
+      if (fpMode === "valid") return info.hasPassport && info.isValid;
+      if (fpMode === "has_any") return info.hasPassport;
+      if (fpMode === "expiring_or_expired") return info.hasPassport && (info.isExpired || info.isExpiringSoon);
+      if (fpMode === "none") return !info.hasPassport;
+      return true;
+    });
+  }
   if (studentListFilters.risk && studentListFilters.risk !== "all") {
     list = list.filter(s => computeStudentRisk(s).level === studentListFilters.risk);
   }
   if (q) {
+    const qCompact = q.replace(/\s+/g, "");
     list = list.filter(s =>
       (s.name || "").toLowerCase().includes(q) ||
       (s.group || "").toLowerCase().includes(q) ||
       (s.phone || "").toLowerCase().includes(q) ||
       (s.passport || "").toLowerCase().includes(q) ||
+      (s.passport || "").toLowerCase().replace(/\s+/g, "").includes(qCompact) ||
+      (s.foreignPassport || "").toLowerCase().includes(q) ||
+      (s.foreignPassport || "").toLowerCase().replace(/\s+/g, "").includes(qCompact) ||
       (s.hemisId || "").toLowerCase().includes(q)
     );
   }
@@ -3830,8 +3861,12 @@ function exportStudentsListToCsv(list, fileSuffix = "students") {
     t("Курс", "Kurs"),
     t("Пол", "Jinsi"),
     t("Форма обучения", "Ta’lim şakli"),
+    t("Стоимость контракта (UZS)", "Kontrakt summasi (UZS)"),
     t("Телефон", "Telefon"),
-    t("Паспорт", "Pasport"),
+    t("ID паспорт", "Pasport ID"),
+    t("Срок ID паспорта", "Pasport ID muddati"),
+    t("Выездной паспорт", "Xorijga çiqiş pasporti"),
+    t("Срок выездного паспорта", "Xorijga çiqiş pasporti muddati"),
     t("ПИНФЛ", "JŞŞIR"),
     "HEMIS ID",
     t("Регион", "Hudud"),
@@ -3864,8 +3899,12 @@ function exportStudentsListToCsv(list, fileSuffix = "students") {
       s.course || "",
       formatGenderShort(s.gender),
       getLabelFromDict(STUDY_FORMS, s.studyForm || "contract"),
+      isContractPayableStudyForm(s.studyForm || "contract") ? (s.contractAmount || "") : "",
       s.phone || "",
       s.passport || "",
+      s.passportExpiry || "",
+      s.foreignPassport || "",
+      s.foreignPassportExpiry || "",
       s.pinfl || "",
       s.hemisId || "",
       s.region || "",
@@ -3911,6 +3950,7 @@ function renderStudentsAllTable() {
     studentListFilters.group !== "all" ||
     studentListFilters.gender !== "all" ||
     (studentListFilters.marital && studentListFilters.marital !== "all") ||
+    (studentListFilters.foreignPassport && studentListFilters.foreignPassport !== "all") ||
     (studentListFilters.risk && studentListFilters.risk !== "all")
   );
   if (resetBtn) {
@@ -4549,6 +4589,424 @@ function checkStudentNameDuplicates() {
   box.classList.remove("hidden");
 }
 
+// ==================== ПАСПОРТНЫЙ БЛОК (ID + ВЫЕЗДНОЙ) И СТОИМОСТЬ КОНТРАКТА / % ДОЛГА ====================
+function ensurePassportAndContractStyles() {
+  if (document.getElementById("passportContractStyles")) return;
+  const st = document.createElement("style");
+  st.id = "passportContractStyles";
+  st.textContent = `
+    .st-passport-head-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .st-passport-head-row .sub-panel-title {
+      margin-bottom: 0;
+    }
+    .st-fp-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      border: 1px solid transparent;
+    }
+    .st-fp-status-pill.valid {
+      background: rgba(16, 185, 129, 0.13);
+      border-color: rgba(16, 185, 129, 0.34);
+      color: #059669;
+    }
+    .st-fp-status-pill.warn {
+      background: rgba(245, 158, 11, 0.14);
+      border-color: rgba(245, 158, 11, 0.36);
+      color: #d97706;
+    }
+    .st-fp-status-pill.expired {
+      background: rgba(239, 68, 68, 0.13);
+      border-color: rgba(239, 68, 68, 0.34);
+      color: #dc2626;
+    }
+    body.dark .st-fp-status-pill.valid { color: #34d399; }
+    body.dark .st-fp-status-pill.warn { color: #fbbf24; }
+    body.dark .st-fp-status-pill.expired { color: #f87171; }
+    .st-passport-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 12px 0;
+    }
+    .st-fp-badge-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 1px 6px;
+      border-radius: 6px;
+      background: rgba(220, 38, 38, 0.1);
+      border: 1px solid rgba(220, 38, 38, 0.25);
+      color: #dc2626;
+      font-size: 10px;
+      font-weight: 700;
+      vertical-align: middle;
+    }
+    body.dark .st-fp-badge-inline {
+      background: rgba(248, 113, 113, 0.16);
+      color: #f87171;
+    }
+    .contract-debt-pct-box {
+      margin-top: 6px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .contract-debt-pct-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 11.5px;
+      line-height: 1.3;
+    }
+    .contract-debt-pct-paid {
+      color: #059669;
+      font-weight: 700;
+    }
+    .contract-debt-pct-rem {
+      color: #dc2626;
+      font-weight: 700;
+    }
+    body.dark .contract-debt-pct-paid { color: #34d399; }
+    body.dark .contract-debt-pct-rem { color: #f87171; }
+    .contract-debt-progress-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(239, 68, 68, 0.18);
+      overflow: hidden;
+    }
+    .contract-debt-progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #10b981, #059669);
+      transition: width 0.25s ease;
+    }
+    .contract-debt-live-hint {
+      margin-top: 6px;
+      padding: 7px 10px;
+      border-radius: 9px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      font-size: 11.5px;
+      line-height: 1.35;
+      color: var(--text);
+    }
+    .contract-debt-mini-meta {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+      line-height: 1.3;
+    }
+  `;
+  document.head.appendChild(st);
+}
+
+function isContractPayableStudyForm(studyForm) {
+  const sf = String(studyForm || "contract");
+  return sf === "contract" || sf === "half_grant";
+}
+
+function getStudentForeignPassportStatus(s) {
+  const number = String((s && s.foreignPassport) || "").trim();
+  const expiry = String((s && s.foreignPassportExpiry) || "").trim();
+  const hasPassport = Boolean(number);
+  if (!hasPassport) {
+    return { hasPassport: false, isExpired: false, isExpiringSoon: false, isValid: false, daysLeft: null, number: "", expiry: "" };
+  }
+  if (!expiry) {
+    return { hasPassport: true, isExpired: false, isExpiringSoon: false, isValid: true, daysLeft: null, number, expiry: "" };
+  }
+  const expMs = new Date(`${expiry}T23:59:59`).getTime();
+  if (isNaN(expMs)) {
+    return { hasPassport: true, isExpired: false, isExpiringSoon: false, isValid: true, daysLeft: null, number, expiry };
+  }
+  const daysLeft = Math.floor((expMs - Date.now()) / 86400000);
+  const isExpired = daysLeft < 0;
+  const isExpiringSoon = !isExpired && daysLeft <= 180;
+  return {
+    hasPassport: true,
+    isExpired,
+    isExpiringSoon,
+    isValid: !isExpired,
+    daysLeft,
+    number,
+    expiry
+  };
+}
+
+function updateForeignPassportStatusBadge() {
+  const pill = document.getElementById("stForeignPassportStatusPill");
+  if (!pill) return;
+  const num = (document.getElementById("stForeignPassport")?.value || "").trim();
+  const exp = (document.getElementById("stForeignPassportExpiry")?.value || "").trim();
+  const info = getStudentForeignPassportStatus({ foreignPassport: num, foreignPassportExpiry: exp });
+
+  if (!info.hasPassport) {
+    pill.className = "st-fp-status-pill hidden";
+    pill.textContent = "";
+    return;
+  }
+  if (info.isExpired) {
+    pill.className = "st-fp-status-pill expired";
+    pill.textContent = t("Выездной паспорт просрочен", "Xorijga çiqiş pasporti muddati ötgan");
+  } else if (info.isExpiringSoon) {
+    pill.className = "st-fp-status-pill warn";
+    pill.textContent = `${t("Выездной истекает через", "Xorijga çiqiş pasporti")}: ${info.daysLeft} ${t("дн.", "kun")}`;
+  } else {
+    pill.className = "st-fp-status-pill valid";
+    pill.textContent = info.expiry
+      ? `${t("Выездной действителен до", "Xorijga çiqiş amal qiladi")}: ${formatIsoToDDMMYYYY(info.expiry)}`
+      : t("Выездной паспорт указан", "Xorijga çiqiş pasporti kiritilgan");
+  }
+}
+
+function updateStudentContractFieldVisibility() {
+  const grp = document.getElementById("stContractAmountGroup");
+  const row = document.getElementById("stStudyMetaRow");
+  const show = isContractPayableStudyForm(modalStudentState && modalStudentState.studyForm);
+  if (grp) grp.classList.toggle("hidden", !show);
+  if (row) {
+    row.classList.toggle("form-grid-4", show);
+    row.classList.toggle("form-grid-3", !show);
+  }
+}
+
+function ensureStudentPassportAndContractFields() {
+  ensurePassportAndContractStyles();
+
+  const studyWrap = document.getElementById("stStudyFormWrap");
+  const studyGroup = studyWrap ? studyWrap.closest(".form-group") : null;
+  const topRow = studyGroup ? studyGroup.parentElement : null;
+  const passInput = document.getElementById("stPassport");
+  const passGroup = passInput ? passInput.closest(".form-group") : null;
+
+  if (topRow && !topRow.id) {
+    topRow.id = "stStudyMetaRow";
+  }
+
+  // 1. Поле стоимости контракта сразу рядом с выбором формы обучения
+  let contractGrp = document.getElementById("stContractAmountGroup");
+  if (!contractGrp && studyGroup && topRow) {
+    contractGrp = document.createElement("div");
+    contractGrp.className = "form-group";
+    contractGrp.id = "stContractAmountGroup";
+    contractGrp.innerHTML = `
+      <label class="form-label" id="stContractAmountLabel"></label>
+      <input type="number" id="stContractAmount" class="form-input" min="0" step="100000" inputmode="numeric" />
+    `;
+    studyGroup.insertAdjacentElement("afterend", contractGrp);
+  }
+
+  // 2. Выносим паспортные данные в отдельный блок (.sub-panel) с ID паспортом (+ срок) и выездным («красным») паспортом (+ срок)
+  let passPanel = document.getElementById("stPassportSubPanel");
+  if (!passPanel && topRow && topRow.parentElement) {
+    passPanel = document.createElement("div");
+    passPanel.className = "sub-panel mb-14";
+    passPanel.id = "stPassportSubPanel";
+    passPanel.innerHTML = `
+      <div class="st-passport-head-row">
+        <div class="sub-panel-title" id="stPassportPanelTitle"></div>
+        <span class="st-fp-status-pill hidden" id="stForeignPassportStatusPill"></span>
+      </div>
+      <div class="form-grid-2" id="stIdPassportRow">
+        <div class="form-group" id="stIdPassportNumSlot"></div>
+        <div class="form-group">
+          <label class="form-label" id="stPassportExpiryLabel"></label>
+          <input type="date" id="stPassportExpiry" class="form-input" />
+        </div>
+      </div>
+      <div class="st-passport-divider"></div>
+      <div class="form-grid-2" id="stForeignPassportRow">
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label" id="stForeignPassportLabel"></label>
+          <input type="text" id="stForeignPassport" class="form-input" placeholder="FA 1234567" maxlength="10" oninput="formatPassportInput(this); updateForeignPassportStatusBadge();" />
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label" id="stForeignPassportExpiryLabel"></label>
+          <input type="date" id="stForeignPassportExpiry" class="form-input" oninput="updateForeignPassportStatusBadge()" />
+        </div>
+      </div>
+    `;
+    topRow.insertAdjacentElement("afterend", passPanel);
+
+    // Перемещаем исходный #stPassport в новый отдельный блок, сохраняя ID и привязки
+    const slot = document.getElementById("stIdPassportNumSlot");
+    if (passGroup && slot) {
+      slot.replaceWith(passGroup);
+    } else if (slot && passInput) {
+      slot.appendChild(passInput);
+    }
+  }
+
+  // Актуализируем переводы подписей (RU / ÖZ)
+  const cLbl = document.getElementById("stContractAmountLabel");
+  if (cLbl) cLbl.textContent = t("Стоимость контракта (UZS)", "Kontrakt summasi (UZS)");
+  const cInp = document.getElementById("stContractAmount");
+  if (cInp) cInp.placeholder = t("Например: 12000000", "Masalan: 12000000");
+
+  const pTitle = document.getElementById("stPassportPanelTitle");
+  if (pTitle) pTitle.textContent = t("ПАСПОРТНЫЕ ДАННЫЕ", "PASPORT MA’LUMOTLARI");
+
+  const idPassLbl = passGroup ? passGroup.querySelector(".form-label") : null;
+  if (idPassLbl) idPassLbl.textContent = t("ID паспорт (серия и №)", "Pasport ID (seriya va raqami)");
+
+  const idExpLbl = document.getElementById("stPassportExpiryLabel");
+  if (idExpLbl) idExpLbl.textContent = t("Срок окончания ID паспорта", "Pasport ID amal qiliş muddati");
+
+  const fpLbl = document.getElementById("stForeignPassportLabel");
+  if (fpLbl) fpLbl.textContent = t("Выездной («красный») паспорт", "Xorijga çiqiş («qizil») pasporti");
+
+  const fpExpLbl = document.getElementById("stForeignPassportExpiryLabel");
+  if (fpExpLbl) fpExpLbl.textContent = t("Срок окончания выездного паспорта", "Xorijga çiqiş pasporti muddati");
+
+  updateStudentContractFieldVisibility();
+}
+
+function formatPctClean(num) {
+  const rounded = Math.round((Number(num) || 0) * 10) / 10;
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+}
+
+function getStudentContractDebtMetrics(studentOrId, debtAmount) {
+  const st = typeof studentOrId === "string"
+    ? (appState.students || []).find(s => s.id === studentOrId)
+    : studentOrId;
+  if (!st || !isContractPayableStudyForm(st.studyForm)) return null;
+  const contractTotal = Number(st.contractAmount) || 0;
+  if (contractTotal <= 0) return null;
+  if (debtAmount === undefined || debtAmount === null || debtAmount === "") return null;
+
+  const debt = Math.max(0, Number(debtAmount) || 0);
+  const rawDebtPct = (debt / contractTotal) * 100;
+  const debtPct = Math.min(100, Math.max(0, Math.round(rawDebtPct * 10) / 10));
+  const paidPct = Math.max(0, Math.round((100 - debtPct) * 10) / 10);
+  const paidAmount = Math.max(0, contractTotal - debt);
+
+  return {
+    contractTotal,
+    debt,
+    paidAmount,
+    debtPct,
+    paidPct,
+    overContract: debt > contractTotal
+  };
+}
+
+function renderContractDebtProgressHtml(studentOrId, debtAmount) {
+  ensurePassportAndContractStyles();
+  const m = getStudentContractDebtMetrics(studentOrId, debtAmount);
+  if (!m) return "";
+  return `
+    <div class="contract-debt-pct-box">
+      <div class="contract-debt-pct-row">
+        <span class="contract-debt-pct-paid">${t("Оплачено", "Tölangan")}: ${formatPctClean(m.paidPct)}% (${formatSalaryUZS(m.paidAmount)})</span>
+        <span class="contract-debt-pct-rem">${t("Осталось", "Qolgan")}: ${formatPctClean(m.debtPct)}%</span>
+      </div>
+      <div class="contract-debt-progress-track">
+        <div class="contract-debt-progress-fill" style="width:${m.paidPct}%;"></div>
+      </div>
+      <div class="st-meta" style="font-size:11px;">${t("Полная сумма контракта", "Töliq kontrakt summasi")}: <strong>${formatSalaryUZS(m.contractTotal)}</strong></div>
+    </div>
+  `;
+}
+
+function updateMonModalDebtLiveHint() {
+  ensurePassportAndContractStyles();
+  const debtWrap = document.getElementById("monDebtWrap");
+  const debtInp = document.getElementById("monDebtAmountInput");
+  if (!debtWrap || !debtInp) return;
+
+  let hintEl = document.getElementById("monDebtLiveHint");
+  if (!hintEl) {
+    hintEl = document.createElement("div");
+    hintEl.id = "monDebtLiveHint";
+    hintEl.className = "contract-debt-live-hint hidden";
+    debtWrap.appendChild(hintEl);
+  }
+  if (!debtInp.dataset.pctBound) {
+    debtInp.dataset.pctBound = "1";
+    debtInp.addEventListener("input", updateMonModalDebtLiveHint);
+  }
+
+  const st = (appState.students || []).find(s => s.id === monModalStudentId);
+  const contractTotal = st && isContractPayableStudyForm(st.studyForm) ? (Number(st.contractAmount) || 0) : 0;
+  if (!contractTotal) {
+    hintEl.classList.add("hidden");
+    hintEl.innerHTML = "";
+    return;
+  }
+
+  const raw = debtInp.value.trim();
+  if (raw === "") {
+    hintEl.classList.remove("hidden");
+    hintEl.innerHTML = `${t("Стоимость контракта студента", "Talaba kontrakt summasi")}: <strong>${formatSalaryUZS(contractTotal)}</strong>`;
+    return;
+  }
+
+  const m = getStudentContractDebtMetrics(st, raw);
+  if (!m) {
+    hintEl.classList.add("hidden");
+    return;
+  }
+  hintEl.classList.remove("hidden");
+  hintEl.innerHTML = `
+    <div class="contract-debt-pct-row">
+      <span class="contract-debt-pct-paid">${t("Оплачено", "Tölangan")}: ${formatPctClean(m.paidPct)}%</span>
+      <span class="contract-debt-pct-rem">${t("Долг", "Qarz")}: ${formatPctClean(m.debtPct)}% ${t("от", "dan")} ${formatSalaryUZS(m.contractTotal)}</span>
+    </div>
+    <div class="contract-debt-progress-track" style="margin-top:5px;">
+      <div class="contract-debt-progress-fill" style="width:${m.paidPct}%;"></div>
+    </div>
+  `;
+}
+
+function updateMonQuickDebtLiveHint(recId, studentId) {
+  const inp = document.getElementById(`monQuickDebtInput_${recId}`);
+  const hint = document.getElementById(`monQuickDebtHint_${recId}`);
+  if (!inp || !hint) return;
+  if (inp.classList.contains("hidden")) {
+    hint.classList.add("hidden");
+    return;
+  }
+  const st = (appState.students || []).find(s => s.id === studentId);
+  const contractTotal = st && isContractPayableStudyForm(st.studyForm) ? (Number(st.contractAmount) || 0) : 0;
+  if (!contractTotal) {
+    hint.classList.add("hidden");
+    hint.innerHTML = "";
+    return;
+  }
+  const raw = inp.value.trim();
+  if (raw === "") {
+    hint.classList.remove("hidden");
+    hint.innerHTML = `${t("Контракт", "Kontrakt")}: <strong>${formatSalaryUZS(contractTotal)}</strong>`;
+    return;
+  }
+  const m = getStudentContractDebtMetrics(st, raw);
+  if (!m) {
+    hint.classList.add("hidden");
+    return;
+  }
+  hint.classList.remove("hidden");
+  hint.innerHTML = `<span class="contract-debt-pct-paid">${t("Оплачено", "Tölangan")}: ${formatPctClean(m.paidPct)}%</span> • <span class="contract-debt-pct-rem">${t("Долг", "Qarz")}: ${formatPctClean(m.debtPct)}%</span> <span class="st-meta">(${formatSalaryUZS(m.contractTotal)})</span>`;
+}
+
 function openStudentModal(studentId = null, prefillName = "") {
   const st = studentId ? appState.students.find(s => s.id === studentId) : null;
   document.getElementById("editStudentId").value = st ? st.id : "";
@@ -4563,12 +5021,22 @@ function openStudentModal(studentId = null, prefillName = "") {
   const bdEl = document.getElementById("stBirthDate");
   if (bdEl) bdEl.value = st && st.birthDate ? st.birthDate : "";
   ensureStudentModalTemplatesBtn(st ? st.id : "");
+  ensureStudentPassportAndContractFields();
   const passEl = document.getElementById("stPassport");
   if (passEl) passEl.value = st && st.passport ? st.passport : "";
+  const passExpEl = document.getElementById("stPassportExpiry");
+  if (passExpEl) passExpEl.value = st && st.passportExpiry ? st.passportExpiry : "";
+  const fpEl = document.getElementById("stForeignPassport");
+  if (fpEl) fpEl.value = st && st.foreignPassport ? st.foreignPassport : "";
+  const fpExpEl = document.getElementById("stForeignPassportExpiry");
+  if (fpExpEl) fpExpEl.value = st && st.foreignPassportExpiry ? st.foreignPassportExpiry : "";
+  const contractEl = document.getElementById("stContractAmount");
+  if (contractEl) contractEl.value = st && st.contractAmount ? st.contractAmount : "";
   const pinflEl = document.getElementById("stPinfl");
   if (pinflEl) pinflEl.value = st && st.pinfl ? st.pinfl : "";
   const hemisEl = document.getElementById("stHemisId");
   if (hemisEl) hemisEl.value = st && st.hemisId ? st.hemisId : "";
+  updateForeignPassportStatusBadge();
 
 
   const defaultTutorId = st ? st.tutorId : (isTutorOnly() ? currentUser.id : "tutor1");
@@ -4662,8 +5130,10 @@ function openStudentModal(studentId = null, prefillName = "") {
   const onStudyFormChange = (v) => {
     modalStudentState.studyForm = v;
     renderCustomSelect("stStudyFormWrap", studyFormOpts, v, onStudyFormChange);
+    updateStudentContractFieldVisibility();
   };
   renderCustomSelect("stStudyFormWrap", studyFormOpts, modalStudentState.studyForm, onStudyFormChange);
+  updateStudentContractFieldVisibility();
 
   renderHousingTypeSelector(st);
 
@@ -5125,7 +5595,13 @@ function saveStudent() {
     course: modalStudentState.course,
     gender: modalStudentState.gender,
     studyForm: modalStudentState.studyForm || "contract",
+    contractAmount: isContractPayableStudyForm(modalStudentState.studyForm || "contract")
+      ? ((document.getElementById("stContractAmount")?.value || "").trim())
+      : "",
     passport: document.getElementById("stPassport") ? document.getElementById("stPassport").value.trim() : "",
+    passportExpiry: document.getElementById("stPassportExpiry") ? document.getElementById("stPassportExpiry").value : "",
+    foreignPassport: document.getElementById("stForeignPassport") ? document.getElementById("stForeignPassport").value.trim() : "",
+    foreignPassportExpiry: document.getElementById("stForeignPassportExpiry") ? document.getElementById("stForeignPassportExpiry").value : "",
     pinfl: document.getElementById("stPinfl") ? document.getElementById("stPinfl").value.trim() : "",
     hemisId: document.getElementById("stHemisId") ? document.getElementById("stHemisId").value.trim() : "",
     region: modalStudentState.region || "",
@@ -7310,10 +7786,11 @@ function renderMonitoringCardsList() {
             ${(() => {
               const ds = getMonitoringEffectiveDebtState(rec);
               if (!ds.hasDebtRecord) return "";
+              const cMetrics = getStudentContractDebtMetrics(st || rec.studentId, ds.amount);
               if (ds.amount <= 0) {
                 return `
                   <div class="mon-debt-badge mt-10" style="background:rgba(16,185,129,0.1); border-color:rgba(16,185,129,0.28); color:var(--emerald);">
-                    <strong>${t("Долга по контракту нет", "Kontrakt qarzi yöq")}</strong>
+                    <strong>${t("Долга по контракту нет", "Kontrakt qarzi yöq")}${cMetrics ? ` • ${t("Оплачено 100%", "100% tölangan")} (${formatSalaryUZS(cMetrics.contractTotal)})` : ""}</strong>
                   </div>
                 `;
               }
@@ -7321,17 +7798,22 @@ function renderMonitoringCardsList() {
                 <div class="mon-debt-badge mt-10">
                   <span>${t("Сумма долга по контракту", "Kontrakt qarzi")}:</span>
                   <strong>${formatSalaryUZS(ds.amount)}</strong>
+                  ${cMetrics ? `<span style="font-weight:700; opacity:0.9;">(${formatPctClean(cMetrics.debtPct)}%)</span>` : ""}
                 </div>
+                ${cMetrics ? renderContractDebtProgressHtml(st || rec.studentId, ds.amount) : ""}
               `;
             })()}
 
             <div class="diary-entries">
               ${sortDiaryEntriesNewestFirst(rec.entries).map(({ ent }) => {
                 const entCatBadge = ent.category ? `<span class="badge-pill" style="font-size:10.5px; padding:1px 8px;">${getLabelFromDict(MONITORING_CATEGORIES, ent.category)}</span>` : "";
+                const entDebtMetrics = (ent.debtAmount !== undefined && ent.debtAmount !== "")
+                  ? getStudentContractDebtMetrics(st || rec.studentId, ent.debtAmount)
+                  : null;
                 const entDebtBadge = (ent.debtAmount !== undefined && ent.debtAmount !== "")
                   ? (Number(ent.debtAmount) <= 0
-                      ? `<span class="badge-pill work" style="font-size:10.5px; padding:1px 8px;">${t("Долга нет", "Qarz yöq")}</span>`
-                      : `<span class="badge-pill rent" style="font-size:10.5px; padding:1px 8px;">${formatSalaryUZS(ent.debtAmount)}</span>`)
+                      ? `<span class="badge-pill work" style="font-size:10.5px; padding:1px 8px;">${t("Долга нет", "Qarz yöq")}${entDebtMetrics ? " (100%)" : ""}</span>`
+                      : `<span class="badge-pill rent" style="font-size:10.5px; padding:1px 8px;">${formatSalaryUZS(ent.debtAmount)}${entDebtMetrics ? ` • ${t("долг", "qarz")} ${formatPctClean(entDebtMetrics.debtPct)}% / ${t("опл.", "töl.")} ${formatPctClean(entDebtMetrics.paidPct)}%` : ""}</span>`)
                   : "";
                 const entAuthorObj = ent.authorId ? (appState.users || []).find(u => u.id === ent.authorId) : null;
                 const entAuthorBadge = entAuthorObj ? renderUserBadgeHtml(entAuthorObj) : "";
@@ -7363,7 +7845,8 @@ function renderMonitoringCardsList() {
                   <div class="custom-select" id="monQuickCollabWrap_${rec.id}"></div>
                 </div>
                 <input type="text" id="monQuickCustomCat_${rec.id}" class="form-input mb-8 hidden" style="padding:7px 10px; font-size:12px;" placeholder="${t("Укажите тему мониторинга вручную...", "Monitoring mavzusini qölda kiriting...")}" />
-                <input type="number" id="monQuickDebtInput_${rec.id}" class="form-input mb-8 hidden" style="padding:7px 10px; font-size:12px;" min="0" step="50000" placeholder="${t("Сумма долга по контракту (UZS), 0 — если долга нет", "Kontrakt qarzi summasi (UZS), 0 — agar qarz yöq bölsa")}" />
+                <input type="number" id="monQuickDebtInput_${rec.id}" class="form-input mb-8 hidden" style="padding:7px 10px; font-size:12px;" min="0" step="50000" placeholder="${t("Сумма долга по контракту (UZS), 0 — если долга нет", "Kontrakt qarzi summasi (UZS), 0 — agar qarz yöq bölsa")}" oninput="updateMonQuickDebtLiveHint('${rec.id}', '${rec.studentId}')" />
+                <div id="monQuickDebtHint_${rec.id}" class="contract-debt-live-hint mb-8 hidden" style="margin-top:-2px;"></div>
                 <textarea id="noteInput_${rec.id}" class="form-textarea" rows="2" style="min-height:74px;" placeholder="${t("Запись о проведенной беседе...", "Ötkazilgan suhbat haqida qayd...")}"></textarea>
                 ${renderQuickMediaBarHtml("mon_q_" + rec.id)}
                 <div class="st-card-actions">
@@ -7905,6 +8388,7 @@ function renderMonCategorySelect() {
     const debtWrap = document.getElementById("monDebtWrap");
     if (debtWrap) {
       debtWrap.classList.toggle("hidden", v !== "Долг по контракту");
+      if (v === "Долг по контракту") updateMonModalDebtLiveHint();
     }
   };
   const onMonCatChange = (v) => {
@@ -8059,12 +8543,26 @@ function saveMonitoringRecord() {
   if (existing) {
     existing.status = "active";
     if (partnerPayload.partnerId || partnerPayload.debtAmount) Object.assign(existing, partnerPayload);
-    existing.entries.push({
+    const reopenedEntry = {
       date: new Date().toISOString().slice(0, 10),
       type: "reopened",
+      category: finalCat,
+      authorId: currentUser.id,
       text: `${t("Повторно возвращен(а) на учет", "Qayta hisobga olindi")}: ${note}`
-    });
+    };
+    if (debtAmountVal !== "") reopenedEntry.debtAmount = debtAmountVal;
+    existing.entries.push(reopenedEntry);
   } else {
+    const initEntry = {
+      date: new Date().toISOString().slice(0, 10),
+      type: "normal",
+      category: finalCat,
+      authorId: currentUser.id,
+      text: note,
+      photos: [...(_diaryMediaDraft.mon.photos || [])],
+      files: [...(_diaryMediaDraft.mon.files || [])]
+    };
+    if (debtAmountVal !== "") initEntry.debtAmount = debtAmountVal;
     appState.monitoring.unshift({
       id: `mon_${Date.now()}`,
       studentId: st.id,
@@ -8073,7 +8571,7 @@ function saveMonitoringRecord() {
       category: finalCat,
       ...partnerPayload,
       status: "active",
-      entries: [{ date: new Date().toISOString().slice(0, 10), type: "normal", text: note, photos: [...(_diaryMediaDraft.mon.photos || [])], files: [...(_diaryMediaDraft.mon.files || [])] }]
+      entries: [initEntry]
     });
   }
 
@@ -14390,7 +14888,7 @@ function formatPassportInput(el) {
 
 const UZ_CONVERTER_EXCLUDED_IDS = new Set([
   "stGroup", "euGroups", "nuGroups",
-  "stPassport", "stPinfl", "stHemisId",
+  "stPassport", "stForeignPassport", "stContractAmount", "stPinfl", "stHemisId",
   "stEmpOrg",
   "loginUsername", "loginPassword",
   "euLogin", "euPass", "nuLogin", "nuPass",
@@ -17128,8 +17626,15 @@ async function exportStudentCardDocx(studentId) {
   const courseGroupValue = `${s.course || "—"} ${L("курс", "kurs")}, ${s.group || "—"}`;
   const tutorValue = tutor ? tutor.name : "—";
   const regionValue = s.region || "—";
-  const passportPinflValue = `${s.passport || "—"} / ${s.pinfl || "—"}`;
-  const studyFormValue = getLabelFromDict(STUDY_FORMS, s.studyForm || "contract");
+  const idPassStr = `${s.passport || "—"}${s.passportExpiry ? ` (${L("до", "gaça")} ${formatIsoToDDMMYYYY(s.passportExpiry)})` : ""}`;
+  const passportPinflValue = `${idPassStr} / ${s.pinfl || "—"}`;
+  const foreignPassValue = s.foreignPassport
+    ? `${s.foreignPassport}${s.foreignPassportExpiry ? ` (${L("до", "gaça")} ${formatIsoToDDMMYYYY(s.foreignPassportExpiry)})` : ""}`
+    : "";
+  const baseStudyForm = getLabelFromDict(STUDY_FORMS, s.studyForm || "contract");
+  const studyFormValue = (isContractPayableStudyForm(s.studyForm || "contract") && Number(s.contractAmount) > 0)
+    ? `${baseStudyForm} (${formatSalaryUZS(s.contractAmount)})`
+    : baseStudyForm;
   const phoneValue = s.phone || "—";
 
   const birthDateValue = s.birthDate ? formatIsoToDDMMYYYY(s.birthDate) : "—";
@@ -17139,7 +17644,8 @@ async function exportStudentCardDocx(studentId) {
     [L("Курс и группа:", "Kurs va guruh:"), courseGroupValue],
     [L("Тютор:", "Tyutor:"), tutorValue],
     [L("Регион:", "Hudud (kelib çiqişi):"), regionValue],
-    [L("Паспорт и ПИНФЛ:", "Pasport va JŞŞIR:"), passportPinflValue],
+    [L("ID паспорт и ПИНФЛ:", "Pasport ID va JŞŞIR:"), passportPinflValue],
+    ...(foreignPassValue ? [[L("Выездной паспорт:", "Xorijga çiqiş pasporti:"), foreignPassValue]] : []),
     [L("Форма обучения:", "Ta’lim şakli:"), studyFormValue],
     [L("Номер телефона:", "Telefon raqami:"), phoneValue]
   ];
@@ -21184,11 +21690,14 @@ function renderGlobalSearchResults(rawQuery) {
   }
 
   let html = "";
+  const qCompact = q.replace(/\s+/g, "");
   const students = getRoleScopedStudents().filter(s =>
     (s.name || "").toLowerCase().includes(q) ||
     (s.group || "").toLowerCase().includes(q) ||
     String(s.room || "").toLowerCase().includes(q) ||
     (s.phone || "").toLowerCase().includes(q) ||
+    (s.passport || "").toLowerCase().replace(/\s+/g, "").includes(qCompact) ||
+    (s.foreignPassport || "").toLowerCase().replace(/\s+/g, "").includes(qCompact) ||
     (s.hemisId || "").toLowerCase().includes(q)
   ).slice(0, 8);
 
@@ -24367,7 +24876,15 @@ function renderDebtorsSubtab(area) {
                     </td>
                     <td>${r.group}${r.course !== "—" ? ` • ${r.course} ${t("курс", "kurs")}` : ""}</td>
                     <td>${typeBadge}</td>
-                    <td><strong style="color:var(--danger);">${r.amount ? formatSalaryUZS(r.amount) : "—"}</strong></td>
+                    <td>
+                      <strong style="color:var(--danger);">${r.amount ? formatSalaryUZS(r.amount) : "—"}</strong>
+                      ${(() => {
+                        if (r.debtType !== "contract" || !r.amount) return "";
+                        const cm = getStudentContractDebtMetrics(r.studentId, r.amount);
+                        if (!cm) return "";
+                        return `<div class="contract-debt-mini-meta"><span class="contract-debt-pct-rem">${t("Долг", "Qarz")}: ${formatPctClean(cm.debtPct)}%</span> • <span class="contract-debt-pct-paid">${t("Опл.", "Töl.")}: ${formatPctClean(cm.paidPct)}%</span></div>`;
+                      })()}
+                    </td>
                     <td>
                       <div style="font-size:12px; font-weight:600;">${r.date || "—"}</div>
                       <div class="st-meta" style="max-width:240px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${String(r.note || "").replace(/"/g, '&quot;')}">${r.note || ""}</div>
@@ -24413,6 +24930,9 @@ function exportDebtorsToCsv() {
     t("Тип задолженности", "Qarz turi"),
     t("Комната", "Xona"),
     t("Сумма долга (UZS)", "Qarz summasi (UZS)"),
+    t("Контракт (UZS)", "Kontrakt (UZS)"),
+    t("Оплачено (%)", "Tölangan (%)"),
+    t("Осталось (%)", "Qolgan (%)"),
     t("Дата фиксации", "Qayd sanasi"),
     t("Примечание", "Izoh"),
     t("Телефон", "Telefon"),
@@ -24428,6 +24948,9 @@ function exportDebtorsToCsv() {
       r.debtType === "contract" ? t("Контракт", "Kontrakt") : (r.debtType === "rent" ? t("Съёмная квартира", "Ijara xonadon") : t("Общежитие", "Yotoqxona")),
       r.room || "",
       r.amount || "",
+      (r.debtType === "contract" && getStudentContractDebtMetrics(r.studentId, r.amount)) ? getStudentContractDebtMetrics(r.studentId, r.amount).contractTotal : "",
+      (r.debtType === "contract" && getStudentContractDebtMetrics(r.studentId, r.amount)) ? `${formatPctClean(getStudentContractDebtMetrics(r.studentId, r.amount).paidPct)}%` : "",
+      (r.debtType === "contract" && getStudentContractDebtMetrics(r.studentId, r.amount)) ? `${formatPctClean(getStudentContractDebtMetrics(r.studentId, r.amount).debtPct)}%` : "",
       r.date || "",
       r.note || "",
       r.phone || "",
@@ -24730,6 +25253,7 @@ function renderMonQuickControls(rec, keepCollabOpen = false) {
   const debtInp = document.getElementById(`monQuickDebtInput_${rec.id}`);
   if (debtInp) {
     debtInp.classList.toggle("hidden", monQuickCatDraft[rec.id] !== "Долг по контракту");
+    updateMonQuickDebtLiveHint(rec.id, rec.studentId);
   }
 
   if (!Array.isArray(monQuickCollabDraft[rec.id])) monQuickCollabDraft[rec.id] = [];
