@@ -694,8 +694,8 @@
 
       if (subEl) {
         const bdayWish = tr(
-          "Поздравляем вас с этим особенным днём!",
-          "Sizni bugungi alohida kun bilan tabriklaymiz!"
+          "Поздравляем Вас от души и сердца с этим особенным днём!",
+          "Sizni tuğilgan kuningiz bilan çin yurakdan tabriklaymiz!"
         );
         subEl.innerHTML = `${escHtml(baseSub)} • <span class="hol-sub-festive-accent">${escHtml(bdayWish)}</span>${HERO_ICONS.cake}`;
       }
