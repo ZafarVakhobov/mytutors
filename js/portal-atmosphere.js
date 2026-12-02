@@ -641,6 +641,23 @@
         display: flex;
         flex-direction: column;
         gap: 5px;
+        max-height: 108px;
+        overflow-y: auto;
+        overflow-x: hidden;
+        padding-right: 4px;
+        margin-right: -4px;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
+      }
+      .atm-md-list::-webkit-scrollbar {
+        width: 4px;
+      }
+      .atm-md-list::-webkit-scrollbar-thumb {
+        background: rgba(148, 163, 184, 0.36);
+        border-radius: 999px;
+      }
+      .atm-md-list::-webkit-scrollbar-thumb:hover {
+        background: rgba(var(--accent-rgb, 255, 107, 61), 0.65);
       }
       .atm-md-item {
         display: flex;
@@ -648,6 +665,8 @@
         justify-content: space-between;
         gap: 8px;
         width: 100%;
+        flex-shrink: 0;
+        box-sizing: border-box;
         padding: 6px 8px;
         border-radius: 9px;
         border: 1px solid transparent;
@@ -658,12 +677,11 @@
         font-weight: 600;
         text-align: left;
         cursor: pointer;
-        transition: border-color 0.14s ease, transform 0.14s ease, color 0.14s ease;
+        transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
       }
       .atm-md-item:hover {
         border-color: var(--accent, #ff6b3d);
         color: var(--accent, #ff6b3d);
-        transform: translateX(2px);
       }
       .atm-md-item-txt {
         min-width: 0;
@@ -954,7 +972,7 @@
         align-items: center;
         gap: 7px;
         height: 30px;
-        padding: 0 11px;
+        padding: 0 12px 0 11px;
         border-radius: 999px;
         border: 1px solid var(--border);
         background: rgba(255, 255, 255, 0.72);
@@ -984,18 +1002,18 @@
       }
       .atm-fx-viewport {
         position: relative;
-        height: 20px;
-        min-width: 156px;
+        height: 22px;
+        min-width: 172px;
         overflow: hidden;
         display: inline-flex;
         align-items: center;
       }
       .atm-fx-slide {
-        position: absolute;
-        inset: 0;
+        position: relative;
         display: inline-flex;
         align-items: center;
         gap: 6px;
+        padding-right: 3px;
         white-space: nowrap;
         will-change: transform, opacity;
       }
@@ -1003,6 +1021,10 @@
         animation: atmFxSwipeIn 0.44s cubic-bezier(0.22, 1, 0.36, 1) forwards;
       }
       .atm-fx-slide.leave {
+        position: absolute;
+        top: 0;
+        left: 0;
+        height: 100%;
         animation: atmFxSwipeOut 0.44s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         pointer-events: none;
       }
@@ -1025,9 +1047,11 @@
         font-variant-numeric: tabular-nums;
       }
       .atm-fx-diff {
+        flex-shrink: 0;
         font-size: 10.5px;
         font-weight: 800;
-        padding: 1px 5px;
+        line-height: 1.3;
+        padding: 1px 6px;
         border-radius: 999px;
         font-variant-numeric: tabular-nums;
       }
@@ -2231,7 +2255,7 @@
     const okIcon = `<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12l5 5l10 -10"/></svg>`;
 
     const bdayRows = d.birthdays.length
-      ? d.birthdays.slice(0, 3).map(b => {
+      ? d.birthdays.map(b => {
           const tagCls = b.days === 0 ? "today" : "";
           const tagTxt = b.days === 0
             ? tr("Сегодня", "Bugun")
@@ -2249,7 +2273,7 @@
       : `<div class="atm-md-empty">${okIcon}<span>${tr("В ближайшие 7 дней нет", "Yaqin 7 kunda yöq")}</span></div>`;
 
     const taskRows = d.tasks.length
-      ? d.tasks.slice(0, 3).map(tk => {
+      ? d.tasks.map(tk => {
           let tagCls = "";
           let tagTxt = tk.dateLabel || tr("Активно", "Faol");
           if (tk.diff < 0) { tagCls = "danger"; tagTxt = tr("Просрочено", "Keçikkan"); }
@@ -2265,7 +2289,7 @@
       : `<div class="atm-md-empty">${okIcon}<span>${tr("Активных заданий нет", "Faol vazifalar yöq")}</span></div>`;
 
     const roundRows = d.pendingRounds.length
-      ? d.pendingRounds.slice(0, 3).map(r => {
+      ? d.pendingRounds.map(r => {
           const tagCls = r.daysAgo >= 30 ? "danger" : "warn";
           const tagTxt = r.daysAgo >= 900
             ? tr("Не проверен", "Tekşirilmagan")
@@ -2281,7 +2305,7 @@
 
     let msgRows = "";
     if (d.unread.chats.length) {
-      msgRows = d.unread.chats.slice(0, 3).map(c => `
+      msgRows = d.unread.chats.map(c => `
         <button type="button" class="atm-md-item" onclick="window.__atmOpenChat('${esc(c.id)}')">
           <span class="atm-md-item-txt">${esc(c.name)}</span>
           <span class="atm-md-tag today">+${c.count}</span>
