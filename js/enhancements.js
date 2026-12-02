@@ -7730,8 +7730,30 @@ ${docRelsItems}
 
   function getSubtabExtraFilterOptions(tabKey) {
     if (tabKey === "housing") {
+      const hMode = typeof activeHousingFilter !== "undefined" ? String(activeHousingFilter || "all") : "all";
+      if (hMode === "dorm") {
+        return [
+          { value: "all", label: t("Статус адреса: все", "Manzil holati: barçasi") },
+          { value: "good_dorm", label: t("Хорошие комнаты", "Yaxşi xonalar") },
+          { value: "regular_dorm", label: t("Обычные комнаты", "Oddiy xonalar") },
+          { value: "has_room", label: t("С номером комнаты", "Xona raqami bor") },
+          { value: "no_addr", label: t("Без адреса / комнаты", "Manzil / xonasiz") },
+          { value: "has_phone", label: t("С телефоном", "Telefoni bor") }
+        ];
+      }
+      if (hMode === "rent") {
+        return [
+          { value: "all", label: t("Статус адреса: все", "Manzil holati: barçasi") },
+          { value: "good_rent", label: t("Хорошие съемные квартиры", "Yaxşi ijara xonadonlar") },
+          { value: "regular_rent", label: t("Обычные съемные квартиры", "Oddiy ijara xonadonlar") },
+          { value: "no_addr", label: t("Без адреса / комнаты", "Manzil / xonasiz") },
+          { value: "has_phone", label: t("С телефоном", "Telefoni bor") }
+        ];
+      }
       return [
         { value: "all", label: t("Статус адреса: все", "Manzil holati: barçasi") },
+        { value: "good_dorm", label: t("Хорошие комнаты", "Yaxşi xonalar") },
+        { value: "good_rent", label: t("Хорошие съемные квартиры", "Yaxşi ijara xonadonlar") },
         { value: "has_room", label: t("С номером комнаты", "Xona raqami bor") },
         { value: "no_addr", label: t("Без адреса / комнаты", "Manzil / xonasiz") },
         { value: "has_phone", label: t("С телефоном", "Telefoni bor") }
@@ -7760,6 +7782,18 @@ ${docRelsItems}
     if (!extraVal || extraVal === "all") return true;
     if (!st) return false;
     if (tabKey === "housing") {
+      if (extraVal === "good_dorm") {
+        return st.housingType === "dorm" && typeof isDormRoomMarkedGood === "function" && isDormRoomMarkedGood(st.room);
+      }
+      if (extraVal === "regular_dorm") {
+        return st.housingType === "dorm" && !(typeof isDormRoomMarkedGood === "function" && isDormRoomMarkedGood(st.room));
+      }
+      if (extraVal === "good_rent") {
+        return st.housingType === "rent" && typeof isStudentRentMarkedGood === "function" && isStudentRentMarkedGood(st);
+      }
+      if (extraVal === "regular_rent") {
+        return st.housingType === "rent" && !(typeof isStudentRentMarkedGood === "function" && isStudentRentMarkedGood(st));
+      }
       if (extraVal === "has_room") return st.housingType === "dorm" && Boolean(String(st.room || "").trim());
       if (extraVal === "no_addr") return !hasHousingAddress(st);
       if (extraVal === "has_phone") return Boolean(String(st.phone || "").trim());
@@ -7913,10 +7947,12 @@ ${docRelsItems}
     }
     const gridId = gridEl ? (gridEl.dataset.smartGridId || "0") : "none";
 
+    const housingModeKey = (tabKey === "housing" && typeof activeHousingFilter !== "undefined") ? String(activeHousingFilter || "all") : "";
     const existing = document.getElementById("stSubtabSmartToolbar");
     if (
       existing &&
       existing.dataset.subtab === tabKey &&
+      existing.dataset.housingMode === housingModeKey &&
       existing.dataset.gridId === gridId &&
       Number(existing.dataset.cardCount) === cards.length &&
       existing.dataset.lang === currentLang
@@ -7972,6 +8008,7 @@ ${docRelsItems}
     bar.id = "stSubtabSmartToolbar";
     bar.className = "st-subtab-smart-bar";
     bar.dataset.subtab = tabKey;
+    bar.dataset.housingMode = housingModeKey;
     bar.dataset.gridId = gridId;
     bar.dataset.cardCount = String(cards.length);
     bar.dataset.lang = currentLang;
@@ -9478,8 +9515,8 @@ ${docRelsItems}
       "“Ipak yöli” turizm va madaniy meros xalqaro universiteti"
     );
     const reportTitle = t(
-      "ОТЧЕТ АКТИВНОСТИ ТЮТОРОВ",
-      "TYUTORLAR FAOLLIGI YIĞMA HISOBOTI"
+      "ОДНОСТРАНИЧНАЯ СВОДКА ДЛЯ РУКОВОДСТВА (EXECUTIVE ONE-PAGER)",
+      "RAHBARIYAT UÇUN YIĞMA HISOBOT (EXECUTIVE ONE-PAGER)"
     );
 
     const dhColor = d.dhPct >= 85 ? "#10b981" : (d.dhPct >= 60 ? "#f59e0b" : "#ef4444");
@@ -9546,12 +9583,12 @@ ${docRelsItems}
           <div class="exec-op-kpi">
             <div class="exec-op-kpi-lbl">${t("Мониторинг", "Monitoring")}</div>
             <div class="exec-op-kpi-val">${d.activeMonCnt}</div>
-            <div class="exec-op-kpi-sub">${t("На спец.мониторинге", "Maxsus nazoratda")}: ${d.specMonCnt}</div>
+            <div class="exec-op-kpi-sub">${t("Психол./Инсп.", "Psix./Insp.")}: ${d.specMonCnt}</div>
           </div>
           <div class="exec-op-kpi">
             <div class="exec-op-kpi-lbl">${t("Занятость", "Bandlik")}</div>
             <div class="exec-op-kpi-val">${d.employedCnt}</div>
-            <div class="exec-op-kpi-sub">${pctOf(d.employedCnt)}% • ${t("Волонтёры", "Volontyorlar")}: ${d.volunteersCnt}</div>
+            <div class="exec-op-kpi-sub">${pctOf(d.employedCnt)}% • ${t("Волонт.", "Volont.")}: ${d.volunteersCnt}</div>
           </div>
           <div class="exec-op-kpi">
             <div class="exec-op-kpi-lbl">${t("Посты TG", "TG postlar")}</div>
@@ -9569,7 +9606,7 @@ ${docRelsItems}
           <div class="exec-op-panel">
             <div class="exec-op-panel-title">
               <span>${t("Распределение по жилью", "Turar joy böyiça taqsimot")}</span>
-              <span style="font-weight:600; color:#64748b; text-transform:none;">${t("Обходов за 30 дн.", "30 kunda obxod")}: ${d.dormVisits30 + d.rentVisits30}</span>
+              <span style="font-weight:600; color:#64748b; text-transform:none;">${t("Обходов за 30 дн.", "30 kunlik obxod")}: ${d.dormVisits30 + d.rentVisits30}</span>
             </div>
             ${housingBars.map(b => {
               const p = pctOf(b.cnt);
@@ -9589,7 +9626,7 @@ ${docRelsItems}
 
           <div class="exec-op-panel">
             <div class="exec-op-panel-title">
-              <span>${t("Качество базы", "Baza töliqligi")}</span>
+              <span>${t("Качество базы (Data Health)", "Baza töliqligi (Data Health)")}</span>
               <span style="font-weight:700; color:${dhColor};">${d.completeCnt} / ${d.total}</span>
             </div>
             <div class="exec-op-dh-head">
@@ -9636,7 +9673,7 @@ ${docRelsItems}
 
         <div class="exec-op-foot">
           <span>mytutors.uz • ${t("Сформировано автоматически", "Avtomatik şakllantirildi")}: ${todayStr}</span>
-          <span>${t("Подпись", "Imzo")}: ________________________</span>
+          <span>${t("Подпись руководителя", "Rahbar imzosi")}: ________________________</span>
         </div>
       </div>
     `;
