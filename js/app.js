@@ -4595,6 +4595,12 @@ function ensurePassportAndContractStyles() {
   const st = document.createElement("style");
   st.id = "passportContractStyles";
   st.textContent = `
+    #stPassportSubPanel {
+      margin-bottom: 14px;
+    }
+    #stContractAmountLabel {
+      white-space: nowrap;
+    }
     .st-passport-head-row {
       display: flex;
       align-items: center;
@@ -4723,6 +4729,34 @@ function isContractPayableStudyForm(studyForm) {
   return sf === "contract" || sf === "half_grant";
 }
 
+function parseGroupedAmountDigits(val) {
+  return String(val === undefined || val === null ? "" : val).replace(/\D/g, "");
+}
+
+function formatGroupedAmountStr(val) {
+  const digits = parseGroupedAmountDigits(val);
+  if (!digits) return "";
+  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+}
+
+function formatGroupedAmountInput(el) {
+  if (!el) return;
+  const prevVal = String(el.value || "");
+  const selStart = typeof el.selectionStart === "number" ? el.selectionStart : prevVal.length;
+  const digitsBeforeCaret = prevVal.slice(0, selStart).replace(/\D/g, "").length;
+  const formatted = formatGroupedAmountStr(prevVal);
+  el.value = formatted;
+  if (typeof el.setSelectionRange === "function") {
+    let pos = 0;
+    let seen = 0;
+    while (pos < formatted.length && seen < digitsBeforeCaret) {
+      if (/\d/.test(formatted[pos])) seen++;
+      pos++;
+    }
+    el.setSelectionRange(pos, pos);
+  }
+}
+
 function getStudentForeignPassportStatus(s) {
   const number = String((s && s.foreignPassport) || "").trim();
   const expiry = String((s && s.foreignPassportExpiry) || "").trim();
@@ -4809,7 +4843,7 @@ function ensureStudentPassportAndContractFields() {
     contractGrp.id = "stContractAmountGroup";
     contractGrp.innerHTML = `
       <label class="form-label" id="stContractAmountLabel"></label>
-      <input type="number" id="stContractAmount" class="form-input" min="0" step="100000" inputmode="numeric" />
+      <input type="text" id="stContractAmount" class="form-input" inputmode="numeric" autocomplete="off" oninput="formatGroupedAmountInput(this)" />
     `;
     studyGroup.insertAdjacentElement("afterend", contractGrp);
   }
@@ -4857,9 +4891,9 @@ function ensureStudentPassportAndContractFields() {
 
   // Актуализируем переводы подписей (RU / ÖZ)
   const cLbl = document.getElementById("stContractAmountLabel");
-  if (cLbl) cLbl.textContent = t("Стоимость контракта (UZS)", "Kontrakt summasi (UZS)");
+  if (cLbl) cLbl.textContent = t("Сумма контракта", "Kontrakt summasi");
   const cInp = document.getElementById("stContractAmount");
-  if (cInp) cInp.placeholder = t("Например: 12000000", "Masalan: 12000000");
+  if (cInp) cInp.placeholder = "12 000 000";
 
   const pTitle = document.getElementById("stPassportPanelTitle");
   if (pTitle) pTitle.textContent = t("ПАСПОРТНЫЕ ДАННЫЕ", "PASPORT MA’LUMOTLARI");
@@ -4889,11 +4923,11 @@ function getStudentContractDebtMetrics(studentOrId, debtAmount) {
     ? (appState.students || []).find(s => s.id === studentOrId)
     : studentOrId;
   if (!st || !isContractPayableStudyForm(st.studyForm)) return null;
-  const contractTotal = Number(st.contractAmount) || 0;
+  const contractTotal = Number(parseGroupedAmountDigits(st.contractAmount)) || 0;
   if (contractTotal <= 0) return null;
   if (debtAmount === undefined || debtAmount === null || debtAmount === "") return null;
 
-  const debt = Math.max(0, Number(debtAmount) || 0);
+  const debt = Math.max(0, Number(parseGroupedAmountDigits(debtAmount)) || 0);
   const rawDebtPct = (debt / contractTotal) * 100;
   const debtPct = Math.min(100, Math.max(0, Math.round(rawDebtPct * 10) / 10));
   const paidPct = Math.max(0, Math.round((100 - debtPct) * 10) / 10);
@@ -4946,7 +4980,7 @@ function updateMonModalDebtLiveHint() {
   }
 
   const st = (appState.students || []).find(s => s.id === monModalStudentId);
-  const contractTotal = st && isContractPayableStudyForm(st.studyForm) ? (Number(st.contractAmount) || 0) : 0;
+  const contractTotal = st && isContractPayableStudyForm(st.studyForm) ? (Number(parseGroupedAmountDigits(st.contractAmount)) || 0) : 0;
   if (!contractTotal) {
     hintEl.classList.add("hidden");
     hintEl.innerHTML = "";
@@ -4986,7 +5020,7 @@ function updateMonQuickDebtLiveHint(recId, studentId) {
     return;
   }
   const st = (appState.students || []).find(s => s.id === studentId);
-  const contractTotal = st && isContractPayableStudyForm(st.studyForm) ? (Number(st.contractAmount) || 0) : 0;
+  const contractTotal = st && isContractPayableStudyForm(st.studyForm) ? (Number(parseGroupedAmountDigits(st.contractAmount)) || 0) : 0;
   if (!contractTotal) {
     hint.classList.add("hidden");
     hint.innerHTML = "";
@@ -5031,7 +5065,7 @@ function openStudentModal(studentId = null, prefillName = "") {
   const fpExpEl = document.getElementById("stForeignPassportExpiry");
   if (fpExpEl) fpExpEl.value = st && st.foreignPassportExpiry ? st.foreignPassportExpiry : "";
   const contractEl = document.getElementById("stContractAmount");
-  if (contractEl) contractEl.value = st && st.contractAmount ? st.contractAmount : "";
+  if (contractEl) contractEl.value = st && st.contractAmount ? formatGroupedAmountStr(st.contractAmount) : "";
   const pinflEl = document.getElementById("stPinfl");
   if (pinflEl) pinflEl.value = st && st.pinfl ? st.pinfl : "";
   const hemisEl = document.getElementById("stHemisId");
@@ -5596,7 +5630,7 @@ function saveStudent() {
     gender: modalStudentState.gender,
     studyForm: modalStudentState.studyForm || "contract",
     contractAmount: isContractPayableStudyForm(modalStudentState.studyForm || "contract")
-      ? ((document.getElementById("stContractAmount")?.value || "").trim())
+      ? parseGroupedAmountDigits(document.getElementById("stContractAmount")?.value || "")
       : "",
     passport: document.getElementById("stPassport") ? document.getElementById("stPassport").value.trim() : "",
     passportExpiry: document.getElementById("stPassportExpiry") ? document.getElementById("stPassportExpiry").value : "",
