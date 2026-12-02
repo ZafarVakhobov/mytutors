@@ -6,7 +6,7 @@
 //   3. Опциональные микро-звуки интерфейса (Web Audio API, выкл. по умолчанию, тумблер в профиле)
 //   4. Тихая геймификация и векторные бейджи достижений в профиле
 //   5. Динамичный информер курса валют (свайп каждые 7 сек) + конвертер ЦБ РУз
-//   6. Бегущая строка новостей (RSS) с управлением лентами и hover-предпросмотром статей
+//   6. Бегущая строка новостей (RSS-сайты + Telegram-каналы) с управлением и hover-предпросмотром
 
 (function initPortalAtmospherePack() {
   if (window.__portalAtmosphereLoaded) return;
@@ -1388,6 +1388,7 @@
       .atm-news-src-pill {
         display: inline-flex;
         align-items: center;
+        gap: 4px;
         height: 20px;
         padding: 0 7px;
         border-radius: 999px;
@@ -1397,6 +1398,16 @@
         font-size: 10.5px;
         font-weight: 800;
         flex-shrink: 0;
+      }
+      .atm-news-src-pill.is-tg {
+        background: rgba(42, 171, 238, 0.12);
+        border-color: rgba(42, 171, 238, 0.34);
+        color: #0284c7;
+      }
+      body.dark .atm-news-src-pill.is-tg {
+        background: rgba(42, 171, 238, 0.18);
+        border-color: rgba(56, 189, 248, 0.36);
+        color: #38bdf8;
       }
       .atm-news-time {
         font-size: 11px;
@@ -1549,6 +1560,137 @@
       .atm-np-open-link:hover {
         opacity: 0.92;
         transform: translateY(-1px);
+      }
+      .atm-np-tg-actions {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        width: 100%;
+      }
+      .atm-np-tg-copy-btn {
+        flex: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        height: 34px;
+        padding: 0 11px;
+        border-radius: 10px;
+        border: 1px solid rgba(42, 171, 238, 0.38);
+        background: rgba(42, 171, 238, 0.1);
+        color: #0284c7;
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.14s ease;
+      }
+      body.dark .atm-np-tg-copy-btn {
+        background: rgba(42, 171, 238, 0.15);
+        border-color: rgba(56, 189, 248, 0.4);
+        color: #38bdf8;
+      }
+      .atm-np-tg-copy-btn:hover {
+        background: rgba(42, 171, 238, 0.2);
+        border-color: #2AABEE;
+        transform: translateY(-1px);
+      }
+      .atm-np-tg-copy-btn.copied {
+        background: rgba(16, 185, 129, 0.16);
+        border-color: rgba(16, 185, 129, 0.45);
+        color: #059669;
+      }
+      body.dark .atm-np-tg-copy-btn.copied {
+        color: #34d399;
+      }
+      .atm-np-tg-open-link {
+        flex: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        height: 34px;
+        padding: 0 12px;
+        border-radius: 10px;
+        background: linear-gradient(135deg, #2AABEE 0%, #229ED9 100%);
+        color: #ffffff !important;
+        text-decoration: none;
+        font-size: 12px;
+        font-weight: 700;
+        white-space: nowrap;
+        box-shadow: 0 4px 12px rgba(42, 171, 238, 0.26);
+        transition: opacity 0.15s ease, transform 0.14s ease, box-shadow 0.15s ease;
+      }
+      .atm-np-tg-open-link:hover {
+        opacity: 0.94;
+        transform: translateY(-1px);
+        box-shadow: 0 6px 16px rgba(42, 171, 238, 0.34);
+      }
+      .atm-rss-tabs {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+        padding: 4px;
+        margin-bottom: 13px;
+        border-radius: 12px;
+        background: var(--surface-alt);
+        border: 1px solid var(--border);
+      }
+      .atm-rss-tab-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        height: 36px;
+        padding: 0 12px;
+        border: 1px solid transparent;
+        border-radius: 9px;
+        background: transparent;
+        color: var(--text-muted);
+        font-family: inherit;
+        font-size: 12.5px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.16s ease;
+      }
+      .atm-rss-tab-btn:hover {
+        color: var(--text);
+      }
+      .atm-rss-tab-btn.active {
+        background: var(--surface);
+        border-color: var(--border);
+        color: var(--text);
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+      }
+      .atm-rss-tab-btn.active.is-tg {
+        color: #0284c7;
+        border-color: rgba(42, 171, 238, 0.36);
+      }
+      body.dark .atm-rss-tab-btn.active.is-tg {
+        color: #38bdf8;
+      }
+      .atm-rss-tab-cnt {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 20px;
+        height: 19px;
+        padding: 0 6px;
+        border-radius: 999px;
+        font-size: 10.5px;
+        font-weight: 800;
+        background: var(--surface-alt);
+        border: 1px solid var(--border);
+        color: var(--text-muted);
+      }
+      .atm-rss-tab-btn.active.is-tg .atm-rss-tab-cnt {
+        background: rgba(42, 171, 238, 0.14);
+        border-color: rgba(42, 171, 238, 0.32);
+        color: #0284c7;
+      }
+      body.dark .atm-rss-tab-btn.active.is-tg .atm-rss-tab-cnt {
+        color: #38bdf8;
       }
 
       /* Модалка управления RSS-лентами */
@@ -3562,19 +3704,26 @@
     });
     if (!fromSlider) window.portalUiSounds.play("tap");
   };
+  const TG_CHANNELS_KEY = "mytutors_tg_news_channels_v1";
   const DEFAULT_RSS_FEEDS = [
-    { id: "rss_kun",     name: "Kun.uz",     url: "https://kun.uz/news/rss?lang=uz",  enabled: true },
-    { id: "rss_uza",     name: "UzA.uz",     url: "http://uza.uz/uz/rss",             enabled: true },
-    { id: "rss_nuz",     name: "NUZ.uz",     url: "https://nuz.uz/feed",              enabled: true },
-    { id: "rss_batafsil",name: "Batafsil.uz",url: "https://batafsil.uz/rss/",         enabled: true },
-    { id: "rss_gazeta",  name: "Gazeta.uz",  url: "https://www.gazeta.uz/oz/feeds/",  enabled: true }
+    { id: "rss_kun",      name: "Kun.uz",      url: "https://kun.uz/news/rss?lang=uz",  enabled: true },
+    { id: "rss_uza",      name: "UzA.uz",      url: "http://uza.uz/uz/rss",             enabled: true },
+    { id: "rss_nuz",      name: "NUZ.uz",      url: "https://nuz.uz/feed",              enabled: true },
+    { id: "rss_batafsil", name: "Batafsil.uz", url: "https://batafsil.uz/rss/",         enabled: true },
+    { id: "rss_gazeta",   name: "Gazeta.uz",   url: "https://www.gazeta.uz/oz/feeds/",  enabled: true }
   ];
 
+  const NEWS_TG_SVG_SM = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 10l-4 4l6 6l4 -16l-18 7l4 2l2 6l3 -4"/></svg>`;
+  const NEWS_TG_SVG_MD = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M15 10l-4 4l6 6l4 -16l-18 7l4 2l2 6l3 -4"/></svg>`;
+  const NEWS_WEB_SVG_MD = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M3.6 9h16.8"/><path d="M3.6 15h16.8"/><path d="M11.5 3a17 17 0 0 0 0 18"/><path d="M12.5 3a17 17 0 0 1 0 18"/></svg>`;
+  const NEWS_COPY_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8m0 2a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2z"/><path d="M16 8v-2a2 2 0 0 0 -2 -2h-8a2 2 0 0 0 -2 2v8a2 2 0 0 0 2 2h2"/></svg>`;
+
   let _rssItems = [];
-  let _rssFeedStats = {}; // feedId -> { count, ok }
+  let _rssFeedStats = {}; // sourceId -> { count, ok }
   let _rssFetching = false;
   let _rssManualPaused = false;
   let _rssEditingId = "";
+  let _rssManagerTab = "web"; // "web" | "tg"
   const _articlePreviewCache = new Map();
   let _npShowTimer = null;
   let _npHideTimer = null;
@@ -3583,7 +3732,7 @@
   function loadRssFeedsConfig() {
     try {
       const raw = JSON.parse(localStorage.getItem(RSS_FEEDS_KEY) || "null");
-      if (Array.isArray(raw) && raw.length > 0) {
+      if (Array.isArray(raw)) {
         return raw.filter(f => f && f.url).map((f, i) => ({
           id: f.id || `rss_u_${i}_${Date.now()}`,
           name: String(f.name || extractHostLabel(f.url)),
@@ -3598,6 +3747,41 @@
   function saveRssFeedsConfig(list) {
     try {
       localStorage.setItem(RSS_FEEDS_KEY, JSON.stringify(list));
+    } catch (_) {}
+  }
+
+  function parseTgChannelInput(raw) {
+    const s = String(raw || "").trim();
+    if (!s) return null;
+    const urlM = s.match(/(?:https?:\/\/)?(?:t\.me|telegram\.me)\/(?:s\/)?([a-zA-Z0-9_]{3,64})/i);
+    const username = urlM ? urlM[1] : ((s.match(/^@?([a-zA-Z0-9_]{3,64})$/) || [])[1] || "");
+    if (!username) return null;
+    return { username, url: `https://t.me/${username}` };
+  }
+
+  function loadTgChannelsConfig() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(TG_CHANNELS_KEY) || "null");
+      if (Array.isArray(raw)) {
+        return raw.filter(c => c && (c.username || c.url)).map((c, i) => {
+          const parsed = parseTgChannelInput(c.username || c.url);
+          if (!parsed) return null;
+          return {
+            id: c.id || `tg_c_${i}_${Date.now()}`,
+            name: String(c.name || `@${parsed.username}`),
+            username: parsed.username,
+            url: parsed.url,
+            enabled: c.enabled !== false
+          };
+        }).filter(Boolean);
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  function saveTgChannelsConfig(list) {
+    try {
+      localStorage.setItem(TG_CHANNELS_KEY, JSON.stringify(list));
     } catch (_) {}
   }
 
@@ -3627,6 +3811,25 @@
       .replace(/[ \t\r]+/g, " ")
       .replace(/\n{3,}/g, "\n\n")
       .trim();
+  }
+
+  function extractTgHeadlineClient(fullText) {
+    const lines = String(fullText || "")
+      .split(/\n+/)
+      .map(l => l.replace(/\s+/g, " ").trim())
+      .filter(Boolean);
+    if (!lines.length) return "";
+    let picked = lines[0];
+    if (lines.length > 1 && (/^(?:#[^\s]+\s*)+$/.test(picked) || picked.length < 8)) {
+      const better = lines.find(l => !/^(?:#[^\s]+\s*)+$/.test(l) && l.length >= 8);
+      if (better) picked = better;
+    }
+    if (picked.length > 120) {
+      const cut = picked.slice(0, 118);
+      const sp = cut.lastIndexOf(" ");
+      picked = (sp > 65 ? cut.slice(0, sp) : cut).replace(/[.,;:!?-]+$/, "") + "…";
+    }
+    return picked;
   }
 
   function parseRssXmlClient(xmlText, feed) {
@@ -3674,6 +3877,7 @@
           if (im) image = im[1];
         }
         out.push({
+          kind: "web",
           title,
           link,
           pubDate,
@@ -3687,10 +3891,69 @@
     return out;
   }
 
+  function parseTgChannelHtmlClient(html, ch) {
+    const out = [];
+    try {
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      const wraps = Array.from(doc.querySelectorAll(".tgme_widget_message_wrap")).reverse().slice(0, 15);
+      const isEmojiUrl = (u) => {
+        if (!u) return true;
+        const low = u.toLowerCase();
+        return low.includes("/emoji/") || low.includes("telegram.org/img/emoji") || low.includes("t.me/i/");
+      };
+      wraps.forEach(wrap => {
+        const msgEl = wrap.querySelector("[data-post]");
+        const dataPost = msgEl ? (msgEl.getAttribute("data-post") || "") : "";
+        if (!dataPost || !dataPost.includes("/")) return;
+        const link = `https://t.me/${dataPost}`;
+
+        const textNodes = Array.from(wrap.querySelectorAll(".tgme_widget_message_text, .tgme_widget_message_caption"));
+        const cloneParts = textNodes.map(n => {
+          const cl = n.cloneNode(true);
+          cl.querySelectorAll("tg-emoji, i.emoji").forEach(e => e.remove());
+          return cl.innerHTML;
+        });
+        const fullText = stripHtmlClient(cloneParts.join("<br><br>"));
+        if (!fullText || fullText.length < 4) return;
+        const title = extractTgHeadlineClient(fullText);
+        if (!title) return;
+
+        const timeEl = wrap.querySelector("time[datetime]");
+        const pubDate = timeEl ? (timeEl.getAttribute("datetime") || "") : "";
+
+        let image = "";
+        const bgEl = wrap.querySelector(".tgme_widget_message_photo_wrap, .tgme_widget_message_video_thumb, .link_preview_image");
+        if (bgEl) {
+          const st = bgEl.getAttribute("style") || "";
+          const m = st.match(/background-image:\s*url\(['"]?([^'")]+)['"]?\)/i);
+          if (m && m[1] && !isEmojiUrl(m[1])) image = m[1];
+        }
+        if (!image) {
+          const imEl = wrap.querySelector("img.tgme_widget_message_photo");
+          const s = imEl ? (imEl.getAttribute("src") || "") : "";
+          if (s && !isEmojiUrl(s)) image = s;
+        }
+
+        out.push({
+          kind: "tg",
+          channel: ch.username,
+          title,
+          link,
+          pubDate,
+          description: fullText.slice(0, 1500),
+          image,
+          sourceName: ch.name,
+          feedId: ch.id
+        });
+      });
+    } catch (_) {}
+    return out;
+  }
+
   async function fetchSingleRssFeed(feed) {
     const workerBase = getWorkerOriginSafe();
 
-    // 1. Сначала пробуем наш Cloudflare Worker /rss (работает даже с HTTP uza.uz без CORS и Mixed Content!)
+    // 1. Сначала пробуем наш Cloudflare Worker /rss
     if (workerBase) {
       try {
         const ctrl = new AbortController();
@@ -3701,6 +3964,7 @@
           const j = await res.json();
           if (j && j.ok && Array.isArray(j.items)) {
             return j.items.map(it => ({
+              kind: "web",
               title: String(it.title || "").trim(),
               link: String(it.link || "").trim(),
               pubDate: String(it.pubDate || "").trim(),
@@ -3714,7 +3978,7 @@
       } catch (_) {}
     }
 
-    // 2. Фолбэк: публичный rss2json API (поддерживает и HTTP uza.uz на сервере!)
+    // 2. Фолбэк: публичный rss2json API
     try {
       const ctrl = new AbortController();
       const tmr = setTimeout(() => ctrl.abort(), 7500);
@@ -3731,6 +3995,7 @@
               if (im) img = im[1];
             }
             return {
+              kind: "web",
               title: stripHtmlClient(it.title || "").replace(/\s+/g, " ").trim(),
               link: String(it.link || "").trim(),
               pubDate: String(it.pubDate || "").trim(),
@@ -3761,11 +4026,63 @@
     return [];
   }
 
-  function loadCachedRssItems(feeds) {
+  async function fetchSingleTgChannel(ch) {
+    const workerBase = getWorkerOriginSafe();
+
+    // 1. Через наш Cloudflare Worker v7 (/tg-channel?channel=...)
+    if (workerBase) {
+      try {
+        const ctrl = new AbortController();
+        const tmr = setTimeout(() => ctrl.abort(), 7500);
+        const res = await fetch(`${workerBase}/tg-channel?channel=${encodeURIComponent(ch.username)}`, { signal: ctrl.signal });
+        clearTimeout(tmr);
+        if (res.ok) {
+          const j = await res.json();
+          if (j && j.ok && Array.isArray(j.items)) {
+            return j.items.map(it => ({
+              kind: "tg",
+              channel: it.channel || ch.username,
+              title: String(it.title || "").trim(),
+              link: String(it.link || "").trim(),
+              pubDate: String(it.pubDate || "").trim(),
+              description: String(it.description || "").trim(),
+              image: String(it.image || "").trim(),
+              sourceName: ch.name || j.channelTitle || `@${ch.username}`,
+              feedId: ch.id
+            })).filter(it => it.title);
+          }
+        }
+      } catch (_) {}
+    }
+
+    // 2. Фолбэк через AllOrigins (работает даже до деплоя Worker v7)
+    try {
+      const ctrl = new AbortController();
+      const tmr = setTimeout(() => ctrl.abort(), 8500);
+      const res = await fetch(`https://api.allorigins.win/raw?url=${encodeURIComponent(`https://t.me/s/${ch.username}`)}`, { signal: ctrl.signal });
+      clearTimeout(tmr);
+      if (res.ok) {
+        const html = await res.text();
+        if (html && html.includes("tgme_widget_message")) {
+          return parseTgChannelHtmlClient(html, ch);
+        }
+      }
+    } catch (_) {}
+
+    return [];
+  }
+
+  function buildSourcesSignature(webFeeds, tgChannels) {
+    const wSig = webFeeds.filter(f => f.enabled).map(f => f.url).join("|");
+    const tSig = tgChannels.filter(c => c.enabled).map(c => c.username.toLowerCase()).join("|");
+    return `v2:${wSig}||${tSig}`;
+  }
+
+  function loadCachedRssItems(webFeeds, tgChannels) {
     try {
       const raw = JSON.parse(localStorage.getItem(RSS_ITEMS_CACHE_KEY) || "null");
       if (!raw || !raw.ts || (Date.now() - raw.ts) > 15 * 60 * 1000) return null;
-      const sig = feeds.filter(f => f.enabled).map(f => f.url).join("|");
+      const sig = buildSourcesSignature(webFeeds, tgChannels);
       if (raw.sig !== sig || !Array.isArray(raw.items) || !raw.items.length) return null;
       return raw;
     } catch (_) {
@@ -3775,9 +4092,12 @@
 
   async function refreshAllRssFeeds(force = false) {
     if (_rssFetching) return;
-    const feeds = loadRssFeedsConfig();
-    const activeFeeds = feeds.filter(f => f.enabled);
-    if (!activeFeeds.length) {
+    const webFeeds = loadRssFeedsConfig();
+    const tgChannels = loadTgChannelsConfig();
+    const activeWeb = webFeeds.filter(f => f.enabled);
+    const activeTg = tgChannels.filter(c => c.enabled);
+
+    if (!activeWeb.length && !activeTg.length) {
       _rssItems = [];
       _rssFeedStats = {};
       renderNewsTickerBar();
@@ -3785,7 +4105,7 @@
     }
 
     if (!force) {
-      const cached = loadCachedRssItems(feeds);
+      const cached = loadCachedRssItems(webFeeds, tgChannels);
       if (cached) {
         _rssItems = cached.items;
         _rssFeedStats = cached.stats || {};
@@ -3799,28 +4119,25 @@
     if (refBtn) refBtn.classList.add("spinning");
 
     try {
-      const results = await Promise.all(activeFeeds.map(async (f) => {
-        const items = await fetchSingleRssFeed(f);
-        return { feed: f, items };
-      }));
+      const webJobs = activeWeb.map(async (f) => ({ id: f.id, items: await fetchSingleRssFeed(f) }));
+      const tgJobs = activeTg.map(async (c) => ({ id: c.id, items: await fetchSingleTgChannel(c) }));
+      const results = await Promise.all([...webJobs, ...tgJobs]);
 
       const stats = {};
       const merged = [];
-      results.forEach(({ feed, items }) => {
-        stats[feed.id] = { count: items.length, ok: items.length > 0 };
+      results.forEach(({ id, items }) => {
+        stats[id] = { count: items.length, ok: items.length > 0 };
         items.forEach(it => {
           const ts = it.pubDate ? Date.parse(it.pubDate) : 0;
           merged.push({ ...it, ts: isNaN(ts) ? 0 : ts });
         });
       });
 
-      // Сортируем по новизне, перемешивая источники, если даты не указаны
       merged.sort((a, b) => (b.ts || 0) - (a.ts || 0));
 
-      // Убираем дубли по ссылке/заголовку и ограничиваем до 36 свежих статей
       const seen = new Set();
       const unique = [];
-      for (let i = 0; i < merged.length && unique.length < 36; i++) {
+      for (let i = 0; i < merged.length && unique.length < 44; i++) {
         const key = (merged[i].link || merged[i].title).toLowerCase();
         if (seen.has(key)) continue;
         seen.add(key);
@@ -3831,7 +4148,7 @@
       _rssFeedStats = stats;
 
       if (unique.length) {
-        const sig = activeFeeds.map(f => f.url).join("|");
+        const sig = buildSourcesSignature(webFeeds, tgChannels);
         try {
           localStorage.setItem(RSS_ITEMS_CACHE_KEY, JSON.stringify({ ts: Date.now(), sig, items: unique, stats }));
         } catch (_) {}
@@ -3906,12 +4223,45 @@
     }, 240);
   }
 
+  window.atmCopyNewsPostLink = function(btnEl, urlStr) {
+    if (!urlStr || urlStr === "#") return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(urlStr).catch(() => {});
+    }
+    window.portalUiSounds.play("tap");
+    if (btnEl) {
+      btnEl.classList.add("copied");
+      const sp = btnEl.querySelector("span");
+      const origTxt = sp ? sp.textContent : "";
+      if (sp) sp.textContent = tr("Скопировано", "Nusxalandi");
+      setTimeout(() => {
+        if (btnEl) btnEl.classList.remove("copied");
+        if (sp && origTxt) sp.textContent = origTxt;
+      }, 1600);
+    }
+    if (typeof showToast === "function") {
+      showToast(tr("Ссылка на пост скопирована", "Post havolasi nusxalandi"));
+    }
+  };
+
+  window.atmHandleNewsImgError = function(imgEl) {
+    if (!imgEl) return;
+    const rawUrl = imgEl.getAttribute("data-orig-src") || "";
+    const workerBase = getWorkerOriginSafe();
+    if (rawUrl && workerBase && imgEl.dataset.proxyTried !== "1" && /(?:telesco\.pe|telegram\.org|cdn-telegram\.org|t\.me)/i.test(rawUrl)) {
+      imgEl.dataset.proxyTried = "1";
+      imgEl.src = `${workerBase}/img?url=${encodeURIComponent(rawUrl)}`;
+      return;
+    }
+    if (imgEl.parentElement) imgEl.parentElement.classList.add("hidden");
+  };
+
   async function fetchFullArticlePreview(articleUrl) {
     if (!articleUrl) return null;
     if (_articlePreviewCache.has(articleUrl)) return _articlePreviewCache.get(articleUrl);
 
     const workerBase = getWorkerOriginSafe();
-    // 1. Через наш Cloudflare Worker /article (быстро, чисто, с кэшем на 1 час)
+    // 1. Через наш Cloudflare Worker /article
     if (workerBase) {
       try {
         const ctrl = new AbortController();
@@ -3932,7 +4282,7 @@
       } catch (_) {}
     }
 
-    // 2. Фолбэк через AllOrigins HTML parser прямо в браузере
+    // 2. Фолбэк через AllOrigins HTML parser
     try {
       const ctrl = new AbortController();
       const tmr = setTimeout(() => ctrl.abort(), 8000);
@@ -3968,30 +4318,46 @@
   }
 
   function renderNewsPreviewContent(card, item, enriched = null, isLoading = false) {
+    const isTg = item.kind === "tg";
     const imgUrl = (enriched && enriched.image) || item.image || "";
-    const textBody = (enriched && enriched.excerpt) || item.description || tr("Наведите или откройте оригинал статьи для чтения полного текста.", "Töliq matnni öqiş uçun asl maqolani oçing.");
+    const textBody = (enriched && enriched.excerpt) || item.description || tr("Откройте источник для просмотра полного содержания.", "Töliq matnni köriş uçun manbani oçing.");
     const timeStr = formatNewsShortTime(item.pubDate, item.ts);
     const safeLink = item.link || "#";
 
+    const footHtml = isTg
+      ? `
+        <div class="atm-np-tg-actions">
+          <button type="button" class="atm-np-tg-copy-btn" onclick="atmCopyNewsPostLink(this, '${esc(safeLink).replace(/'/g, "\\'")}')">
+            ${NEWS_COPY_SVG}
+            <span>${tr("Скопировать ссылку", "Havolani nusxalaş")}</span>
+          </button>
+          <a href="${esc(safeLink)}" target="_blank" rel="noopener noreferrer" class="atm-np-tg-open-link">
+            ${NEWS_TG_SVG_MD}
+            <span>${tr("Открыть источник", "Manbani oçiş")}</span>
+          </a>
+        </div>
+      `
+      : `
+        <span style="font-size:11px; color:var(--text-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(extractHostLabel(safeLink))}</span>
+        <a href="${esc(safeLink)}" target="_blank" rel="noopener noreferrer" class="atm-np-open-link">
+          <span>${tr("Открыть оригинал", "Asl maqolani oçiş")}</span>
+          <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 6h-6a2 2 0 0 0 -2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-6"/><path d="M11 13l9 -9"/><path d="M15 4h5v5"/></svg>
+        </a>
+      `;
+
     card.innerHTML = `
       <div class="atm-np-img-wrap ${imgUrl ? "" : "hidden"}" id="atmNpImgWrap">
-        ${imgUrl ? `<img src="${esc(imgUrl)}" alt="${esc(item.title)}" referrerpolicy="no-referrer" onerror="this.parentElement.classList.add('hidden')" />` : ""}
+        ${imgUrl ? `<img src="${esc(imgUrl)}" data-orig-src="${esc(imgUrl)}" alt="${esc(item.title)}" referrerpolicy="no-referrer" onerror="atmHandleNewsImgError(this)" />` : ""}
       </div>
       <div class="atm-np-body">
         <div class="atm-np-meta">
-          <span class="atm-news-src-pill">${esc(item.sourceName)}</span>
+          <span class="atm-news-src-pill ${isTg ? "is-tg" : ""}">${isTg ? NEWS_TG_SVG_SM : ""}<span>${esc(item.sourceName)}</span></span>
           <span>${esc(timeStr)}</span>
         </div>
         <h4 class="atm-np-title">${esc(item.title)}</h4>
         <div class="atm-np-excerpt">${esc(textBody)}</div>
         ${isLoading ? `<div class="atm-np-loading">${tr("Загрузка текста с сайта...", "Saytdan matn yuklanmoqda...")}</div>` : ""}
-        <div class="atm-np-foot">
-          <span style="font-size:11px; color:var(--text-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(extractHostLabel(safeLink))}</span>
-          <a href="${esc(safeLink)}" target="_blank" rel="noopener noreferrer" class="atm-np-open-link">
-            <span>${tr("Открыть оригинал", "Asl maqolani oçiş")}</span>
-            <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 6h-6a2 2 0 0 0 -2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-6"/><path d="M11 13l9 -9"/><path d="M15 4h5v5"/></svg>
-          </a>
-        </div>
+        <div class="atm-np-foot">${footHtml}</div>
       </div>
     `;
   }
@@ -4017,8 +4383,9 @@
     if (!anchorEl || !item) return;
     _npActiveItem = item;
     const card = ensureNewsPreviewCardEl();
-    const cached = item.link ? _articlePreviewCache.get(item.link) : null;
-    const needFetch = Boolean(item.link && !cached);
+    const isTg = item.kind === "tg";
+    const cached = (!isTg && item.link) ? _articlePreviewCache.get(item.link) : null;
+    const needFetch = Boolean(!isTg && item.link && !cached);
 
     renderNewsPreviewContent(card, item, cached, needFetch);
     card.classList.remove("hidden");
@@ -4062,21 +4429,21 @@
     if (_rssItems.length) {
       const renderChunk = () => _rssItems.map((it, idx) => {
         const tm = formatNewsShortTime(it.pubDate, it.ts);
+        const isTg = it.kind === "tg";
         return `
           <a href="${esc(it.link || "#")}" target="_blank" rel="noopener noreferrer" draggable="false" class="atm-news-item" data-rss-idx="${idx}">
-            <span class="atm-news-src-pill">${esc(it.sourceName)}</span>
+            <span class="atm-news-src-pill ${isTg ? "is-tg" : ""}">${isTg ? NEWS_TG_SVG_SM : ""}<span>${esc(it.sourceName)}</span></span>
             <span>${esc(it.title)}</span>
             ${tm ? `<span class="atm-news-time">${esc(tm)}</span>` : ""}
           </a>
           <span class="atm-news-sep" aria-hidden="true"></span>
         `;
       }).join("");
-      // Две идентичные копии трека для бесшовного цикличного движения и ручной перемотки в обе стороны
       marqueeInner = `<div class="atm-news-track" style="transform:translate3d(${-_marquee.offset.toFixed(2)}px, 0, 0);">${renderChunk()}${renderChunk()}</div>`;
     } else if (_rssFetching) {
-      marqueeInner = `<span style="font-size:12.5px; color:var(--text-muted); padding-left:6px;">${tr("Загрузка новостных RSS-лент Узбекистана...", "Özbekiston RSS yangiliklar lentasi yuklanmoqda...")}</span>`;
+      marqueeInner = `<span style="font-size:12.5px; color:var(--text-muted); padding-left:6px;">${tr("Загрузка новостных лент и Telegram-каналов...", "Yangiliklar lentasi va Telegram-kanallar yuklanmoqda...")}</span>`;
     } else {
-      marqueeInner = `<span style="font-size:12.5px; color:var(--text-muted); padding-left:6px;">${tr("Нет активных новостей. Проверьте RSS-источники в настройках.", "Faol yangiliklar yöq. Sozlamalarda RSS manbalarini tekşiring.")}</span>`;
+      marqueeInner = `<span style="font-size:12.5px; color:var(--text-muted); padding-left:6px;">${tr("Нет активных новостей. Проверьте источники в настройках.", "Faol yangiliklar yöq. Sozlamalarda manbalarni tekşiring.")}</span>`;
     }
 
     bar.innerHTML = `
@@ -4092,7 +4459,7 @@
         <button type="button" class="atm-news-ctrl-btn ${_rssFetching ? "spinning" : ""}" id="atmNewsRefreshBtn" title="${tr("Обновить новости", "Yangiliklarni yangilaş")}">
           ${refSvg}
         </button>
-        <button type="button" class="atm-news-ctrl-btn" id="atmNewsSettingsBtn" title="${tr("Управление RSS-лентами", "RSS lentalarini boşqariş")}">
+        <button type="button" class="atm-news-ctrl-btn" id="atmNewsSettingsBtn" title="${tr("Управление источниками новостей (RSS и Telegram)", "Yangiliklar manbalarini boşqariş (RSS va Telegram)")}">
           ${gearSvg}
         </button>
       </div>
@@ -4168,7 +4535,7 @@
       }, true);
     }
 
-    // Привязываем hover-предпросмотр к заголовкам статей
+    // Привязываем hover-предпросмотр к заголовкам статей и постов
     bar.querySelectorAll(".atm-news-item").forEach(aEl => {
       aEl.addEventListener("mouseenter", () => {
         if (_marquee.dragging) return;
@@ -4188,55 +4555,24 @@
     });
   };
 
-  // Модалка управления RSS-лентами (добавление, изменение, удаление, вкл/выкл, сброс)
+  // Модалка управления источниками новостей (2 вкладки: Веб-сайты / Телеграм-каналы)
+  window.setRssManagerTab = function(tab) {
+    _rssManagerTab = (tab === "tg") ? "tg" : "web";
+    _rssEditingId = "";
+    window.portalUiSounds.play("tap");
+    renderRssManagerModalBody();
+    const resetBtn = document.getElementById("atmRssResetDefaultsBtn");
+    if (resetBtn) {
+      resetBtn.style.visibility = _rssManagerTab === "web" ? "visible" : "hidden";
+    }
+  };
+
   function renderRssManagerModalBody() {
     const body = document.getElementById("atmRssManagerBody");
     if (!body) return;
-    const feeds = loadRssFeedsConfig();
-
-    const rowsHtml = feeds.map(f => {
-      const stat = _rssFeedStats[f.id];
-      const badgeTxt = !f.enabled
-        ? tr("Выкл.", "Öçiq")
-        : (stat ? (stat.ok ? `${stat.count} ${tr("шт.", "ta")}` : tr("Нет ответа", "Javob yöq")) : "—");
-      const safeId = esc(f.id);
-
-      if (_rssEditingId === f.id) {
-        return `
-          <div class="atm-rss-row">
-            <div class="atm-rss-edit-grid">
-              <input type="text" class="atm-rss-input" id="atmRssEditName" value="${esc(f.name)}" placeholder="${tr("Название", "Nomi")}" />
-              <input type="url" class="atm-rss-input" id="atmRssEditUrl" value="${esc(f.url)}" placeholder="https://.../rss" />
-              <button type="button" class="btn-orange sm" style="height:36px;" onclick="saveEditedRssFeed('${safeId}')">${tr("Сохранить", "Saqlaş")}</button>
-              <button type="button" class="btn-export sm" style="height:36px;" onclick="cancelEditRssFeed()">${tr("Отмена", "Bekor")}</button>
-            </div>
-          </div>
-        `;
-      }
-
-      return `
-        <div class="atm-rss-row ${f.enabled ? "" : "disabled"}">
-          <div class="atm-rss-row-info">
-            <div class="atm-rss-row-name">
-              <span>${esc(f.name)}</span>
-              <span class="atm-news-src-pill">${esc(badgeTxt)}</span>
-            </div>
-            <div class="atm-rss-row-url" title="${esc(f.url)}">${esc(f.url)}</div>
-          </div>
-          <div class="atm-rss-row-actions">
-            <button type="button" class="atm-news-ctrl-btn" onclick="toggleRssFeedEnabled('${safeId}')" title="${f.enabled ? tr("Отключить ленту", "Lentani öçiriş") : tr("Включить ленту", "Lentani yoqiş")}">
-              <span class="atm-switch-track ${f.enabled ? "on" : ""}" style="transform:scale(0.75);"></span>
-            </button>
-            <button type="button" class="atm-news-ctrl-btn" onclick="startEditRssFeed('${safeId}')" title="${tr("Изменить", "Tahrirlaş")}">
-              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4"/><path d="M13.5 6.5l4 4"/></svg>
-            </button>
-            <button type="button" class="atm-news-ctrl-btn" onclick="deleteRssFeedById('${safeId}')" title="${tr("Удалить", "Öçiriş")}">
-              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg>
-            </button>
-          </div>
-        </div>
-      `;
-    }).join("");
+    const webFeeds = loadRssFeedsConfig();
+    const tgChannels = loadTgChannelsConfig();
+    const isTgTab = _rssManagerTab === "tg";
 
     const curSpeed = loadRssMarqueeSpeed();
     const speedBoxHtml = `
@@ -4261,20 +4597,150 @@
       </div>
     `;
 
-    body.innerHTML = `
-      ${speedBoxHtml}
-      <div class="atm-rss-add-form">
-        <input type="text" id="atmRssNewName" class="atm-rss-input" placeholder="${tr("Название (напр. Daryo.uz)", "Nomi (mas. Daryo.uz)")}" maxlength="32" />
-        <input type="url" id="atmRssNewUrl" class="atm-rss-input" placeholder="https://example.uz/rss" />
-        <button type="button" class="btn-orange sm" style="height:38px; white-space:nowrap;" onclick="addCustomRssFeed()">+ ${tr("Добавить", "Qöşiş")}</button>
+    const tabsHtml = `
+      <div class="atm-rss-tabs">
+        <button type="button" class="atm-rss-tab-btn ${!isTgTab ? "active" : ""}" onclick="setRssManagerTab('web')">
+          ${NEWS_WEB_SVG_MD}
+          <span>${tr("Веб-сайты", "Veb-saytlar")}</span>
+          <span class="atm-rss-tab-cnt">${webFeeds.length}</span>
+        </button>
+        <button type="button" class="atm-rss-tab-btn is-tg ${isTgTab ? "active" : ""}" onclick="setRssManagerTab('tg')">
+          ${NEWS_TG_SVG_MD}
+          <span>${tr("Телеграм-каналы", "Telegram-kanallar")}</span>
+          <span class="atm-rss-tab-cnt">${tgChannels.length}</span>
+        </button>
       </div>
-      <div class="atm-rss-list">${rowsHtml || `<div class="st-meta" style="text-align:center; padding:18px;">${tr("Список RSS пуст", "RSS röyxati böş")}</div>`}</div>
     `;
 
-    const urlInp = document.getElementById("atmRssNewUrl");
+    let addFormHtml = "";
+    let rowsHtml = "";
+
+    if (!isTgTab) {
+      addFormHtml = `
+        <div class="atm-rss-add-form">
+          <input type="text" id="atmRssNewName" class="atm-rss-input" placeholder="${tr("Название (напр. Daryo.uz)", "Nomi (mas. Daryo.uz)")}" maxlength="32" />
+          <input type="url" id="atmRssNewUrl" class="atm-rss-input" placeholder="https://example.uz/rss" />
+          <button type="button" class="btn-orange sm" style="height:38px; white-space:nowrap;" onclick="addCustomRssFeed()">+ ${tr("Добавить", "Qöşiş")}</button>
+        </div>
+      `;
+
+      rowsHtml = webFeeds.map(f => {
+        const stat = _rssFeedStats[f.id];
+        const badgeTxt = !f.enabled
+          ? tr("Выкл.", "Öçiq")
+          : (stat ? (stat.ok ? `${stat.count} ${tr("шт.", "ta")}` : tr("Нет ответа", "Javob yöq")) : "—");
+        const safeId = esc(f.id);
+
+        if (_rssEditingId === f.id) {
+          return `
+            <div class="atm-rss-row">
+              <div class="atm-rss-edit-grid">
+                <input type="text" class="atm-rss-input" id="atmRssEditName" value="${esc(f.name)}" placeholder="${tr("Название", "Nomi")}" />
+                <input type="url" class="atm-rss-input" id="atmRssEditUrl" value="${esc(f.url)}" placeholder="https://.../rss" />
+                <button type="button" class="btn-orange sm" style="height:36px;" onclick="saveEditedRssFeed('${safeId}')">${tr("Сохранить", "Saqlaş")}</button>
+                <button type="button" class="btn-export sm" style="height:36px;" onclick="cancelEditRssFeed()">${tr("Отмена", "Bekor")}</button>
+              </div>
+            </div>
+          `;
+        }
+
+        return `
+          <div class="atm-rss-row ${f.enabled ? "" : "disabled"}">
+            <div class="atm-rss-row-info">
+              <div class="atm-rss-row-name">
+                <span>${esc(f.name)}</span>
+                <span class="atm-news-src-pill">${esc(badgeTxt)}</span>
+              </div>
+              <div class="atm-rss-row-url" title="${esc(f.url)}">${esc(f.url)}</div>
+            </div>
+            <div class="atm-rss-row-actions">
+              <button type="button" class="atm-news-ctrl-btn" onclick="toggleRssFeedEnabled('${safeId}')" title="${f.enabled ? tr("Отключить ленту", "Lentani öçiriş") : tr("Включить ленту", "Lentani yoqiş")}">
+                <span class="atm-switch-track ${f.enabled ? "on" : ""}" style="transform:scale(0.75);"></span>
+              </button>
+              <button type="button" class="atm-news-ctrl-btn" onclick="startEditRssFeed('${safeId}')" title="${tr("Изменить", "Tahrirlaş")}">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4"/><path d="M13.5 6.5l4 4"/></svg>
+              </button>
+              <button type="button" class="atm-news-ctrl-btn" onclick="deleteRssFeedById('${safeId}')" title="${tr("Удалить", "Öçiriş")}">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    } else {
+      addFormHtml = `
+        <div class="atm-rss-add-form">
+          <input type="text" id="atmTgNewName" class="atm-rss-input" placeholder="${tr("Название (необяз.)", "Nomi (ixtiyoriy)")}" maxlength="32" />
+          <input type="text" id="atmTgNewUrl" class="atm-rss-input" placeholder="https://t.me/channel ${tr("или", "yoki")} @channel" />
+          <button type="button" class="btn-orange sm" style="height:38px; white-space:nowrap; background:#229ED9; border-color:#229ED9;" onclick="addCustomTgChannel()">+ ${tr("Добавить", "Qöşiş")}</button>
+        </div>
+      `;
+
+      rowsHtml = tgChannels.map(c => {
+        const stat = _rssFeedStats[c.id];
+        const badgeTxt = !c.enabled
+          ? tr("Выкл.", "Öçiq")
+          : (stat ? (stat.ok ? `${stat.count} ${tr("пост.", "post")}` : tr("Нет ответа", "Javob yöq")) : "—");
+        const safeId = esc(c.id);
+
+        if (_rssEditingId === c.id) {
+          return `
+            <div class="atm-rss-row">
+              <div class="atm-rss-edit-grid">
+                <input type="text" class="atm-rss-input" id="atmTgEditName" value="${esc(c.name)}" placeholder="${tr("Название", "Nomi")}" />
+                <input type="text" class="atm-rss-input" id="atmTgEditUrl" value="${esc(c.url)}" placeholder="https://t.me/channel" />
+                <button type="button" class="btn-orange sm" style="height:36px;" onclick="saveEditedTgChannel('${safeId}')">${tr("Сохранить", "Saqlaş")}</button>
+                <button type="button" class="btn-export sm" style="height:36px;" onclick="cancelEditRssFeed()">${tr("Отмена", "Bekor")}</button>
+              </div>
+            </div>
+          `;
+        }
+
+        return `
+          <div class="atm-rss-row ${c.enabled ? "" : "disabled"}">
+            <div class="atm-rss-row-info">
+              <div class="atm-rss-row-name">
+                <span class="atm-news-src-pill is-tg">${NEWS_TG_SVG_SM}<span>@${esc(c.username)}</span></span>
+                <span>${esc(c.name)}</span>
+                <span class="atm-news-src-pill">${esc(badgeTxt)}</span>
+              </div>
+              <div class="atm-rss-row-url" title="${esc(c.url)}">${esc(c.url)}</div>
+            </div>
+            <div class="atm-rss-row-actions">
+              <button type="button" class="atm-news-ctrl-btn" onclick="toggleTgChannelEnabled('${safeId}')" title="${c.enabled ? tr("Отключить канал", "Kanalni öçiriş") : tr("Включить канал", "Kanalni yoqiş")}">
+                <span class="atm-switch-track ${c.enabled ? "on" : ""}" style="transform:scale(0.75);"></span>
+              </button>
+              <button type="button" class="atm-news-ctrl-btn" onclick="startEditRssFeed('${safeId}')" title="${tr("Изменить", "Tahrirlaş")}">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4"/><path d="M13.5 6.5l4 4"/></svg>
+              </button>
+              <button type="button" class="atm-news-ctrl-btn" onclick="deleteTgChannelById('${safeId}')" title="${tr("Удалить", "Öçiriş")}">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    const emptyMsg = isTgTab
+      ? tr("Добавьте публичный Telegram-канал (например, https://t.me/channel или @username) — последние посты появятся в бегущей строке.", "Oçiq Telegram-kanal qöşing (masalan, https://t.me/channel yoki @username) — sönggi postlar yuguruvçi satrda çiqadi.")
+      : tr("Список RSS пуст", "RSS röyxati böş");
+
+    body.innerHTML = `
+      ${speedBoxHtml}
+      ${tabsHtml}
+      ${addFormHtml}
+      <div class="atm-rss-list">${rowsHtml || `<div class="st-meta" style="text-align:center; padding:18px; line-height:1.45;">${emptyMsg}</div>`}</div>
+    `;
+
+    const urlInp = document.getElementById(isTgTab ? "atmTgNewUrl" : "atmRssNewUrl");
     if (urlInp) {
       urlInp.addEventListener("keydown", (e) => {
-        if (e.key === "Enter") { e.preventDefault(); addCustomRssFeed(); }
+        if (e.key === "Enter") {
+          e.preventDefault();
+          if (isTgTab) addCustomTgChannel();
+          else addCustomRssFeed();
+        }
       });
     }
   }
@@ -4298,8 +4764,8 @@
       <div class="modal-box" onclick="event.stopPropagation()">
         <div class="modal-head">
           <div>
-            <h3 class="modal-title">${tr("Настройка RSS-лент новостей", "RSS yangiliklar lentalarini sozlaş")}</h3>
-            <div class="st-meta">${tr("Добавляйте, изменяйте или удаляйте собственные RSS-источники", "Öz RSS manbalaringizni qöşing, tahrirlang yoki öçiring")}</div>
+            <h3 class="modal-title">${tr("Настройка источников новостей", "Yangiliklar manbalarini sozlaş")}</h3>
+            <div class="st-meta">${tr("RSS-ленты веб-сайтов и публичные Telegram-каналы для бегущей строки", "Yuguruvçi satr uçun veb-saytlar RSS va oçiq Telegram-kanallar")}</div>
           </div>
           <button type="button" class="icon-circle-btn sm" onclick="document.getElementById('atmRssManagerModal')?.classList.add('hidden')">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>
@@ -4307,7 +4773,7 @@
         </div>
         <div class="modal-body" id="atmRssManagerBody"></div>
         <div class="modal-foot" style="justify-content:space-between;">
-          <button type="button" class="btn-export sm" onclick="resetDefaultRssFeeds()">${tr("Сбросить по умолчанию", "Standart lentalarga qaytariş")}</button>
+          <button type="button" id="atmRssResetDefaultsBtn" class="btn-export sm" style="visibility:${_rssManagerTab === "web" ? "visible" : "hidden"};" onclick="resetDefaultRssFeeds()">${tr("Сбросить по умолчанию", "Standart lentalarga qaytariş")}</button>
           <button type="button" class="btn-export" onclick="document.getElementById('atmRssManagerModal')?.classList.add('hidden')">${tr("Закрыть", "Yopiş")}</button>
         </div>
       </div>
@@ -4332,6 +4798,28 @@
     renderRssManagerModalBody();
     refreshAllRssFeeds(true);
     if (typeof showToast === "function") showToast(`${tr("RSS-лента добавлена", "RSS lenta qöşildi")}: ${name}`);
+  };
+
+  window.addCustomTgChannel = function() {
+    const nameInp = document.getElementById("atmTgNewName");
+    const urlInp = document.getElementById("atmTgNewUrl");
+    const parsed = parseTgChannelInput(urlInp ? urlInp.value : "");
+    if (!parsed) {
+      if (typeof showToast === "function") showToast(tr("Введите ссылку t.me/канал или @username публичного канала", "Oçiq kanalning t.me/kanal havolasini yoki @username ni kiriting"), { type: "warning" });
+      return;
+    }
+    const list = loadTgChannelsConfig();
+    if (list.some(c => c.username.toLowerCase() === parsed.username.toLowerCase())) {
+      if (typeof showToast === "function") showToast(tr("Этот Telegram-канал уже добавлен", "Bu Telegram-kanal allaqaçon qöşilgan"), { type: "warning" });
+      return;
+    }
+    const name = String(nameInp ? nameInp.value : "").trim() || `@${parsed.username}`;
+    list.push({ id: `tg_${Date.now()}`, name, username: parsed.username, url: parsed.url, enabled: true });
+    saveTgChannelsConfig(list);
+    window.portalUiSounds.play("save");
+    renderRssManagerModalBody();
+    refreshAllRssFeeds(true);
+    if (typeof showToast === "function") showToast(`${tr("Telegram-канал добавлен", "Telegram-kanal qöşildi")}: ${name}`);
   };
 
   window.startEditRssFeed = function(feedId) {
@@ -4362,9 +4850,35 @@
     if (typeof showToast === "function") showToast(tr("RSS-лента обновлена", "RSS lenta yangilandi"));
   };
 
+  window.saveEditedTgChannel = function(channelId) {
+    const newName = String(document.getElementById("atmTgEditName")?.value || "").trim();
+    const parsed = parseTgChannelInput(document.getElementById("atmTgEditUrl")?.value || "");
+    if (!parsed) {
+      if (typeof showToast === "function") showToast(tr("Введите корректную ссылку t.me/канал или @username", "Töğri t.me/kanal havolasini yoki @username ni kiriting"), { type: "warning" });
+      return;
+    }
+    const list = loadTgChannelsConfig().map(c => (
+      c.id === channelId ? { ...c, name: newName || `@${parsed.username}`, username: parsed.username, url: parsed.url } : c
+    ));
+    saveTgChannelsConfig(list);
+    _rssEditingId = "";
+    window.portalUiSounds.play("save");
+    renderRssManagerModalBody();
+    refreshAllRssFeeds(true);
+    if (typeof showToast === "function") showToast(tr("Telegram-канал обновлён", "Telegram-kanal yangilandi"));
+  };
+
   window.toggleRssFeedEnabled = function(feedId) {
     const list = loadRssFeedsConfig().map(f => (f.id === feedId ? { ...f, enabled: !f.enabled } : f));
     saveRssFeedsConfig(list);
+    window.portalUiSounds.play("tap");
+    renderRssManagerModalBody();
+    refreshAllRssFeeds(true);
+  };
+
+  window.toggleTgChannelEnabled = function(channelId) {
+    const list = loadTgChannelsConfig().map(c => (c.id === channelId ? { ...c, enabled: !c.enabled } : c));
+    saveTgChannelsConfig(list);
     window.portalUiSounds.play("tap");
     renderRssManagerModalBody();
     refreshAllRssFeeds(true);
@@ -4378,6 +4892,16 @@
     renderRssManagerModalBody();
     refreshAllRssFeeds(true);
     if (typeof showToast === "function") showToast(tr("RSS-лента удалена", "RSS lenta öçirildi"));
+  };
+
+  window.deleteTgChannelById = function(channelId) {
+    const list = loadTgChannelsConfig().filter(c => c.id !== channelId);
+    saveTgChannelsConfig(list);
+    if (_rssEditingId === channelId) _rssEditingId = "";
+    window.portalUiSounds.play("tap");
+    renderRssManagerModalBody();
+    refreshAllRssFeeds(true);
+    if (typeof showToast === "function") showToast(tr("Telegram-канал удалён", "Telegram-kanal öçirildi"));
   };
 
   window.resetDefaultRssFeeds = function() {
