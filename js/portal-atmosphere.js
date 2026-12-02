@@ -1518,14 +1518,117 @@
         color: var(--text);
         margin: 0;
       }
+      .atm-news-preview-card.is-tg-card {
+        width: 432px;
+      }
       .atm-np-excerpt {
         font-size: 12.5px;
         line-height: 1.5;
         color: var(--text-muted);
-        max-height: 148px;
+        max-height: 158px;
         overflow-y: auto;
         padding-right: 4px;
         white-space: pre-line;
+      }
+      .atm-np-excerpt.is-tg-rich {
+        font-size: 13px;
+        line-height: 1.54;
+        color: var(--text);
+        max-height: 248px;
+        white-space: normal;
+        word-break: break-word;
+      }
+      .atm-np-excerpt.is-tg-rich strong {
+        font-weight: 700;
+        color: var(--text);
+      }
+      .atm-np-excerpt.is-tg-rich em {
+        font-style: italic;
+      }
+      .atm-np-excerpt.is-tg-rich u {
+        text-decoration: underline;
+        text-underline-offset: 2px;
+      }
+      .atm-np-excerpt.is-tg-rich s {
+        text-decoration: line-through;
+        opacity: 0.72;
+      }
+      .atm-np-excerpt.is-tg-rich code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 11.5px;
+        padding: 1px 5px;
+        border-radius: 5px;
+        background: var(--surface-alt);
+        border: 1px solid var(--border);
+      }
+      .atm-np-excerpt.is-tg-rich pre {
+        margin: 8px 0;
+        padding: 8px 10px;
+        border-radius: 9px;
+        background: var(--surface-alt);
+        border: 1px solid var(--border);
+        overflow-x: auto;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 11.5px;
+        line-height: 1.45;
+      }
+      .atm-tg-quote {
+        position: relative;
+        margin: 9px 0;
+        padding: 9px 26px 9px 12px;
+        border-left: 3.5px solid #2AABEE;
+        border-radius: 5px 11px 11px 5px;
+        background: rgba(42, 171, 238, 0.085);
+        color: var(--text);
+        font-size: 12.5px;
+        line-height: 1.5;
+      }
+      body.dark .atm-tg-quote {
+        background: rgba(42, 171, 238, 0.14);
+        border-left-color: #38bdf8;
+      }
+      .atm-tg-quote::after {
+        content: "\201D";
+        position: absolute;
+        top: 3px;
+        right: 9px;
+        font-size: 20px;
+        line-height: 1;
+        font-weight: 800;
+        color: rgba(42, 171, 238, 0.5);
+        pointer-events: none;
+      }
+      .atm-tg-link {
+        color: #0284c7;
+        font-weight: 600;
+        text-decoration: none;
+        border-bottom: 1px solid rgba(2, 132, 199, 0.28);
+        transition: color 0.14s ease, border-color 0.14s ease;
+      }
+      .atm-tg-link:hover {
+        color: #0369a1;
+        border-bottom-color: #0369a1;
+      }
+      body.dark .atm-tg-link {
+        color: #38bdf8;
+        border-bottom-color: rgba(56, 189, 248, 0.36);
+      }
+      .atm-tg-spoiler {
+        display: inline;
+        padding: 0 4px;
+        border-radius: 5px;
+        background: rgba(148, 163, 184, 0.28);
+        color: transparent;
+        text-shadow: 0 0 7px rgba(100, 116, 139, 0.7);
+        cursor: pointer;
+        user-select: none;
+        transition: all 0.18s ease;
+      }
+      .atm-tg-spoiler.revealed {
+        background: rgba(42, 171, 238, 0.1);
+        color: inherit;
+        text-shadow: none;
+        user-select: auto;
       }
       .atm-np-loading {
         display: inline-flex;
@@ -3813,8 +3916,145 @@
       .trim();
   }
 
+  function stripAllEmojisClient(str) {
+    let s = String(str || "");
+    s = s.replace(/[0-9#*]\uFE0F?\u20E3/g, "");
+    try {
+      s = s.replace(/[\u{1F1E6}-\u{1F1FF}]/gu, "");
+      s = s.replace(/\p{Extended_Pictographic}/gu, "");
+    } catch (_) {
+      s = s.replace(/[\uD83C-\uDBFF][\uDC00-\uDFFF]/g, "");
+    }
+    s = s.replace(/[\u2600-\u27BF\u200D\uFE0E\uFE0F]/g, "");
+    return s;
+  }
+
+  function resolveSafeTgHref(rawHref) {
+    const h = String(rawHref || "").trim();
+    if (!h) return "";
+    if (/^https?:\/\//i.test(h)) return h;
+    if (h.startsWith("//")) return "https:" + h;
+    if (h.startsWith("/") || h.startsWith("?")) {
+      try { return new URL(h, "https://t.me/").href; } catch (_) { return ""; }
+    }
+    return "";
+  }
+
+  function normCompareHeadline(str) {
+    return stripAllEmojisClient(String(str || ""))
+      .replace(/[«»"“”„'’‘`]/g, "")
+      .replace(/…|\.{3}$/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .toLowerCase();
+  }
+
+  function sanitizeTelegramPostHtml(rawHtml, titleToStrip = "") {
+    if (!rawHtml) return "";
+    const doc = new DOMParser().parseFromString(`<div>${rawHtml}</div>`, "text/html");
+    const root = doc.body.firstElementChild;
+    if (!root) return "";
+
+    const walk = (node) => {
+      if (node.nodeType === 3) {
+        const cleaned = stripAllEmojisClient(node.nodeValue || "");
+        return esc(cleaned);
+      }
+      if (node.nodeType !== 1) return "";
+      const tag = node.tagName.toLowerCase();
+      const cls = String(node.getAttribute("class") || "").toLowerCase();
+
+      // Полностью вырезаем все эмодзи-теги и опасные элементы
+      if (
+        tag === "tg-emoji" ||
+        tag === "script" ||
+        tag === "style" ||
+        tag === "iframe" ||
+        tag === "object" ||
+        tag === "embed" ||
+        tag === "svg" ||
+        tag === "img" ||
+        (tag === "i" && cls.includes("emoji"))
+      ) {
+        return "";
+      }
+
+      if (tag === "br") return "<br/>";
+
+      const inner = Array.from(node.childNodes).map(walk).join("");
+
+      if (tag === "b" || tag === "strong") {
+        return inner.trim() ? `<strong>${inner}</strong>` : "";
+      }
+      if (tag === "i" || tag === "em") {
+        return inner.trim() ? `<em>${inner}</em>` : "";
+      }
+      if (tag === "u" || tag === "ins") {
+        return inner.trim() ? `<u>${inner}</u>` : "";
+      }
+      if (tag === "s" || tag === "del" || tag === "strike") {
+        return inner.trim() ? `<s>${inner}</s>` : "";
+      }
+      if (tag === "code") {
+        return inner.trim() ? `<code>${inner}</code>` : "";
+      }
+      if (tag === "pre") {
+        return inner.trim() ? `<pre>${inner}</pre>` : "";
+      }
+      if (tag === "tg-spoiler" || (tag === "span" && cls.includes("spoiler"))) {
+        return inner.trim()
+          ? `<span class="atm-tg-spoiler" onclick="this.classList.toggle('revealed')" title="${esc(tr("Нажмите, чтобы показать", "Köriş uçun bosing"))}">${inner}</span>`
+          : "";
+      }
+      if (tag === "blockquote" || (tag === "div" && cls.includes("quote"))) {
+        const trimmedQ = inner
+          .replace(/^(?:\s|<br\/?>)+/gi, "")
+          .replace(/(?:\s|<br\/?>)+$/gi, "")
+          .replace(/(<br\/?>)[ \t]+/gi, "$1");
+        return trimmedQ ? `<blockquote class="atm-tg-quote">${trimmedQ}</blockquote>` : "";
+      }
+      if (tag === "a") {
+        const href = resolveSafeTgHref(node.getAttribute("href") || "");
+        if (!href) return inner;
+        return inner.trim()
+          ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer" class="atm-tg-link">${inner}</a>`
+          : "";
+      }
+      if (tag === "p" || tag === "div") {
+        return inner ? `${inner}<br/>` : "";
+      }
+      return inner;
+    };
+
+    let out = Array.from(root.childNodes).map(walk).join("");
+    out = out
+      .replace(/^(?:\s|<br\/?>)+/gi, "")
+      .replace(/(?:\s|<br\/?>)+$/gi, "")
+      .replace(/(<br\/?>)[ \t]+/gi, "$1")
+      .replace(/(?:<br\/?>\s*){3,}/gi, "<br/><br/>")
+      .replace(/(?:<br\/?>\s*)+(<blockquote\b)/gi, "$1")
+      .replace(/(<\/blockquote>)(?:\s*<br\/?>)+/gi, "$1");
+
+    // Убираем дублирование первого заголовка, если он уже выведен в шапке карточки (.atm-np-title)
+    const normTitle = normCompareHeadline(titleToStrip);
+    if (normTitle && normTitle.length >= 6) {
+      const firstBreakIdx = out.search(/<br\/?>|<blockquote\b/i);
+      if (firstBreakIdx > 0) {
+        const firstSeg = out.slice(0, firstBreakIdx);
+        const firstPlain = stripHtmlClient(firstSeg);
+        const normFirst = normCompareHeadline(firstPlain);
+        if (normFirst && (normFirst === normTitle || normFirst.startsWith(normTitle) || normTitle.startsWith(normFirst))) {
+          const rest = out.slice(firstBreakIdx).replace(/^(?:\s|<br\/?>)+/gi, "");
+          if (rest.trim()) out = rest;
+        }
+      }
+    }
+
+    return out;
+  }
+
   function extractTgHeadlineClient(fullText) {
-    const lines = String(fullText || "")
+    const lines = stripAllEmojisClient(fullText)
       .split(/\n+/)
       .map(l => l.replace(/\s+/g, " ").trim())
       .filter(Boolean);
@@ -3910,10 +4150,11 @@
         const textNodes = Array.from(wrap.querySelectorAll(".tgme_widget_message_text, .tgme_widget_message_caption"));
         const cloneParts = textNodes.map(n => {
           const cl = n.cloneNode(true);
-          cl.querySelectorAll("tg-emoji, i.emoji").forEach(e => e.remove());
+          cl.querySelectorAll("tg-emoji, i.emoji, img.emoji").forEach(e => e.remove());
           return cl.innerHTML;
         });
-        const fullText = stripHtmlClient(cloneParts.join("<br><br>"));
+        const rawRichHtml = cloneParts.join("<br><br>");
+        const fullText = stripAllEmojisClient(stripHtmlClient(rawRichHtml)).replace(/[ \t]+/g, " ").trim();
         if (!fullText || fullText.length < 4) return;
         const title = extractTgHeadlineClient(fullText);
         if (!title) return;
@@ -3940,7 +4181,8 @@
           title,
           link,
           pubDate,
-          description: fullText.slice(0, 1500),
+          description: fullText.slice(0, 2200),
+          html: rawRichHtml.slice(0, 6500),
           image,
           sourceName: ch.name,
           feedId: ch.id
@@ -4042,12 +4284,13 @@
             return j.items.map(it => ({
               kind: "tg",
               channel: it.channel || ch.username,
-              title: String(it.title || "").trim(),
+              title: stripAllEmojisClient(it.title || "").replace(/\s+/g, " ").trim(),
               link: String(it.link || "").trim(),
               pubDate: String(it.pubDate || "").trim(),
-              description: String(it.description || "").trim(),
+              description: stripAllEmojisClient(it.description || "").trim(),
+              html: String(it.html || "").trim(),
               image: String(it.image || "").trim(),
-              sourceName: ch.name || j.channelTitle || `@${ch.username}`,
+              sourceName: ch.name || stripAllEmojisClient(j.channelTitle || "").trim() || `@${ch.username}`,
               feedId: ch.id
             })).filter(it => it.title);
           }
@@ -4075,7 +4318,7 @@
   function buildSourcesSignature(webFeeds, tgChannels) {
     const wSig = webFeeds.filter(f => f.enabled).map(f => f.url).join("|");
     const tSig = tgChannels.filter(c => c.enabled).map(c => c.username.toLowerCase()).join("|");
-    return `v2:${wSig}||${tSig}`;
+    return `v3:${wSig}||${tSig}`;
   }
 
   function loadCachedRssItems(webFeeds, tgChannels) {
@@ -4317,10 +4560,51 @@
     return null;
   }
 
+  async function fetchTelegramPostRichPreview(postUrl) {
+    if (!postUrl) return null;
+    if (_articlePreviewCache.has(postUrl)) return _articlePreviewCache.get(postUrl);
+    const workerBase = getWorkerOriginSafe();
+    if (!workerBase) return null;
+    try {
+      const ctrl = new AbortController();
+      const tmr = setTimeout(() => ctrl.abort(), 6500);
+      const res = await fetch(`${workerBase}/tg?url=${encodeURIComponent(postUrl)}`, { signal: ctrl.signal });
+      clearTimeout(tmr);
+      if (res.ok) {
+        const j = await res.json();
+        if (j && j.ok && (j.html || j.text)) {
+          const data = {
+            html: j.html || "",
+            excerpt: j.text || "",
+            image: Array.isArray(j.images) && j.images.length ? j.images[0] : ""
+          };
+          _articlePreviewCache.set(postUrl, data);
+          return data;
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
   function renderNewsPreviewContent(card, item, enriched = null, isLoading = false) {
     const isTg = item.kind === "tg";
+    card.classList.toggle("is-tg-card", isTg);
+
     const imgUrl = (enriched && enriched.image) || item.image || "";
-    const textBody = (enriched && enriched.excerpt) || item.description || tr("Откройте источник для просмотра полного содержания.", "Töliq matnni köriş uçun manbani oçing.");
+    const cleanTitle = stripAllEmojisClient(item.title || "").replace(/\s+/g, " ").trim();
+    const rawTgHtml = isTg ? ((enriched && enriched.html) || item.html || "") : "";
+    const tgRichHtml = rawTgHtml ? sanitizeTelegramPostHtml(rawTgHtml, cleanTitle) : "";
+
+    let plainBody = (enriched && enriched.excerpt) || item.description || tr("Откройте источник для просмотра полного содержания.", "Töliq matnni köriş uçun manbani oçing.");
+    if (isTg) {
+      plainBody = stripAllEmojisClient(plainBody).replace(/[ \t]+/g, " ").trim();
+      // Убираем дублирование заголовка в обычном текстовом фолбэке
+      const lines = plainBody.split(/\n+/);
+      if (lines.length > 1 && normCompareHeadline(lines[0]) === normCompareHeadline(cleanTitle)) {
+        plainBody = lines.slice(1).join("\n").trim();
+      }
+    }
+
     const timeStr = formatNewsShortTime(item.pubDate, item.ts);
     const safeLink = item.link || "#";
 
@@ -4345,18 +4629,22 @@
         </a>
       `;
 
+    const bodyBlockHtml = (isTg && tgRichHtml)
+      ? `<div class="atm-np-excerpt is-tg-rich">${tgRichHtml}</div>`
+      : `<div class="atm-np-excerpt">${esc(plainBody)}</div>`;
+
     card.innerHTML = `
       <div class="atm-np-img-wrap ${imgUrl ? "" : "hidden"}" id="atmNpImgWrap">
-        ${imgUrl ? `<img src="${esc(imgUrl)}" data-orig-src="${esc(imgUrl)}" alt="${esc(item.title)}" referrerpolicy="no-referrer" onerror="atmHandleNewsImgError(this)" />` : ""}
+        ${imgUrl ? `<img src="${esc(imgUrl)}" data-orig-src="${esc(imgUrl)}" alt="${esc(cleanTitle)}" referrerpolicy="no-referrer" onerror="atmHandleNewsImgError(this)" />` : ""}
       </div>
       <div class="atm-np-body">
         <div class="atm-np-meta">
           <span class="atm-news-src-pill ${isTg ? "is-tg" : ""}">${isTg ? NEWS_TG_SVG_SM : ""}<span>${esc(item.sourceName)}</span></span>
           <span>${esc(timeStr)}</span>
         </div>
-        <h4 class="atm-np-title">${esc(item.title)}</h4>
-        <div class="atm-np-excerpt">${esc(textBody)}</div>
-        ${isLoading ? `<div class="atm-np-loading">${tr("Загрузка текста с сайта...", "Saytdan matn yuklanmoqda...")}</div>` : ""}
+        <h4 class="atm-np-title">${esc(cleanTitle)}</h4>
+        ${bodyBlockHtml}
+        ${isLoading ? `<div class="atm-np-loading">${isTg ? tr("Загрузка оформления поста...", "Post formati yuklanmoqda...") : tr("Загрузка текста с сайта...", "Saytdan matn yuklanmoqda...")}</div>` : ""}
         <div class="atm-np-foot">${footHtml}</div>
       </div>
     `;
@@ -4364,8 +4652,8 @@
 
   function positionNewsPreviewCard(card, anchorEl) {
     const r = anchorEl.getBoundingClientRect();
-    const cw = card.offsetWidth || 400;
-    const ch = card.offsetHeight || 340;
+    const cw = card.offsetWidth || 420;
+    const ch = card.offsetHeight || 360;
     const pad = 12;
     let left = r.left + r.width / 2 - cw / 2;
     if (left < pad) left = pad;
@@ -4384,9 +4672,26 @@
     _npActiveItem = item;
     const card = ensureNewsPreviewCardEl();
     const isTg = item.kind === "tg";
-    const cached = (!isTg && item.link) ? _articlePreviewCache.get(item.link) : null;
-    const needFetch = Boolean(!isTg && item.link && !cached);
+    const cached = item.link ? _articlePreviewCache.get(item.link) : null;
 
+    if (isTg) {
+      const needTgRich = Boolean(!item.html && item.link && !cached);
+      renderNewsPreviewContent(card, item, cached, needTgRich);
+      card.classList.remove("hidden");
+      positionNewsPreviewCard(card, anchorEl);
+
+      if (needTgRich) {
+        fetchTelegramPostRichPreview(item.link).then((enriched) => {
+          if (_npActiveItem !== item || card.classList.contains("hidden")) return;
+          if (enriched && enriched.html) item.html = enriched.html;
+          renderNewsPreviewContent(card, item, enriched, false);
+          positionNewsPreviewCard(card, anchorEl);
+        });
+      }
+      return;
+    }
+
+    const needFetch = Boolean(item.link && !cached);
     renderNewsPreviewContent(card, item, cached, needFetch);
     card.classList.remove("hidden");
     positionNewsPreviewCard(card, anchorEl);
