@@ -85,7 +85,7 @@ const I18N = {
     tab_dorm_logs: "Записи по общежитию",
     tab_rent_logs: "Заметки по съемным квартирам",
     rent_modal_title: "Фиксация изучения съемной квартиры",
-    lbl_rent_student: "Студент (съемное жилье) *",
+    lbl_rent_student: "Студенты (съемное жилье) *",
     lbl_rent_address: "Адрес съемной квартиры",
     lbl_rent_landlord: "Владелец квартиры (Ф.И.О., тел.)",
     lbl_rent_relocation: "Комментарий по переселению",
@@ -352,7 +352,7 @@ const I18N = {
     tab_dorm_logs: "Yotoqxona qaydlari",
     tab_rent_logs: "Ijara xonadon qaydlari",
     rent_modal_title: "Ijara xonadonni örganişni qayd etiş",
-    lbl_rent_student: "Talaba (ijara xonadon) *",
+    lbl_rent_student: "Talabalar (ijara xonadon) *",
     lbl_rent_address: "Ijara xonadon manzili",
     lbl_rent_landlord: "Uy egasi (F.I.Ş., telefon)",
     lbl_rent_relocation: "Köçiş böyiça izoh",
@@ -1063,6 +1063,8 @@ function isUserInvolvedInLog(rec, uid) {
   if (!rec || !uid) return false;
   const effIds = getEffectiveTutorIdsForUser(uid);
   if (effIds.includes(rec.tutorId) || rec.authorId === uid) return true;
+  if (Array.isArray(rec.tutorIds) && rec.tutorIds.some(tid => effIds.includes(tid))) return true;
+  if (Array.isArray(rec.residents) && rec.residents.some(res => res && res.tutorId && effIds.includes(res.tutorId))) return true;
   if (Array.isArray(rec.collaborators) && rec.collaborators.some(c => c && c.type === "user" && c.id === uid)) return true;
   return Array.isArray(rec.entries) && rec.entries.some(e =>
     e && (e.authorId === uid || (Array.isArray(e.collaborators) && e.collaborators.some(c => c && c.type === "user" && c.id === uid)))
@@ -1477,7 +1479,7 @@ function buildPayloadForCurrentUser() {
       monitoring: appState.monitoring.filter(m => m.tutorId === currentUser.id),
       parentMeetings: appState.parentMeetings.filter(m => m.tutorId === currentUser.id),
       dormLogs: appState.dormLogs.filter(d => d.tutorId === currentUser.id),
-      rentLogs: appState.rentLogs.filter(r => r.tutorId === currentUser.id),
+      rentLogs: appState.rentLogs.filter(r => isUserInvolvedInLog(r, currentUser.id)),
     sportLogs: appState.sportLogs || [],
     dormPedagogueLogs: appState.dormPedagogueLogs || [],
     womensCouncilLogs: appState.womensCouncilLogs || [],
@@ -1509,7 +1511,7 @@ function buildPayloadForCurrentUser() {
     monitoring: appState.monitoring.filter(m => m.tutorId === currentUser.id),
     parentMeetings: appState.parentMeetings.filter(m => m.tutorId === currentUser.id),
     dormLogs: appState.dormLogs.filter(d => d.tutorId === currentUser.id),
-    rentLogs: appState.rentLogs.filter(r => r.tutorId === currentUser.id),
+    rentLogs: appState.rentLogs.filter(r => isUserInvolvedInLog(r, currentUser.id)),
     schedule: appState.schedule,
     calendarEvents: appState.calendarEvents.filter(ev => ev.userId === currentUser.id),
     blogPosts: appState.blogPosts.filter(b => b.userId === currentUser.id),
@@ -1581,7 +1583,7 @@ function syncSpecificTutorFolder(tutorId) {
     monitoring: appState.monitoring.filter(m => m.tutorId === tutorId),
     parentMeetings: appState.parentMeetings.filter(m => m.tutorId === tutorId),
     dormLogs: appState.dormLogs.filter(d => d.tutorId === tutorId),
-    rentLogs: appState.rentLogs.filter(r => r.tutorId === tutorId),
+    rentLogs: appState.rentLogs.filter(r => isUserInvolvedInLog(r, tutorId)),
     psychLogs: appState.psychLogs.filter(x => x.tutorId === tutorId || x.authorId === tutorId),
     preventiveLogs: appState.preventiveLogs.filter(x => x.tutorId === tutorId || x.authorId === tutorId),
     sportLogs: (appState.sportLogs || []).filter(x => isUserInvolvedInLog(x, tutorId)),
@@ -1848,7 +1850,7 @@ async function loadFromGoogleDrive() {
           monitoring: (incoming.monitoring || []).filter(m => m.tutorId === currentUser.id),
           parentMeetings: (incoming.parentMeetings || []).filter(m => m.tutorId === currentUser.id),
           dormLogs: (incoming.dormLogs || []).filter(d => d.tutorId === currentUser.id),
-          rentLogs: (incoming.rentLogs || []).filter(r => r.tutorId === currentUser.id),
+          rentLogs: (incoming.rentLogs || []).filter(r => isUserInvolvedInLog(r, currentUser.id)),
           psychLogs: (incoming.psychLogs || []).filter(x => x.tutorId === currentUser.id || x.authorId === currentUser.id),
           preventiveLogs: (incoming.preventiveLogs || []).filter(x => x.tutorId === currentUser.id || x.authorId === currentUser.id),
           sportLogs: (incoming.sportLogs || []).filter(x => isUserInvolvedInLog(x, currentUser.id)),
@@ -9196,16 +9198,416 @@ function renderDormLogsList() {
   });
 }
 
-// ==================== ЗАМЕТКИ ПО СЪЕМНЫМ КВАРТИРАМ ====================
+// ==================== ЗАМЕТКИ ПО СЪЕМНЫМ КВАРТИРАМ (МУЛЬТИВЫБОР КВАРТИР И ЖИЛЬЦОВ) ====================
 let rentListFilters = { search: "", tutors: [], categories: [], dateFrom: "", dateTo: "" };
 let rentModalState = {
+  studentIds: [],
   studentId: "",
   studentSearch: "",
   studentTutorFilter: "all",
   category: "Санитарно-гигиеническая ситуация",
   collaborators: [],
-  collabSearch: ""
+  collabSearch: "",
+  addressEditedManually: false,
+  landlordEditedManually: false,
+  gpsMapLink: ""
 };
+let rentQuickTargetState = {}; // logId -> "all" | [stId, ...]
+let rentAddResidentPickerOpen = ""; // logId of card where "+ жилец" picker is open
+let rentAddResidentSearch = "";
+
+function ensureRentMultiStudentStyles() {
+  if (document.getElementById("rentMultiStudentStyles")) return;
+  const st = document.createElement("style");
+  st.id = "rentMultiStudentStyles";
+  st.textContent = `
+    .rent-selected-chips-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin: -4px 0 12px 0;
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+    }
+    .rent-sel-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 8px 4px 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid rgba(255, 107, 61, 0.32);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.25;
+    }
+    .rent-sel-chip-grp {
+      color: var(--text-muted);
+      font-weight: 500;
+      font-size: 11px;
+    }
+    .rent-sel-chip-rm {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      border: none;
+      border-radius: 50%;
+      background: rgba(239, 68, 68, 0.1);
+      color: #ef4444;
+      cursor: pointer;
+      padding: 0;
+      transition: background-color 0.14s ease, transform 0.14s ease;
+    }
+    .rent-sel-chip-rm:hover {
+      background: rgba(239, 68, 68, 0.22);
+      transform: scale(1.06);
+    }
+    .rent-suggest-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 8px;
+      margin-bottom: 6px;
+      border-radius: 9px;
+      background: rgba(37, 99, 235, 0.08);
+      border: 1px solid rgba(37, 99, 235, 0.2);
+      font-size: 11.5px;
+      color: var(--text);
+    }
+    .rent-suggest-btn {
+      border: none;
+      background: var(--blue, #2563eb);
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 7px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .rent-suggest-btn:hover { opacity: 0.92; }
+    .rent-sim-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(37, 99, 235, 0.12);
+      color: var(--blue, #2563eb);
+      font-size: 10px;
+      font-weight: 700;
+      margin-left: 4px;
+      vertical-align: middle;
+    }
+    .rent-opt-check-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 7px 9px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: background-color 0.14s ease;
+    }
+    .rent-opt-check-row:hover {
+      background: var(--surface-alt);
+    }
+    .rent-opt-check-row.selected {
+      background: rgba(255, 107, 61, 0.08);
+    }
+    .rent-opt-check-row input[type="checkbox"] {
+      margin-top: 3px;
+      accent-color: var(--accent, #ff6b3d);
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .rent-apt-title-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .rent-apt-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      background: rgba(255, 107, 61, 0.12);
+      color: var(--accent, #ff6b3d);
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+    .rent-residents-section {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
+    }
+    .rent-residents-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .rent-residents-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .rent-res-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.14s ease, color 0.14s ease;
+    }
+    .rent-res-chip:hover {
+      border-color: var(--accent, #ff6b3d);
+      color: var(--accent, #ff6b3d);
+    }
+    .rent-add-res-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px dashed rgba(37, 99, 235, 0.45);
+      background: rgba(37, 99, 235, 0.06);
+      color: var(--blue, #2563eb);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 0.14s ease;
+    }
+    .rent-add-res-btn:hover {
+      background: rgba(37, 99, 235, 0.14);
+    }
+    .rent-add-res-picker {
+      margin-top: 8px;
+      padding: 8px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    .rent-entry-targets {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-bottom: 6px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .rent-entry-target-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 1.5px 7px;
+      border-radius: 999px;
+      background: rgba(37, 99, 235, 0.09);
+      border: 1px solid rgba(37, 99, 235, 0.22);
+      color: var(--blue, #2563eb);
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+    .rent-entry-target-pill.all {
+      background: rgba(16, 185, 129, 0.1);
+      border-color: rgba(16, 185, 129, 0.26);
+      color: var(--emerald, #059669);
+    }
+    .rent-quick-targets-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+    }
+    .rent-quick-targets-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+    .rent-quick-targets-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .rent-qt-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .rent-qt-chip:hover {
+      border-color: var(--accent, #ff6b3d);
+      color: var(--text);
+    }
+    .rent-qt-chip.active {
+      background: rgba(255, 107, 61, 0.12);
+      border-color: var(--accent, #ff6b3d);
+      color: var(--accent, #ff6b3d);
+      font-weight: 700;
+    }
+    .rent-qt-chip.is-all.active {
+      background: rgba(16, 185, 129, 0.13);
+      border-color: #10b981;
+      color: #059669;
+    }
+    body.dark .rent-qt-chip.is-all.active {
+      color: #34d399;
+    }
+  `;
+  document.head.appendChild(st);
+}
+
+function normalizeRentAddressKey(raw) {
+  return String(raw || "")
+    .toLowerCase()
+    .replace(/[öo]['`‘’ʻʼ]?/g, "o")
+    .replace(/[ğg]['`‘’ʻʼ]?/g, "g")
+    .replace(/ş/g, "sh")
+    .replace(/ç/g, "ch")
+    .replace(/["'«»“”„.,;:()\-_]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function isRentAddressSimilar(addrA, addrB) {
+  const a = normalizeRentAddressKey(addrA);
+  const b = normalizeRentAddressKey(addrB);
+  if (!a || !b || a.length < 4 || b.length < 4) return false;
+  if (a === b) return true;
+  if ((a.length >= 8 && b.includes(a)) || (b.length >= 8 && a.includes(b))) return true;
+
+  const stop = new Set(["samarqand", "samarkand", "shahar", "shahri", "sh", "viloyati", "mfy", "mahalla", "mahallasi", "kochasi", "kocha", "ul", "uy", "dom", "kv", "g"]);
+  const tokA = a.split(" ").filter(w => w.length >= 2 && !stop.has(w));
+  const tokB = b.split(" ").filter(w => w.length >= 2 && !stop.has(w));
+  if (!tokA.length || !tokB.length) return false;
+
+  const setB = new Set(tokB);
+  let common = 0;
+  tokA.forEach(w => {
+    if (setB.has(w) || tokB.some(wb => (w.length >= 4 && wb.startsWith(w)) || (wb.length >= 4 && w.startsWith(wb)))) {
+      common++;
+    }
+  });
+  const ratio = common / Math.min(tokA.length, tokB.length);
+  return common >= 2 && ratio >= 0.6;
+}
+
+function getRentLogResidents(r) {
+  if (!r) return [];
+  const byId = new Map();
+  const students = appState.students || [];
+
+  const pushRes = (id, fallbackName, fallbackGroup, fallbackTutorId) => {
+    const cleanId = String(id || "").trim();
+    const live = cleanId ? students.find(s => s.id === cleanId) : null;
+    const key = cleanId || `name_${String(fallbackName || "").toLowerCase()}`;
+    if (!key || byId.has(key)) return;
+    byId.set(key, {
+      id: cleanId || "",
+      name: live ? live.name : (fallbackName || "—"),
+      group: live ? (live.group || "") : (fallbackGroup || ""),
+      tutorId: live ? (live.tutorId || "") : (fallbackTutorId || r.tutorId || ""),
+      mapLink: live && live.mapLink ? live.mapLink : ""
+    });
+  };
+
+  if (Array.isArray(r.residents) && r.residents.length) {
+    r.residents.forEach(res => {
+      if (res) pushRes(res.id, res.name, res.group, res.tutorId);
+    });
+  }
+  if (Array.isArray(r.studentIds) && r.studentIds.length) {
+    r.studentIds.forEach(sid => {
+      if (sid) pushRes(sid, "", "", r.tutorId);
+    });
+  }
+  if (!byId.size && (r.studentId || r.studentName)) {
+    pushRes(r.studentId, r.studentName, r.studentGroup, r.tutorId);
+  }
+  return [...byId.values()];
+}
+
+function rentLogIncludesStudent(r, studentId) {
+  if (!r || !studentId) return false;
+  if (r.studentId === studentId) return true;
+  if (Array.isArray(r.studentIds) && r.studentIds.includes(studentId)) return true;
+  if (Array.isArray(r.residents) && r.residents.some(res => res && res.id === studentId)) return true;
+  return false;
+}
+
+function isRentApartmentCard(r) {
+  if (!r) return false;
+  const residents = getRentLogResidents(r);
+  return residents.length > 1 || r.isApartmentCard === true;
+}
+
+function getRentLogDisplayTitle(r) {
+  if (!r) return t("Съемная квартира", "Ijara xonadon");
+  const residents = getRentLogResidents(r);
+  if (residents.length > 1 || r.isApartmentCard) {
+    const addr = String(r.address || "").trim();
+    return addr || `${t("Съемная квартира", "Ijara xonadon")} (${residents.length})`;
+  }
+  if (residents.length === 1) {
+    return `${residents[0].name}${residents[0].group ? ` (${residents[0].group})` : ""}`;
+  }
+  return r.address || r.studentName || t("Съемная квартира", "Ijara xonadon");
+}
+
+function getRentLogMapLink(r) {
+  if (!r) return "";
+  if (r.mapLink && /^https?:\/\//i.test(String(r.mapLink).trim())) {
+    return String(r.mapLink).trim();
+  }
+  const residents = getRentLogResidents(r);
+  for (let i = 0; i < residents.length; i++) {
+    const ml = residents[i].mapLink ? String(residents[i].mapLink).trim() : "";
+    if (ml && /^https?:\/\//i.test(ml)) return ml;
+  }
+  return "";
+}
+
+function getRentLogTutorIds(r) {
+  if (!r) return [];
+  const set = new Set();
+  if (r.tutorId) set.add(r.tutorId);
+  if (Array.isArray(r.tutorIds)) r.tutorIds.forEach(tid => { if (tid) set.add(tid); });
+  getRentLogResidents(r).forEach(res => { if (res.tutorId) set.add(res.tutorId); });
+  return [...set];
+}
 
 function getRentCheckCategories() {
   return DORM_CHECK_CATEGORIES
@@ -9221,7 +9623,69 @@ function getAvailableRentStudents(tutorFilterId = "all") {
   return scoped;
 }
 
+function ensureRentSelectedChipsBar() {
+  let bar = document.getElementById("rentSelectedStudentsChips");
+  if (!bar) {
+    const selWrap = document.getElementById("rentStudentSelectWrap");
+    const gridRow = selWrap ? selWrap.closest(".form-grid-2") : null;
+    if (gridRow && gridRow.parentNode) {
+      bar = document.createElement("div");
+      bar.id = "rentSelectedStudentsChips";
+      bar.className = "rent-selected-chips-bar hidden";
+      gridRow.insertAdjacentElement("afterend", bar);
+    }
+  }
+  return bar;
+}
+
+function renderRentSelectedStudentsChipsBar() {
+  const bar = ensureRentSelectedChipsBar();
+  if (!bar) return;
+  const ids = rentModalState.studentIds || [];
+  if (!ids.length) {
+    bar.innerHTML = "";
+    bar.classList.add("hidden");
+    return;
+  }
+  const students = ids.map(id => (appState.students || []).find(s => s.id === id)).filter(Boolean);
+  bar.classList.remove("hidden");
+  bar.innerHTML = students.map(s => `
+    <span class="rent-sel-chip">
+      <span>${s.name}</span>
+      ${s.group ? `<span class="rent-sel-chip-grp">(${s.group})</span>` : ""}
+      <button type="button" class="rent-sel-chip-rm" onclick="toggleRentModalStudent('${s.id}', false)" title="${t("Убрать", "Olib taşlaş")}">
+        <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>
+      </button>
+    </span>
+  `).join("");
+}
+
+function syncRentAddressAndLandlordFromSelection() {
+  const ids = rentModalState.studentIds || [];
+  const selectedStudents = ids.map(id => (appState.students || []).find(s => s.id === id)).filter(Boolean);
+  const addrEl = document.getElementById("rentAddressInput");
+  const llEl = document.getElementById("rentLandlordInput");
+
+  // Выбираем наиболее полные данные из карточек выбранных студентов (они живут в одной квартире)
+  const bestAddress = selectedStudents
+    .map(s => String(s.address || "").trim())
+    .filter(Boolean)
+    .sort((a, b) => b.length - a.length)[0] || "";
+  const bestLandlord = selectedStudents
+    .map(s => String(s.landlord || "").trim())
+    .filter(Boolean)
+    .sort((a, b) => b.length - a.length)[0] || "";
+
+  if (addrEl && (!rentModalState.addressEditedManually || !addrEl.value.trim())) {
+    addrEl.value = bestAddress;
+  }
+  if (llEl && (!rentModalState.landlordEditedManually || !llEl.value.trim())) {
+    llEl.value = bestLandlord;
+  }
+}
+
 function openRentLogModal() {
+  ensureRentMultiStudentStyles();
   const rentStudents = getAvailableRentStudents();
   if (!rentStudents.length) {
     showToast(t("Нет студентов, проживающих на съемной квартире", "Ijara xonadonda yaşovçi talabalar topilmadi"));
@@ -9229,23 +9693,44 @@ function openRentLogModal() {
   }
 
   rentModalState = {
+    studentIds: [],
     studentId: "",
     studentSearch: "",
     studentTutorFilter: "all",
     category: DORM_CHECK_CATEGORIES[0].value,
     collaborators: [],
-    collabSearch: ""
+    collabSearch: "",
+    addressEditedManually: false,
+    landlordEditedManually: false,
+    gpsMapLink: ""
   };
 
   document.getElementById("rentDateInput").value = new Date().toISOString().slice(0, 10);
-  document.getElementById("rentAddressInput").value = "";
-  document.getElementById("rentLandlordInput").value = "";
+  const addrInp = document.getElementById("rentAddressInput");
+  const llInp = document.getElementById("rentLandlordInput");
+  addrInp.value = "";
+  llInp.value = "";
+  if (!addrInp.dataset.manualBound) {
+    addrInp.dataset.manualBound = "1";
+    addrInp.addEventListener("input", () => {
+      rentModalState.addressEditedManually = Boolean(addrInp.value.trim());
+    });
+  }
+  if (!llInp.dataset.manualBound) {
+    llInp.dataset.manualBound = "1";
+    llInp.addEventListener("input", () => {
+      rentModalState.landlordEditedManually = Boolean(llInp.value.trim());
+    });
+  }
+
   document.getElementById("rentRelocationInput").value = "";
   document.getElementById("rentConflictTextInput").value = "";
   document.getElementById("rentNotesInput").value = "";
   const _rdi = document.getElementById("rentDebtAmountInput"); if (_rdi) _rdi.value = "";
+  const rps = document.getElementById("rentVisitPhotoStatus"); if (rps) rps.textContent = "";
 
   renderRentStudentSelect(false);
+  renderRentSelectedStudentsChipsBar();
 
   const catOpts = getRentCheckCategories();
   const onCatChange = (v) => {
@@ -9264,10 +9749,15 @@ function renderRentStudentSelect(keepOpen = false) {
   const wrap = document.getElementById("rentStudentSelectWrap");
   if (!wrap) return;
   const wasOpen = keepOpen || wrap.classList.contains("open");
-  const picked = (appState.students || []).find(s => s.id === rentModalState.studentId);
-  const currentLabel = picked
-    ? `${picked.name} (${picked.group})`
-    : t("Выберите студента...", "Talabani tanlang...");
+  const ids = rentModalState.studentIds || [];
+  const pickedList = ids.map(id => (appState.students || []).find(s => s.id === id)).filter(Boolean);
+
+  let currentLabel = t("Выберите студента(ов)...", "Talaba(lar)ni tanlang...");
+  if (pickedList.length === 1) {
+    currentLabel = `${pickedList[0].name} (${pickedList[0].group})`;
+  } else if (pickedList.length > 1) {
+    currentLabel = `${t("Выбрано студентов", "Tanlangan talabalar")}: ${pickedList.length}`;
+  }
 
   const tutors = (appState.users || []).filter(u => u.role === "tutor");
   const activeRentTutorObj = tutors.find(tr => tr.id === rentModalState.studentTutorFilter);
@@ -9296,13 +9786,14 @@ function renderRentStudentSelect(keepOpen = false) {
 
   wrap.innerHTML = `
     <div class="cs-trigger" onclick="toggleCustomSelect('rentStudentSelectWrap'); setTimeout(() => { const i = document.getElementById('rentStudentSearchDropdown'); if(i) i.focus(); }, 30);">
-      <span>${currentLabel}</span>
-      <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6l6 -6"/></svg>
+      <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${currentLabel}</span>
+      <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M6 9l6 6l6 -6"/></svg>
     </div>
-    <div class="cs-menu" style="max-height:none; overflow:visible; min-width:100%; width:max-content; max-width:340px; padding:8px;" onclick="event.stopPropagation()">
+    <div class="cs-menu" style="max-height:none; overflow:visible; min-width:100%; width:max-content; max-width:380px; padding:8px;" onclick="event.stopPropagation()">
       <input type="text" id="rentStudentSearchDropdown" class="tg-tag-search-input" placeholder="${t("Поиск по Ф.И.О., группе или адресу...", "F.I.Ş., guruh yoki manzil böyiça qidiriş...")}" value="${(rentModalState.studentSearch || "").replace(/"/g, '&quot;')}" oninput="onRentStudentDropdownSearch(this.value)" />
       ${tutorSelectHtml}
-      <div id="rentStudentOptionsList" class="tg-tag-search-list"></div>
+      <div id="rentStudentSuggestBox"></div>
+      <div id="rentStudentOptionsList" class="tg-tag-search-list" style="max-height:240px;"></div>
     </div>
   `;
 
@@ -9320,21 +9811,75 @@ function onRentStudentTutorFilterChange(tutorId) {
   renderRentStudentOptionsList();
 }
 
+function selectAllSimilarRentStudents() {
+  const list = getAvailableRentStudents(rentModalState.studentTutorFilter);
+  const selectedIds = rentModalState.studentIds || [];
+  const selectedObjs = selectedIds.map(id => (appState.students || []).find(s => s.id === id)).filter(Boolean);
+  if (!selectedObjs.length) return;
+
+  const refAddrs = selectedObjs.map(s => s.address || "").filter(Boolean);
+  if (!refAddrs.length) return;
+
+  list.forEach(s => {
+    if (!selectedIds.includes(s.id) && refAddrs.some(ra => isRentAddressSimilar(ra, s.address || ""))) {
+      selectedIds.push(s.id);
+    }
+  });
+  rentModalState.studentIds = [...new Set(selectedIds)];
+  rentModalState.studentId = rentModalState.studentIds[0] || "";
+  syncRentAddressAndLandlordFromSelection();
+  renderRentSelectedStudentsChipsBar();
+  renderRentStudentSelect(true);
+}
+
 function renderRentStudentOptionsList() {
   const listEl = document.getElementById("rentStudentOptionsList");
+  const sugBox = document.getElementById("rentStudentSuggestBox");
   if (!listEl) return;
 
   const list = getAvailableRentStudents(rentModalState.studentTutorFilter);
   const q = (rentModalState.studentSearch || "").trim().toLowerCase();
-  const checkSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="flex-shrink:0;"><path d="M5 12l5 5l10 -10"/></svg>';
+  const selectedIds = rentModalState.studentIds || [];
+  const selectedSet = new Set(selectedIds);
+  const selectedObjs = selectedIds.map(id => (appState.students || []).find(s => s.id === id)).filter(Boolean);
+  const refAddrs = selectedObjs.map(s => s.address || "").filter(Boolean);
 
-  const filtered = list.filter(s => {
+  const isSimilarToPicked = (st) => {
+    if (!refAddrs.length || selectedSet.has(st.id)) return false;
+    return refAddrs.some(ra => isRentAddressSimilar(ra, st.address || ""));
+  };
+
+  // Подсказка для быстрого выбора соседей с похожим адресом
+  const similarUnselected = refAddrs.length ? list.filter(isSimilarToPicked) : [];
+  if (sugBox) {
+    if (similarUnselected.length > 0) {
+      sugBox.innerHTML = `
+        <div class="rent-suggest-bar">
+          <span>${t("Найдено с похожим адресом", "Öxşaş manzilli talabalar")}: <strong>${similarUnselected.length}</strong></span>
+          <button type="button" class="rent-suggest-btn" onclick="selectAllSimilarRentStudents()">${t("Выбрать всех", "Barçasini tanlaş")}</button>
+        </div>
+      `;
+    } else {
+      sugBox.innerHTML = "";
+    }
+  }
+
+  let filtered = list.filter(s => {
     if (!q) return true;
     return (
       (s.name || "").toLowerCase().includes(q) ||
       (s.group || "").toLowerCase().includes(q) ||
-      (s.address || "").toLowerCase().includes(q)
+      (s.address || "").toLowerCase().includes(q) ||
+      (s.landlord || "").toLowerCase().includes(q)
     );
+  });
+
+  // Умная сортировка: выбранные -> с похожим адресом -> остальные
+  filtered.sort((a, b) => {
+    const aSel = selectedSet.has(a.id) ? 0 : (isSimilarToPicked(a) ? 1 : 2);
+    const bSel = selectedSet.has(b.id) ? 0 : (isSimilarToPicked(b) ? 1 : 2);
+    if (aSel !== bSel) return aSel - bSel;
+    return String(a.name || "").localeCompare(String(b.name || ""));
   });
 
   if (!filtered.length) {
@@ -9342,29 +9887,47 @@ function renderRentStudentOptionsList() {
     return;
   }
 
-  listEl.innerHTML = filtered.map(s => `
-    <div class="cs-option ${rentModalState.studentId === s.id ? 'selected' : ''}" style="align-items:flex-start;" onclick="selectRentModalStudent('${s.id}')">
-      <div style="min-width:0; flex:1;">
-        <div style="font-weight:700;">${s.name}</div>
-        <div class="st-meta" style="white-space:normal; font-size:11px; line-height:1.25;">${s.group} • ${s.address || t("Адрес не указан", "Manzil kiritilmagan")}</div>
-      </div>
-      ${rentModalState.studentId === s.id ? checkSvg : ''}
-    </div>
-  `).join("");
+  listEl.innerHTML = filtered.map(s => {
+    const isSel = selectedSet.has(s.id);
+    const isSim = !isSel && isSimilarToPicked(s);
+    return `
+      <label class="rent-opt-check-row ${isSel ? 'selected' : ''}" onclick="event.stopPropagation()">
+        <input type="checkbox" ${isSel ? "checked" : ""} onchange="toggleRentModalStudent('${s.id}', true)" />
+        <div style="min-width:0; flex:1;">
+          <div style="font-weight:700; font-size:13px; line-height:1.25;">
+            <span>${s.name}</span>
+            ${isSim ? `<span class="rent-sim-pill">${t("Похожий адрес", "Öxşaş manzil")}</span>` : ""}
+          </div>
+          <div class="st-meta" style="white-space:normal; font-size:11px; line-height:1.25; margin-top:2px;">${s.group} • ${s.address || t("Адрес не указан", "Manzil kiritilmagan")}</div>
+        </div>
+      </label>
+    `;
+  }).join("");
 }
 
-function selectRentModalStudent(stId) {
+function toggleRentModalStudent(stId, keepOpen = true) {
   const st = (appState.students || []).find(s => s.id === stId);
   if (!st) return;
-  rentModalState.studentId = st.id;
-  rentModalState.studentSearch = "";
-  const wrap = document.getElementById("rentStudentSelectWrap");
-  if (wrap) wrap.classList.remove("open");
+  const arr = Array.isArray(rentModalState.studentIds) ? [...rentModalState.studentIds] : [];
+  if (arr.includes(stId)) {
+    rentModalState.studentIds = arr.filter(id => id !== stId);
+  } else {
+    rentModalState.studentIds = [...arr, stId];
+  }
+  rentModalState.studentId = rentModalState.studentIds[0] || "";
 
-  // Автоматический парсинг адреса и владельца из карточки выбранного студента
-  document.getElementById("rentAddressInput").value = st.address || "";
-  document.getElementById("rentLandlordInput").value = st.landlord || "";
-  renderRentStudentSelect(false);
+  if (!rentModalState.studentIds.length) {
+    rentModalState.addressEditedManually = false;
+    rentModalState.landlordEditedManually = false;
+  }
+  syncRentAddressAndLandlordFromSelection();
+  renderRentSelectedStudentsChipsBar();
+  renderRentStudentSelect(keepOpen);
+}
+
+// Совместимость со старым именем функции
+function selectRentModalStudent(stId) {
+  toggleRentModalStudent(stId, true);
 }
 
 function ensureRentDebtField() {
@@ -9521,18 +10084,27 @@ function getRentLogEntries(r) {
 }
 
 function saveRentLog() {
-  const st = (appState.students || []).find(s => s.id === rentModalState.studentId);
+  const selectedIds = Array.isArray(rentModalState.studentIds) && rentModalState.studentIds.length
+    ? [...new Set(rentModalState.studentIds)]
+    : (rentModalState.studentId ? [rentModalState.studentId] : []);
+  const selectedStudents = selectedIds.map(id => (appState.students || []).find(s => s.id === id)).filter(Boolean);
   const notes = document.getElementById("rentNotesInput").value.trim();
-  if (!st || !notes) {
-    showToast(t("Выберите студента и введите текст дневника", "Talabani tanlang va kundalik matnini kiriting"));
+
+  if (!selectedStudents.length || !notes) {
+    showToast(t("Выберите хотя бы одного студента и введите текст дневника", "Kamida bitta talabani tanlang va kundalik matnini kiriting"));
     return;
   }
 
-  const address = document.getElementById("rentAddressInput").value.trim() || st.address || "";
-  const landlord = document.getElementById("rentLandlordInput").value.trim() || st.landlord || "";
+  const primarySt = selectedStudents[0];
+  const fallbackAddr = selectedStudents.map(s => String(s.address || "").trim()).filter(Boolean).sort((a, b) => b.length - a.length)[0] || "";
+  const fallbackLandlord = selectedStudents.map(s => String(s.landlord || "").trim()).filter(Boolean).sort((a, b) => b.length - a.length)[0] || "";
+  const address = document.getElementById("rentAddressInput").value.trim() || fallbackAddr;
+  const landlord = document.getElementById("rentLandlordInput").value.trim() || fallbackLandlord;
+  const mapLink = rentModalState.gpsMapLink || (selectedStudents.find(s => s.mapLink && /^https?:\/\//i.test(s.mapLink.trim()))?.mapLink || "");
   const entryDate = document.getElementById("rentDateInput").value || new Date().toISOString().slice(0, 10);
   const nowTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
+  const targetStudents = selectedStudents.map(s => ({ id: s.id, name: s.name, group: s.group || "" }));
   const newEntry = {
     date: entryDate,
     time: nowTime,
@@ -9541,6 +10113,8 @@ function saveRentLog() {
     relocationNote: rentModalState.category === "Запрос о переселении" ? document.getElementById("rentRelocationInput").value.trim() : "",
     collaborators: rentModalState.category === "Профилактическая беседа" ? [...rentModalState.collaborators] : [],
     conflictText: rentModalState.category === "Конфликт с..." ? document.getElementById("rentConflictTextInput").value.trim() : "",
+    targetStudentIds: selectedStudents.map(s => s.id),
+    targetStudents,
     notes,
     photo: _pendingRentVisitPhoto || ""
   };
@@ -9553,38 +10127,252 @@ function saveRentLog() {
   _pendingRentVisitPhoto = "";
   const rps = document.getElementById("rentVisitPhotoStatus"); if (rps) rps.textContent = "";
 
-  // Если карточка по этой квартире/студенту уже существует — продолжаем дневник в ней
-  const existing = (appState.rentLogs || []).find(r => r.studentId === st.id);
+  // Ищем существующую карточку квартиры (по совпадению жильцов или точному нормализованному адресу)
+  const normAddr = normalizeRentAddressKey(address);
+  const existing = (appState.rentLogs || []).find(r => {
+    const overlapStudent = selectedStudents.some(s => rentLogIncludesStudent(r, s.id));
+    if (overlapStudent) return true;
+    if (normAddr && normAddr.length >= 6 && normalizeRentAddressKey(r.address || "") === normAddr) return true;
+    return false;
+  });
+
+  const syncTutors = new Set();
+  selectedStudents.forEach(s => { if (s.tutorId) syncTutors.add(s.tutorId); });
+  if (currentUser && currentUser.id) syncTutors.add(currentUser.id);
+
   if (existing) {
     if (!Array.isArray(existing.entries)) existing.entries = getRentLogEntries(existing);
+    const mergedMap = new Map();
+    getRentLogResidents(existing).forEach(res => {
+      if (res.id) mergedMap.set(res.id, { id: res.id, name: res.name, group: res.group, tutorId: res.tutorId });
+    });
+    selectedStudents.forEach(s => {
+      mergedMap.set(s.id, { id: s.id, name: s.name, group: s.group || "", tutorId: s.tutorId || "" });
+    });
+    const mergedResidents = [...mergedMap.values()];
+    const mergedIds = mergedResidents.map(x => x.id);
+    const mergedGroups = [...new Set(mergedResidents.map(x => x.group).filter(Boolean))];
+    const mergedTutorIds = [...new Set([existing.tutorId, ...(existing.tutorIds || []), ...mergedResidents.map(x => x.tutorId), currentUser.id].filter(Boolean))];
+    mergedTutorIds.forEach(tid => syncTutors.add(tid));
+
+    existing.residents = mergedResidents;
+    existing.studentIds = mergedIds;
+    existing.studentId = mergedIds[0] || existing.studentId;
+    existing.studentName = mergedResidents.map(x => x.name).join(", ");
+    existing.studentGroup = mergedGroups.join(", ");
+    existing.tutorIds = mergedTutorIds;
+    existing.isApartmentCard = mergedResidents.length > 1;
+    if (address) existing.address = address;
+    if (landlord) existing.landlord = landlord;
+    if (mapLink) existing.mapLink = mapLink;
     existing.entries.push(newEntry);
     existing.date = entryDate;
     existing.category = rentModalState.category;
-    if (address) existing.address = address;
-    if (landlord) existing.landlord = landlord;
+
     saveState();
-    syncSpecificTutorFolder(existing.tutorId);
+    syncTutors.forEach(tid => syncSpecificTutorFolder(tid));
   } else {
+    const residents = selectedStudents.map(s => ({
+      id: s.id,
+      name: s.name,
+      group: s.group || "",
+      tutorId: s.tutorId || ""
+    }));
+    const uniqueGroups = [...new Set(residents.map(x => x.group).filter(Boolean))];
+    const tutorIds = [...new Set([primarySt.tutorId, ...residents.map(x => x.tutorId), currentUser.id].filter(Boolean))];
+    tutorIds.forEach(tid => syncTutors.add(tid));
+
     const rec = {
       id: `rent_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
-      tutorId: st.tutorId || currentUser.id,
-      studentId: st.id,
-      studentName: st.name,
-      studentGroup: st.group,
+      tutorId: primarySt.tutorId || currentUser.id,
+      tutorIds,
+      studentId: primarySt.id,
+      studentIds: residents.map(x => x.id),
+      residents,
+      isApartmentCard: residents.length > 1,
+      studentName: residents.map(x => x.name).join(", "),
+      studentGroup: uniqueGroups.join(", "),
       address,
       landlord,
+      mapLink,
       date: entryDate,
       category: rentModalState.category,
       entries: [newEntry]
     };
     appState.rentLogs.unshift(rec);
     saveState();
-    syncSpecificTutorFolder(rec.tutorId);
+    syncTutors.forEach(tid => syncSpecificTutorFolder(tid));
   }
 
   closeModal("rentDiaryModal");
   renderDiariesSection();
   showToast(t("Запись добавлена в дневник съемной квартиры", "Qayd ijara xonadon kundaligiga qöşildi"));
+}
+
+function toggleRentQuickTargetStudent(logId, studentId) {
+  const rec = (appState.rentLogs || []).find(r => r.id === logId);
+  if (!rec) return;
+  const residents = getRentLogResidents(rec);
+  const allIds = residents.map(x => x.id).filter(Boolean);
+
+  if (studentId === "__all__") {
+    rentQuickTargetState[logId] = "all";
+  } else {
+    const cur = rentQuickTargetState[logId];
+    if (!cur || cur === "all") {
+      // 1 клик из режима «Все» сразу выделяет одного конкретного студента
+      rentQuickTargetState[logId] = [studentId];
+    } else if (cur.includes(studentId)) {
+      const next = cur.filter(id => id !== studentId);
+      rentQuickTargetState[logId] = next.length ? next : "all";
+    } else {
+      const next = [...cur, studentId];
+      rentQuickTargetState[logId] = (allIds.length > 0 && next.length >= allIds.length) ? "all" : next;
+    }
+  }
+  renderRentQuickTargetsBar(logId);
+}
+
+function renderRentQuickTargetsBar(logId) {
+  const wrap = document.getElementById(`rentQuickTargetsWrap_${logId}`);
+  if (!wrap) return;
+  const rec = (appState.rentLogs || []).find(r => r.id === logId);
+  if (!rec) return;
+  const residents = getRentLogResidents(rec);
+  if (residents.length <= 1) {
+    wrap.classList.add("hidden");
+    wrap.innerHTML = "";
+    return;
+  }
+
+  const cur = rentQuickTargetState[logId] || "all";
+  const isAll = cur === "all";
+  const checkSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12l5 5l10 -10"/></svg>`;
+
+  wrap.classList.remove("hidden");
+  wrap.innerHTML = `
+    <div class="rent-quick-targets-label">${t("Выделите студента(ов), к которым относится запись:", "Qayd qaysi talaba(lar)ga tegişli ekanini tanlang:")}</div>
+    <div class="rent-quick-targets-chips">
+      <button type="button" class="rent-qt-chip is-all ${isAll ? "active" : ""}" onclick="toggleRentQuickTargetStudent('${logId}', '__all__')">
+        ${isAll ? checkSvg : ""}
+        <span>${t("Все жильцы", "Barçasi")} (${residents.length})</span>
+      </button>
+      ${residents.map(res => {
+        const picked = !isAll && Array.isArray(cur) && cur.includes(res.id);
+        const shortName = String(res.name || "").split(" ").slice(0, 2).join(" ");
+        return `
+          <button type="button" class="rent-qt-chip ${picked ? "active" : ""}" onclick="toggleRentQuickTargetStudent('${logId}', '${res.id}')" title="${(res.name || "").replace(/"/g, '&quot;')}">
+            ${picked ? checkSvg : ""}
+            <span>${shortName}</span>
+          </button>
+        `;
+      }).join("")}
+    </div>
+  `;
+}
+
+function toggleRentCardAddResidentPicker(logId) {
+  if (rentAddResidentPickerOpen === logId) {
+    rentAddResidentPickerOpen = "";
+    rentAddResidentSearch = "";
+  } else {
+    rentAddResidentPickerOpen = logId;
+    rentAddResidentSearch = "";
+  }
+  renderRentLogsList();
+  if (rentAddResidentPickerOpen === logId) {
+    setTimeout(() => {
+      const inp = document.getElementById(`rentAddResSearch_${logId}`);
+      if (inp) inp.focus();
+    }, 30);
+  }
+}
+
+function onRentCardAddResidentSearch(logId, val) {
+  rentAddResidentSearch = val || "";
+  renderRentCardAddResidentOptions(logId);
+}
+
+function renderRentCardAddResidentOptions(logId) {
+  const listEl = document.getElementById(`rentAddResList_${logId}`);
+  const rec = (appState.rentLogs || []).find(r => r.id === logId);
+  if (!listEl || !rec) return;
+
+  const existingIds = new Set(getRentLogResidents(rec).map(x => x.id).filter(Boolean));
+  const q = (rentAddResidentSearch || "").trim().toLowerCase();
+  const candidates = getAvailableRentStudents("all").filter(s => !existingIds.has(s.id));
+
+  let matched = candidates.filter(s => {
+    if (!q) return true;
+    return (
+      (s.name || "").toLowerCase().includes(q) ||
+      (s.group || "").toLowerCase().includes(q) ||
+      (s.address || "").toLowerCase().includes(q)
+    );
+  });
+
+  matched.sort((a, b) => {
+    const aSim = isRentAddressSimilar(rec.address || "", a.address || "") ? 0 : 1;
+    const bSim = isRentAddressSimilar(rec.address || "", b.address || "") ? 0 : 1;
+    if (aSim !== bSim) return aSim - bSim;
+    return String(a.name || "").localeCompare(String(b.name || ""));
+  });
+
+  if (!matched.length) {
+    listEl.innerHTML = `<div class="st-meta" style="padding:6px 8px;">${t("Подходящих студентов не найдено", "Mos talabalar topilmadi")}</div>`;
+    return;
+  }
+
+  listEl.innerHTML = matched.slice(0, 12).map(s => {
+    const isSim = isRentAddressSimilar(rec.address || "", s.address || "");
+    return `
+      <div class="cs-option" style="align-items:flex-start; padding:6px 8px;" onclick="addResidentToRentCard('${logId}', '${s.id}')">
+        <div style="min-width:0; flex:1;">
+          <div style="font-weight:700; font-size:12.5px;">
+            <span>${s.name}</span>
+            ${isSim ? `<span class="rent-sim-pill">${t("Похожий адрес", "Öxşaş manzil")}</span>` : ""}
+          </div>
+          <div class="st-meta" style="font-size:11px; white-space:normal;">${s.group} • ${s.address || t("Адрес не указан", "Manzil kiritilmagan")}</div>
+        </div>
+        <span style="color:var(--blue, #2563eb); font-weight:800; font-size:14px;">+</span>
+      </div>
+    `;
+  }).join("");
+}
+
+function addResidentToRentCard(logId, studentId) {
+  const rec = (appState.rentLogs || []).find(r => r.id === logId);
+  const st = (appState.students || []).find(s => s.id === studentId);
+  if (!rec || !st) return;
+
+  const curResidents = getRentLogResidents(rec);
+  if (curResidents.some(x => x.id === st.id)) return;
+
+  const nextResidents = [
+    ...curResidents.map(x => ({ id: x.id, name: x.name, group: x.group, tutorId: x.tutorId })),
+    { id: st.id, name: st.name, group: st.group || "", tutorId: st.tutorId || "" }
+  ];
+  const nextIds = nextResidents.map(x => x.id).filter(Boolean);
+  const nextGroups = [...new Set(nextResidents.map(x => x.group).filter(Boolean))];
+  const nextTutors = [...new Set([rec.tutorId, ...(rec.tutorIds || []), ...nextResidents.map(x => x.tutorId)].filter(Boolean))];
+
+  rec.residents = nextResidents;
+  rec.studentIds = nextIds;
+  rec.studentId = nextIds[0] || rec.studentId;
+  rec.studentName = nextResidents.map(x => x.name).join(", ");
+  rec.studentGroup = nextGroups.join(", ");
+  rec.tutorIds = nextTutors;
+  rec.isApartmentCard = nextResidents.length > 1;
+  if (!rec.address && st.address) rec.address = st.address;
+  if (!rec.landlord && st.landlord) rec.landlord = st.landlord;
+  if (!rec.mapLink && st.mapLink) rec.mapLink = st.mapLink;
+
+  rentAddResidentPickerOpen = "";
+  rentAddResidentSearch = "";
+  saveState();
+  nextTutors.forEach(tid => syncSpecificTutorFolder(tid));
+  renderRentLogsList();
+  showToast(`${t("Жилец добавлен в квартиру", "Xonadonga talaba qöşildi")}: ${st.name}`);
 }
 
 function addRentQuickEntry(logId) {
@@ -9601,6 +10389,12 @@ function addRentQuickEntry(logId) {
   const nowDate = new Date().toISOString().slice(0, 10);
   const nowTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
+  const residents = getRentLogResidents(rec);
+  const rawSel = rentQuickTargetState[logId] || "all";
+  const targetedResidents = (rawSel === "all" || !Array.isArray(rawSel) || !rawSel.length)
+    ? residents
+    : residents.filter(res => rawSel.includes(res.id));
+
   if (!Array.isArray(rec.entries)) rec.entries = getRentLogEntries(rec);
   const qMedia = consumeDiaryMediaDraft(`rent_q_${logId}`);
   const newRentEnt = {
@@ -9608,6 +10402,8 @@ function addRentQuickEntry(logId) {
     time: nowTime,
     authorId: currentUser.id,
     category: cat,
+    targetStudentIds: targetedResidents.map(x => x.id).filter(Boolean),
+    targetStudents: targetedResidents.map(x => ({ id: x.id, name: x.name, group: x.group || "" })),
     notes: text,
     photo: qMedia.photos[0] || "",
     photos: qMedia.photos,
@@ -9622,9 +10418,10 @@ function addRentQuickEntry(logId) {
   rec.entries.push(newRentEnt);
   rec.date = nowDate;
   rec.category = cat;
+  rentQuickTargetState[logId] = "all";
 
   saveState();
-  syncSpecificTutorFolder(rec.tutorId);
+  getRentLogTutorIds(rec).forEach(tid => syncSpecificTutorFolder(tid));
   renderRentLogsList();
   showToast(t("Запись добавлена в дневник съемной квартиры", "Qayd ijara xonadon kundaligiga qöşildi"));
 }
@@ -9636,11 +10433,11 @@ function deleteRentLog(id, btnEl) {
     return;
   }
   askConfirmDelete(btnEl, () => {
-    const ownerId = target.tutorId;
-    if (target) moveToTrash("rent", "rentLogs", target, target.studentName || t("Съемная квартира", "Ijara xonadon"), target.address || target.date || "", ownerId);
+    const tutorsToSync = getRentLogTutorIds(target);
+    if (target) moveToTrash("rent", "rentLogs", target, getRentLogDisplayTitle(target), target.address || target.date || "", target.tutorId);
     appState.rentLogs = (appState.rentLogs || []).filter(r => r.id !== id);
     saveState();
-    if (ownerId) syncSpecificTutorFolder(ownerId);
+    tutorsToSync.forEach(tid => syncSpecificTutorFolder(tid));
     renderRentLogsList();
     showToast(t("Запись удалена", "Qayd öçirildi"));
   });
@@ -9678,6 +10475,7 @@ function resetRentListFilters() {
 }
 
 function renderRentLogsList() {
+  ensureRentMultiStudentStyles();
   const container = document.getElementById("rentLogsCardsContainer");
   const resetBtn = document.getElementById("rentListResetBtn");
   if (!container) return;
@@ -9687,7 +10485,7 @@ function renderRentLogsList() {
     : (appState.rentLogs || []).filter(r => isUserInvolvedInLog(r, currentUser.id));
 
   if (!isTutorOnly() && rentListFilters.tutors.length > 0) {
-    list = list.filter(r => rentListFilters.tutors.includes(r.tutorId));
+    list = list.filter(r => getRentLogTutorIds(r).some(tid => rentListFilters.tutors.includes(tid)));
   }
   if (rentListFilters.categories.length > 0) {
     list = list.filter(r => getRentLogEntries(r).some(e => rentListFilters.categories.includes(e.category)));
@@ -9703,6 +10501,11 @@ function renderRentLogsList() {
   const q = (rentListFilters.search || "").trim().toLowerCase();
   if (q) {
     list = list.filter(r => {
+      const residents = getRentLogResidents(r);
+      const resMatch = residents.some(res =>
+        (res.name || "").toLowerCase().includes(q) ||
+        (res.group || "").toLowerCase().includes(q)
+      );
       const baseMatch =
         (r.studentName || "").toLowerCase().includes(q) ||
         (r.studentGroup || "").toLowerCase().includes(q) ||
@@ -9711,9 +10514,10 @@ function renderRentLogsList() {
       const entriesMatch = getRentLogEntries(r).some(e =>
         (e.notes || "").toLowerCase().includes(q) ||
         (e.category || "").toLowerCase().includes(q) ||
-        (e.conflictText || "").toLowerCase().includes(q)
+        (e.conflictText || "").toLowerCase().includes(q) ||
+        (e.targetStudents || []).some(ts => (ts.name || "").toLowerCase().includes(q))
       );
-      return baseMatch || entriesMatch;
+      return resMatch || baseMatch || entriesMatch;
     });
   }
 
@@ -9726,26 +10530,74 @@ function renderRentLogsList() {
   }
 
   const catOpts = getRentCheckCategories();
+  const homeSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l-2 0l9 -9l9 9l-2 0"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7"/><path d="M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6"/></svg>`;
+  const userSmSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0"/><path d="M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/></svg>`;
 
   container.innerHTML = `
     <div class="diary-grid">
       ${list.map(r => {
         const entries = getRentLogEntries(r);
-        const tutor = appState.users.find(u => u.id === r.tutorId);
+        const residents = getRentLogResidents(r);
+        const isApt = residents.length > 1 || r.isApartmentCard === true;
+        const ml = getRentLogMapLink(r);
+        const tutorIds = getRentLogTutorIds(r).filter(tid => (appState.users || []).some(u => u.id === tid && u.role === "tutor"));
+        const displayTutorIds = tutorIds.length ? tutorIds : (r.tutorId ? [r.tutorId] : []);
+        const tutorsPillsHtml = displayTutorIds.map(tid => renderClickableDiaryTutorPill("rent", tid)).join(" ");
+        const isPickerOpen = rentAddResidentPickerOpen === r.id;
+
+        const headerTitleHtml = isApt
+          ? `
+            <div class="rent-apt-title-row">
+              <span class="rent-apt-icon">${homeSvg}</span>
+              <div>
+                <div class="st-name" style="line-height:1.3;">${r.address || t("Съемная квартира", "Ijara xonadon")}</div>
+                <div class="st-meta" style="margin-top:2px;">
+                  <span class="badge-pill rent" style="font-size:10.5px; padding:1px 7px; margin-right:4px;">${t("Съемная квартира", "Ijara xonadon")} • ${residents.length} ${t("студ.", "talaba")}</span>
+                  ${t("Тютор", "Tyutor")}: ${tutorsPillsHtml} • ${t("Записей", "Qaydlar")}: ${entries.length}
+                </div>
+              </div>
+            </div>
+          `
+          : `
+            <div class="st-name">${residents[0] ? residents[0].name : (r.studentName || "—")} <span class="st-meta" style="font-weight:500;">(${residents[0] ? residents[0].group : (r.studentGroup || "")})</span></div>
+            <div class="st-meta">${t("Тютор", "Tyutor")}: ${tutorsPillsHtml} • ${t("Записей", "Qaydlar")}: ${entries.length}</div>
+          `;
+
+        const residentsPanelHtml = `
+          <div class="rent-residents-section">
+            <div class="rent-residents-head">
+              <strong style="font-size:12px;">${t("Проживающие студенты", "Yaşovçi talabalar")} (${residents.length}):</strong>
+              <button type="button" class="rent-add-res-btn" onclick="toggleRentCardAddResidentPicker('${r.id}')">
+                <span>${isPickerOpen ? "×" : "+"}</span>
+                <span>${isPickerOpen ? t("Закрыть", "Yopiş") : t("Добавить жильца", "Xonadoş qöşiş")}</span>
+              </button>
+            </div>
+            <div class="rent-residents-chips">
+              ${residents.map(res => `
+                <button type="button" class="rent-res-chip" ${res.id ? `onclick="openStudentModal('${res.id}')"` : ""} title="${t("Открыть карточку студента", "Talaba kartasini oçiş")}">
+                  ${userSmSvg}
+                  <span>${res.name}${res.group ? ` (${res.group})` : ""}</span>
+                </button>
+              `).join("")}
+            </div>
+            ${isPickerOpen ? `
+              <div class="rent-add-res-picker">
+                <input type="text" id="rentAddResSearch_${r.id}" class="tg-tag-search-input" style="margin-bottom:6px;" placeholder="${t("Найти студента на аренде...", "Ijaradagi talabani qidiriş...")}" value="${rentAddResidentSearch.replace(/"/g, '&quot;')}" oninput="onRentCardAddResidentSearch('${r.id}', this.value)" />
+                <div id="rentAddResList_${r.id}" class="tg-tag-search-list" style="max-height:160px;"></div>
+              </div>
+            ` : ""}
+          </div>
+        `;
+
         return `
           <div class="diary-card" data-diary-rec-id="${r.id}">
             <div class="st-card-top">
               <div>
-                <div class="st-name">${r.studentName} <span class="st-meta" style="font-weight:500;">(${r.studentGroup || ""})</span></div>
-                <div class="st-meta">${t("Тютор", "Tyutor")}: ${renderClickableDiaryTutorPill("rent", r.tutorId)} • ${t("Записей", "Qaydlar")}: ${entries.length}</div>
-                ${(() => {
-                  const stRef = (appState.students || []).find(x => x.id === r.studentId);
-                  const ml = stRef && stRef.mapLink && /^https?:\/\//i.test(stRef.mapLink.trim()) ? stRef.mapLink.trim() : "";
-                  return ml ? `<a href="${ml.replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="btn-map-link">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0z"/></svg>
-                    <span>${t("Открыть на карте", "Xaritada oçiş")}</span>
-                  </a>` : "";
-                })()}
+                ${headerTitleHtml}
+                ${ml ? `<a href="${ml.replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="btn-map-link">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0z"/></svg>
+                  <span>${t("Открыть на карте", "Xaritada oçiş")}</span>
+                </a>` : ""}
               </div>
               <div style="display:flex; align-items:center; gap:8px;">
                 ${canDeleteData(r.tutorId) ? `<button type="button" class="btn-del-icon" data-del-trigger="1" onclick="deleteRentLog('${r.id}', this)" title="${t("Удалить дневник", "Kundalikni öçiriş")}">
@@ -9757,6 +10609,7 @@ function renderRentLogsList() {
             <div class="roommates-panel mb-10">
               <div><strong>${t("Адрес", "Manzil")}:</strong> ${r.address || t("Не указан", "Kiritilmagan")}</div>
               <div><strong>${t("Владелец", "Uy egasi")}:</strong> ${r.landlord || t("Не указан", "Kiritilmagan")}</div>
+              ${residentsPanelHtml}
             </div>
 
             ${(() => {
@@ -9785,6 +10638,25 @@ function renderRentLogsList() {
                       ? `<span class="badge-pill work" style="font-size:10.5px; padding:1px 8px;">${t("Долга нет", "Qarz yöq")}</span>`
                       : `<span class="badge-pill rent" style="font-size:10.5px; padding:1px 8px;">${formatSalaryUZS(ent.debtAmount)}</span>`)
                   : "";
+
+                let targetsHtml = "";
+                if (residents.length > 1) {
+                  const tList = Array.isArray(ent.targetStudents) && ent.targetStudents.length
+                    ? ent.targetStudents
+                    : (Array.isArray(ent.targetStudentIds) && ent.targetStudentIds.length
+                        ? residents.filter(res => ent.targetStudentIds.includes(res.id))
+                        : []);
+                  const coversAll = !tList.length || tList.length >= residents.length;
+                  targetsHtml = `
+                    <div class="rent-entry-targets">
+                      <span>${t("По студентам", "Talabalar böyiça")}:</span>
+                      ${coversAll
+                        ? `<span class="rent-entry-target-pill all">${t("Все жильцы", "Barça yaşovçilar")} (${residents.length})</span>`
+                        : tList.map(ts => `<span class="rent-entry-target-pill">${userSmSvg}<span>${ts.name}</span></span>`).join("")}
+                    </div>
+                  `;
+                }
+
                 return `
                   <div class="diary-entry-item">
                     <div class="diary-entry-date" style="display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:4px;">
@@ -9793,6 +10665,7 @@ function renderRentLogsList() {
                       ${entDebtBadge}
                       ${entAuthor ? renderUserBadgeHtml(entAuthor) : ""}
                     </div>
+                    ${targetsHtml}
                     ${ent.relocationNote ? `<div class="mon-debt-badge mb-8"><span>${t("Переселение", "Köçiriş")}:</span> <strong>${ent.relocationNote}</strong></div>` : ""}
                     ${(ent.collaborators || []).length ? `<div class="st-meta mb-8"><strong>${t("Совместно с", "Hamkorlikda")}:</strong> ${ent.collaborators.map(c => c.name).join(", ")}</div>` : ""}
                     ${ent.conflictText ? `<div class="mon-debt-badge mb-8"><span>${t("Конфликт с", "Nizo")}:</span> <strong>${ent.conflictText}</strong></div>` : ""}
@@ -9805,6 +10678,7 @@ function renderRentLogsList() {
             </div>
 
             <div class="mt-10" style="padding-top:10px; border-top:1px solid var(--border);">
+              <div id="rentQuickTargetsWrap_${r.id}" class="rent-quick-targets-bar hidden"></div>
               <input type="hidden" id="rentQuickCat_${r.id}" value="${catOpts[0] ? catOpts[0].value.replace(/"/g, '&quot;') : ''}" />
               <div class="custom-select mb-8" id="rentQuickCatWrap_${r.id}"></div>
               <input type="number" id="rentQuickDebtInput_${r.id}" class="form-input mb-8 hidden" style="padding:7px 10px; font-size:12px;" min="0" step="50000" placeholder="${t("Сумма долга за съёмную квартиру (UZS), 0 — если долга нет", "Ijara xonadon qarzi summasi (UZS), 0 — agar qarz yöq bölsa")}" />
@@ -9821,6 +10695,10 @@ function renderRentLogsList() {
   `;
 
   list.forEach(r => {
+    renderRentQuickTargetsBar(r.id);
+    if (rentAddResidentPickerOpen === r.id) {
+      renderRentCardAddResidentOptions(r.id);
+    }
     const inpEl = document.getElementById(`rentQuickCat_${r.id}`);
     const initVal = inpEl ? inpEl.value : (catOpts[0] ? catOpts[0].value : "");
     const syncRentQuickDebtVis = (val) => {
@@ -15963,12 +16841,14 @@ async function exportStudentCardDocx(studentId) {
   }
 
   // 9.6 Заметки по съемной квартире
-  const rentRecs = (appState.rentLogs || []).filter(r => r.studentId === s.id);
+  const rentRecs = (appState.rentLogs || []).filter(r => rentLogIncludesStudent(r, s.id));
   if (rentRecs.length) {
     totalDiaryBlocks++;
     bodyParts.push(docxPara(docxRun(L("Заметки по съемной квартире:", "Ijara xonadon qaydlari:"), { bold: true, sz: 24, color: "14171F" }), { before: 80, after: 40 }));
     rentRecs.forEach(r => {
-      getRentLogEntries(r).forEach(ent => {
+      getRentLogEntries(r)
+        .filter(ent => !Array.isArray(ent.targetStudentIds) || !ent.targetStudentIds.length || ent.targetStudentIds.includes(s.id))
+        .forEach(ent => {
         const catLabel = getLabelFromDict(DORM_CHECK_CATEGORIES, ent.category);
         const conductors = formatConductors(ent.authorId || r.tutorId, ent.collaborators);
         bodyParts.push(docxPara(
@@ -16187,9 +17067,21 @@ function renderAttentionAlerts() {
   // Съёмные квартиры без проверки > 30 дней
   const rentStudents = students.filter(s => s.housingType === "rent");
   const overdueRent = rentStudents.filter(s => {
-    const log = (appState.rentLogs || []).find(r => r.studentId === s.id);
-    if (!log || !log.date) return true;
-    return (nowMs - new Date(log.date).getTime()) / dayMs > 30;
+    const logs = (appState.rentLogs || []).filter(r => rentLogIncludesStudent(r, s.id));
+    if (!logs.length) return true;
+    let latestMs = 0;
+    logs.forEach(log => {
+      getRentLogEntries(log).forEach(e => {
+        const ms = e && e.date ? new Date(e.date).getTime() : 0;
+        if (ms > latestMs) latestMs = ms;
+      });
+      if (log.date) {
+        const ms = new Date(log.date).getTime();
+        if (ms > latestMs) latestMs = ms;
+      }
+    });
+    if (!latestMs) return true;
+    return (nowMs - latestMs) / dayMs > 30;
   });
 
   // Комнаты общежития без проверки > 30 дней
@@ -19332,10 +20224,14 @@ function computeStudentRisk(s) {
   }
 
   if (s.housingType === "rent") {
-    const rLog = (appState.rentLogs || []).find(r => r.studentId === s.id);
-    const entries = rLog ? getRentLogEntries(rLog) : [];
-    const lastDate = entries.length ? entries[entries.length - 1].date : "";
-    const lastMs = lastDate ? new Date(lastDate).getTime() : 0;
+    const rLogs = (appState.rentLogs || []).filter(r => rentLogIncludesStudent(r, s.id));
+    let lastMs = 0;
+    rLogs.forEach(rLog => {
+      getRentLogEntries(rLog).forEach(e => {
+        const ms = e && e.date ? new Date(e.date).getTime() : 0;
+        if (ms > lastMs) lastMs = ms;
+      });
+    });
     if (!lastMs || (nowMs - lastMs) > 30 * dayMs) {
       score += 2;
       reasons.push(t("Съёмная кв. не проверялась >30 дн.", "Ijara xonadon >30 kun tekşirilmagan"));
@@ -20127,15 +21023,25 @@ function captureRentGpsLocation() {
       const lat = pos.coords.latitude.toFixed(6);
       const lng = pos.coords.longitude.toFixed(6);
       const url = `https://maps.google.com/?q=${lat},${lng}`;
-      const st = (appState.students || []).find(s => s.id === rentModalState.studentId);
-      if (st) {
-        st.mapLink = url;
+      rentModalState.gpsMapLink = url;
+      const pickedIds = Array.isArray(rentModalState.studentIds) && rentModalState.studentIds.length
+        ? rentModalState.studentIds
+        : (rentModalState.studentId ? [rentModalState.studentId] : []);
+      const touchedTutors = new Set();
+      pickedIds.forEach(sid => {
+        const st = (appState.students || []).find(s => s.id === sid);
+        if (st) {
+          st.mapLink = url;
+          if (st.tutorId) touchedTutors.add(st.tutorId);
+        }
+      });
+      if (pickedIds.length) {
         saveState();
-        syncSpecificTutorFolder(st.tutorId);
+        touchedTutors.forEach(tid => syncSpecificTutorFolder(tid));
       }
       const stEl = document.getElementById("rentVisitPhotoStatus");
       if (stEl) stEl.textContent = `GPS: ${lat}, ${lng}`;
-      showToast(t("GPS-точка сохранена в карточке студента!", "GPS nuqta talaba kartasiga saqlandi!"));
+      showToast(t("GPS-точка сохранена для выбранных студентов!", "GPS nuqta tanlangan talabalar kartasiga saqlandi!"));
     },
     () => showToast(t("Не удалось получить GPS (разрешите доступ к геолокации)", "GPS olib bölmadi (geolokatsiyaga ruxsat bering)")),
     { enableHighAccuracy: true, timeout: 10000 }
@@ -20542,7 +21448,7 @@ function openVisitPhotoLightbox(kind, recId, entryIdx) {
   const author = (appState.users || []).find(u => u.id === (ent.authorId || rec.tutorId));
   const titleStr = kind === "dorm"
     ? `${t("Общежитие — Комната №", "Yotoqxona — Xona №")} ${rec.room}`
-    : `${rec.studentName}${rec.studentGroup ? ` (${rec.studentGroup})` : ""}`;
+    : getRentLogDisplayTitle(rec);
   const catLabel = getLabelFromDict(DORM_CHECK_CATEGORIES, ent.category);
   const subDetail = kind === "dorm"
     ? (rec.residents && rec.residents.length ? `${t("Жильцы", "Xonadoşlar")}: ${rec.residents.map(r => r.name).slice(0, 3).join(", ")}` : "")
@@ -20668,7 +21574,7 @@ function renderVisitPhotosFeed() {
           photos,
           date: ent.date || "",
           time: ent.time || "",
-          title: `${r.studentName}${r.studentGroup ? ` (${r.studentGroup})` : ""}`,
+          title: getRentLogDisplayTitle(r),
           badge: t("Съемная квартира", "Ijara xonadon"),
           cat: getLabelFromDict(DORM_CHECK_CATEGORIES, ent.category)
         });
@@ -21779,8 +22685,10 @@ function collectStudentTimelineEvents(studentId) {
   }
 
   // 4. Обходы съёмных квартир
-  (appState.rentLogs || []).filter(r => r.studentId === studentId).forEach(r => {
-    getRentLogEntries(r).forEach(ent => {
+  (appState.rentLogs || []).filter(r => rentLogIncludesStudent(r, studentId)).forEach(r => {
+    getRentLogEntries(r)
+      .filter(ent => !Array.isArray(ent.targetStudentIds) || !ent.targetStudentIds.length || ent.targetStudentIds.includes(studentId))
+      .forEach(ent => {
       events.push({
         group: "housing",
         tabKey: "rent",
@@ -21964,7 +22872,7 @@ function renderInspectionPlanWidget() {
 
   // 2. Съёмные квартиры
   students.filter(s => s.housingType === "rent").forEach(s => {
-    const logs = (appState.rentLogs || []).filter(r => r.studentId === s.id);
+    const logs = (appState.rentLogs || []).filter(r => rentLogIncludesStudent(r, s.id));
     let lastDate = "";
     logs.forEach(r => {
       getRentLogEntries(r).forEach(e => {
@@ -22712,35 +23620,43 @@ function collectDebtorsRecords() {
     const lastUnpaid = unpaidEntries[unpaidEntries.length - 1];
     if (lastUnpaid.debtAmount !== undefined && lastUnpaid.debtAmount !== "" && Number(lastUnpaid.debtAmount) <= 0) return;
 
-    const st = studentMap.get(log.studentId) || (appState.students || []).find(s => s.id === log.studentId);
-    if (isTutorOnly() && st && !studentMap.has(st.id)) return;
-    if (isTutorOnly() && !st && log.tutorId !== currentUser.id) return;
-
-    const dedupKey = log.studentId || log.id;
-    if (seenRentStudent.has(dedupKey)) return;
-    seenRentStudent.add(dedupKey);
-
     const explicitAmt = (lastUnpaid.debtAmount !== undefined && lastUnpaid.debtAmount !== "")
       ? Math.max(0, Number(lastUnpaid.debtAmount) || 0)
       : null;
     const fallbackMatch = String(lastUnpaid.notes || "").replace(/\s+/g, "").match(/(\d{5,9})/);
     const finalRentAmt = explicitAmt !== null ? explicitAmt : (fallbackMatch ? Number(fallbackMatch[1]) : 0);
 
-    rows.push({
-      key: `rent_${log.id}`,
-      debtType: "rent",
-      studentId: st ? st.id : (log.studentId || ""),
-      studentName: st ? st.name : (log.studentName || "—"),
-      group: st ? (st.group || "—") : (log.studentGroup || "—"),
-      course: st ? (st.course || "—") : "—",
-      phone: st ? (st.phone || "") : "",
-      tutorId: st ? st.tutorId : (log.tutorId || ""),
-      room: "",
-      amount: finalRentAmt,
-      date: lastUnpaid.date || log.date || "",
-      note: lastUnpaid.notes || "",
-      sourceTab: "rent",
-      sourceId: log.id
+    const allRes = getRentLogResidents(log);
+    const targetIds = Array.isArray(lastUnpaid.targetStudentIds) && lastUnpaid.targetStudentIds.length
+      ? lastUnpaid.targetStudentIds
+      : allRes.map(x => x.id).filter(Boolean);
+    const targetList = targetIds.length
+      ? targetIds.map(sid => studentMap.get(sid) || (appState.students || []).find(s => s.id === sid) || allRes.find(x => x.id === sid)).filter(Boolean)
+      : [null];
+
+    targetList.forEach((st, idx) => {
+      if (isTutorOnly() && st && st.id && !studentMap.has(st.id)) return;
+      if (isTutorOnly() && !st && !isUserInvolvedInLog(log, currentUser.id)) return;
+      const dedupKey = (st && st.id) ? st.id : `${log.id}_${idx}`;
+      if (seenRentStudent.has(dedupKey)) return;
+      seenRentStudent.add(dedupKey);
+
+      rows.push({
+        key: `rent_${log.id}_${dedupKey}`,
+        debtType: "rent",
+        studentId: st ? (st.id || "") : (log.studentId || ""),
+        studentName: st ? (st.name || "—") : (log.studentName || "—"),
+        group: st ? (st.group || "—") : (log.studentGroup || "—"),
+        course: st ? (st.course || "—") : "—",
+        phone: st ? (st.phone || "") : "",
+        tutorId: st ? (st.tutorId || log.tutorId || "") : (log.tutorId || ""),
+        room: "",
+        amount: finalRentAmt,
+        date: lastUnpaid.date || log.date || "",
+        note: lastUnpaid.notes || "",
+        sourceTab: "rent",
+        sourceId: log.id
+      });
     });
   });
 
