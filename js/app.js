@@ -1923,6 +1923,9 @@ async function loadFromGoogleDrive() {
         currentUser = refreshedMe;
       }
 
+      if (!isTutorOnly() && typeof repairOrphanImportedStudents === "function") {
+        repairOrphanImportedStudents(true);
+      }
       localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
       updateHeaderAndGreeting();
       loadProfileForm();
@@ -5078,7 +5081,7 @@ function openStudentModal(studentId = null, prefillName = "") {
   updateForeignPassportStatusBadge();
 
 
-  const defaultTutorId = st ? st.tutorId : (isTutorOnly() ? currentUser.id : "tutor1");
+  const defaultTutorId = st ? st.tutorId : (isTutorOnly() ? currentUser.id : getDefaultTutorIdFallback());
   const defaultTutorObj = appState.users.find(u => u.id === defaultTutorId);
   const initialCourse = st
     ? String(st.course)
@@ -5746,33 +5749,47 @@ function runHemisImport() {
   }
   const lines = bulk.split("\n").filter(Boolean);
   let added = 0;
-  const targetTutorId = isTutorOnly() ? currentUser.id : "tutor1";
+  const touchedTutorIds = new Set();
 
   lines.forEach((line, i) => {
     const parts = line.split("|").map(p => p.trim());
     if (parts[0]) {
+      const cleanName = normalizeImportedFullName(parts[0], false);
+      const group = normalizeGroupCode(parts[1] || "") || "TR-101";
+      const resolvedTutorId = resolveTutorIdForImportedStudent("", group);
+      const tutorObj = (appState.users || []).find(u => u && u.id === resolvedTutorId);
+      const course = (String(parts[2] || "").match(/[1-4]/) || [tutorObj && tutorObj.course ? String(tutorObj.course) : "1"])[0];
       const gRaw = (parts[3] || "М").toUpperCase();
-      const isFemale = gRaw.startsWith("Ж") || gRaw.startsWith("A");
+      const isFemale = gRaw.startsWith("Ж") || gRaw.startsWith("A") || gRaw.startsWith("F");
       appState.students.unshift({
         id: `hemis_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 5)}`,
-        name: parts[0],
-        group: parts[1] || "TR-101",
-        course: parts[2] || "1",
+        name: cleanName,
+        group,
+        isLeader: false,
+        isQalqon: false,
+        course,
         gender: isFemale ? "Ж" : "М",
         phone: parts[4] || "",
-        tutorId: targetTutorId,
+        birthDate: "",
+        tutorId: resolvedTutorId,
         studyForm: "contract",
+        contractAmount: "",
+        passport: "", passportExpiry: "", foreignPassport: "", foreignPassportExpiry: "",
+        pinfl: "", hemisId: "",
+        region: "", homeAddress: "",
         housingType: "own",
-        room: "", address: "", landlord: "", relativeHost: "",
+        room: "", address: "", landlord: "", mapLink: "", relativeHost: "",
         employed: false, empOrg: "", empPosition: "", empAddress: "",
         empBossName: "", empBossPhone: "", empTimeFrom: "", empTimeTo: "", empSalary: "",
-        family: [], social: [], volunteer: []
+        photo: "", maritalStatus: "single", spouseName: "", spouseBirth: "", childrenCount: "",
+        family: [], achievements: [], social: [], volunteer: [], languages: []
       });
+      if (resolvedTutorId) touchedTutorIds.add(resolvedTutorId);
       added++;
     }
   });
   saveState();
-  syncSpecificTutorFolder(targetTutorId);
+  touchedTutorIds.forEach(tid => syncSpecificTutorFolder(tid));
   closeModal("hemisModal");
   const syncEl = document.getElementById("hemisSyncStatus");
   syncEl.dataset.customTime = "1";
@@ -19573,7 +19590,7 @@ function handleHemisExcelFile(file) {
         return "";
       };
 
-      const targetTutorId = isTutorOnly() ? currentUser.id : "tutor1";
+      const targetTutorId = isTutorOnly() ? currentUser.id : getDefaultTutorIdFallback();
       let added = 0;
       let updated = 0;
 
@@ -22924,81 +22941,637 @@ function saveEventAttendance() {
   showToast(`${t("Посещаемость сохранена", "Davomat saqlandi")}: ${ev.attendees.length}`);
 }
 
-// --- 10. HEMIS Diff предпросмотр перед импортом ---
+// --- 10. ПОЛНЫЙ ИМПОРТ СТУДЕНТОВ ИЗ EXCEL / CSV (49 ПОЛЕЙ АНКЕТЫ + HEMIS DIFF + АВТОПРИВЯЗКА ТЮТОРА) ---
 let _pendingHemisDiff = null;
+
+function getDefaultTutorIdFallback() {
+  if (isTutorOnly() && currentUser) return currentUser.id;
+  const firstTutor = (appState.users || []).find(u => u && u.role === "tutor");
+  return firstTutor ? firstTutor.id : (currentUser ? currentUser.id : "");
+}
+
+function normalizeTutorMatchKey(str) {
+  return String(str || "")
+    .toLowerCase()
+    .replace(/['`‘’ʻʼ.,]/g, " ")
+    .replace(/ö/g, "o")
+    .replace(/ğ/g, "g")
+    .replace(/ş/g, "sh")
+    .replace(/ç/g, "ch")
+    .replace(/ш/g, "sh")
+    .replace(/ч/g, "ch")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function normalizeGroupCode(raw) {
+  return String(raw || "")
+    .trim()
+    .replace(/[–—]/g, "-")
+    .replace(/\s+/g, "")
+    .toUpperCase();
+}
+
+function resolveTutorIdForImportedStudent(tutorNameRaw, groupRaw) {
+  const allUsers = appState.users || [];
+  const tutors = allUsers.filter(u => u && u.role === "tutor");
+  const cleanGroup = normalizeGroupCode(groupRaw);
+
+  // 1. Сначала ищем тютора по явно указанному имени в столбце «Тютор»
+  const rawTutorKey = normalizeTutorMatchKey(tutorNameRaw);
+  if (rawTutorKey) {
+    const exact = tutors.find(u => normalizeTutorMatchKey(u.name) === rawTutorKey);
+    if (exact) return exact.id;
+
+    const parts = rawTutorKey.split(" ").filter(Boolean);
+    const surname = parts.length ? parts[parts.length - 1] : "";
+    if (surname && surname.length >= 3) {
+      const bySurname = tutors.filter(u => normalizeTutorMatchKey(u.name).includes(surname));
+      if (bySurname.length === 1) return bySurname[0].id;
+      if (bySurname.length > 1 && parts.length > 1) {
+        const init = parts[0][0];
+        const byInit = bySurname.find(u => normalizeTutorMatchKey(u.name).startsWith(init));
+        if (byInit) return byInit.id;
+      }
+    }
+  }
+
+  // 2. Ищем тютора по закреплённой группе в appState.users (u.groups)
+  if (cleanGroup) {
+    const owner = tutors.find(u => {
+      const gs = String(u.groups || "")
+        .split(",")
+        .map(g => normalizeGroupCode(g))
+        .filter(Boolean);
+      return gs.includes(cleanGroup);
+    });
+    if (owner) return owner.id;
+  }
+
+  // 3. Если файл загружает сам тютор — привязываем к нему
+  if (isTutorOnly() && currentUser) return currentUser.id;
+
+  // 4. Безопасный фолбэк на первого реального тютора (без несуществующих ID)
+  return getDefaultTutorIdFallback();
+}
+
+// Автоматический ремонт ранее импортированных студентов с битым или пустым tutorId
+function repairOrphanImportedStudents(syncFolders = false) {
+  const users = appState.users || [];
+  const validTutorIds = new Set(users.filter(u => u && u.role === "tutor").map(u => u.id));
+  if (!validTutorIds.size) return 0;
+
+  let fixed = 0;
+  const fixedTutorIds = new Set();
+
+  (appState.students || []).forEach(s => {
+    if (!s) return;
+    if (!s.tutorId || !validTutorIds.has(s.tutorId)) {
+      const nextTutorId = resolveTutorIdForImportedStudent("", s.group);
+      if (nextTutorId && validTutorIds.has(nextTutorId)) {
+        s.tutorId = nextTutorId;
+        fixed++;
+        fixedTutorIds.add(nextTutorId);
+      }
+    }
+  });
+
+  if (fixed > 0 && syncFolders) {
+    saveState();
+    fixedTutorIds.forEach(tid => syncSpecificTutorFolder(tid));
+  }
+  return fixed;
+}
+
+function normalizeImportedFullName(raw, isForeign = false) {
+  let text = String(raw || "").replace(/\s+/g, " ").trim();
+  if (!text) return "";
+
+  // 1. Для локальных студентов переводим старый узбекский алфавит в новый (Ö, Ğ, Ş, Ç)
+  if (!isForeign && typeof convertUzbekLatinText === "function") {
+    text = convertUzbekLatinText(text);
+  }
+
+  // 2. Применяем штатную нормализацию КАПСА и öğli / qizi
+  if (typeof normalizeCapsNameText === "function") {
+    text = normalizeCapsNameText(text, "pure");
+  }
+
+  // 3. Приводим слова ФИО к формату «Заглавная + строчные», оставляя öğli / qizi строчными
+  text = text.split(" ").map(word => {
+    if (!word) return word;
+    const lw = word.toLowerCase();
+    if (lw === "öğli" || lw === "qizi" || lw === "o'g'li" || lw === "o‘g‘li") {
+      return isForeign ? lw : (lw.includes("qiz") ? "qizi" : "öğli");
+    }
+    if (word.includes("-")) {
+      return word.split("-").map(part => {
+        if (!part) return part;
+        const lp = part.toLowerCase();
+        if (lp === "öğli" || lp === "qizi") return lp;
+        return part.charAt(0).toUpperCase() + part.slice(1).toLowerCase();
+      }).join("-");
+    }
+    return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+  }).join(" ");
+
+  return text;
+}
+
+function normalizeImportedMixedText(raw) {
+  let text = String(raw || "").replace(/\s+/g, " ").trim();
+  if (!text) return "";
+  if (typeof convertUzbekLatinTextPreservingQuotes === "function") {
+    text = convertUzbekLatinTextPreservingQuotes(text);
+  } else if (typeof convertUzbekLatinText === "function") {
+    text = convertUzbekLatinText(text);
+  }
+  if (typeof normalizeCapsNameText === "function") {
+    text = normalizeCapsNameText(text, "mixed");
+  }
+  return text;
+}
+
+function normalizeImportedPassport(raw) {
+  const s = String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (!s) return "";
+  const letters = s.replace(/[^A-Z]/g, "").slice(0, 2);
+  const digits = s.slice(letters.length).replace(/\D/g, "").slice(0, 7);
+  if (letters && digits) return `${letters} ${digits}`;
+  return String(raw || "").trim().toUpperCase();
+}
+
+function parseExcelDateToIso(rawVal) {
+  if (rawVal === undefined || rawVal === null || rawVal === "") return "";
+  if (rawVal instanceof Date && !isNaN(rawVal.getTime())) {
+    return rawVal.toISOString().slice(0, 10);
+  }
+  if (typeof rawVal === "number" && rawVal > 10000 && rawVal < 90000) {
+    const utcMs = Math.round((rawVal - 25569) * 86400 * 1000);
+    const d = new Date(utcMs);
+    if (!isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+  }
+  const s = String(rawVal).trim();
+  if (!s) return "";
+  const isoM = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+  if (isoM) return `${isoM[1]}-${isoM[2].padStart(2, "0")}-${isoM[3].padStart(2, "0")}`;
+  const dmyM = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/);
+  if (dmyM) return `${dmyM[3]}-${dmyM[2].padStart(2, "0")}-${dmyM[1].padStart(2, "0")}`;
+  return "";
+}
+
+function parseExcelBoolFlag(rawVal) {
+  const s = String(rawVal || "").trim().toLowerCase();
+  if (!s) return null;
+  if (/^(да|ha|yes|true|1|\+|староста|sardor|qalqon|трудоустроен|работает|işlaydi|ishlaydi)/.test(s)) return true;
+  if (/^(нет|yöq|yoq|yo'q|yo‘q|no|false|0|-|не трудоустроен|не работает|işlamaydi|ishlamaydi)/.test(s)) return false;
+  return null;
+}
+
+function mapImportedStudyForm(rawVal) {
+  const s = String(rawVal || "").trim().toLowerCase();
+  if (!s) return "";
+  if (s.includes("50") || s.includes("half")) return "half_grant";
+  if (s.includes("льгот") || s.includes("imtiyoz") || s.includes("privileg")) return "privileged_grant";
+  if (s.includes("грант") || s.includes("grant") || s.includes("бюджет") || s.includes("davlat")) return "full_grant";
+  if (s.includes("контр") || s.includes("kontr") || s.includes("shartnoma") || s.includes("şartnoma")) return "contract";
+  return "";
+}
+
+function mapImportedHousingType(rawVal, roomVal, landlordVal, mapLinkVal, relativeHostVal) {
+  const s = String(rawVal || "").trim().toLowerCase();
+  if (s) {
+    if (s.includes("общеж") || s.includes("yotoq") || s.includes("ttj") || s.includes("dorm")) return "dorm";
+    if (s.includes("съем") || s.includes("съём") || s.includes("аренд") || s.includes("ijara") || s.includes("rent")) return "rent";
+    if (s.includes("родств") || s.includes("qarind") || s.includes("relat")) return "relatives";
+    if (s.includes("свой") || s.includes("собств") || s.includes("öz uy") || s.includes("oz uy") || s.includes("own")) return "own";
+  }
+  if (String(roomVal || "").trim()) return "dorm";
+  if (String(landlordVal || "").trim() || String(mapLinkVal || "").trim()) return "rent";
+  if (String(relativeHostVal || "").trim()) return "relatives";
+  return "";
+}
+
+function mapImportedMaritalStatus(rawVal) {
+  const s = String(rawVal || "").trim().toLowerCase();
+  if (!s) return "";
+  if (s.includes("развед") || s.includes("ajra") || s.includes("divorc")) return "divorced";
+  if (s.includes("не зам") || s.includes("холост") || s.includes("böydoq") || s.includes("boydoq") || s.includes("çiqmagan") || s.includes("chiqmagan") || s.includes("single")) return "single";
+  if (s.includes("женат") || s.includes("замуж") || s.includes("uylang") || s.includes("oilal") || s.includes("çiqqan") || s.includes("chiqqan") || s.includes("married")) return "married";
+  return "";
+}
+
+function mapImportedRegion(rawVal) {
+  const clean = String(rawVal || "").trim();
+  if (!clean) return "";
+  const key = normalizeTutorMatchKey(clean);
+  const uzMatch = UZ_REGIONS.find(r => normalizeTutorMatchKey(r) === key);
+  if (uzMatch) return uzMatch;
+
+  const ruAliases = [
+    [/каракалпак|qoraqalpo/, "Qoraqalpoğiston Respublikasi"],
+    [/андижан|andijon/, "Andijon viloyati"],
+    [/бухар|buxoro/, "Buxoro viloyati"],
+    [/ферган|farg/, "Farğona viloyati"],
+    [/джизак|jizzax/, "Jizzax viloyati"],
+    [/наманган|namangan/, "Namangan viloyati"],
+    [/навои|navoi/, "Navoiy viloyati"],
+    [/кашкадар|qashqad|qaşqad/, "Qaşqadaryo viloyati"],
+    [/самарканд.*гор|г\.?\s*самарканд|samarqand\s*sh|samarqand\s*ş/, "Samarqand şahri"],
+    [/самарканд|samarqand/, "Samarqand viloyati"],
+    [/сырдар|sirdar/, "Sirdaryo viloyati"],
+    [/сурхандар|surxond/, "Surxondaryo viloyati"],
+    [/ташкент.*обл|toshkent\s*vil|toşkent\s*vil/, "Toşkent viloyati"],
+    [/ташкент|toshkent|toşkent/, "Toşkent şahri"],
+    [/хорезм|xorazm/, "Xorazm viloyati"]
+  ];
+  for (const [pat, target] of ruAliases) {
+    if (pat.test(clean.toLowerCase())) return target;
+  }
+
+  const countries = typeof getWorldCountriesList === "function" ? getWorldCountriesList() : [];
+  const cMatch = countries.find(c =>
+    normalizeTutorMatchKey(c.value) === key ||
+    c.search.split(" ").some(w => w && w === clean.toLowerCase()) ||
+    c.search.includes(clean.toLowerCase())
+  );
+  if (cMatch) return cMatch.value;
+  return convertUzbekLatinText(clean);
+}
+
+function mapImportedMultiList(rawVal, dictArr, customStoreKey, skipValues = []) {
+  const raw = String(rawVal || "").trim();
+  if (!raw) return [];
+  const skipSet = new Set(skipValues.map(x => normalizeTutorMatchKey(x)));
+  const tokens = raw.split(/[,;]+/).map(x => x.trim()).filter(Boolean);
+  const res = [];
+
+  tokens.forEach(tok => {
+    const tk = normalizeTutorMatchKey(tok);
+    if (!tk || skipSet.has(tk)) return;
+    const found = (dictArr || []).find(item =>
+      normalizeTutorMatchKey(item.value) === tk ||
+      normalizeTutorMatchKey(item.ru) === tk ||
+      normalizeTutorMatchKey(item.oz) === tk
+    );
+    if (found) {
+      if (!skipSet.has(normalizeTutorMatchKey(found.value)) && !res.includes(found.value)) {
+        res.push(found.value);
+      }
+    } else {
+      const converted = convertUzbekLatinText(tok);
+      if (!res.includes(converted)) res.push(converted);
+      if (customStoreKey && Array.isArray(appState[customStoreKey]) && !appState[customStoreKey].includes(converted)) {
+        appState[customStoreKey].push(converted);
+      }
+    }
+  });
+  return res;
+}
+
+function parseImportedAchievements(rawVal) {
+  const raw = String(rawVal || "").trim();
+  if (!raw) return [];
+  const chunks = raw.split(/[;\n]+/).map(x => x.trim()).filter(Boolean);
+  const out = [];
+  chunks.forEach(chunk => {
+    const parts = chunk.split("|").map(x => x.trim());
+    let type = "cert";
+    let title = "";
+    let date = "";
+    let note = "";
+
+    if (parts.length >= 2) {
+      const tLow = parts[0].toLowerCase();
+      if (tLow.includes("стипенд") || tLow.includes("stipend")) type = "scholarship";
+      else if (tLow.includes("олимп") || tLow.includes("конкурс") || tLow.includes("olimp") || tLow.includes("tanlov")) type = "olympiad";
+      else if (tLow.includes("спорт") || tLow.includes("культ") || tLow.includes("sport") || tLow.includes("madan")) type = "sport";
+      else if (tLow.includes("друг") || tLow.includes("boşqa") || tLow.includes("boshqa") || tLow.includes("other")) type = "other";
+      else type = "cert";
+
+      title = parts[1] || "";
+      date = parseExcelDateToIso(parts[2] || "");
+      note = parts[3] || "";
+    } else {
+      title = parts[0];
+    }
+    if (title) {
+      out.push({ type, title, date, note });
+    }
+  });
+  return out;
+}
+
+function parseImportedExtraRelatives(rawVal) {
+  const raw = String(rawVal || "").trim();
+  if (!raw) return [];
+  const chunks = raw.split(/[;\n]+/).map(x => x.trim()).filter(Boolean);
+  const out = [];
+  chunks.forEach(chunk => {
+    const parts = chunk.split("|").map(x => x.trim());
+    if (!parts[0]) return;
+    let relRaw = parts[0];
+    let customRel = "";
+    const rk = normalizeTutorMatchKey(relRaw);
+    const matchedRel = RELATIVE_TYPES.find(r =>
+      normalizeTutorMatchKey(r.value) === rk ||
+      normalizeTutorMatchKey(r.ru) === rk ||
+      normalizeTutorMatchKey(r.oz) === rk
+    );
+    let relation = "Другое...";
+    if (matchedRel && matchedRel.value !== "Другое...") {
+      relation = matchedRel.value;
+    } else {
+      customRel = convertUzbekLatinText(relRaw);
+    }
+    out.push({
+      relation,
+      customRelation: customRel,
+      name: normalizeImportedFullName(parts[1] || "", false),
+      phone: parts[2] || "",
+      work: normalizeImportedMixedText(parts[3] || "")
+    });
+  });
+  return out;
+}
+
+function parseRowToImportedStudent(row) {
+  const keys = Object.keys(row || {});
+  const pickRaw = (patterns, excludePatterns = []) => {
+    for (const pat of patterns) {
+      const found = keys.find(k => {
+        const kl = String(k).toLowerCase();
+        if (!pat.test(kl)) return false;
+        return !excludePatterns.some(ex => ex.test(kl));
+      });
+      if (found !== undefined && row[found] !== undefined && row[found] !== null && String(row[found]).trim() !== "") {
+        return row[found];
+      }
+    }
+    return "";
+  };
+  const pickStr = (patterns, excludePatterns = []) => String(pickRaw(patterns, excludePatterns) || "").trim();
+
+  const rawName = pickStr(
+    [/ф\.?и\.?о\.?\s*студ/, /talabaning\s*f\.?i\.?[şs]/, /^ф\.?и\.?о/, /^f\.?i\.?[şs]/, /fish/, /фиш/, /full\s*name/, /студент/, /talaba/, /^ism/],
+    [/руковод/, /rahbar/, /супруг/, /örtoğ/, /ortog/, /мать/, /onasi/, /отец/, /otasi/, /родств/, /qarind/, /владел/, /uy egasi/]
+  );
+  if (!rawName) return null;
+
+  // Автоматически пропускаем строку-пример из шаблона Excel
+  if (/\[?\s*(namuna|пример|sample)\s*\]?/i.test(rawName)) return null;
+
+  const regionRaw = pickStr([/регион/, /област/, /viloyat/, /hudud/, /страна/, /davlat/, /region/]);
+  const region = mapImportedRegion(regionRaw);
+  const isForeign = Boolean(region && !UZ_REGIONS.includes(region));
+
+  const name = normalizeImportedFullName(rawName, isForeign);
+  const groupRaw = pickStr([/групп/, /guruh/, /group/], [/qalqon/, /старост/]);
+  const group = normalizeGroupCode(groupRaw);
+  const tutorRaw = pickStr([/тютор/, /tyutor/, /куратор/, /tutor/]);
+  const tutorId = resolveTutorIdForImportedStudent(tutorRaw, group);
+  const tutorObj = (appState.users || []).find(u => u && u.id === tutorId);
+
+  const courseRaw = pickStr([/курс/, /kurs/, /course/]);
+  const course = (courseRaw.match(/[1-4]/) || [tutorObj && tutorObj.course ? String(tutorObj.course) : "1"])[0];
+
+  const isLeaderFlag = parseExcelBoolFlag(pickStr([/старост/, /sardor/, /leader/]));
+  const genderRaw = pickStr([/^пол/, /\bпол\b/, /jins/, /gender/]).toUpperCase();
+  const gender = (genderRaw.startsWith("Ж") || genderRaw.startsWith("A") || genderRaw.startsWith("F")) ? "Ж" : (genderRaw ? "М" : "");
+
+  const phone = pickStr(
+    [/телефон\s*студ/, /talaba\s*telefon/, /^тел/, /phone/, /raqam/],
+    [/руковод/, /rahbar/, /мать/, /onasi/, /отец/, /otasi/, /родств/, /qarind/, /владел/, /uy egasi/]
+  );
+  const birthDate = parseExcelDateToIso(pickRaw([/дата\s*рожд/, /tuğilgan\s*sana/, /tugilgan/, /birth/], [/супруг/, /örtoğ/, /ortog/]));
+
+  const studyForm = mapImportedStudyForm(pickStr([/форма\s*обуч/, /ta[’']?lim\s*[şs]akli/, /study\s*form/, /основа/]));
+  const contractAmount = parseGroupedAmountDigits(pickStr([/сумма\s*контр/, /стоимость\s*контр/, /kontrakt\s*summ/, /contract\s*amount/]));
+
+  let pinflVal = pickRaw([/пинфл/, /pinfl/, /jshshir/, /jşşir/]);
+  const pinfl = (typeof pinflVal === "number" ? String(Math.round(pinflVal)) : String(pinflVal || "")).replace(/\D/g, "").slice(0, 14);
+  let hemisVal = pickRaw([/hemis/, /id_number/, /student_id/]);
+  const hemisId = (typeof hemisVal === "number" ? String(Math.round(hemisVal)) : String(hemisVal || "")).trim();
+
+  const passport = normalizeImportedPassport(pickStr([/id\s*пасп/, /pasport\s*id/, /^пасп/, /^pasp/], [/выезд/, /красн/, /xorij/, /срок/, /muddat/, /владел/]));
+  const passportExpiry = parseExcelDateToIso(pickRaw([/срок\s*id\s*пасп/, /pasport\s*id\s*muddat/, /срок\s*оконч.*id/]));
+  const foreignPassport = normalizeImportedPassport(pickStr([/выездн/, /красн/, /xorijga\s*[çc]iqi/, /foreign\s*pass/], [/срок/, /muddat/]));
+  const foreignPassportExpiry = parseExcelDateToIso(pickRaw([/срок\s*выезд/, /xorijga.*muddat/, /foreign.*expir/]));
+
+  const room = pickStr([/комнат/, /xona\s*№/, /xona\s*raqam/, /room/]);
+  const address = normalizeImportedMixedText(pickStr([/адрес\s*прожив/, /ya[şs]a[şs]\s*manzil/, /адрес\s*кв/, /^адрес/], [/прописк/, /домашн/, /doimiy/, /работ/, /iş joyi/, /ish joyi/]));
+  const landlord = normalizeImportedMixedText(pickStr([/владел/, /хозяин/, /арендод/, /uy\s*egasi/, /landlord/]));
+  const mapLink = pickStr([/ссылк.*карт/, /локац/, /xarita\s*havol/, /map\s*link/, /maps/]);
+  const relativeHost = normalizeImportedMixedText(pickStr([/у\s*кого\s*прож/, /родственник.*у\s*кого/, /qarindo[şs]i\s*ma/, /relative\s*host/]));
+
+  const housingType = mapImportedHousingType(
+    pickStr([/тип\s*жиль/, /turar\s*joy\s*tur/, /housing/]),
+    room, landlord, mapLink, relativeHost
+  );
+  const isQalqonRaw = parseExcelBoolFlag(pickStr([/qalqon/, /калкон/]));
+  const isQalqon = housingType === "dorm" && isQalqonRaw === true;
+
+  const homeAddress = normalizeImportedMixedText(pickStr([/домашн.*адрес/, /прописк/, /doimiy.*manzil/, /home\s*address/]));
+
+  const empOrg = pickStr([/организац/, /ta[şs]kilot/, /emp\s*org/]);
+  const empPosition = normalizeImportedMixedText(pickStr([/должност/, /lavozim/, /position/]));
+  const empAddress = normalizeImportedMixedText(pickStr([/адрес\s*мест.*работ/, /i[şs]\s*joyi\s*manzil/, /work\s*address/]));
+  const empBossName = normalizeImportedFullName(pickStr([/руковод/, /rahbar\s*f\.?i/, /boss\s*name/], [/тел/, /phone/]), false);
+  const empBossPhone = pickStr([/телефон\s*руковод/, /rahbar\s*telefon/, /boss\s*phone/]);
+  const empTimeFrom = pickStr([/время\s*работы\s*\(с\)/, /i[şs]\s*vaqti\s*\(dan\)/, /time\s*from/]);
+  const empTimeTo = pickStr([/время\s*работы\s*\(до\)/, /i[şs]\s*vaqti\s*\(ga[çc]a\)/, /time\s*to/]);
+  const empSalary = parseGroupedAmountDigits(pickStr([/зарплат/, /mao[şs]/, /salary/]));
+  const empFlag = parseExcelBoolFlag(pickStr([/статус\s*занят/, /bandlik\s*holat/, /трудоустр/, /employ/]));
+  const employed = empFlag !== null ? empFlag : Boolean(empOrg || empPosition);
+
+  const spouseName = normalizeImportedFullName(pickStr([/супруг/, /turmu[şs]\s*[öo]rto/, /spouse\s*name/], [/дата/, /рожд/, /tuğ/, /tug/, /birth/]), false);
+  const spouseBirth = parseExcelDateToIso(pickRaw([/дата.*супруг/, /supr.*birth/, /[öo]rto.*tu[ğg]/, /spouse\s*birth/]));
+  const childrenCount = pickStr([/дет/, /farzand/, /children/]).replace(/\D/g, "");
+  const maritalStatus = mapImportedMaritalStatus(pickStr([/семейн/, /oilaviy/, /marital/])) || (spouseName ? "married" : "");
+
+  // Семья: Мать, Отец + доп. родственники
+  const family = [];
+  const mName = normalizeImportedFullName(pickStr([/мать.*ф\.?и/, /onasi.*f\.?i/]), false);
+  const mPhone = pickStr([/мать.*тел/, /onasi.*tel/]);
+  const mWork = normalizeImportedMixedText(pickStr([/мать.*работ/, /onasi.*i[şs]\s*joy/]));
+  if (mName || mPhone || mWork) {
+    family.push({ relation: "Мать", customRelation: "", name: mName, phone: mPhone, work: mWork });
+  }
+  const fName = normalizeImportedFullName(pickStr([/отец.*ф\.?и/, /otasi.*f\.?i/]), false);
+  const fPhone = pickStr([/отец.*тел/, /otasi.*tel/]);
+  const fWork = normalizeImportedMixedText(pickStr([/отец.*работ/, /otasi.*i[şs]\s*joy/]));
+  if (fName || fPhone || fWork) {
+    family.push({ relation: "Отец", customRelation: "", name: fName, phone: fPhone, work: fWork });
+  }
+  const extraRelRaw = pickStr([/доп\.?\s*родств/, /extra\s*relat/, /bo[şs]qa\s*qarind/]);
+  parseImportedExtraRelatives(extraRelRaw).forEach(r => family.push(r));
+
+  const achievements = parseImportedAchievements(pickStr([/достижен/, /сертификат/, /yutuq/, /achieve/]));
+  const social = mapImportedMultiList(
+    pickStr([/социальн/, /соц\.?\s*катег/, /ijtimoiy\s*toif/, /social/]),
+    SOCIAL_CATEGORIES,
+    "customSocialCategories"
+  );
+  const volunteer = mapImportedMultiList(
+    pickStr([/волонтер/, /волонтёр/, /volontyor/, /volunteer/]),
+    VOLUNTEER_DIRECTIONS,
+    "customVolunteers",
+    ["Не состоит", "A’zo emas", "A'zo emas", "Нет", "Yöq"]
+  );
+  const languages = mapImportedMultiList(
+    pickStr([/владение\s*язык/, /язык/, /til\s*bili/, /language/]),
+    VOLUNTEER_LANGUAGES,
+    "customLanguages"
+  );
+
+  return {
+    name,
+    group: group || "TR-101",
+    tutorId,
+    tutorRaw,
+    course,
+    isLeader: isLeaderFlag,
+    isQalqon,
+    isQalqonFlag: isQalqonRaw,
+    gender: gender || "М",
+    genderProvided: Boolean(gender),
+    phone,
+    birthDate,
+    studyForm,
+    contractAmount,
+    pinfl,
+    hemisId,
+    passport,
+    passportExpiry,
+    foreignPassport,
+    foreignPassportExpiry,
+    housingType,
+    room,
+    address,
+    landlord,
+    mapLink,
+    relativeHost,
+    region,
+    homeAddress,
+    employed,
+    employedProvided: empFlag !== null || Boolean(empOrg || empPosition),
+    empOrg,
+    empPosition,
+    empAddress,
+    empBossName,
+    empBossPhone,
+    empTimeFrom,
+    empTimeTo,
+    empSalary,
+    maritalStatus,
+    spouseName,
+    spouseBirth,
+    childrenCount,
+    family,
+    achievements,
+    social,
+    volunteer,
+    languages
+  };
+}
 
 const _origHandleHemisExcelFile = typeof handleHemisExcelFile === "function" ? handleHemisExcelFile : null;
 window.handleHemisExcelFile = function(file) {
-  if (!file || typeof XLSX === "undefined") {
-    if (_origHandleHemisExcelFile) return _origHandleHemisExcelFile(file);
+  if (!file) return;
+  if (typeof XLSX === "undefined") {
+    showToast(t("Библиотека Excel не загружена", "Excel kutubxonasi yuklanmadi"));
     return;
   }
+  const fileInp = document.getElementById("hemisExcelInput");
   const reader = new FileReader();
   reader.onload = (ev) => {
     try {
       const data = new Uint8Array(ev.target.result);
-      const wb = XLSX.read(data, { type: "array" });
-      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: "" });
+      const wb = XLSX.read(data, { type: "array", cellDates: false });
+      const sheetName = wb.SheetNames.find(n => /talaba|student|импорт|import/i.test(n)) || wb.SheetNames[0];
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: "" });
       if (!rows.length) {
         showToast(t("Файл пустой", "Fayl böş"));
         return;
       }
-      const pick = (row, pats) => {
-        const ks = Object.keys(row);
-        for (const p of pats) {
-          const f = ks.find(k => p.test(String(k).toLowerCase()));
-          if (f !== undefined && String(row[f]).trim()) return String(row[f]).trim();
-        }
-        return "";
-      };
 
       const existing = appState.students || [];
       const toAdd = [];
       const toUpdate = [];
       const incomingKeys = new Set();
+      const tutorDistribution = new Map();
 
       rows.forEach(r => {
-        const name = pick(r, [/ф\.?и\.?о/, /f\.?i\.?sh/, /name/, /ism/, /студент/, /talaba/]);
-        if (!name) return;
-        const group = pick(r, [/групп/, /guruh/, /group/]) || "TR-101";
-        const course = (pick(r, [/курс/, /kurs/, /course/]).match(/\d/) || ["1"])[0];
-        const phone = pick(r, [/тел/, /phone/, /raqam/]);
-        const hemisId = pick(r, [/hemis/, /id_number/, /student_id/]);
-        const pinfl = pick(r, [/пинфл/, /pinfl/, /jshshir/, /jşşir/]);
-        const genderRaw = pick(r, [/пол/, /jins/, /gender/]).toUpperCase();
-        const gender = (genderRaw.startsWith("Ж") || genderRaw.startsWith("A") || genderRaw.startsWith("F")) ? "Ж" : "М";
+        const parsed = parseRowToImportedStudent(r);
+        if (!parsed || !parsed.name) return;
 
-        const key = hemisId || name.toLowerCase();
+        const key = parsed.hemisId || parsed.pinfl || `${parsed.name.toLowerCase()}|${parsed.group.toLowerCase()}`;
         incomingKeys.add(key);
-        const match = existing.find(s => (hemisId && s.hemisId === hemisId) || (s.name || "").toLowerCase() === name.toLowerCase());
+
+        const trObj = (appState.users || []).find(u => u && u.id === parsed.tutorId);
+        const trLabel = trObj ? trObj.name : t("Без тютора", "Tyutorsiz");
+        tutorDistribution.set(trLabel, (tutorDistribution.get(trLabel) || 0) + 1);
+
+        const match = existing.find(s =>
+          (parsed.hemisId && s.hemisId && String(s.hemisId).trim() === String(parsed.hemisId).trim()) ||
+          (parsed.pinfl && s.pinfl && String(s.pinfl).trim() === String(parsed.pinfl).trim()) ||
+          (normalizeTutorMatchKey(s.name) === normalizeTutorMatchKey(parsed.name) && normalizeGroupCode(s.group) === normalizeGroupCode(parsed.group))
+        );
+
         if (!match) {
-          toAdd.push({ name, group, course, gender, phone, hemisId, pinfl });
-        } else if (match.group !== group || String(match.course) !== String(course)) {
-          toUpdate.push({ existingId: match.id, name: match.name, oldGroup: match.group, newGroup: group, oldCourse: match.course, newCourse: course });
+          toAdd.push(parsed);
+        } else {
+          toUpdate.push({ existingId: match.id, parsed });
         }
       });
 
+      if (!toAdd.length && !toUpdate.length) {
+        showToast(t("В файле не найдено заполненных строк студентов", "Faylda töldirilgan talaba qatorlari topilmadi"));
+        return;
+      }
+
       const scoped = getRoleScopedStudents();
-      const missingCount = scoped.filter(s => !incomingKeys.has(s.hemisId || (s.name || "").toLowerCase())).length;
-      _pendingHemisDiff = { toAdd, toUpdate };
+      const missingCount = scoped.filter(s =>
+        !incomingKeys.has(s.hemisId) &&
+        !incomingKeys.has(s.pinfl) &&
+        !incomingKeys.has(`${(s.name || "").toLowerCase()}|${normalizeGroupCode(s.group).toLowerCase()}`)
+      ).length;
+
+      _pendingHemisDiff = { toAdd, toUpdate, fileName: file.name };
+
+      const tutorSummaryHtml = [...tutorDistribution.entries()]
+        .map(([tName, cnt]) => `<span class="badge-pill" style="font-size:11px;">${tName}: ${cnt}</span>`)
+        .join(" ");
+
+      const statusEl = document.getElementById("hemisExcelStatus");
+      if (statusEl) {
+        statusEl.textContent = `${file.name} — ${t("Новых", "Yangi")}: ${toAdd.length}, ${t("К обновлению", "Yangilanadi")}: ${toUpdate.length}`;
+      }
 
       const box = document.getElementById("hemisDiffPreviewBox");
       if (box) {
         box.classList.remove("hidden");
         box.innerHTML = `
           <div class="hemis-diff-card">
-            <div style="font-weight:800;">${t("Предпросмотр изменений HEMIS (Diff)", "HEMIS özgarişlarini oldindan köriş (Diff)")}</div>
+            <div style="font-weight:800;">${t("Предпросмотр импорта Excel (все поля анкеты)", "Excel importini oldindan köriş (barça anketa maydonlari)")}</div>
             <div class="hemis-diff-stats">
-              <span class="badge-pill house">+ ${t("Новых", "Yangi")}: ${toAdd.length}</span>
-              <span class="badge-pill">${t("Изменилась группа/курс", "Guruh/kurs özgaradi")}: ${toUpdate.length}</span>
-              <span class="badge-pill rent">${t("Нет в новом файле", "Yangi faylda yöq")}: ${missingCount}</span>
+              <span class="badge-pill house">+ ${t("Новых студентов", "Yangi talabalar")}: ${toAdd.length}</span>
+              <span class="badge-pill">↻ ${t("Обновятся / дополнятся", "Yangilanadi / töldiriladi")}: ${toUpdate.length}</span>
+              <span class="badge-pill rent">${t("Нет в файле", "Faylda yöq")}: ${missingCount}</span>
             </div>
-            <button type="button" class="btn-orange sm" onclick="applyPendingHemisDiff()">${t("Применить изменения без дублей", "Dublikatsiz qöllash")}</button>
+            <div style="display:flex; flex-wrap:wrap; gap:5px; margin:8px 0 10px;">
+              <span class="st-meta" style="width:100%; font-weight:700;">${t("Распределение по тюторам", "Tyutorlar böyiça taqsimot")}:</span>
+              ${tutorSummaryHtml}
+            </div>
+            <button type="button" class="btn-orange sm" onclick="applyPendingHemisDiff()">${t("Применить импорт без дублей", "Dublikatsiz import qiliş")}</button>
           </div>
         `;
       }
+      if (fileInp) fileInp.value = "";
     } catch (err) {
-      if (_origHandleHemisExcelFile) _origHandleHemisExcelFile(file);
+      console.error("Excel import parse error:", err);
+      showToast(t("Не удалось прочитать Excel файл", "Excel faylni öqib bölmadi"));
+      if (fileInp) fileInp.value = "";
     }
   };
   reader.readAsArrayBuffer(file);
@@ -23006,43 +23579,188 @@ window.handleHemisExcelFile = function(file) {
 
 function applyPendingHemisDiff() {
   if (!_pendingHemisDiff) return;
-  const targetTutorId = isTutorOnly() ? currentUser.id : "tutor1";
   const { toAdd, toUpdate } = _pendingHemisDiff;
+  const touchedTutorIds = new Set();
 
-  toAdd.forEach((st, i) => {
-    appState.students.unshift({
-      id: `hemis_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 5)}`,
-      name: st.name,
-      group: st.group,
-      course: st.course,
-      gender: st.gender,
-      phone: st.phone,
-      hemisId: st.hemisId,
-      pinfl: st.pinfl,
-      tutorId: targetTutorId,
-      studyForm: "contract",
-      housingType: "own",
-      room: "", address: "", landlord: "", relativeHost: "",
-      employed: false, family: [], achievements: [], social: [], volunteer: []
+  const enforceSingleLeaderInGroup = (groupCode, winnerStudentId) => {
+    const gc = normalizeGroupCode(groupCode);
+    if (!gc) return;
+    (appState.students || []).forEach(other => {
+      if (other && other.id !== winnerStudentId && other.isLeader && normalizeGroupCode(other.group) === gc) {
+        other.isLeader = false;
+        if (other.tutorId) touchedTutorIds.add(other.tutorId);
+      }
     });
+  };
+
+  toAdd.forEach((p, i) => {
+    const newId = `hemis_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 5)}`;
+    const hType = p.housingType || "own";
+    const isLeaderVal = p.isLeader === true;
+    if (isLeaderVal) enforceSingleLeaderInGroup(p.group, newId);
+
+    appState.students.unshift({
+      id: newId,
+      name: p.name,
+      group: p.group,
+      isLeader: isLeaderVal,
+      isQalqon: hType === "dorm" && p.isQalqon === true,
+      course: p.course || "1",
+      gender: p.gender || "М",
+      studyForm: p.studyForm || "contract",
+      contractAmount: isContractPayableStudyForm(p.studyForm || "contract") ? (p.contractAmount || "") : "",
+      passport: p.passport || "",
+      passportExpiry: p.passportExpiry || "",
+      foreignPassport: p.foreignPassport || "",
+      foreignPassportExpiry: p.foreignPassportExpiry || "",
+      pinfl: p.pinfl || "",
+      hemisId: p.hemisId || "",
+      region: p.region || "",
+      homeAddress: p.region ? (p.homeAddress || "") : "",
+      phone: p.phone || "",
+      birthDate: p.birthDate || "",
+      tutorId: p.tutorId,
+      housingType: hType,
+      room: hType === "dorm" ? (p.room || "") : "",
+      address: hType !== "dorm" ? (p.address || "") : "",
+      landlord: hType === "rent" ? (p.landlord || "") : "",
+      mapLink: hType === "rent" ? (p.mapLink || "") : "",
+      relativeHost: hType === "relatives" ? (p.relativeHost || "") : "",
+      employed: Boolean(p.employed),
+      empOrg: p.employed ? (p.empOrg || "") : "",
+      empPosition: p.employed ? (p.empPosition || "") : "",
+      empAddress: p.employed ? (p.empAddress || "") : "",
+      empBossName: p.employed ? (p.empBossName || "") : "",
+      empBossPhone: p.employed ? (p.empBossPhone || "") : "",
+      empTimeFrom: p.employed ? (p.empTimeFrom || "") : "",
+      empTimeTo: p.employed ? (p.empTimeTo || "") : "",
+      empSalary: p.employed ? (p.empSalary || "") : "",
+      photo: "",
+      maritalStatus: p.maritalStatus || "single",
+      spouseName: p.maritalStatus === "married" ? (p.spouseName || "") : "",
+      spouseBirth: p.maritalStatus === "married" ? (p.spouseBirth || "") : "",
+      childrenCount: p.maritalStatus === "married" ? (p.childrenCount || "") : "",
+      family: Array.isArray(p.family) ? p.family : [],
+      achievements: Array.isArray(p.achievements) ? p.achievements : [],
+      social: Array.isArray(p.social) ? p.social : [],
+      volunteer: Array.isArray(p.volunteer) ? p.volunteer : [],
+      languages: Array.isArray(p.languages) ? p.languages : []
+    });
+    if (p.tutorId) touchedTutorIds.add(p.tutorId);
   });
 
-  toUpdate.forEach(u => {
-    const s = (appState.students || []).find(x => x.id === u.existingId);
-    if (s) {
-      s.group = u.newGroup;
-      s.course = u.newCourse;
+  toUpdate.forEach(({ existingId, parsed: p }) => {
+    const s = (appState.students || []).find(x => x.id === existingId);
+    if (!s) return;
+    const prevTutorId = s.tutorId;
+
+    s.name = p.name;
+    if (p.group) s.group = p.group;
+    if (p.course) s.course = p.course;
+    if (p.tutorId) s.tutorId = p.tutorId;
+    if (p.genderProvided) s.gender = p.gender;
+    if (p.isLeader !== null) {
+      s.isLeader = p.isLeader;
+      if (s.isLeader) enforceSingleLeaderInGroup(s.group, s.id);
     }
+    if (p.phone) s.phone = p.phone;
+    if (p.birthDate) s.birthDate = p.birthDate;
+    if (p.studyForm) s.studyForm = p.studyForm;
+    if (p.contractAmount) s.contractAmount = p.contractAmount;
+    if (p.pinfl) s.pinfl = p.pinfl;
+    if (p.hemisId) s.hemisId = p.hemisId;
+    if (p.passport) s.passport = p.passport;
+    if (p.passportExpiry) s.passportExpiry = p.passportExpiry;
+    if (p.foreignPassport) s.foreignPassport = p.foreignPassport;
+    if (p.foreignPassportExpiry) s.foreignPassportExpiry = p.foreignPassportExpiry;
+
+    if (p.housingType) s.housingType = p.housingType;
+    if (p.room) s.room = p.room;
+    if (p.address) s.address = p.address;
+    if (p.landlord) s.landlord = p.landlord;
+    if (p.mapLink) s.mapLink = p.mapLink;
+    if (p.relativeHost) s.relativeHost = p.relativeHost;
+    if (s.housingType !== "dorm") {
+      s.isQalqon = false;
+    } else if (p.isQalqonFlag !== null) {
+      s.isQalqon = p.isQalqonFlag;
+    }
+
+    if (p.region) s.region = p.region;
+    if (p.homeAddress) s.homeAddress = p.homeAddress;
+
+    if (p.employedProvided) {
+      s.employed = Boolean(p.employed);
+      if (p.empOrg) s.empOrg = p.empOrg;
+      if (p.empPosition) s.empPosition = p.empPosition;
+      if (p.empAddress) s.empAddress = p.empAddress;
+      if (p.empBossName) s.empBossName = p.empBossName;
+      if (p.empBossPhone) s.empBossPhone = p.empBossPhone;
+      if (p.empTimeFrom) s.empTimeFrom = p.empTimeFrom;
+      if (p.empTimeTo) s.empTimeTo = p.empTimeTo;
+      if (p.empSalary) s.empSalary = p.empSalary;
+    }
+
+    if (p.maritalStatus) s.maritalStatus = p.maritalStatus;
+    if (p.spouseName) s.spouseName = p.spouseName;
+    if (p.spouseBirth) s.spouseBirth = p.spouseBirth;
+    if (p.childrenCount) s.childrenCount = p.childrenCount;
+
+    if (p.family && p.family.length) {
+      const existingFam = Array.isArray(s.family) ? [...s.family] : [];
+      p.family.forEach(nf => {
+        const idx = existingFam.findIndex(ef => ef && ef.relation === nf.relation && (nf.relation === "Мать" || nf.relation === "Отец"));
+        if (idx !== -1) existingFam[idx] = nf;
+        else existingFam.push(nf);
+      });
+      s.family = existingFam;
+    }
+    if (p.achievements && p.achievements.length) {
+      const prevAch = Array.isArray(s.achievements) ? [...s.achievements] : [];
+      p.achievements.forEach(na => {
+        if (!prevAch.some(pa => pa && (pa.title || "").toLowerCase() === (na.title || "").toLowerCase())) {
+          prevAch.push(na);
+        }
+      });
+      s.achievements = prevAch;
+    }
+    if (p.social && p.social.length) {
+      s.social = [...new Set([...(s.social || []), ...p.social])];
+    }
+    if (p.volunteer && p.volunteer.length) {
+      s.volunteer = [...new Set([...getStudentVolunteers(s), ...p.volunteer])];
+    }
+    if (p.languages && p.languages.length) {
+      s.languages = [...new Set([...getStudentLanguages(s), ...p.languages])];
+    }
+
+    if (prevTutorId) touchedTutorIds.add(prevTutorId);
+    if (s.tutorId) touchedTutorIds.add(s.tutorId);
   });
+
+  // Автоматический ремонт возможных «потерянных» студентов из прежних импортов
+  if (!isTutorOnly()) {
+    const fixedCnt = repairOrphanImportedStudents(false);
+    if (fixedCnt > 0) {
+      (appState.users || []).filter(u => u && u.role === "tutor").forEach(u => touchedTutorIds.add(u.id));
+    }
+  }
 
   saveState();
-  syncSpecificTutorFolder(targetTutorId);
+  touchedTutorIds.forEach(tid => syncSpecificTutorFolder(tid));
+
+  const syncEl = document.getElementById("hemisSyncStatus");
+  if (syncEl) {
+    syncEl.dataset.customTime = "1";
+    syncEl.textContent = `${t("Последняя синхронизация с tyutor.hemis.uz", "tyutor.hemis.uz bilan oxirgi sinxronlaş")}: ${new Date().toLocaleString()}`;
+  }
+
   _pendingHemisDiff = null;
   const box = document.getElementById("hemisDiffPreviewBox");
   if (box) { box.innerHTML = ""; box.classList.add("hidden"); }
   closeModal("hemisModal");
   renderAllViews();
-  showToast(`${t("HEMIS обновлён", "HEMIS yangilandi")}: +${toAdd.length}, ${t("обновлено", "yangilandi")}: ${toUpdate.length}`);
+  showToast(`${t("Импорт Excel завершён", "Excel import yakunlandi")}: +${toAdd.length}, ↻${toUpdate.length}`);
 }
 
 function computeDbPhotoStats() {
