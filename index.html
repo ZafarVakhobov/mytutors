@@ -474,12 +474,12 @@
         <div class="page-header">
           <div>
             <h2 class="page-title" data-i18n="students_title">Студенты и HEMIS</h2>
-            <p class="page-subtitle" id="hemisSyncStatus">Синхронизация с tyutor.hemis.uz: готова к импорту</p>
+            <p class="page-subtitle" id="hemisSyncStatus">Импорт базы (Google Sheets / Excel): готов</p>
           </div>
           <div class="header-actions">
             <button type="button" id="btnSyncHemisHeader" class="btn-blue" onclick="openHemisImportModal()">
               <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4.6 4.4 0 0 1 0 -9a5 4.5 0 0 1 11 2h1a3.5 3.5 0 0 1 0 7h-1"/><path d="M9 15l3 -3l3 3"/><path d="M12 12v9"/></svg>
-              <span data-i18n="btn_sync_hemis">Синхронизировать с tyutor.hemis.uz</span>
+              <span data-i18n="btn_sync_hemis">Импорт базы</span>
             </button>
             <button type="button" id="btnAddStudentHeader" class="btn-dark" onclick="openStudentModal()">
               <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0"/><path d="M16 19h6"/><path d="M19 16v6"/><path d="M6 21v-2a4 4 0 0 1 4 -4h4"/></svg>
@@ -1338,23 +1338,27 @@
     </div>
   </div>
 
-  <!-- МОДАЛЬНОЕ ОКНО: ИМПОРТ ИЗ HEMIS -->
+  <!-- МОДАЛЬНОЕ ОКНО: ИМПОРТ БАЗЫ СТУДЕНТОВ (GOOGLE SHEETS / EXCEL) -->
   <div class="modal-backdrop hidden" id="hemisModal">
     <div class="modal-box">
       <div class="modal-head">
-        <h3 class="modal-title" data-i18n="btn_sync_hemis">Синхронизация с tyutor.hemis.uz</h3>
+        <h3 class="modal-title" data-i18n="btn_sync_hemis">Импорт базы</h3>
         <button type="button" class="icon-circle-btn sm" onclick="closeModal('hemisModal')">
           <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>
         </button>
       </div>
       <div class="modal-body">
-        <p class="card-sub mb-12" data-i18n="hemis_desc">Вставьте список студентов из выгрузки HEMIS (каждый с новой строки в формате: Ф.И.О. | Группа | Курс | Пол (М/Ж) | Телефон) или подключите токен API HEMIS.</p>
+        <p class="card-sub mb-12" data-i18n="hemis_desc">Вставьте публичную ссылку на таблицу Google Sheets с данными студентов (доступ «Все, у кого есть ссылка — Читатель») или загрузите файл Excel / CSV.</p>
         <div class="form-group">
-          <label class="form-label" data-i18n="lbl_hemis_url">API Токен / Ссылка профиля tyutor.hemis.uz</label>
-          <input type="text" id="hemisUrlInput" class="form-input" placeholder="https://tyutor.hemis.uz/tutor/students" />
+          <label class="form-label" data-i18n="lbl_hemis_url">Публичная ссылка на Google Sheets</label>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <input type="url" id="hemisUrlInput" class="form-input" style="flex:1;" placeholder="https://docs.google.com/spreadsheets/d/..." />
+            <button type="button" id="btnLoadGoogleSheet" class="btn-export" style="height:42px; white-space:nowrap;" onclick="loadStudentsFromGoogleSheetUrl()" data-i18n="btn_load_gsheet">Загрузить</button>
+          </div>
+          <div class="st-meta mt-6" id="gsheetImportStatus"></div>
         </div>
         <div class="form-group">
-          <label class="form-label" data-i18n="lbl_hemis_excel">Импорт из Excel / CSV файла (tyutor.hemis.uz)</label>
+          <label class="form-label" data-i18n="lbl_hemis_excel">Импорт из Excel / CSV файла</label>
           <div class="hemis-dropzone" id="hemisDropzone" onclick="document.getElementById('hemisExcelInput').click()" ondragover="event.preventDefault(); this.classList.add('dragover');" ondragleave="this.classList.remove('dragover');" ondrop="handleHemisExcelDrop(event)">
             <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z"/><path d="M12 11v6"/><path d="M9.5 13.5l2.5 -2.5l2.5 2.5"/></svg>
             <div style="font-weight:700; font-size:13px;" data-i18n="hemis_drop_title">Перетащите файл .xlsx / .csv сюда или нажмите для выбора</div>
@@ -1363,14 +1367,10 @@
           </div>
         </div>
         <div id="hemisDiffPreviewBox" class="hidden mb-14"></div>
-        <div class="form-group">
-          <label class="form-label" data-i18n="lbl_hemis_bulk">Пакетный импорт списка студентов</label>
-          <textarea id="hemisBulkText" class="form-textarea" rows="5" data-i18n-placeholder="ph_hemis_bulk" placeholder="Азизбек Тошпулатов | TR-101 | 1 | М | +998 90 411 22 01&#10;Нилуфар Бобоева | MH-202 | 2 | Ж | +998 90 911 77 07"></textarea>
-        </div>
       </div>
       <div class="modal-foot">
         <button type="button" class="btn-ghost" onclick="closeModal('hemisModal')" data-i18n="btn_cancel">Отмена</button>
-        <button type="button" class="btn-blue" onclick="runHemisImport()" data-i18n="btn_import_db">Импортировать в базу</button>
+        <button type="button" id="hemisImportConfirmBtn" class="btn-blue" onclick="runHemisImport()" data-i18n="btn_import_db">Импортировать в базу</button>
       </div>
     </div>
   </div>
