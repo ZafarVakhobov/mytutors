@@ -5655,4 +5655,597 @@
   if (getMe()) {
     renderSocialActivityDashboardWidget();
   }
-})();
+
+// =================================================================================================
+  // 9. ЗАЩИТА ОТ ДУБЛЕЙ КАРТОЧЕК МОНИТОРИНГА И ДНЕВНИКОВ (1 СТУДЕНТ / КОМНАТА = 1 КАРТОЧКА + ПЕРЕХОД)
+  // =================================================================================================
+  function ensureDiaryDupGuardStyles() {
+    if (document.getElementById("diaryDupGuardStyles")) return;
+    const st = document.createElement("style");
+    st.id = "diaryDupGuardStyles";
+    st.textContent = `
+      .dg-warn-box {
+        margin: 10px 0 12px;
+        padding: 12px 14px;
+        border-radius: 13px;
+        background: rgba(245, 158, 11, 0.11);
+        border: 1.5px solid rgba(245, 158, 11, 0.45);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        animation: dgFadeIn 0.18s ease-out;
+      }
+      body.dark .dg-warn-box {
+        background: rgba(245, 158, 11, 0.14);
+        border-color: rgba(251, 191, 36, 0.42);
+      }
+      @keyframes dgFadeIn {
+        from { opacity: 0; transform: translateY(-4px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      .dg-warn-left {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        min-width: 200px;
+        flex: 1;
+      }
+      .dg-warn-ico {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        background: rgba(245, 158, 11, 0.18);
+        color: #d97706;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        margin-top: 1px;
+      }
+      body.dark .dg-warn-ico { color: #fbbf24; }
+      .dg-warn-title {
+        font-size: 13px;
+        font-weight: 800;
+        color: #92400e;
+        line-height: 1.3;
+      }
+      body.dark .dg-warn-title { color: #fde68a; }
+      .dg-warn-meta {
+        font-size: 12px;
+        color: var(--text);
+        opacity: 0.88;
+        margin-top: 3px;
+        line-height: 1.38;
+      }
+      .dg-warn-actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+        flex-shrink: 0;
+      }
+      .dg-jump-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 36px;
+        padding: 0 13px;
+        border-radius: 10px;
+        border: none;
+        background: var(--accent, #ff6b3d);
+        color: #ffffff;
+        font-family: inherit;
+        font-size: 12.5px;
+        font-weight: 700;
+        cursor: pointer;
+        white-space: nowrap;
+        box-shadow: 0 4px 12px rgba(var(--accent-rgb, 255, 107, 61), 0.28);
+        transition: transform 0.14s ease, filter 0.14s ease;
+      }
+      .dg-jump-btn:hover {
+        transform: translateY(-1px);
+        filter: brightness(1.06);
+      }
+      .dg-btn-blocked {
+        opacity: 0.45 !important;
+        cursor: not-allowed !important;
+        filter: grayscale(0.25);
+      }
+      @keyframes dgCardJumpPulse {
+        0% {
+          box-shadow: 0 0 0 0 rgba(255, 107, 61, 0.72), 0 12px 32px rgba(255, 107, 61, 0.26);
+          border-color: #ff6b3d;
+          transform: scale(1.012);
+        }
+        45% {
+          box-shadow: 0 0 0 10px rgba(255, 107, 61, 0.18), 0 14px 36px rgba(255, 107, 61, 0.22);
+          border-color: #ff6b3d;
+          transform: scale(1.006);
+        }
+        100% {
+          box-shadow: 0 0 0 0 rgba(255, 107, 61, 0);
+          transform: scale(1);
+        }
+      }
+      .diary-card.dg-card-highlight {
+        border-color: #ff6b3d !important;
+        animation: dgCardJumpPulse 1.15s ease-in-out 2;
+        position: relative;
+        z-index: 4;
+      }
+    `;
+    document.head.appendChild(st);
+  }
+
+  const DG_WARN_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0z"/><path d="M12 16h.01"/></svg>`;
+  const DG_ARROW_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l14 0"/><path d="M13 18l6 -6"/><path d="M13 6l6 6"/></svg>`;
+
+  function dgGetUserName(uid) {
+    const u = (getState().users || []).find(x => x && x.id === uid);
+    return u ? (u.name || "—") : "—";
+  }
+
+  function dgRentIncludesStudent(r, sid) {
+    if (!r || !sid) return false;
+    if (typeof window.rentLogIncludesStudent === "function") {
+      return Boolean(window.rentLogIncludesStudent(r, sid));
+    }
+    if (r.studentId === sid) return true;
+    if (Array.isArray(r.studentIds) && r.studentIds.includes(sid)) return true;
+    if (Array.isArray(r.residents) && r.residents.some(res => res && res.id === sid)) return true;
+    return false;
+  }
+
+  // Проставляем data-diary-rec-id карточкам «Работа с родителями» для перехода и подсветки
+  function stampParentMeetingCardIds() {
+    const host = document.getElementById("parentMeetingsCardsContainer");
+    if (!host) return;
+    host.querySelectorAll(".diary-card:not([data-diary-rec-id])").forEach(card => {
+      const noteEl = card.querySelector("[id^='pmQuickNote_']");
+      if (noteEl && noteEl.id) {
+        card.setAttribute("data-diary-rec-id", noteEl.id.replace("pmQuickNote_", ""));
+        return;
+      }
+      const delBtn = card.querySelector("button[onclick*='deleteParentMeeting']");
+      if (delBtn) {
+        const m = (delBtn.getAttribute("onclick") || "").match(/deleteParentMeeting\(['"]([^'"]+)['"]/);
+        if (m && m[1]) card.setAttribute("data-diary-rec-id", m[1]);
+      }
+    });
+  }
+
+  // Переход к существующей карточке с раскрытием, прокруткой и подсветкой
+  window.opsJumpToExistingDiaryCard = function(tabKey, recId, modalIdToClose = "") {
+    if (!recId) return;
+    ensureDiaryDupGuardStyles();
+    if (modalIdToClose) {
+      if (typeof window.closeModal === "function") window.closeModal(modalIdToClose);
+      else {
+        const mEl = document.getElementById(modalIdToClose);
+        if (mEl) mEl.classList.add("hidden");
+      }
+    }
+
+    const stState = getState();
+    try { activeDiarySubtab = tabKey; } catch (_) {}
+
+    if (tabKey === "monitoring") {
+      const targetRec = (stState.monitoring || []).find(m => m && m.id === recId);
+      const targetStatus = (targetRec && targetRec.status === "archived") ? "archived" : "active";
+      try {
+        activeMonitoringFilter = targetStatus;
+        monListFilters = { search: "", tutors: [], groups: [], categories: [], dateFrom: "", dateTo: "" };
+        const scoped = (typeof isLeadershipRole === "function" && isLeadershipRole())
+          ? (stState.monitoring || [])
+          : (stState.monitoring || []).filter(m => typeof isUserInvolvedInLog === "function" ? isUserInvolvedInLog(m, getMe()?.id) : true);
+        const filtered = scoped.filter(m => m.status === targetStatus);
+        const idx = filtered.findIndex(m => m.id === recId);
+        if (typeof paginationState !== "undefined" && typeof PAGE_LIMITS !== "undefined") {
+          paginationState.monitoring = idx !== -1 ? Math.floor(idx / (PAGE_LIMITS.monitoring || 10)) + 1 : 1;
+        }
+      } catch (_) {}
+    } else if (tabKey === "parents") {
+      try { pmListFilters = { search: "", tutors: [], groups: [], dateFrom: "", dateTo: "" }; } catch (_) {}
+    } else if (tabKey === "dorm") {
+      try { dormListFilters = { search: "", tutors: [], rooms: [], categories: [], dateFrom: "", dateTo: "", goodOnly: false }; } catch (_) {}
+    } else if (tabKey === "rent") {
+      try { rentListFilters = { search: "", tutors: [], categories: [], dateFrom: "", dateTo: "", goodOnly: false }; } catch (_) {}
+    } else if (tabKey === "psych") {
+      const targetRec = (stState.psychLogs || []).find(x => x && x.id === recId);
+      try {
+        activePsychStatusFilter = (targetRec && targetRec.status === "archived") ? "archived" : "active";
+        psychListFilters = { search: "", tutors: [], groups: [], types: [], dateFrom: "", dateTo: "" };
+      } catch (_) {}
+    } else if (tabKey === "preventive") {
+      const targetRec = (stState.preventiveLogs || []).find(x => x && x.id === recId);
+      try {
+        activePreventiveStatusFilter = (targetRec && targetRec.status === "archived") ? "archived" : "active";
+        preventiveListFilters = { search: "", tutors: [], groups: [], types: [], dateFrom: "", dateTo: "" };
+      } catch (_) {}
+    } else if (["sport", "dorm_pedagogue", "womens_council"].includes(tabKey)) {
+      try {
+        if (typeof specialDiaryFilters !== "undefined") {
+          specialDiaryFilters[tabKey] = { search: "", author: "all", category: "all", dateFrom: "", dateTo: "" };
+        }
+      } catch (_) {}
+    }
+
+    if (typeof window.switchTab === "function") {
+      window.switchTab("diaries");
+    } else if (typeof window.renderDiariesSection === "function") {
+      window.renderDiariesSection();
+    }
+
+    setTimeout(() => {
+      stampParentMeetingCardIds();
+      const card = document.querySelector(`.diary-card[data-diary-rec-id="${recId}"]`);
+      if (card) {
+        if (typeof window.expandDiaryCardById === "function") {
+          window.expandDiaryCardById(recId);
+        }
+        card.scrollIntoView({ behavior: "smooth", block: "center" });
+        card.classList.remove("dg-card-highlight", "diary-card-highlight");
+        void card.offsetWidth;
+        card.classList.add("dg-card-highlight");
+        setTimeout(() => card.classList.remove("dg-card-highlight"), 2500);
+        playOpsSound("tap");
+      }
+    }, 110);
+  };
+
+  function findDuplicateForMonitoring() {
+    const stId = typeof monModalStudentId !== "undefined" ? monModalStudentId : "";
+    if (!stId) return null;
+    const cat = typeof monModalCategory !== "undefined" ? monModalCategory : "";
+    const isSaPick = cat === SA_CATEGORY_KEY;
+    const existing = (getState().monitoring || []).find(m => {
+      if (!m || m.studentId !== stId) return false;
+      return isSaPick ? isSocialActivityRecord(m) : !isSocialActivityRecord(m);
+    });
+    if (!existing) return null;
+
+    const st = (getState().students || []).find(s => s.id === stId);
+    const stName = st ? st.name : (existing.studentName || "");
+    const statusTxt = existing.status === "archived" ? tr("в архиве", "arxivda") : tr("активна", "faol");
+    const catTxt = typeof getLabelFromDict === "function" && typeof MONITORING_CATEGORIES !== "undefined"
+      ? getLabelFromDict(MONITORING_CATEGORIES, existing.category)
+      : (existing.category || "");
+
+    return {
+      tabKey: "monitoring",
+      recId: existing.id,
+      modalId: "monitoringModal",
+      title: tr(`Для студента «${stName}» уже имеется карточка мониторинга`, `«${stName}» talaba uçun monitoring kartasi allaqaçon mavjud`),
+      meta: `${tr("Тип", "Turi")}: ${catTxt} • ${tr("Статус", "Holati")}: ${statusTxt} • ${tr("Тютор", "Tyutor")}: ${dgGetUserName(existing.tutorId)} • ${tr("Записей", "Qaydlar")}: ${(existing.entries || []).length}. ${tr("Продолжите ведение в существующей карте.", "Qaydlarni mavjud kartada davom ettiring.")}`
+    };
+  }
+
+  function findDuplicateForRent() {
+    if (typeof rentModalState === "undefined" || !rentModalState) return null;
+    const ids = Array.isArray(rentModalState.studentIds) && rentModalState.studentIds.length
+      ? rentModalState.studentIds
+      : (rentModalState.studentId ? [rentModalState.studentId] : []);
+    const addrRaw = document.getElementById("rentAddressInput")?.value || "";
+    const normAddr = typeof window.normalizeRentAddressKey === "function"
+      ? window.normalizeRentAddressKey(addrRaw)
+      : addrRaw.trim().toLowerCase();
+
+    const logs = getState().rentLogs || [];
+    let existing = null;
+    let matchedStudentName = "";
+
+    for (const sid of ids) {
+      const hit = logs.find(r => dgRentIncludesStudent(r, sid));
+      if (hit) {
+        existing = hit;
+        const st = (getState().students || []).find(s => s.id === sid);
+        matchedStudentName = st ? st.name : (hit.studentName || "");
+        break;
+      }
+    }
+    if (!existing && normAddr && normAddr.length >= 6 && typeof window.normalizeRentAddressKey === "function") {
+      existing = logs.find(r => window.normalizeRentAddressKey(r.address || "") === normAddr) || null;
+    }
+    if (!existing) return null;
+
+    const entriesCnt = typeof window.getRentLogEntries === "function"
+      ? window.getRentLogEntries(existing).length
+      : (Array.isArray(existing.entries) ? existing.entries.length : 1);
+
+    return {
+      tabKey: "rent",
+      recId: existing.id,
+      modalId: "rentDiaryModal",
+      title: matchedStudentName
+        ? tr(`Для студента «${matchedStudentName}» уже открыта карточка съемной квартиры`, `«${matchedStudentName}» talaba uçun ijara xonadon kartasi allaqaçon mavjud`)
+        : tr("По этому адресу уже открыта карточка съемной квартиры", "Uşbu manzil böyiça ijara xonadon kartasi allaqaçon mavjud"),
+      meta: `${tr("Адрес", "Manzil")}: ${existing.address || "—"} • ${tr("Тютор", "Tyutor")}: ${dgGetUserName(existing.tutorId)} • ${tr("Записей", "Qaydlar")}: ${entriesCnt}. ${tr("Добавляйте новые обходы или соседей прямо в существующей карте.", "Yangi tekşiruvlar va xonadoşlarni mavjud kartaning özida qöşing.")}`
+    };
+  }
+
+  function findDuplicateForDorm() {
+    if (typeof dormModalState === "undefined" || !dormModalState) return null;
+    const room = String(dormModalState.room || "").trim();
+    if (!room) return null;
+    const existing = (getState().dormLogs || []).find(d => d && String(d.room || "").trim() === room);
+    if (!existing) return null;
+
+    const entriesCnt = typeof window.getDormLogEntries === "function"
+      ? window.getDormLogEntries(existing).length
+      : (Array.isArray(existing.entries) ? existing.entries.length : 1);
+
+    return {
+      tabKey: "dorm",
+      recId: existing.id,
+      modalId: "dormDiaryModal",
+      title: tr(`Для комнаты № ${room} уже открыта карточка общежития`, `${room}-xona uçun yotoqxona kartasi allaqaçon mavjud`),
+      meta: `${tr("Тютор", "Tyutor")}: ${dgGetUserName(existing.tutorId)} • ${tr("Записей", "Qaydlar")}: ${entriesCnt}. ${tr("Продолжите дневник проверки в существующей карточке.", "Tekşiruv kundaligini mavjud kartada davom ettiring.")}`
+    };
+  }
+
+  function findDuplicateForParents() {
+    const stId = window._selectedPmStudentId || "";
+    if (!stId) return null;
+    const existing = (getState().parentMeetings || []).find(m => m && m.studentId === stId);
+    if (!existing) return null;
+
+    const st = (getState().students || []).find(s => s.id === stId);
+    const stName = st ? st.name : (existing.studentName || "");
+    const entriesCnt = typeof window.getParentMeetingEntries === "function"
+      ? window.getParentMeetingEntries(existing).length
+      : (Array.isArray(existing.entries) ? existing.entries.length : 1);
+
+    return {
+      tabKey: "parents",
+      recId: existing.id,
+      modalId: "",
+      title: tr(`Для студента «${stName}» уже открыта карточка работы с родителями`, `«${stName}» talaba uçun ota-onalar bilan işlaş kartasi allaqaçon mavjud`),
+      meta: `${tr("Тютор", "Tyutor")}: ${dgGetUserName(existing.tutorId)} • ${tr("Записей", "Qaydlar")}: ${entriesCnt}. ${tr("Добавьте новую встречу внутри существующей карточки ниже.", "Yangi uçraşuvni quyidagi mavjud kartada qöşing.")}`
+    };
+  }
+
+  function findDuplicateForSession() {
+    if (typeof sessionModalState === "undefined" || !sessionModalState || !sessionModalState.studentId) return null;
+    const kind = sessionModalState.kind || "psych";
+    const storeKey = kind === "psych" ? "psychLogs" : "preventiveLogs";
+    const existing = (getState()[storeKey] || []).find(x => x && x.studentId === sessionModalState.studentId);
+    if (!existing) return null;
+
+    const st = (getState().students || []).find(s => s.id === sessionModalState.studentId);
+    const stName = st ? st.name : (existing.studentName || "");
+    const statusTxt = existing.status === "archived" ? tr("в архиве", "arxivda") : tr("активна", "faol");
+    const kindLabel = kind === "psych"
+      ? tr("психологических бесед", "psixologik suhbatlar")
+      : tr("профилактических бесед", "profilaktik suhbatlar");
+
+    return {
+      tabKey: kind,
+      recId: existing.id,
+      modalId: "sessionDiaryModal",
+      title: tr(`Для студента «${stName}» уже открыта карточка ${kindLabel}`, `«${stName}» talaba uçun ${kindLabel} kartasi allaqaçon mavjud`),
+      meta: `${tr("Статус", "Holati")}: ${statusTxt} • ${tr("Записей", "Qaydlar")}: ${(existing.entries || []).length}. ${tr("Продолжите беседы в существующей карточке.", "Suhbatlarni mavjud kartada davom ettiring.")}`
+    };
+  }
+
+  function findDuplicateForSpecial() {
+    if (typeof specialModalState === "undefined" || !specialModalState) return null;
+    const ids = Array.isArray(specialModalState.studentIds) ? specialModalState.studentIds : [];
+    if (!ids.length) return null;
+    const kind = specialModalState.kind || "sport";
+    const cfg = typeof window.getSpecialDiaryConfig === "function" ? window.getSpecialDiaryConfig(kind) : { storeKey: "sportLogs", title: "" };
+    const list = getState()[cfg.storeKey] || [];
+
+    let existing = null;
+    let matchedName = "";
+    for (const sid of ids) {
+      const hit = list.find(r => r && ((Array.isArray(r.studentIds) && r.studentIds.includes(sid)) || r.studentId === sid));
+      if (hit) {
+        existing = hit;
+        const st = (getState().students || []).find(s => s.id === sid);
+        matchedName = st ? st.name : "";
+        break;
+      }
+    }
+    if (!existing) return null;
+
+    return {
+      tabKey: kind,
+      recId: existing.id,
+      modalId: "specialDiaryModal",
+      title: tr(`Для студента «${matchedName}» уже имеется карточка в этом разделе`, `«${matchedName}» talaba uçun uşbu bölimda karta allaqaçon mavjud`),
+      meta: `${tr("Раздел", "Bölim")}: ${cfg.title || kind} • ${tr("Записей", "Qaydlar")}: ${(existing.entries || []).length}. ${tr("Продолжите записи в существующей карточке.", "Qaydlarni mavjud kartada davom ettiring.")}`
+    };
+  }
+
+  function renderDuplicateWarningIntoHost(hostId, anchorEl, insertPos, saveBtnEl, dupInfo) {
+    ensureDiaryDupGuardStyles();
+    let box = document.getElementById(hostId);
+
+    if (!dupInfo) {
+      if (box) box.remove();
+      if (saveBtnEl) {
+        saveBtnEl.disabled = false;
+        saveBtnEl.classList.remove("dg-btn-blocked");
+      }
+      return;
+    }
+
+    if (!box && anchorEl && anchorEl.parentNode) {
+      box = document.createElement("div");
+      box.id = hostId;
+      box.className = "dg-warn-box";
+      if (insertPos === "before") anchorEl.parentNode.insertBefore(box, anchorEl);
+      else if (insertPos === "prepend") anchorEl.insertBefore(box, anchorEl.firstChild);
+      else anchorEl.insertAdjacentElement("afterend", box);
+    }
+    if (!box) return;
+
+    box.innerHTML = `
+      <div class="dg-warn-left">
+        <span class="dg-warn-ico">${DG_WARN_SVG}</span>
+        <div>
+          <div class="dg-warn-title">${esc(dupInfo.title)}</div>
+          <div class="dg-warn-meta">${esc(dupInfo.meta)}</div>
+        </div>
+      </div>
+      <div class="dg-warn-actions">
+        <button type="button" class="dg-jump-btn" onclick="window.opsJumpToExistingDiaryCard('${esc(dupInfo.tabKey)}', '${esc(dupInfo.recId)}', '${esc(dupInfo.modalId || "")}')">
+          <span>${tr("Перейти к карте", "Kartaga ötiş")}</span>
+          ${DG_ARROW_SVG}
+        </button>
+      </div>
+    `;
+
+    if (saveBtnEl) {
+      saveBtnEl.disabled = true;
+      saveBtnEl.classList.add("dg-btn-blocked");
+    }
+  }
+
+  function refreshMonitoringDupWarning() {
+    const modal = document.getElementById("monitoringModal");
+    if (!modal || modal.classList.contains("hidden")) return;
+    const anchor = document.getElementById("monStudentSelectWrap")?.closest(".form-group") || modal.querySelector(".modal-body");
+    const saveBtn = modal.querySelector('.modal-foot button[onclick*="saveMonitoringRecord"]');
+    renderDuplicateWarningIntoHost("dgWarnMonitoring", anchor, "afterend", saveBtn, findDuplicateForMonitoring());
+  }
+
+  function refreshRentDupWarning() {
+    const modal = document.getElementById("rentDiaryModal");
+    if (!modal || modal.classList.contains("hidden")) return;
+    const anchor = document.getElementById("rentStudentSelectWrap")?.closest(".form-group") || modal.querySelector(".modal-body");
+    const saveBtn = modal.querySelector('.modal-foot button[onclick*="saveRentLog"]');
+    renderDuplicateWarningIntoHost("dgWarnRent", anchor, "afterend", saveBtn, findDuplicateForRent());
+  }
+
+  function refreshDormDupWarning() {
+    const modal = document.getElementById("dormDiaryModal");
+    if (!modal || modal.classList.contains("hidden")) return;
+    const anchor = document.getElementById("dormRoomSelectWrap")?.closest(".form-group") || modal.querySelector(".modal-body");
+    const saveBtn = modal.querySelector('.modal-foot button[onclick*="saveDormLog"]');
+    renderDuplicateWarningIntoHost("dgWarnDorm", anchor, "afterend", saveBtn, findDuplicateForDorm());
+  }
+
+  function refreshParentsDupWarning() {
+    if (typeof activeDiarySubtab === "undefined" || activeDiarySubtab !== "parents") return;
+    const area = document.getElementById("diariesContentArea");
+    if (!area) return;
+    const saveBtn = area.querySelector('button[onclick="addParentMeeting()"]');
+    if (!saveBtn) return;
+    renderDuplicateWarningIntoHost("dgWarnParents", saveBtn, "before", saveBtn, findDuplicateForParents());
+  }
+
+  function refreshSessionDupWarning() {
+    const modal = document.getElementById("sessionDiaryModal");
+    if (!modal || modal.classList.contains("hidden")) return;
+    const anchor = document.getElementById("sessionStudentSelectWrap")?.closest(".form-group") || modal.querySelector(".modal-body");
+    const saveBtn = modal.querySelector('.modal-foot button[onclick*="saveSessionDiaryRecord"]');
+    renderDuplicateWarningIntoHost("dgWarnSession", anchor, "afterend", saveBtn, findDuplicateForSession());
+  }
+
+  function refreshSpecialDupWarning() {
+    const modal = document.getElementById("specialDiaryModal");
+    if (!modal || modal.classList.contains("hidden")) return;
+    const body = document.getElementById("specialDiaryModalBody");
+    const saveBtn = modal.querySelector('.modal-foot button[onclick*="saveSpecialDiaryRecord"]');
+    renderDuplicateWarningIntoHost("dgWarnSpecial", body, "prepend", saveBtn, findDuplicateForSpecial());
+  }
+
+  function installDiaryDuplicateGuardHooks() {
+    ensureDiaryDupGuardStyles();
+
+    const wrapAfter = (fnName, afterFn) => {
+      const orig = window[fnName];
+      if (typeof orig !== "function" || orig.__dgAfterWrapped) return;
+      const w = function() {
+        const res = orig.apply(this, arguments);
+        try { afterFn(); } catch (_) {}
+        return res;
+      };
+      w.__dgAfterWrapped = true;
+      window[fnName] = w;
+    };
+
+    const wrapGuardSave = (fnName, finderFn, refreshFn) => {
+      const orig = window[fnName];
+      if (typeof orig !== "function" || orig.__dgGuardWrapped) return;
+      const w = function() {
+        const dup = finderFn();
+        if (dup) {
+          refreshFn();
+          playOpsSound("tap");
+          toast(
+            tr(
+              "Создание дубликата запрещено: карточка для этого студента уже существует. Нажмите «Перейти к карте».",
+              "Dublikat yaratib bölmaydi: bu talaba uçun karta allaqaçon mavjud. «Kartaga ötiş» tugmasini bosing."
+            ),
+            { type: "warning" }
+          );
+          return;
+        }
+        return orig.apply(this, arguments);
+      };
+      w.__dgGuardWrapped = true;
+      window[fnName] = w;
+    };
+
+    wrapAfter("openMonitoringModal", refreshMonitoringDupWarning);
+    wrapAfter("renderMonStudentOptions", refreshMonitoringDupWarning);
+    wrapAfter("renderMonCategorySelect", refreshMonitoringDupWarning);
+    wrapGuardSave("saveMonitoringRecord", findDuplicateForMonitoring, refreshMonitoringDupWarning);
+
+    wrapAfter("openRentLogModal", refreshRentDupWarning);
+    wrapAfter("toggleRentModalStudent", refreshRentDupWarning);
+    wrapAfter("renderRentStudentSelect", refreshRentDupWarning);
+    wrapGuardSave("saveRentLog", findDuplicateForRent, refreshRentDupWarning);
+
+    wrapAfter("openDormLogModal", refreshDormDupWarning);
+    wrapAfter("selectDormModalRoom", refreshDormDupWarning);
+    wrapAfter("renderDormRoomSelect", refreshDormDupWarning);
+    wrapGuardSave("saveDormLog", findDuplicateForDorm, refreshDormDupWarning);
+
+    wrapAfter("renderPmStudentOptions", refreshParentsDupWarning);
+    wrapAfter("renderParentMeetingsCardsList", () => {
+      stampParentMeetingCardIds();
+      refreshParentsDupWarning();
+    });
+    wrapAfter("renderDiariesSection", () => {
+      stampParentMeetingCardIds();
+      refreshParentsDupWarning();
+    });
+    wrapGuardSave("addParentMeeting", findDuplicateForParents, refreshParentsDupWarning);
+
+    wrapAfter("openSessionDiaryModal", refreshSessionDupWarning);
+    wrapAfter("renderSessionStudentOptions", refreshSessionDupWarning);
+    wrapAfter("updateSessionActiveMonBox", refreshSessionDupWarning);
+    wrapGuardSave("saveSessionDiaryRecord", findDuplicateForSession, refreshSessionDupWarning);
+
+    wrapAfter("openSpecialDiaryModal", refreshSpecialDupWarning);
+    wrapAfter("renderSpecialDiaryModalBody", refreshSpecialDupWarning);
+    wrapAfter("toggleSpecialStudent", refreshSpecialDupWarning);
+    wrapAfter("selectAllSpecialStudents", refreshSpecialDupWarning);
+    wrapAfter("onSpecialDormRoomChange", refreshSpecialDupWarning);
+    wrapGuardSave("saveSpecialDiaryRecord", findDuplicateForSpecial, refreshSpecialDupWarning);
+
+    document.addEventListener("input", (e) => {
+      if (e.target && e.target.id === "rentAddressInput") refreshRentDupWarning();
+    });
+    document.addEventListener("click", (e) => {
+      if (!e.target || !e.target.closest) return;
+      if (e.target.closest("#monitoringModal")) setTimeout(refreshMonitoringDupWarning, 20);
+      if (e.target.closest("#rentDiaryModal")) setTimeout(refreshRentDupWarning, 20);
+      if (e.target.closest("#dormDiaryModal")) setTimeout(refreshDormDupWarning, 20);
+      if (e.target.closest("#sessionDiaryModal")) setTimeout(refreshSessionDupWarning, 20);
+      if (e.target.closest("#specialDiaryModal")) setTimeout(refreshSpecialDupWarning, 20);
+      if (e.target.closest("#pmStudentSelectWrap")) setTimeout(refreshParentsDupWarning, 20);
+    });
+  }
+
+  installDiaryDuplicateGuardHooks();
+  if (getMe()) {
+    stampParentMeetingCardIds();
+    refreshParentsDupWarning();
+  }
+  })();
