@@ -1067,7 +1067,12 @@ function isUserInvolvedInLog(rec, uid) {
   if (Array.isArray(rec.residents) && rec.residents.some(res => res && res.tutorId && effIds.includes(res.tutorId))) return true;
   if (Array.isArray(rec.collaborators) && rec.collaborators.some(c => c && c.type === "user" && c.id === uid)) return true;
   return Array.isArray(rec.entries) && rec.entries.some(e =>
-    e && (e.authorId === uid || (Array.isArray(e.collaborators) && e.collaborators.some(c => c && c.type === "user" && c.id === uid)))
+    e && (
+      e.authorId === uid ||
+      (e.conflictStudent && e.conflictStudent.tutorId && effIds.includes(e.conflictStudent.tutorId)) ||
+      (Array.isArray(e.targetStudents) && e.targetStudents.some(ts => ts && ts.tutorId && effIds.includes(ts.tutorId))) ||
+      (Array.isArray(e.collaborators) && e.collaborators.some(c => c && c.type === "user" && c.id === uid))
+    )
   );
 }
 
@@ -1478,7 +1483,7 @@ function buildPayloadForCurrentUser() {
       tgPosts: appState.tgPosts.filter(p => p.authorId === currentUser.id),
       monitoring: appState.monitoring.filter(m => m.tutorId === currentUser.id),
       parentMeetings: appState.parentMeetings.filter(m => m.tutorId === currentUser.id),
-      dormLogs: appState.dormLogs.filter(d => d.tutorId === currentUser.id),
+      dormLogs: appState.dormLogs.filter(d => isUserInvolvedInLog(d, currentUser.id)),
       rentLogs: appState.rentLogs.filter(r => isUserInvolvedInLog(r, currentUser.id)),
     sportLogs: appState.sportLogs || [],
     dormPedagogueLogs: appState.dormPedagogueLogs || [],
@@ -1510,7 +1515,7 @@ function buildPayloadForCurrentUser() {
     tgPosts: appState.tgPosts.filter(p => p.authorId === currentUser.id),
     monitoring: appState.monitoring.filter(m => m.tutorId === currentUser.id),
     parentMeetings: appState.parentMeetings.filter(m => m.tutorId === currentUser.id),
-    dormLogs: appState.dormLogs.filter(d => d.tutorId === currentUser.id),
+    dormLogs: appState.dormLogs.filter(d => isUserInvolvedInLog(d, currentUser.id)),
     rentLogs: appState.rentLogs.filter(r => isUserInvolvedInLog(r, currentUser.id)),
     schedule: appState.schedule,
     calendarEvents: appState.calendarEvents.filter(ev => ev.userId === currentUser.id),
@@ -1582,7 +1587,7 @@ function syncSpecificTutorFolder(tutorId) {
     tgPosts: appState.tgPosts.filter(p => p.authorId === tutorId),
     monitoring: appState.monitoring.filter(m => m.tutorId === tutorId),
     parentMeetings: appState.parentMeetings.filter(m => m.tutorId === tutorId),
-    dormLogs: appState.dormLogs.filter(d => d.tutorId === tutorId),
+    dormLogs: appState.dormLogs.filter(d => isUserInvolvedInLog(d, tutorId)),
     rentLogs: appState.rentLogs.filter(r => isUserInvolvedInLog(r, tutorId)),
     psychLogs: appState.psychLogs.filter(x => x.tutorId === tutorId || x.authorId === tutorId),
     preventiveLogs: appState.preventiveLogs.filter(x => x.tutorId === tutorId || x.authorId === tutorId),
@@ -1849,7 +1854,7 @@ async function loadFromGoogleDrive() {
           tgPosts: (incoming.tgPosts || []).filter(p => p.authorId === currentUser.id),
           monitoring: (incoming.monitoring || []).filter(m => m.tutorId === currentUser.id),
           parentMeetings: (incoming.parentMeetings || []).filter(m => m.tutorId === currentUser.id),
-          dormLogs: (incoming.dormLogs || []).filter(d => d.tutorId === currentUser.id),
+          dormLogs: (incoming.dormLogs || []).filter(d => isUserInvolvedInLog(d, currentUser.id)),
           rentLogs: (incoming.rentLogs || []).filter(r => isUserInvolvedInLog(r, currentUser.id)),
           psychLogs: (incoming.psychLogs || []).filter(x => x.tutorId === currentUser.id || x.authorId === currentUser.id),
           preventiveLogs: (incoming.preventiveLogs || []).filter(x => x.tutorId === currentUser.id || x.authorId === currentUser.id),
@@ -3690,9 +3695,9 @@ function jumpToDiaryRecord(tabKey, recId) {
     activePreventiveStatusFilter = "active";
     preventiveListFilters = { search: "", tutors: [], groups: [], types: [], dateFrom: "", dateTo: "" };
   } else if (tabKey === "dorm") {
-    dormListFilters = { search: "", tutors: [], rooms: [], categories: [], dateFrom: "", dateTo: "" };
+    dormListFilters = { search: "", tutors: [], rooms: [], categories: [], dateFrom: "", dateTo: "", goodOnly: false };
   } else if (tabKey === "rent") {
-    rentListFilters = { search: "", tutors: [], categories: [], dateFrom: "", dateTo: "" };
+    rentListFilters = { search: "", tutors: [], categories: [], dateFrom: "", dateTo: "", goodOnly: false };
   } else if (["sport", "dorm_pedagogue", "womens_council"].includes(tabKey)) {
     specialDiaryFilters[tabKey] = { search: "", author: "all", category: "all", dateFrom: "", dateTo: "" };
   }
@@ -9221,6 +9226,79 @@ function isDormConflictCategory(cat) {
   return cat === "Проблема с конкретными жильцами" || cat === "Конфликт с...";
 }
 
+function getActiveSubstituteTutorsFor(tutorId) {
+  if (!tutorId || !appState || !Array.isArray(appState.tutorSubstitutions)) return [];
+  const today = new Date().toISOString().slice(0, 10);
+  return [...new Set(
+    appState.tutorSubstitutions
+      .filter(sub => sub && sub.fromTutorId === tutorId && sub.toTutorId && sub.fromDate <= today && sub.toDate >= today)
+      .map(sub => sub.toTutorId)
+  )];
+}
+
+function notifyOtherTutorsOnDormConflict({ rec, entry, participantStudents }) {
+  if (!rec || !entry || !currentUser || !isDormConflictCategory(entry.category)) return [];
+  const uniqueStudents = [];
+  const seenSt = new Set();
+  (participantStudents || []).forEach(raw => {
+    if (!raw) return;
+    const st = raw.id ? ((appState.students || []).find(x => x.id === raw.id) || raw) : raw;
+    if (!st || !st.id || seenSt.has(st.id)) return;
+    seenSt.add(st.id);
+    uniqueStudents.push(st);
+  });
+  if (!uniqueStudents.length) return [];
+
+  const byRecipient = new Map();
+  const addForRecipient = (uid, st) => {
+    if (!uid || uid === currentUser.id) return;
+    if (!byRecipient.has(uid)) byRecipient.set(uid, []);
+    const arr = byRecipient.get(uid);
+    if (!arr.some(x => x.id === st.id)) arr.push(st);
+  };
+
+  uniqueStudents.forEach(st => {
+    const ownerTutorId = st.tutorId || "";
+    if (!ownerTutorId) return;
+    addForRecipient(ownerTutorId, st);
+    getActiveSubstituteTutorsFor(ownerTutorId).forEach(subUid => addForRecipient(subUid, st));
+  });
+
+  if (!byRecipient.size) return [];
+
+  const actorName = currentUser.name || t("Тютор", "Tyutor");
+  const roomNum = String(rec.room || "—").trim();
+  const catLabel = getLabelFromDict(DORM_CHECK_CATEGORIES, entry.category);
+  const rawNote = String(entry.notes || "").replace(/\s+/g, " ").trim();
+  const noteSnippet = rawNote.length > 90 ? `${rawNote.slice(0, 87)}...` : rawNote;
+
+  const notifiedTutorIds = [];
+  const notifiedTutorNames = [];
+
+  byRecipient.forEach((studentsList, recipientId) => {
+    const stListText = studentsList
+      .map(s => `${s.name}${s.group ? ` (${s.group})` : ""}`)
+      .join(", ");
+    const msg = t(
+      `Конфликт в общежитии (комн. №${roomNum}): ${actorName} отметил(а) вашего студента — ${stListText}. Категория: ${catLabel}.${noteSnippet ? ` «${noteSnippet}»` : ""}`,
+      `Yotoqxonada nizo (${roomNum}-xona): ${actorName} sizning talabangizni belgiladi — ${stListText}. Toifa: ${catLabel}.${noteSnippet ? ` «${noteSnippet}»` : ""}`
+    );
+    addSystemNotification([recipientId], msg, "dorm", rec.id);
+    notifiedTutorIds.push(recipientId);
+    const uObj = (appState.users || []).find(u => u.id === recipientId);
+    if (uObj && uObj.name) notifiedTutorNames.push(uObj.name);
+  });
+
+  if (notifiedTutorIds.length) {
+    saveState(true);
+    if (typeof syncChatHubToCloud === "function") syncChatHubToCloud();
+    if (typeof updateChatIndicators === "function") updateChatIndicators();
+    notifiedTutorIds.forEach(tid => syncSpecificTutorFolder(tid));
+  }
+
+  return notifiedTutorNames;
+}
+
 function ensureDormResidentTargetStyles() {
   if (typeof ensureRentMultiStudentStyles === "function") ensureRentMultiStudentStyles();
   if (document.getElementById("dormResidentTargetStyles")) return;
@@ -9925,6 +10003,7 @@ function saveDormLog() {
         name: cs.name,
         course: cs.course,
         group: cs.group,
+        tutorId: cs.tutorId || "",
         tutorName: ctr ? ctr.name : "—"
       };
     }
@@ -9993,6 +10072,7 @@ function saveDormLog() {
 
   // Если карточка по этой комнате уже существует — продолжаем дневник в ней
   const existing = (appState.dormLogs || []).find(d => String(d.room || "").trim() === room);
+  let savedDormRec = null;
   if (existing) {
     if (!Array.isArray(existing.entries)) existing.entries = getDormLogEntries(existing);
     existing.entries.push(newEntry);
@@ -10000,6 +10080,7 @@ function saveDormLog() {
     existing.category = dormModalState.category;
     existing.isGood = Boolean(dormModalState.isGood);
     existing.residents = split.all.map(s => ({ id: s.id, name: s.name, group: s.group, tutorId: s.tutorId }));
+    savedDormRec = existing;
     saveState();
     syncSpecificTutorFolder(existing.tutorId);
   } else {
@@ -10014,14 +10095,31 @@ function saveDormLog() {
       entries: [newEntry]
     };
     appState.dormLogs.unshift(rec);
+    savedDormRec = rec;
     saveState();
     syncSpecificTutorFolder(rec.tutorId);
   }
 
+  // Автоматически уведомляем других тюторов, если их студенты отмечены участниками конфликта
+  const conflictParticipants = [...modalTargeted];
+  if (conflictObj && conflictObj.id) {
+    const cSt = (appState.students || []).find(x => x.id === conflictObj.id);
+    if (cSt) conflictParticipants.push(cSt);
+  }
+  const notifiedNames = notifyOtherTutorsOnDormConflict({
+    rec: savedDormRec,
+    entry: newEntry,
+    participantStudents: conflictParticipants
+  });
+
   logAuditAction("student_edit", `${t("Комната №", "Xona №")} ${room}`, `${t("Запись в дневнике общежития", "Yotoqxona kundaligi")}: ${getLabelFromDict(DORM_CHECK_CATEGORIES, dormModalState.category)}`);
   closeModal("dormDiaryModal");
   renderDiariesSection();
-  showToast(t("Запись добавлена в дневник комнаты", "Qayd xona kundaligiga qöşildi"));
+  if (notifiedNames.length) {
+    showToast(`${t("Запись добавлена. Уведомление отправлено", "Qayd qöşildi. Bildirişnoma yuborildi")}: ${notifiedNames.join(", ")}`);
+  } else {
+    showToast(t("Запись добавлена в дневник комнаты", "Qayd xona kundaligiga qöşildi"));
+  }
 }
 
 function toggleDormQuickTargetStudent(logId, studentId) {
@@ -10239,8 +10337,17 @@ function addDormQuickEntry(logId) {
   saveState();
   const tutorsToSync = new Set([rec.tutorId, ...(newDormEnt.targetStudents || []).map(x => x.tutorId)].filter(Boolean));
   tutorsToSync.forEach(tid => syncSpecificTutorFolder(tid));
+  const notifiedNames = notifyOtherTutorsOnDormConflict({
+    rec,
+    entry: newDormEnt,
+    participantStudents: newDormEnt.targetStudents || []
+  });
   renderDormLogsList();
-  showToast(t("Запись добавлена в дневник комнаты", "Qayd xona kundaligiga qöşildi"));
+  if (notifiedNames.length) {
+    showToast(`${t("Запись добавлена. Уведомление отправлено", "Qayd qöşildi. Bildirişnoma yuborildi")}: ${notifiedNames.join(", ")}`);
+  } else {
+    showToast(t("Запись добавлена в дневник комнаты", "Qayd xona kundaligiga qöşildi"));
+  }
 }
 
 function deleteDormLog(id, btnEl) {
@@ -15529,7 +15636,8 @@ function addSystemNotification(targetUserIds, text, refType = "chat", refId = "t
       refType,
       refId,
       read: false,
-      time: nowStr
+      time: nowStr,
+      ts: Date.now()
     });
   });
 }
@@ -17154,9 +17262,14 @@ function openNotificationTarget(notifId) {
   const dd = document.getElementById("chatNotifDropdown");
   if (dd) dd.classList.add("hidden");
 
-  if (["monitoring", "psych", "preventive"].includes(n.refType)) {
+  if (["monitoring", "psych", "preventive", "dorm", "rent", "sport", "dorm_pedagogue", "womens_council"].includes(n.refType)) {
     toggleChatDrawer(false);
-    jumpToDiaryRecord(n.refType, n.refId);
+    const hasLocalDorm = n.refType !== "dorm" || (appState.dormLogs || []).some(d => d && d.id === n.refId);
+    if (!hasLocalDorm && typeof loadFromGoogleDrive === "function") {
+      loadFromGoogleDrive().then(() => jumpToDiaryRecord(n.refType, n.refId));
+    } else {
+      jumpToDiaryRecord(n.refType, n.refId);
+    }
     return;
   }
   if (n.refType === "task") {
@@ -17187,6 +17300,7 @@ let chatHubLastHash = "";
 let _chatAudioCtx = null;
 let chatHubInitialLoaded = false;
 let chatKnownMsgIds = new Set();
+let chatKnownNotifIds = new Set();
 
 function getChatAudioCtx() {
   const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -17769,19 +17883,23 @@ function startChatHubPolling() {
     };
 
     const relevantMsgs = collectMyRelevantMessages(incomingHub);
+    const myIncomingNotifs = (incomingHub.notifications || []).filter(n => n && n.userId === currentUser.id && !n.read);
     let hasNewIncomingMsg = false;
+    let hasNewIncomingNotif = false;
     if (chatHubInitialLoaded) {
       hasNewIncomingMsg = relevantMsgs.some(m => !chatKnownMsgIds.has(m.id) && m.senderId !== currentUser.id);
+      hasNewIncomingNotif = myIncomingNotifs.some(n => !chatKnownNotifIds.has(n.id));
     } else {
       chatHubInitialLoaded = true;
     }
     chatKnownMsgIds = new Set(relevantMsgs.map(m => m.id));
+    chatKnownNotifIds = new Set(myIncomingNotifs.map(n => n.id));
 
     const nextHash = JSON.stringify(incomingHub);
     if (nextHash === chatHubLastHash) return;
 
     chatHubLastHash = nextHash;
-    if (hasNewIncomingMsg) {
+    if (hasNewIncomingMsg || hasNewIncomingNotif) {
       playIncomingChatSound();
     }
     appState.chats = incomingHub.chats;
@@ -17790,6 +17908,10 @@ function startChatHubPolling() {
     safeSaveLocalState();
 
     updateChatIndicators();
+    const notifDd = document.getElementById("chatNotifDropdown");
+    if (notifDd && !notifDd.classList.contains("hidden")) {
+      renderChatNotificationsDropdown();
+    }
     if (chatDrawerOpen) {
       renderChatTabsBar();
       renderChatDrawerBody();
