@@ -2365,6 +2365,8 @@
   }
 
   function toggleWeatherPopover(anchorEl) {
+    closeYtSearchPopover();
+    closeYtMoreMenu();
     let pop = document.getElementById("atmWeatherPopover");
     if (!pop) {
       pop = document.createElement("div");
@@ -3696,6 +3698,8 @@
 
   function toggleFxPopover(anchorEl) {
     closeWeatherPopover();
+    closeYtSearchPopover();
+    closeYtMoreMenu();
     let pop = document.getElementById("atmFxPopover");
     if (!pop) {
       pop = document.createElement("div");
@@ -5335,6 +5339,2102 @@
     if (typeof showToast === "function") showToast(tr("Восстановлены стандартные RSS-ленты", "Standart RSS lentalar tiklandi"));
   };
 
+
+
+  // ---------- 6B. АУДИО / ВИДЕО ПЛЕЕР YOUTUBE С ПЛЕЙЛИСТОМ (ПРАВЕЕ ИНФОРМЕРА КУРСА ВАЛЮТ) ----------
+  const YTP_STORAGE_KEY = "mytutors_yt_player_v1";
+
+  const _ytp = {
+    playlist: [],
+    currentTrack: null, // { videoId, title, channel, channelAvatar, thumbnail, durationText }
+    isPlaying: false,
+    isBuffering: false,
+    isVideoModalOpen: false,
+    currentTime: 0,
+    duration: 0,
+    volume: 75,
+    muted: false,
+    prevVolume: 75,
+    searchQuery: "",
+    searchResults: [],
+    searchLoading: false,
+    searchError: "",
+    popoverTab: "search", // "search" | "playlist"
+    isSeeking: false,
+    seekPreviewPct: 0,
+    ytApiReady: false,
+    ytApiLoading: false,
+    ytPlayer: null,
+    ytPlayerReady: false,
+    pendingLoadId: null,
+    tickTimer: null,
+    searchDebounce: null
+  };
+
+  function loadYtPlayerPersisted() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(YTP_STORAGE_KEY) || "null");
+      if (raw && typeof raw === "object") {
+        if (Array.isArray(raw.playlist)) {
+          _ytp.playlist = raw.playlist.filter(x => x && x.videoId).slice(0, 100);
+        }
+        if (typeof raw.volume === "number" && raw.volume >= 0 && raw.volume <= 100) {
+          _ytp.volume = Math.round(raw.volume);
+          _ytp.prevVolume = _ytp.volume || 75;
+        }
+        if (typeof raw.muted === "boolean") _ytp.muted = raw.muted;
+      }
+    } catch (_) {}
+  }
+
+  function saveYtPlayerPersisted() {
+    try {
+      localStorage.setItem(YTP_STORAGE_KEY, JSON.stringify({
+        playlist: _ytp.playlist.slice(0, 100),
+        volume: _ytp.volume,
+        muted: _ytp.muted
+      }));
+    } catch (_) {}
+  }
+
+  loadYtPlayerPersisted();
+
+  const YTP_ICONS = {
+    music: `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M9 17v-13h10v13"/><path d="M9 8h10"/></svg>`,
+    prev: `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5a1 1 0 0 1 1 1v12a1 1 0 1 1 -2 0v-12a1 1 0 0 1 1 -1z"/><path d="M18.49 5.13a1 1 0 0 1 1.51 .86v12.02a1 1 0 0 1 -1.51 .86l-9.98 -6.01a1 1 0 0 1 0 -1.72l9.98 -6.01z"/></svg>`,
+    next: `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M18 5a1 1 0 0 1 1 1v12a1 1 0 1 1 -2 0v-12a1 1 0 0 1 1 -1z"/><path d="M5.51 5.13a1 1 0 0 0 -1.51 .86v12.02a1 1 0 0 0 1.51 .86l9.98 -6.01a1 1 0 0 0 0 -1.72l-9.98 -6.01z"/></svg>`,
+    play: `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4v16a1 1 0 0 0 1.524 .852l13 -8a1 1 0 0 0 0 -1.704l-13 -8a1 1 0 0 0 -1.524 .852z"/></svg>`,
+    pause: `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M9 4h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h2a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2z"/><path d="M17 4h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h2a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2z"/></svg>`,
+    spinner: `<svg class="ytp-spin" xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 3a9 9 0 1 0 9 9"/></svg>`,
+    plus: `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5l0 14"/><path d="M5 12l14 0"/></svg>`,
+    check: `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5l10 -10"/></svg>`,
+    dots: `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="19" cy="12" r="1.75"/></svg>`,
+    video: `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M15 10l4.553 -2.276a1 1 0 0 1 1.447 .894v6.764a1 1 0 0 1 -1.447 .894l-4.553 -2.276v-4z"/><path d="M3 6m0 2a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2z"/></svg>`,
+    volHigh: `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M13 4.88c0 -.85 -1.03 -1.28 -1.64 -.68l-3.79 3.8h-2.57a2 2 0 0 0 -2 2v4a2 2 0 0 0 2 2h2.57l3.79 3.8c.61 .6 1.64 .17 1.64 -.68v-14.24z"/><path d="M16.5 8.5a1 1 0 0 1 1.41 0a5 5 0 0 1 0 7a1 1 0 0 1 -1.41 -1.42a3 3 0 0 0 0 -4.16a1 1 0 0 1 0 -1.42z"/></svg>`,
+    volMute: `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M15 8a5 5 0 0 1 1.912 4.934m-1.377 2.602a5 5 0 0 1 -.535 .464"/><path d="M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5"/><path d="M3 3l18 18"/></svg>`,
+    search: `<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></svg>`,
+    playlist: `<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 17m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M17 17v-13h4"/><path d="M13 5h-10"/><path d="M3 9l10 0"/><path d="M9 13h-6"/></svg>`,
+    trash: `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg>`,
+    stop: `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5m0 2a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2z"/></svg>`,
+    close: `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>`
+  };
+
+  function ensureYtPlayerStyles() {
+    if (document.getElementById("portalYtPlayerStyles")) return;
+    const st = document.createElement("style");
+    st.id = "portalYtPlayerStyles";
+    st.textContent = `
+      /* ===== 6B. YOUTUBE АУДИО / ВИДЕО ПЛЕЕР В РЯДУ ИНФОРМЕРОВ ===== */
+      #dashYtPlayerWrap {
+        display: inline-flex;
+        align-items: center;
+        max-width: 100%;
+      }
+      /* Неактивное ("серое") состояние — в точном стиле информеров погоды и валют */
+      .ytp-idle-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        height: 30px;
+        padding: 0 12px 0 10px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: rgba(241, 245, 249, 0.82);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        color: var(--text-muted);
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease, transform 0.15s ease;
+      }
+      body.dark .ytp-idle-pill {
+        background: rgba(30, 35, 48, 0.72);
+        color: #94a3b8;
+      }
+      .ytp-idle-pill:hover {
+        border-color: var(--accent, #ff6b3d);
+        color: var(--text);
+        transform: translateY(-1px);
+      }
+      .ytp-idle-ico {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        opacity: 0.78;
+      }
+      .ytp-idle-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 18px;
+        height: 18px;
+        padding: 0 5px;
+        border-radius: 999px;
+        background: rgba(100, 116, 139, 0.16);
+        color: var(--text-muted);
+        font-size: 10.5px;
+        font-weight: 700;
+      }
+      .ytp-idle-pill.is-video-minimized {
+        border-color: rgba(var(--accent-rgb, 255, 107, 61), 0.45);
+        color: var(--accent, #ff6b3d);
+        background: rgba(var(--accent-rgb, 255, 107, 61), 0.1);
+      }
+
+      /* Активный плеер (гармоничная адаптация под светлую и тёмную темы + синхронизация акцента) */
+      .ytp-active-bar {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        height: 34px;
+        padding: 3px 5px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: rgba(255, 255, 255, 0.88);
+        backdrop-filter: blur(12px) saturate(165%);
+        -webkit-backdrop-filter: blur(12px) saturate(165%);
+        box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+        color: var(--text);
+        max-width: 100%;
+        transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+      }
+      body.dark .ytp-active-bar {
+        background: rgba(20, 23, 31, 0.94);
+        border-color: rgba(255, 255, 255, 0.11);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      }
+      .ytp-active-bar:hover {
+        border-color: rgba(var(--accent-rgb, 255, 107, 61), 0.42);
+      }
+
+      .ytp-cluster {
+        display: inline-flex;
+        align-items: center;
+        gap: 1px;
+        height: 26px;
+        padding: 0 3px;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.055);
+        flex-shrink: 0;
+      }
+      body.dark .ytp-cluster {
+        background: rgba(255, 255, 255, 0.08);
+      }
+      .ytp-ico-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 24px;
+        height: 22px;
+        padding: 0;
+        border: none;
+        border-radius: 999px;
+        background: transparent;
+        color: var(--text);
+        cursor: pointer;
+        transition: background-color 0.14s ease, color 0.14s ease, opacity 0.14s ease, transform 0.12s ease;
+      }
+      .ytp-ico-btn:hover:not(:disabled) {
+        background: rgba(var(--accent-rgb, 255, 107, 61), 0.14);
+        color: var(--accent, #ff6b3d);
+      }
+      .ytp-ico-btn:active:not(:disabled) {
+        transform: scale(0.92);
+      }
+      .ytp-ico-btn:disabled {
+        opacity: 0.3;
+        cursor: default;
+      }
+      .ytp-ico-btn.is-saved {
+        color: var(--accent, #ff6b3d);
+      }
+      @keyframes ytpSpin {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+      }
+      .ytp-spin {
+        animation: ytpSpin 0.85s linear infinite;
+      }
+
+      /* Аватарка канала */
+      .ytp-avatar-box {
+        width: 24px;
+        height: 24px;
+        border-radius: 7px;
+        overflow: hidden;
+        flex-shrink: 0;
+        background: rgba(var(--accent-rgb, 255, 107, 61), 0.12);
+        color: var(--accent, #ff6b3d);
+        border: 1px solid var(--border);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        padding: 0;
+      }
+      .ytp-avatar-box img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+
+      /* Центральная шкала времени с двойным контрастным слоем и ping-pong бегущей строкой */
+      .ytp-seek-bar {
+        position: relative;
+        width: clamp(210px, 24vw, 340px);
+        height: 26px;
+        border-radius: 999px;
+        overflow: hidden;
+        background: rgba(15, 23, 42, 0.075);
+        cursor: pointer;
+        user-select: none;
+        touch-action: none;
+        flex-shrink: 1;
+        min-width: 165px;
+      }
+      body.dark .ytp-seek-bar {
+        background: rgba(255, 255, 255, 0.1);
+      }
+      .ytp-seek-fill {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        width: var(--ytp-pct, 0%);
+        background: var(--accent, #ff6b3d);
+        pointer-events: none;
+        transition: width 0.12s linear;
+      }
+      .ytp-seek-bar.is-dragging .ytp-seek-fill {
+        transition: none;
+      }
+      .ytp-seek-layer {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        padding: 0 9px;
+        pointer-events: none;
+        font-size: 11.5px;
+        font-weight: 700;
+        line-height: 1;
+      }
+      .ytp-seek-layer.base {
+        color: var(--text);
+      }
+      .ytp-seek-layer.base .ytp-time-cur,
+      .ytp-seek-layer.base .ytp-time-rem {
+        color: var(--text-muted);
+      }
+      .ytp-seek-layer.overlay {
+        color: #ffffff;
+        clip-path: inset(0 calc(100% - var(--ytp-pct, 0%)) 0 0);
+        -webkit-clip-path: inset(0 calc(100% - var(--ytp-pct, 0%)) 0 0);
+        transition: clip-path 0.12s linear, -webkit-clip-path 0.12s linear;
+      }
+      .ytp-seek-bar.is-dragging .ytp-seek-layer.overlay {
+        transition: none;
+      }
+      .ytp-seek-layer.overlay .ytp-time-cur,
+      .ytp-seek-layer.overlay .ytp-time-rem {
+        color: rgba(255, 255, 255, 0.9);
+      }
+      .ytp-time-cur,
+      .ytp-time-rem {
+        font-size: 10.5px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        flex-shrink: 0;
+      }
+      .ytp-title-viewport {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        text-align: center;
+      }
+      .ytp-title-viewport.has-overflow {
+        text-align: left;
+      }
+      .ytp-title-track {
+        display: inline-block;
+        white-space: nowrap;
+        will-change: transform;
+      }
+      @keyframes ytpPingPong {
+        0%, 14%   { transform: translate3d(0, 0, 0); }
+        45%, 56%  { transform: translate3d(var(--ytp-shift, 0px), 0, 0); }
+        88%, 100% { transform: translate3d(0, 0, 0); }
+      }
+      .ytp-title-track.is-marquee {
+        animation: ytpPingPong var(--ytp-dur, 10s) ease-in-out infinite;
+      }
+
+      /* Кнопка Video (слева от громкости) */
+      .ytp-video-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        height: 26px;
+        padding: 0 10px;
+        border: none;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.055);
+        color: var(--text);
+        font-family: inherit;
+        font-size: 11.5px;
+        font-weight: 700;
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: background-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+      }
+      body.dark .ytp-video-btn {
+        background: rgba(255, 255, 255, 0.08);
+      }
+      .ytp-video-btn:hover {
+        background: var(--accent, #ff6b3d);
+        color: #ffffff;
+      }
+      .ytp-video-btn:active {
+        transform: scale(0.95);
+      }
+
+      /* Панель громкости (синхронизирована с цветом акцента) */
+      .ytp-vol-bar {
+        position: relative;
+        width: 68px;
+        height: 26px;
+        border-radius: 999px;
+        overflow: hidden;
+        background: rgba(15, 23, 42, 0.075);
+        cursor: pointer;
+        user-select: none;
+        touch-action: none;
+        flex-shrink: 0;
+      }
+      body.dark .ytp-vol-bar {
+        background: rgba(255, 255, 255, 0.1);
+      }
+      .ytp-vol-fill {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        width: var(--ytp-vol, 75%);
+        background: var(--accent, #ff6b3d);
+        pointer-events: none;
+      }
+      .ytp-vol-ico-layer {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        padding-left: 7px;
+        pointer-events: none;
+      }
+      .ytp-vol-ico-layer.base {
+        color: var(--text);
+      }
+      .ytp-vol-ico-layer.overlay {
+        color: #ffffff;
+        clip-path: inset(0 calc(100% - var(--ytp-vol, 75%)) 0 0);
+        -webkit-clip-path: inset(0 calc(100% - var(--ytp-vol, 75%)) 0 0);
+      }
+      .ytp-vol-mute-hit {
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 24px;
+        z-index: 3;
+        background: transparent;
+        border: none;
+        cursor: pointer;
+        padding: 0;
+      }
+
+      /* Поповер поиска YouTube и плейлиста (под плеером) */
+      .ytp-popover {
+        position: fixed;
+        z-index: 1510;
+        width: min(94vw, 410px);
+        padding: 12px;
+        border-radius: 18px;
+        background: rgba(255, 255, 255, 0.96);
+        backdrop-filter: blur(18px) saturate(170%);
+        -webkit-backdrop-filter: blur(18px) saturate(170%);
+        border: 1px solid var(--border);
+        box-shadow: 0 20px 52px rgba(15, 23, 42, 0.2);
+        color: var(--text);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      body.dark .ytp-popover {
+        background: rgba(22, 26, 36, 0.96);
+        box-shadow: 0 22px 54px rgba(0, 0, 0, 0.56);
+      }
+      .ytp-popover.hidden {
+        display: none !important;
+      }
+      .ytp-pop-tabs {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .ytp-pop-tab {
+        flex: 1;
+        height: 32px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--surface-alt);
+        color: var(--text-muted);
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        cursor: pointer;
+        transition: all 0.15s ease;
+      }
+      .ytp-pop-tab.active {
+        background: rgba(var(--accent-rgb, 255, 107, 61), 0.13);
+        border-color: var(--accent, #ff6b3d);
+        color: var(--accent, #ff6b3d);
+      }
+      .ytp-search-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .ytp-search-inp-wrap {
+        position: relative;
+        flex: 1;
+        display: flex;
+        align-items: center;
+      }
+      .ytp-search-inp-wrap > svg {
+        position: absolute;
+        left: 10px;
+        color: var(--text-muted);
+        pointer-events: none;
+      }
+      .ytp-search-inp {
+        width: 100%;
+        height: 38px;
+        padding: 0 12px 0 33px;
+        border-radius: 11px;
+        border: 1px solid var(--border);
+        background: var(--surface-alt);
+        color: var(--text);
+        font-family: inherit;
+        font-size: 12.5px;
+        outline: none;
+        transition: border-color 0.16s ease, box-shadow 0.16s ease;
+      }
+      .ytp-search-inp:focus {
+        border-color: var(--accent, #ff6b3d);
+        background: var(--surface);
+        box-shadow: 0 0 0 3px rgba(var(--accent-rgb, 255, 107, 61), 0.14);
+      }
+      .ytp-search-go {
+        height: 38px;
+        padding: 0 13px;
+        border-radius: 11px;
+        border: none;
+        background: var(--accent, #ff6b3d);
+        color: #ffffff;
+        font-family: inherit;
+        font-size: 12.5px;
+        font-weight: 700;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: opacity 0.15s ease, transform 0.12s ease;
+      }
+      .ytp-search-go:hover { opacity: 0.92; }
+      .ytp-search-go:active { transform: scale(0.96); }
+
+      .ytp-results-list {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        max-height: 310px;
+        overflow-y: auto;
+        padding-right: 2px;
+      }
+      .ytp-res-item {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 7px 8px;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        background: var(--surface-alt);
+        cursor: pointer;
+        transition: border-color 0.14s ease, background-color 0.14s ease;
+      }
+      .ytp-res-item:hover {
+        border-color: var(--accent, #ff6b3d);
+        background: rgba(var(--accent-rgb, 255, 107, 61), 0.06);
+      }
+      .ytp-res-item.is-current {
+        border-color: var(--accent, #ff6b3d);
+        background: rgba(var(--accent-rgb, 255, 107, 61), 0.11);
+      }
+      .ytp-res-thumb {
+        width: 38px;
+        height: 38px;
+        border-radius: 9px;
+        overflow: hidden;
+        flex-shrink: 0;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--text-muted);
+      }
+      .ytp-res-thumb img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+      .ytp-res-meta {
+        flex: 1;
+        min-width: 0;
+      }
+      .ytp-res-title {
+        font-size: 12.5px;
+        font-weight: 700;
+        color: var(--text);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        line-height: 1.3;
+      }
+      .ytp-res-sub {
+        font-size: 11px;
+        color: var(--text-muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        margin-top: 2px;
+      }
+      .ytp-res-dur {
+        font-size: 10.5px;
+        font-weight: 700;
+        color: var(--text-muted);
+        padding: 2px 6px;
+        border-radius: 6px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        flex-shrink: 0;
+      }
+      .ytp-res-act-btn {
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text-muted);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        flex-shrink: 0;
+        transition: all 0.14s ease;
+      }
+      .ytp-res-act-btn:hover {
+        border-color: var(--accent, #ff6b3d);
+        color: var(--accent, #ff6b3d);
+      }
+      .ytp-res-act-btn.danger:hover {
+        border-color: #ef4444;
+        color: #ef4444;
+        background: rgba(239, 68, 68, 0.1);
+      }
+      .ytp-res-act-btn.saved {
+        border-color: rgba(var(--accent-rgb, 255, 107, 61), 0.45);
+        color: var(--accent, #ff6b3d);
+        background: rgba(var(--accent-rgb, 255, 107, 61), 0.1);
+      }
+      .ytp-pop-empty {
+        text-align: center;
+        padding: 18px 10px;
+        font-size: 12px;
+        color: var(--text-muted);
+        line-height: 1.45;
+      }
+      .ytp-pop-foot {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding-top: 8px;
+        border-top: 1px solid var(--border);
+      }
+
+      /* Контекстное меню кнопки «...» */
+      .ytp-more-menu {
+        position: fixed;
+        z-index: 1525;
+        min-width: 210px;
+        padding: 6px;
+        border-radius: 14px;
+        background: rgba(255, 255, 255, 0.96);
+        backdrop-filter: blur(16px) saturate(165%);
+        -webkit-backdrop-filter: blur(16px) saturate(165%);
+        border: 1px solid var(--border);
+        box-shadow: 0 16px 40px rgba(15, 23, 42, 0.2);
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      body.dark .ytp-more-menu {
+        background: rgba(22, 26, 36, 0.96);
+        box-shadow: 0 18px 44px rgba(0, 0, 0, 0.52);
+      }
+      .ytp-more-menu.hidden {
+        display: none !important;
+      }
+      .ytp-more-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        padding: 8px 10px;
+        border: none;
+        border-radius: 9px;
+        background: transparent;
+        color: var(--text);
+        font-family: inherit;
+        font-size: 12.5px;
+        font-weight: 600;
+        text-align: left;
+        cursor: pointer;
+        transition: background-color 0.13s ease, color 0.13s ease;
+      }
+      .ytp-more-item:hover:not(:disabled) {
+        background: var(--surface-alt);
+        color: var(--accent, #ff6b3d);
+      }
+      .ytp-more-item.danger {
+        color: #dc2626;
+      }
+      body.dark .ytp-more-item.danger {
+        color: #f87171;
+      }
+      .ytp-more-item.danger:hover:not(:disabled) {
+        background: rgba(239, 68, 68, 0.12);
+        color: #dc2626;
+      }
+      .ytp-more-item:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+      .ytp-more-sep {
+        height: 1px;
+        background: var(--border);
+        margin: 3px 6px;
+      }
+
+      /* Lightbox-модалка видео-просмотра */
+      .ytp-video-modal {
+        position: fixed;
+        inset: 0;
+        z-index: 2040;
+        background: rgba(8, 11, 18, 0.84);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+      }
+      .ytp-video-modal.hidden {
+        display: none !important;
+      }
+      .ytp-video-box {
+        width: min(94vw, 900px);
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 20px;
+        box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      .ytp-video-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 13px 16px;
+        border-bottom: 1px solid var(--border);
+      }
+      .ytp-video-head-left {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+        flex: 1;
+      }
+      .ytp-video-head-title {
+        font-size: 14px;
+        font-weight: 800;
+        color: var(--text);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .ytp-video-stage-wrap {
+        padding: 14px;
+        background: #0b0e14;
+      }
+      .ytp-video-stage-placeholder {
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        border-radius: 12px;
+        background: #000000;
+      }
+
+      /* Единый постоянный контейнер YouTube IFrame (никогда не перезагружается при переключении Аудио ↔ Видео!) */
+      #ytpPersistentHost {
+        position: fixed;
+        left: -9999px;
+        top: -9999px;
+        width: 320px;
+        height: 180px;
+        opacity: 0.001;
+        pointer-events: none;
+        z-index: -1;
+        overflow: hidden;
+        background: #000000;
+      }
+      #ytpPersistentHost.in-video-modal {
+        z-index: 2060;
+        opacity: 1;
+        pointer-events: auto;
+        border-radius: 12px;
+        box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+      }
+      #ytpPersistentHost iframe {
+        width: 100% !important;
+        height: 100% !important;
+        border: 0 !important;
+        display: block;
+      }
+
+      @media (max-width: 780px) {
+        .ytp-active-bar {
+          height: auto;
+          flex-wrap: wrap;
+          border-radius: 16px;
+          padding: 5px 6px;
+        }
+        .ytp-seek-bar {
+          width: 100%;
+          order: 10;
+        }
+      }
+    `;
+    document.head.appendChild(st);
+  }
+
+  function formatYtpTime(sec) {
+    const s = Math.max(0, Math.floor(Number(sec) || 0));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const r = s % 60;
+    if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+    return `${m}:${String(r).padStart(2, "0")}`;
+  }
+
+  function formatTrackDisplayTitle(track) {
+    if (!track) return "";
+    const ch = String(track.channel || "").trim();
+    const ti = String(track.title || "").trim();
+    if (ch && ti) {
+      if (ti.toLowerCase().includes(ch.toLowerCase())) return ti;
+      return `${ch} — ${ti}`;
+    }
+    return ti || ch || track.videoId || "";
+  }
+
+  function isTrackInPlaylist(videoId) {
+    return Boolean(videoId && _ytp.playlist.some(t => t && t.videoId === videoId));
+  }
+
+  function extractYouTubeVideoId(rawStr) {
+    const s = String(rawStr || "").trim();
+    if (!s) return "";
+    const patterns = [
+      /(?:youtube\.com\/watch\?.*v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/shorts\/|music\.youtube\.com\/watch\?.*v=)([A-Za-z0-9_-]{11})/,
+      /^([A-Za-z0-9_-]{11})$/
+    ];
+    for (const pat of patterns) {
+      const m = s.match(pat);
+      if (m && m[1]) return m[1];
+    }
+    return "";
+  }
+
+  function ensurePersistentYtHost() {
+    let host = document.getElementById("ytpPersistentHost");
+    if (!host) {
+      host = document.createElement("div");
+      host.id = "ytpPersistentHost";
+      host.innerHTML = `<div id="ytpIframeMount"></div>`;
+      document.body.appendChild(host);
+    }
+    return host;
+  }
+
+  function loadYouTubeIframeApi() {
+    if (window.YT && window.YT.Player) {
+      _ytp.ytApiReady = true;
+      initYouTubePlayerInstance();
+      return;
+    }
+    if (_ytp.ytApiLoading) return;
+    _ytp.ytApiLoading = true;
+
+    const prevCb = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = function() {
+      _ytp.ytApiReady = true;
+      _ytp.ytApiLoading = false;
+      if (typeof prevCb === "function") {
+        try { prevCb(); } catch (_) {}
+      }
+      initYouTubePlayerInstance();
+    };
+
+    const tag = document.createElement("script");
+    tag.src = "https://www.youtube.com/iframe_api";
+    tag.async = true;
+    document.head.appendChild(tag);
+  }
+
+  function initYouTubePlayerInstance() {
+    if (_ytp.ytPlayer || !(window.YT && window.YT.Player)) return;
+    ensurePersistentYtHost();
+    const initialId = _ytp.pendingLoadId || (_ytp.currentTrack ? _ytp.currentTrack.videoId : "");
+    if (!initialId) return;
+
+    _ytp.ytPlayer = new window.YT.Player("ytpIframeMount", {
+      width: "100%",
+      height: "100%",
+      videoId: initialId,
+      playerVars: {
+        autoplay: 1,
+        controls: 1,
+        rel: 0,
+        modestbranding: 1,
+        playsinline: 1,
+        enablejsapi: 1,
+        origin: window.location.origin
+      },
+      events: {
+        onReady: (ev) => {
+          _ytp.ytPlayerReady = true;
+          try {
+            if (_ytp.muted) ev.target.mute();
+            else {
+              ev.target.unMute();
+              ev.target.setVolume(_ytp.volume);
+            }
+            if (_ytp.pendingLoadId && _ytp.pendingLoadId !== initialId) {
+              ev.target.loadVideoById(_ytp.pendingLoadId);
+            } else {
+              ev.target.playVideo();
+            }
+          } catch (_) {}
+          _ytp.pendingLoadId = null;
+          startYtpProgressTick();
+        },
+        onStateChange: (ev) => {
+          const YTState = window.YT && window.YT.PlayerState ? window.YT.PlayerState : {};
+          if (ev.data === YTState.PLAYING) {
+            _ytp.isPlaying = true;
+            _ytp.isBuffering = false;
+            try {
+              const d = ev.target.getDuration();
+              if (d > 0) _ytp.duration = d;
+            } catch (_) {}
+            startYtpProgressTick();
+            updateYtPlayerBarDom(false);
+          } else if (ev.data === YTState.PAUSED) {
+            _ytp.isPlaying = false;
+            _ytp.isBuffering = false;
+            updateYtPlayerBarDom(false);
+          } else if (ev.data === YTState.BUFFERING) {
+            _ytp.isBuffering = true;
+            updateYtPlayerBarDom(false);
+          } else if (ev.data === YTState.ENDED) {
+            _ytp.isPlaying = false;
+            _ytp.isBuffering = false;
+            handleYtpTrackEnded();
+          }
+        },
+        onError: () => {
+          _ytp.isPlaying = false;
+          _ytp.isBuffering = false;
+          updateYtPlayerBarDom(false);
+          if (typeof showToast === "function") {
+            showToast(tr(
+              "Автор видео запретил воспроизведение на внешних сайтах. Выберите другой ролик.",
+              "Video muallifi taşqi saytlarda ijroni çeklagan. Boşqa rolik tanlang."
+            ));
+          }
+          if (_ytp.playlist.length > 1 && _ytp.currentTrack && isTrackInPlaylist(_ytp.currentTrack.videoId)) {
+            setTimeout(() => playNextInPlaylist(), 900);
+          }
+        }
+      }
+    });
+  }
+
+  function startYtpProgressTick() {
+    if (_ytp.tickTimer) return;
+    _ytp.tickTimer = setInterval(() => {
+      if (!_ytp.ytPlayer || !_ytp.ytPlayerReady || !_ytp.currentTrack) return;
+      try {
+        const cur = Number(_ytp.ytPlayer.getCurrentTime()) || 0;
+        const dur = Number(_ytp.ytPlayer.getDuration()) || 0;
+        if (dur > 0) _ytp.duration = dur;
+        if (!_ytp.isSeeking) {
+          _ytp.currentTime = cur;
+          syncYtpSeekBarVisuals();
+        }
+      } catch (_) {}
+    }, 250);
+  }
+
+  function stopYtpProgressTick() {
+    if (_ytp.tickTimer) {
+      clearInterval(_ytp.tickTimer);
+      _ytp.tickTimer = null;
+    }
+  }
+
+  function playTrackObject(track) {
+    if (!track || !track.videoId) return;
+    _ytp.currentTrack = {
+      videoId: track.videoId,
+      title: track.title || track.videoId,
+      channel: track.channel || "YouTube",
+      channelAvatar: track.channelAvatar || "",
+      thumbnail: track.thumbnail || `https://i.ytimg.com/vi/${track.videoId}/hqdefault.jpg`,
+      durationText: track.durationText || ""
+    };
+    _ytp.currentTime = 0;
+    _ytp.duration = 0;
+    _ytp.isPlaying = true;
+    _ytp.isBuffering = true;
+
+    renderYtPlayerPill(true);
+    if (_ytp.isVideoModalOpen) {
+      syncVideoModalHeaderAndStage();
+    }
+
+    if (_ytp.ytPlayer && _ytp.ytPlayerReady) {
+      try {
+        _ytp.ytPlayer.loadVideoById(_ytp.currentTrack.videoId);
+        if (_ytp.muted) _ytp.ytPlayer.mute();
+        else {
+          _ytp.ytPlayer.unMute();
+          _ytp.ytPlayer.setVolume(_ytp.volume);
+        }
+      } catch (_) {}
+      startYtpProgressTick();
+    } else {
+      _ytp.pendingLoadId = _ytp.currentTrack.videoId;
+      loadYouTubeIframeApi();
+    }
+
+    // Если аватарка канала отсутствует — пробуем догрузить через воркер /yt-info
+    if (!_ytp.currentTrack.channelAvatar) {
+      enrichTrackAvatarAsync(_ytp.currentTrack.videoId);
+    }
+  }
+
+  async function enrichTrackAvatarAsync(videoId) {
+    const workerBase = getWorkerOriginSafe();
+    if (!workerBase || !videoId) return;
+    try {
+      const ctrl = new AbortController();
+      const tmr = setTimeout(() => ctrl.abort(), 5000);
+      const res = await fetch(`${workerBase}/yt-info?id=${encodeURIComponent(videoId)}`, { signal: ctrl.signal });
+      clearTimeout(tmr);
+      if (!res.ok) return;
+      const json = await res.json();
+      if (json && json.ok && json.channelAvatar) {
+        if (_ytp.currentTrack && _ytp.currentTrack.videoId === videoId) {
+          _ytp.currentTrack.channelAvatar = json.channelAvatar;
+          if (json.channel && _ytp.currentTrack.channel === "YouTube") _ytp.currentTrack.channel = json.channel;
+          if (json.title && _ytp.currentTrack.title === videoId) _ytp.currentTrack.title = json.title;
+          renderYtPlayerPill(true);
+        }
+        const plItem = _ytp.playlist.find(x => x.videoId === videoId);
+        if (plItem) {
+          plItem.channelAvatar = json.channelAvatar;
+          saveYtPlayerPersisted();
+        }
+      }
+    } catch (_) {}
+  }
+
+  function handleYtpTrackEnded() {
+    if (_ytp.playlist.length > 0) {
+      const curId = _ytp.currentTrack ? _ytp.currentTrack.videoId : "";
+      const idx = _ytp.playlist.findIndex(x => x.videoId === curId);
+      const nextIdx = (idx === -1) ? 0 : ((idx + 1) % _ytp.playlist.length);
+      playTrackObject(_ytp.playlist[nextIdx]);
+    } else {
+      _ytp.currentTime = _ytp.duration;
+      syncYtpSeekBarVisuals();
+      updateYtPlayerBarDom(false);
+    }
+  }
+
+  function toggleYtpPlayPause() {
+    if (!_ytp.currentTrack) {
+      if (_ytp.playlist.length > 0) {
+        playTrackObject(_ytp.playlist[0]);
+      } else {
+        toggleYtSearchPopover(document.getElementById("dashYtPlayerWrap"), "search");
+      }
+      return;
+    }
+    if (!_ytp.ytPlayer || !_ytp.ytPlayerReady) {
+      playTrackObject(_ytp.currentTrack);
+      return;
+    }
+    try {
+      if (_ytp.isPlaying) {
+        _ytp.ytPlayer.pauseVideo();
+      } else {
+        _ytp.ytPlayer.playVideo();
+      }
+    } catch (_) {}
+  }
+
+  function playPrevInPlaylist() {
+    if (!_ytp.playlist.length) return;
+    const curId = _ytp.currentTrack ? _ytp.currentTrack.videoId : "";
+    const idx = _ytp.playlist.findIndex(x => x.videoId === curId);
+    const prevIdx = idx <= 0 ? (_ytp.playlist.length - 1) : (idx - 1);
+    playTrackObject(_ytp.playlist[prevIdx]);
+  }
+
+  function playNextInPlaylist() {
+    if (!_ytp.playlist.length) return;
+    const curId = _ytp.currentTrack ? _ytp.currentTrack.videoId : "";
+    const idx = _ytp.playlist.findIndex(x => x.videoId === curId);
+    const nextIdx = (idx === -1) ? 0 : ((idx + 1) % _ytp.playlist.length);
+    playTrackObject(_ytp.playlist[nextIdx]);
+  }
+
+  function toggleTrackInPlaylist(track) {
+    if (!track || !track.videoId) return;
+    const idx = _ytp.playlist.findIndex(x => x.videoId === track.videoId);
+    if (idx !== -1) {
+      _ytp.playlist.splice(idx, 1);
+      saveYtPlayerPersisted();
+      if (typeof showToast === "function") {
+        showToast(tr("Трек удалён из плейлиста", "Trek pleylistdan öçirildi"));
+      }
+    } else {
+      _ytp.playlist.push({
+        videoId: track.videoId,
+        title: track.title || track.videoId,
+        channel: track.channel || "YouTube",
+        channelAvatar: track.channelAvatar || "",
+        thumbnail: track.thumbnail || `https://i.ytimg.com/vi/${track.videoId}/hqdefault.jpg`,
+        durationText: track.durationText || ""
+      });
+      saveYtPlayerPersisted();
+      if (typeof showToast === "function") {
+        showToast(tr("Трек сохранён в плейлист", "Trek pleylistga saqlandi"));
+      }
+    }
+    updateYtPlayerBarDom(false);
+    const pop = document.getElementById("ytpSearchPopover");
+    if (pop && !pop.classList.contains("hidden")) renderYtPopoverBody(pop);
+  }
+
+  function clearYtPlaylist() {
+    if (!_ytp.playlist.length) return;
+    _ytp.playlist = [];
+    saveYtPlayerPersisted();
+    updateYtPlayerBarDom(false);
+    const pop = document.getElementById("ytpSearchPopover");
+    if (pop && !pop.classList.contains("hidden")) renderYtPopoverBody(pop);
+    if (typeof showToast === "function") {
+      showToast(tr("Плейлист очищен", "Pleylist tozalandi"));
+    }
+  }
+
+  function stopAndResetYtPlayer() {
+    closeYtVideoModal(false);
+    closeYtMoreMenu();
+    closeYtSearchPopover();
+    if (_ytp.ytPlayer && _ytp.ytPlayerReady) {
+      try { _ytp.ytPlayer.stopVideo(); } catch (_) {}
+    }
+    stopYtpProgressTick();
+    _ytp.currentTrack = null;
+    _ytp.isPlaying = false;
+    _ytp.isBuffering = false;
+    _ytp.currentTime = 0;
+    _ytp.duration = 0;
+    renderYtPlayerPill(true);
+  }
+
+  function setYtpVolumeValue(volPct) {
+    const v = Math.max(0, Math.min(100, Math.round(volPct)));
+    _ytp.volume = v;
+    _ytp.muted = (v === 0);
+    if (v > 0) _ytp.prevVolume = v;
+    saveYtPlayerPersisted();
+    if (_ytp.ytPlayer && _ytp.ytPlayerReady) {
+      try {
+        if (_ytp.muted) _ytp.ytPlayer.mute();
+        else {
+          _ytp.ytPlayer.unMute();
+          _ytp.ytPlayer.setVolume(v);
+        }
+      } catch (_) {}
+    }
+    syncYtpVolumeVisuals();
+  }
+
+  function toggleYtpMute() {
+    if (_ytp.muted || _ytp.volume === 0) {
+      setYtpVolumeValue(_ytp.prevVolume > 0 ? _ytp.prevVolume : 70);
+    } else {
+      _ytp.prevVolume = _ytp.volume;
+      setYtpVolumeValue(0);
+    }
+  }
+
+  function syncYtpSeekBarVisuals() {
+    const bar = document.getElementById("ytpSeekBar");
+    if (!bar) return;
+    const dur = _ytp.duration > 0 ? _ytp.duration : 0;
+    const pct = _ytp.isSeeking
+      ? _ytp.seekPreviewPct
+      : (dur > 0 ? Math.max(0, Math.min(100, (_ytp.currentTime / dur) * 100)) : 0);
+    bar.style.setProperty("--ytp-pct", `${pct.toFixed(2)}%`);
+
+    const curSec = _ytp.isSeeking && dur > 0 ? (dur * pct / 100) : _ytp.currentTime;
+    const curTxt = formatYtpTime(curSec);
+    const remTxt = dur > 0
+      ? `-${formatYtpTime(Math.max(0, dur - curSec))}`
+      : (_ytp.currentTrack && _ytp.currentTrack.durationText ? _ytp.currentTrack.durationText : "0:00");
+
+    bar.querySelectorAll(".ytp-time-cur").forEach(el => { el.textContent = curTxt; });
+    bar.querySelectorAll(".ytp-time-rem").forEach(el => { el.textContent = remTxt; });
+  }
+
+  function syncYtpVolumeVisuals() {
+    const volBar = document.getElementById("ytpVolBar");
+    if (!volBar) return;
+    const effVol = _ytp.muted ? 0 : _ytp.volume;
+    volBar.style.setProperty("--ytp-vol", `${effVol}%`);
+    const icoHtml = effVol === 0 ? YTP_ICONS.volMute : YTP_ICONS.volHigh;
+    volBar.querySelectorAll(".ytp-vol-ico-layer").forEach(el => { el.innerHTML = icoHtml; });
+  }
+
+  function updateYtpMarqueeMeasurement() {
+    const bar = document.getElementById("ytpSeekBar");
+    if (!bar) return;
+    const vps = bar.querySelectorAll(".ytp-title-viewport");
+    const tracks = bar.querySelectorAll(".ytp-title-track");
+    if (!vps.length || !tracks.length) return;
+
+    // Снимаем старую анимацию перед замером
+    tracks.forEach(tEl => { tEl.classList.remove("is-marquee"); });
+    vps.forEach(vp => { vp.classList.remove("has-overflow"); });
+
+    const vpW = vps[0].clientWidth || 0;
+    const textW = tracks[0].scrollWidth || 0;
+    if (vpW > 0 && textW > vpW + 4) {
+      const overflowPx = Math.ceil(textW - vpW + 6);
+      const durSec = Math.max(7, Math.min(24, (overflowPx / 24) + 4.5));
+      vps.forEach(vp => vp.classList.add("has-overflow"));
+      tracks.forEach(tEl => {
+        tEl.style.setProperty("--ytp-shift", `-${overflowPx}px`);
+        tEl.style.setProperty("--ytp-dur", `${durSec.toFixed(1)}s`);
+      });
+      // Запускаем синхронно на обоих слоях (base + overlay)
+      requestAnimationFrame(() => {
+        tracks.forEach(tEl => tEl.classList.add("is-marquee"));
+      });
+    }
+  }
+
+  // ---------- ПОИСК ПО YOUTUBE (CLOUDFLARE WORKER -> PIPED / INVIDIOUS FALLBACK -> DIRECT LINK) ----------
+  function parseDurationSecToText(sec) {
+    const n = Number(sec);
+    if (!Number.isFinite(n) || n <= 0) return "";
+    return formatYtpTime(n);
+  }
+
+  async function searchYouTubeVideos(rawQuery) {
+    const q = String(rawQuery || "").trim();
+    if (!q) return [];
+
+    // 0. Если вставлена прямая ссылка YouTube или 11-символьный ID
+    const directId = extractYouTubeVideoId(q);
+    if (directId) {
+      const workerBase = getWorkerOriginSafe();
+      if (workerBase) {
+        try {
+          const ctrl = new AbortController();
+          const tmr = setTimeout(() => ctrl.abort(), 6000);
+          const r = await fetch(`${workerBase}/yt-info?id=${encodeURIComponent(directId)}`, { signal: ctrl.signal });
+          clearTimeout(tmr);
+          if (r.ok) {
+            const j = await r.json();
+            if (j && j.ok && j.videoId) {
+              return [{
+                videoId: j.videoId,
+                title: j.title || directId,
+                channel: j.channel || "YouTube",
+                channelAvatar: j.channelAvatar || "",
+                thumbnail: j.thumbnail || `https://i.ytimg.com/vi/${directId}/hqdefault.jpg`,
+                durationText: j.duration || ""
+              }];
+            }
+          }
+        } catch (_) {}
+      }
+      try {
+        const oe = await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${directId}`)}&format=json`);
+        if (oe.ok) {
+          const j = await oe.json();
+          return [{
+            videoId: directId,
+            title: j.title || directId,
+            channel: j.author_name || "YouTube",
+            channelAvatar: "",
+            thumbnail: j.thumbnail_url || `https://i.ytimg.com/vi/${directId}/hqdefault.jpg`,
+            durationText: ""
+          }];
+        }
+      } catch (_) {}
+      return [{
+        videoId: directId,
+        title: `YouTube (${directId})`,
+        channel: "YouTube",
+        channelAvatar: "",
+        thumbnail: `https://i.ytimg.com/vi/${directId}/hqdefault.jpg`,
+        durationText: ""
+      }];
+    }
+
+    // 1. Основной быстрый поиск через наш Cloudflare Worker (/yt-search?q=...)
+    const workerBase = getWorkerOriginSafe();
+    if (workerBase) {
+      try {
+        const ctrl = new AbortController();
+        const tmr = setTimeout(() => ctrl.abort(), 7500);
+        const res = await fetch(`${workerBase}/yt-search?q=${encodeURIComponent(q)}`, { signal: ctrl.signal });
+        clearTimeout(tmr);
+        if (res.ok) {
+          const json = await res.json();
+          if (json && json.ok && Array.isArray(json.items) && json.items.length) {
+            return json.items.map(it => ({
+              videoId: it.videoId,
+              title: it.title || it.videoId,
+              channel: it.channel || "YouTube",
+              channelAvatar: it.channelAvatar || "",
+              thumbnail: it.thumbnail || `https://i.ytimg.com/vi/${it.videoId}/hqdefault.jpg`,
+              durationText: it.duration || ""
+            })).filter(it => it.videoId);
+          }
+        }
+      } catch (_) {}
+    }
+
+    // 2. Резервные публичные CORS-зеркала Piped API (возвращают также uploaderAvatar!)
+    const pipedMirrors = [
+      "https://pipedapi.kavin.rocks",
+      "https://api.piped.private.coffee",
+      "https://pipedapi.adminforge.de"
+    ];
+    for (const host of pipedMirrors) {
+      try {
+        const ctrl = new AbortController();
+        const tmr = setTimeout(() => ctrl.abort(), 5500);
+        const res = await fetch(`${host}/search?q=${encodeURIComponent(q)}&filter=videos`, { signal: ctrl.signal });
+        clearTimeout(tmr);
+        if (!res.ok) continue;
+        const json = await res.json();
+        const rawItems = Array.isArray(json && json.items) ? json.items : (Array.isArray(json) ? json : []);
+        const mapped = rawItems
+          .filter(it => it && (it.url || it.videoId))
+          .map(it => {
+            const vid = it.videoId || extractYouTubeVideoId(`https://youtube.com${it.url || ""}`);
+            return {
+              videoId: vid,
+              title: it.title || vid,
+              channel: it.uploaderName || it.author || "YouTube",
+              channelAvatar: it.uploaderAvatar || "",
+              thumbnail: it.thumbnail || `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`,
+              durationText: parseDurationSecToText(it.duration)
+            };
+          })
+          .filter(it => it.videoId)
+          .slice(0, 12);
+        if (mapped.length) return mapped;
+      } catch (_) {}
+    }
+
+    // 3. Резервные Invidious API
+    const invMirrors = [
+      "https://inv.nadeko.net",
+      "https://yewtu.be"
+    ];
+    for (const host of invMirrors) {
+      try {
+        const ctrl = new AbortController();
+        const tmr = setTimeout(() => ctrl.abort(), 5500);
+        const res = await fetch(`${host}/api/v1/search?q=${encodeURIComponent(q)}&type=video`, { signal: ctrl.signal });
+        clearTimeout(tmr);
+        if (!res.ok) continue;
+        const arr = await res.json();
+        if (!Array.isArray(arr) || !arr.length) continue;
+        const mapped = arr
+          .filter(it => it && it.videoId)
+          .map(it => ({
+            videoId: it.videoId,
+            title: it.title || it.videoId,
+            channel: it.author || "YouTube",
+            channelAvatar: "",
+            thumbnail: `https://i.ytimg.com/vi/${it.videoId}/hqdefault.jpg`,
+            durationText: parseDurationSecToText(it.lengthSeconds)
+          }))
+          .slice(0, 12);
+        if (mapped.length) return mapped;
+      } catch (_) {}
+    }
+
+    throw new Error("SEARCH_UNAVAILABLE");
+  }
+
+  async function runYtSearchFromPopover() {
+    const inp = document.getElementById("ytpSearchInput");
+    const q = (inp ? inp.value : _ytp.searchQuery).trim();
+    _ytp.searchQuery = q;
+    if (!q) {
+      _ytp.searchResults = [];
+      _ytp.searchError = "";
+      renderYtPopoverResultsOnly();
+      return;
+    }
+
+    _ytp.searchLoading = true;
+    _ytp.searchError = "";
+    renderYtPopoverResultsOnly();
+
+    try {
+      const items = await searchYouTubeVideos(q);
+      if (_ytp.searchQuery !== q) return;
+      _ytp.searchResults = items;
+      _ytp.searchLoading = false;
+      if (!items.length) {
+        _ytp.searchError = tr("По вашему запросу ничего не найдено", "Sörovingiz böyiça heç narsa topilmadi");
+      }
+    } catch (_) {
+      if (_ytp.searchQuery !== q) return;
+      _ytp.searchLoading = false;
+      _ytp.searchResults = [];
+      _ytp.searchError = tr(
+        "Сервис поиска временно недоступен. Добавьте маршрут /yt-search в Cloudflare Worker или вставьте прямую ссылку YouTube.",
+        "Qidiruv xizmati vaqtinça mavjud emas. Cloudflare Worker ga /yt-search qöşing yoki YouTube havolasini kiriting."
+      );
+    }
+    renderYtPopoverResultsOnly();
+  }
+
+  // ---------- ПОПОВЕР ПОИСКА / ПЛЕЙЛИСТА И КОНТЕКСТНОЕ МЕНЮ «...» ----------
+  function closeYtSearchPopover() {
+    const pop = document.getElementById("ytpSearchPopover");
+    if (pop) pop.classList.add("hidden");
+  }
+
+  function closeYtMoreMenu() {
+    const menu = document.getElementById("ytpMoreMenu");
+    if (menu) menu.classList.add("hidden");
+  }
+
+  function positionFixedPopoverUnder(popEl, anchorEl) {
+    if (!popEl || !anchorEl) return;
+    const rect = anchorEl.getBoundingClientRect();
+    const pw = popEl.offsetWidth || 380;
+    const ph = popEl.offsetHeight || 280;
+    const pad = 12;
+
+    let left = rect.left;
+    if (left + pw + pad > window.innerWidth) {
+      left = Math.max(pad, window.innerWidth - pw - pad);
+    }
+    if (left < pad) left = pad;
+
+    let top = rect.bottom + 8;
+    if (top + ph + pad > window.innerHeight && rect.top - ph - 8 > pad) {
+      top = rect.top - ph - 8;
+    }
+    popEl.style.left = `${Math.round(left)}px`;
+    popEl.style.top = `${Math.round(top)}px`;
+  }
+
+  function renderYtPopoverResultsOnly() {
+    const listBox = document.getElementById("ytpPopoverResultsHost");
+    if (!listBox) return;
+
+    if (_ytp.popoverTab === "playlist") {
+      if (!_ytp.playlist.length) {
+        listBox.innerHTML = `<div class="ytp-pop-empty">${tr("Плейлист пока пуст. Найдите трек в YouTube и нажмите «+», чтобы сохранить его сюда.", "Pleylist hozirça böş. YouTube’dan trek topib, saqlaş uçun «+» tugmasini bosing.")}</div>`;
+        return;
+      }
+      const curId = _ytp.currentTrack ? _ytp.currentTrack.videoId : "";
+      listBox.innerHTML = _ytp.playlist.map((item, idx) => {
+        const thumbSrc = item.channelAvatar || item.thumbnail || "";
+        const isCur = curId === item.videoId;
+        return `
+          <div class="ytp-res-item ${isCur ? "is-current" : ""}" data-pl-idx="${idx}">
+            <div class="ytp-res-thumb">
+              ${thumbSrc ? `<img src="${esc(thumbSrc)}" alt="" loading="lazy" onerror="this.style.display='none'" />` : YTP_ICONS.music}
+            </div>
+            <div class="ytp-res-meta">
+              <div class="ytp-res-title">${esc(item.title || item.videoId)}</div>
+              <div class="ytp-res-sub">${esc(item.channel || "YouTube")}</div>
+            </div>
+            ${item.durationText ? `<span class="ytp-res-dur">${esc(item.durationText)}</span>` : ""}
+            <button type="button" class="ytp-res-act-btn danger" data-pl-del="${idx}" title="${tr("Удалить из плейлиста", "Pleylistdan öçiriş")}">${YTP_ICONS.trash}</button>
+          </div>
+        `;
+      }).join("");
+
+      listBox.querySelectorAll(".ytp-res-item[data-pl-idx]").forEach(row => {
+        row.addEventListener("click", (e) => {
+          if (e.target.closest("[data-pl-del]")) return;
+          const idx = Number(row.dataset.plIdx);
+          const item = _ytp.playlist[idx];
+          if (item) {
+            closeYtSearchPopover();
+            playTrackObject(item);
+          }
+        });
+      });
+      listBox.querySelectorAll("[data-pl-del]").forEach(btn => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const idx = Number(btn.dataset.plDel);
+          const item = _ytp.playlist[idx];
+          if (item) toggleTrackInPlaylist(item);
+        });
+      });
+      return;
+    }
+
+    // Вкладка поиска YouTube
+    if (_ytp.searchLoading) {
+      listBox.innerHTML = `<div class="ytp-pop-empty" style="display:flex; align-items:center; justify-content:center; gap:8px;">${YTP_ICONS.spinner}<span>${tr("Поиск роликов в YouTube...", "YouTube’dan roliklar qidirilmoqda...")}</span></div>`;
+      return;
+    }
+    if (_ytp.searchError) {
+      listBox.innerHTML = `<div class="ytp-pop-empty">${esc(_ytp.searchError)}</div>`;
+      return;
+    }
+    if (!_ytp.searchResults.length) {
+      listBox.innerHTML = `<div class="ytp-pop-empty">${tr("Введите название песни, исполнителя или вставьте ссылку на YouTube — ролик запустится в аудио-режиме.", "Qöşiq nomi, ijroçi yoki YouTube havolasini kiriting — rolik audio rejimida işga tuşadi.")}</div>`;
+      return;
+    }
+
+    const curId = _ytp.currentTrack ? _ytp.currentTrack.videoId : "";
+    listBox.innerHTML = _ytp.searchResults.map((item, idx) => {
+      const thumbSrc = item.channelAvatar || item.thumbnail || "";
+      const saved = isTrackInPlaylist(item.videoId);
+      const isCur = curId === item.videoId;
+      return `
+        <div class="ytp-res-item ${isCur ? "is-current" : ""}" data-sr-idx="${idx}">
+          <div class="ytp-res-thumb">
+            ${thumbSrc ? `<img src="${esc(thumbSrc)}" alt="" loading="lazy" onerror="this.onerror=null; this.src='${esc(item.thumbnail || "")}';" />` : YTP_ICONS.music}
+          </div>
+          <div class="ytp-res-meta">
+            <div class="ytp-res-title">${esc(item.title)}</div>
+            <div class="ytp-res-sub">${esc(item.channel)}</div>
+          </div>
+          ${item.durationText ? `<span class="ytp-res-dur">${esc(item.durationText)}</span>` : ""}
+          <button type="button" class="ytp-res-act-btn ${saved ? "saved" : ""}" data-sr-add="${idx}" title="${saved ? tr("Убрать из плейлиста", "Pleylistdan öçiriş") : tr("Добавить в плейлист", "Pleylistga qöşiş")}">
+            ${saved ? YTP_ICONS.check : YTP_ICONS.plus}
+          </button>
+        </div>
+      `;
+    }).join("");
+
+    listBox.querySelectorAll(".ytp-res-item[data-sr-idx]").forEach(row => {
+      row.addEventListener("click", (e) => {
+        if (e.target.closest("[data-sr-add]")) return;
+        const idx = Number(row.dataset.srIdx);
+        const item = _ytp.searchResults[idx];
+        if (item) {
+          closeYtSearchPopover();
+          playTrackObject(item);
+        }
+      });
+    });
+    listBox.querySelectorAll("[data-sr-add]").forEach(btn => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const idx = Number(btn.dataset.srAdd);
+        const item = _ytp.searchResults[idx];
+        if (item) toggleTrackInPlaylist(item);
+      });
+    });
+  }
+
+  function renderYtPopoverBody(pop) {
+    const isPl = _ytp.popoverTab === "playlist";
+    pop.innerHTML = `
+      <div class="ytp-pop-tabs">
+        <button type="button" class="ytp-pop-tab ${!isPl ? "active" : ""}" data-ytp-tab="search">
+          ${YTP_ICONS.search}
+          <span>${tr("Поиск YouTube", "YouTube qidiruv")}</span>
+        </button>
+        <button type="button" class="ytp-pop-tab ${isPl ? "active" : ""}" data-ytp-tab="playlist">
+          ${YTP_ICONS.playlist}
+          <span>${tr("Плейлист", "Pleylist")} (${_ytp.playlist.length})</span>
+        </button>
+      </div>
+      ${!isPl ? `
+        <div class="ytp-search-row">
+          <div class="ytp-search-inp-wrap">
+            ${YTP_ICONS.search}
+            <input type="text" id="ytpSearchInput" class="ytp-search-inp" value="${esc(_ytp.searchQuery)}" placeholder="${tr("Найти трек или вставить ссылку YouTube...", "Trek qidiriş yoki YouTube havolasi...")}" autocomplete="off" />
+          </div>
+          <button type="button" id="ytpSearchGoBtn" class="ytp-search-go">${tr("Найти", "Qidiriş")}</button>
+        </div>
+      ` : ""}
+      <div class="ytp-results-list" id="ytpPopoverResultsHost"></div>
+      ${isPl && _ytp.playlist.length ? `
+        <div class="ytp-pop-foot">
+          <span class="st-meta">${tr("Зацикливание плейлиста включено", "Pleylist takrorlanişi yoqilgan")}</span>
+          <button type="button" id="ytpClearPlPopBtn" class="btn-export sm" style="color:#ef4444; border-color:rgba(239,68,68,0.3);">${tr("Очистить плейлист", "Pleylistni tozalaş")}</button>
+        </div>
+      ` : ""}
+    `;
+
+    pop.querySelectorAll("[data-ytp-tab]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        _ytp.popoverTab = btn.dataset.ytpTab;
+        renderYtPopoverBody(pop);
+        if (_ytp.popoverTab === "search") {
+          const inp = document.getElementById("ytpSearchInput");
+          if (inp) inp.focus();
+        }
+      });
+    });
+
+    const inp = document.getElementById("ytpSearchInput");
+    const goBtn = document.getElementById("ytpSearchGoBtn");
+    if (inp) {
+      inp.addEventListener("input", () => {
+        _ytp.searchQuery = inp.value;
+        if (extractYouTubeVideoId(inp.value.trim())) {
+          clearTimeout(_ytp.searchDebounce);
+          runYtSearchFromPopover();
+        }
+      });
+      inp.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          runYtSearchFromPopover();
+        }
+      });
+    }
+    if (goBtn) {
+      goBtn.addEventListener("click", runYtSearchFromPopover);
+    }
+    const clrBtn = document.getElementById("ytpClearPlPopBtn");
+    if (clrBtn) {
+      clrBtn.addEventListener("click", clearYtPlaylist);
+    }
+
+    renderYtPopoverResultsOnly();
+  }
+
+  function toggleYtSearchPopover(anchorEl, forceTab = null, forceOpen = false) {
+    closeWeatherPopover();
+    closeFxPopover();
+    closeYtMoreMenu();
+
+    let pop = document.getElementById("ytpSearchPopover");
+    if (!pop) {
+      pop = document.createElement("div");
+      pop.id = "ytpSearchPopover";
+      pop.className = "ytp-popover hidden";
+      pop.addEventListener("mousedown", (e) => e.stopPropagation());
+      pop.addEventListener("click", (e) => e.stopPropagation());
+      document.body.appendChild(pop);
+
+      document.addEventListener("click", (e) => {
+        if (pop.classList.contains("hidden")) return;
+        if (e.target && e.target.closest && (e.target.closest("#ytpSearchPopover") || e.target.closest("#dashYtPlayerWrap") || e.target.closest("#ytpMoreMenu"))) {
+          return;
+        }
+        closeYtSearchPopover();
+      });
+      window.addEventListener("resize", closeYtSearchPopover);
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeYtSearchPopover(); });
+    }
+
+    const wasOpen = !pop.classList.contains("hidden");
+    if (wasOpen && !forceOpen && (!forceTab || forceTab === _ytp.popoverTab)) {
+      closeYtSearchPopover();
+      return;
+    }
+
+    if (forceTab) _ytp.popoverTab = forceTab;
+    renderYtPopoverBody(pop);
+    pop.classList.remove("hidden");
+    const targetAnchor = anchorEl || document.getElementById("dashYtPlayerWrap");
+    positionFixedPopoverUnder(pop, targetAnchor);
+
+    if (_ytp.popoverTab === "search") {
+      setTimeout(() => {
+        const inp = document.getElementById("ytpSearchInput");
+        if (inp) { inp.focus(); inp.select(); }
+      }, 30);
+    }
+  }
+
+  function toggleYtMoreMenu(anchorBtn) {
+    closeYtSearchPopover();
+    closeWeatherPopover();
+    closeFxPopover();
+
+    let menu = document.getElementById("ytpMoreMenu");
+    if (!menu) {
+      menu = document.createElement("div");
+      menu.id = "ytpMoreMenu";
+      menu.className = "ytp-more-menu hidden";
+      menu.addEventListener("mousedown", (e) => e.stopPropagation());
+      menu.addEventListener("click", (e) => e.stopPropagation());
+      document.body.appendChild(menu);
+
+      document.addEventListener("click", (e) => {
+        if (menu.classList.contains("hidden")) return;
+        if (e.target && e.target.closest && (e.target.closest("#ytpMoreMenu") || e.target.closest("#ytpMoreBtn"))) {
+          return;
+        }
+        closeYtMoreMenu();
+      });
+      window.addEventListener("resize", closeYtMoreMenu);
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeYtMoreMenu(); });
+    }
+
+    if (!menu.classList.contains("hidden")) {
+      closeYtMoreMenu();
+      return;
+    }
+
+    menu.innerHTML = `
+      <button type="button" class="ytp-more-item" data-ytm="search">
+        ${YTP_ICONS.search}
+        <span>${tr("Найти другой трек", "Boşqa trek qidiriş")}</span>
+      </button>
+      <button type="button" class="ytp-more-item" data-ytm="playlist">
+        ${YTP_ICONS.playlist}
+        <span>${tr("Плейлист", "Pleylist")} (${_ytp.playlist.length})</span>
+      </button>
+      <div class="ytp-more-sep"></div>
+      <button type="button" class="ytp-more-item danger" data-ytm="clear" ${_ytp.playlist.length ? "" : "disabled"}>
+        ${YTP_ICONS.trash}
+        <span>${tr("Очистить плейлист", "Pleylistni tozalaş")}</span>
+      </button>
+      <button type="button" class="ytp-more-item" data-ytm="stop">
+        ${YTP_ICONS.stop}
+        <span>${tr("Остановить и свернуть", "Töxtatiş va yopiş")}</span>
+      </button>
+    `;
+
+    menu.querySelector('[data-ytm="search"]').onclick = () => {
+      closeYtMoreMenu();
+      toggleYtSearchPopover(document.getElementById("dashYtPlayerWrap"), "search", true);
+    };
+    menu.querySelector('[data-ytm="playlist"]').onclick = () => {
+      closeYtMoreMenu();
+      toggleYtSearchPopover(document.getElementById("dashYtPlayerWrap"), "playlist", true);
+    };
+    const clearBtn = menu.querySelector('[data-ytm="clear"]');
+    if (clearBtn) {
+      clearBtn.onclick = () => {
+        closeYtMoreMenu();
+        clearYtPlaylist();
+      };
+    }
+    menu.querySelector('[data-ytm="stop"]').onclick = () => {
+      stopAndResetYtPlayer();
+    };
+
+    menu.classList.remove("hidden");
+    positionFixedPopoverUnder(menu, anchorBtn);
+  }
+
+  // ---------- LIGHTBOX-МОДАЛКА ВИДЕОПРОСМОТРА (БЕСШОВНОЕ ПЕРЕКЛЮЧЕНИЕ АУДИО ↔ ВИДЕО) ----------
+  function syncVideoModalHeaderAndStage() {
+    const titleEl = document.getElementById("ytpVideoModalTitle");
+    const avEl = document.getElementById("ytpVideoModalAvatar");
+    if (titleEl) titleEl.textContent = formatTrackDisplayTitle(_ytp.currentTrack) || "YouTube";
+    if (avEl && _ytp.currentTrack) {
+      const src = _ytp.currentTrack.channelAvatar || _ytp.currentTrack.thumbnail || "";
+      avEl.innerHTML = src
+        ? `<img src="${esc(src)}" alt="" onerror="this.style.display='none'" />`
+        : YTP_ICONS.music;
+    }
+    syncPersistentHostPosition();
+  }
+
+  function syncPersistentHostPosition() {
+    const host = document.getElementById("ytpPersistentHost");
+    if (!host) return;
+    if (!_ytp.isVideoModalOpen) {
+      host.classList.remove("in-video-modal");
+      host.style.left = "-9999px";
+      host.style.top = "-9999px";
+      host.style.width = "320px";
+      host.style.height = "180px";
+      return;
+    }
+    const stage = document.getElementById("ytpVideoStagePlaceholder");
+    if (!stage) return;
+    const rect = stage.getBoundingClientRect();
+    host.classList.add("in-video-modal");
+    host.style.left = `${Math.round(rect.left)}px`;
+    host.style.top = `${Math.round(rect.top)}px`;
+    host.style.width = `${Math.round(rect.width)}px`;
+    host.style.height = `${Math.round(rect.height)}px`;
+  }
+
+  function openYtVideoModal() {
+    if (!_ytp.currentTrack) return;
+    closeYtSearchPopover();
+    closeYtMoreMenu();
+
+    let modal = document.getElementById("ytpVideoModal");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "ytpVideoModal";
+      modal.className = "ytp-video-modal hidden";
+      modal.innerHTML = `
+        <div class="ytp-video-box" id="ytpVideoModalBox">
+          <div class="ytp-video-head">
+            <div class="ytp-video-head-left">
+              <div class="ytp-avatar-box" id="ytpVideoModalAvatar" style="cursor:default;"></div>
+              <div class="ytp-video-head-title" id="ytpVideoModalTitle"></div>
+            </div>
+            <button type="button" class="icon-circle-btn sm" id="ytpVideoCloseBtn" title="${tr("Закрыть видео (аудио продолжится)", "Videoni yopiş (audio davom etadi)")}">
+              ${YTP_ICONS.close}
+            </button>
+          </div>
+          <div class="ytp-video-stage-wrap">
+            <div class="ytp-video-stage-placeholder" id="ytpVideoStagePlaceholder"></div>
+          </div>
+        </div>
+      `;
+      modal.addEventListener("click", (e) => {
+        if (e.target === modal) closeYtVideoModal(true);
+      });
+      modal.querySelector("#ytpVideoCloseBtn").addEventListener("click", () => closeYtVideoModal(true));
+      document.body.appendChild(modal);
+
+      window.addEventListener("resize", () => {
+        if (_ytp.isVideoModalOpen) syncPersistentHostPosition();
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && _ytp.isVideoModalOpen) closeYtVideoModal(true);
+      });
+    }
+
+    _ytp.isVideoModalOpen = true;
+    modal.classList.remove("hidden");
+    renderYtPlayerPill(true); // Сворачиваем мини-плеер, пока открыто видео
+    ensurePersistentYtHost();
+    requestAnimationFrame(() => {
+      syncVideoModalHeaderAndStage();
+      setTimeout(syncPersistentHostPosition, 60);
+    });
+  }
+
+  function closeYtVideoModal(rerenderPill = true) {
+    if (!_ytp.isVideoModalOpen) return;
+    _ytp.isVideoModalOpen = false;
+    const modal = document.getElementById("ytpVideoModal");
+    if (modal) modal.classList.add("hidden");
+    syncPersistentHostPosition(); // Возвращаем iframe за экран без перезагрузки — аудио продолжает играть!
+    if (rerenderPill) renderYtPlayerPill(true);
+  }
+
+  // ---------- РЕНДЕР ПЛАШКИ ПЛЕЕРА СПРАВА ОТ ИНФОРМЕРА КУРСА ВАЛЮТ ----------
+  function bindSeekBarInteraction(seekBar) {
+    if (!seekBar || seekBar.dataset.seekBound === "1") return;
+    seekBar.dataset.seekBound = "1";
+
+    const calcPct = (clientX) => {
+      const rect = seekBar.getBoundingClientRect();
+      if (!rect.width) return 0;
+      return Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
+    };
+
+    const commitSeek = (pct) => {
+      if (!_ytp.ytPlayer || !_ytp.ytPlayerReady || !_ytp.duration) return;
+      const targetSec = (_ytp.duration * pct) / 100;
+      _ytp.currentTime = targetSec;
+      try { _ytp.ytPlayer.seekTo(targetSec, true); } catch (_) {}
+      syncYtpSeekBarVisuals();
+    };
+
+    seekBar.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      _ytp.isSeeking = true;
+      seekBar.classList.add("is-dragging");
+      _ytp.seekPreviewPct = calcPct(e.clientX);
+      syncYtpSeekBarVisuals();
+
+      const onMove = (me) => {
+        if (!_ytp.isSeeking) return;
+        _ytp.seekPreviewPct = calcPct(me.clientX);
+        syncYtpSeekBarVisuals();
+      };
+      const onUp = (ue) => {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        if (!_ytp.isSeeking) return;
+        const finalPct = calcPct(ue.clientX);
+        _ytp.isSeeking = false;
+        seekBar.classList.remove("is-dragging");
+        commitSeek(finalPct);
+      };
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+    });
+  }
+
+  function bindVolumeBarInteraction(volBar) {
+    if (!volBar || volBar.dataset.volBound === "1") return;
+    volBar.dataset.volBound = "1";
+
+    const calcVol = (clientX) => {
+      const rect = volBar.getBoundingClientRect();
+      if (!rect.width) return _ytp.volume;
+      return Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
+    };
+
+    volBar.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || (e.target && e.target.closest && e.target.closest(".ytp-vol-mute-hit"))) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setYtpVolumeValue(calcVol(e.clientX));
+
+      const onMove = (me) => setYtpVolumeValue(calcVol(me.clientX));
+      const onUp = () => {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+      };
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+    });
+  }
+
+  function updateYtPlayerBarDom(forceMarquee = false) {
+    const playBtn = document.getElementById("ytpPlayPauseBtn");
+    if (playBtn) {
+      playBtn.innerHTML = _ytp.isBuffering ? YTP_ICONS.spinner : (_ytp.isPlaying ? YTP_ICONS.pause : YTP_ICONS.play);
+      playBtn.setAttribute("title", _ytp.isPlaying ? tr("Пауза", "Pauza") : tr("Воспроизвести", "Ijro etiş"));
+    }
+    const canNav = _ytp.playlist.length > 0;
+    const prevBtn = document.getElementById("ytpPrevBtn");
+    const nextBtn = document.getElementById("ytpNextBtn");
+    if (prevBtn) prevBtn.disabled = !canNav;
+    if (nextBtn) nextBtn.disabled = !canNav;
+
+    const addBtn = document.getElementById("ytpAddPlBtn");
+    if (addBtn && _ytp.currentTrack) {
+      const saved = isTrackInPlaylist(_ytp.currentTrack.videoId);
+      addBtn.classList.toggle("is-saved", saved);
+      addBtn.innerHTML = saved ? YTP_ICONS.check : YTP_ICONS.plus;
+      const tip = saved ? tr("Сохранено в плейлист (нажмите, чтобы удалить)", "Pleylistga saqlangan (öçiriş uçun bosing)") : tr("Сохранить в плейлист", "Pleylistga saqlaş");
+      addBtn.setAttribute(addBtn.hasAttribute("data-smart-title") ? "data-smart-title" : "title", tip);
+    }
+
+    syncYtpSeekBarVisuals();
+    syncYtpVolumeVisuals();
+    if (forceMarquee) {
+      requestAnimationFrame(updateYtpMarqueeMeasurement);
+    }
+  }
+
+  function renderYtPlayerPill(forceRebuild = false) {
+    const dash = document.getElementById("view-dashboard");
+    if (!dash) return;
+    const head = dash.querySelector(".page-header, .dash-header, .section-header");
+    if (!head) return;
+    const metaRow = head.querySelector(".atm-greeting-meta-row");
+    if (!metaRow) return;
+
+    let wrap = document.getElementById("dashYtPlayerWrap");
+    if (!wrap) {
+      wrap = document.createElement("div");
+      wrap.id = "dashYtPlayerWrap";
+      metaRow.appendChild(wrap);
+    } else if (wrap.parentElement !== metaRow) {
+      metaRow.appendChild(wrap);
+    }
+
+    // Всегда держим плеер строго правее информера курса валют
+    const fxPill = document.getElementById("dashCurrencyTickerPill");
+    if (fxPill && fxPill.parentElement === metaRow && fxPill.nextElementSibling !== wrap) {
+      fxPill.insertAdjacentElement("afterend", wrap);
+    }
+
+    const modeKey = !_ytp.currentTrack
+      ? `idle_${_ytp.playlist.length}_${isOzLang() ? "oz" : "ru"}`
+      : (_ytp.isVideoModalOpen
+          ? `video_${_ytp.currentTrack.videoId}_${isOzLang() ? "oz" : "ru"}`
+          : `active_${_ytp.currentTrack.videoId}_${_ytp.currentTrack.channelAvatar || ""}_${isOzLang() ? "oz" : "ru"}`);
+
+    if (!forceRebuild && wrap.dataset.ytpMode === modeKey) {
+      updateYtPlayerBarDom(false);
+      return;
+    }
+    wrap.dataset.ytpMode = modeKey;
+
+    // 1. Неактивный ("серый") информер
+    if (!_ytp.currentTrack) {
+      wrap.innerHTML = `
+        <button type="button" class="ytp-idle-pill" id="ytpIdleTriggerBtn" title="${tr("Открыть поиск музыки и видео YouTube", "YouTube musiqa va video qidiruvini oçiş")}">
+          <span class="ytp-idle-ico">${YTP_ICONS.music}</span>
+          <span>${tr("Музыка • YouTube", "Musiqa • YouTube")}</span>
+          ${_ytp.playlist.length ? `<span class="ytp-idle-badge">${_ytp.playlist.length}</span>` : ""}
+        </button>
+      `;
+      const btn = document.getElementById("ytpIdleTriggerBtn");
+      if (btn) {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          window.portalUiSounds.play("tap");
+          toggleYtSearchPopover(btn, "search");
+        });
+      }
+      return;
+    }
+
+    // 2. Свёрнутый статус, пока открыто модальное окно Video
+    if (_ytp.isVideoModalOpen) {
+      wrap.innerHTML = `
+        <button type="button" class="ytp-idle-pill is-video-minimized" id="ytpVideoBackBtn" title="${tr("Вернуться к окну видео", "Video oynasiga qaytiş")}">
+          <span class="ytp-idle-ico">${YTP_ICONS.video}</span>
+          <span>${tr("Видео открыто", "Video oçiq")}</span>
+        </button>
+      `;
+      const vBtn = document.getElementById("ytpVideoBackBtn");
+      if (vBtn) {
+        vBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          openYtVideoModal();
+        });
+      }
+      return;
+    }
+
+    // 3. Активный аудиоплеер (вид как на скрине 2 + кнопка Video перед громкостью + адаптация темы и акцента)
+    const trk = _ytp.currentTrack;
+    const fullTitle = formatTrackDisplayTitle(trk);
+    const avSrc = trk.channelAvatar || trk.thumbnail || "";
+    const canNav = _ytp.playlist.length > 0;
+    const saved = isTrackInPlaylist(trk.videoId);
+
+    wrap.innerHTML = `
+      <div class="ytp-active-bar" id="ytpActiveBar">
+        <div class="ytp-cluster">
+          <button type="button" class="ytp-ico-btn" id="ytpPrevBtn" ${canNav ? "" : "disabled"} title="${tr("Предыдущий трек", "Oldingi trek")}">${YTP_ICONS.prev}</button>
+          <button type="button" class="ytp-ico-btn" id="ytpPlayPauseBtn" title="${_ytp.isPlaying ? tr("Пауза", "Pauza") : tr("Воспроизвести", "Ijro etiş")}">${_ytp.isBuffering ? YTP_ICONS.spinner : (_ytp.isPlaying ? YTP_ICONS.pause : YTP_ICONS.play)}</button>
+          <button type="button" class="ytp-ico-btn" id="ytpNextBtn" ${canNav ? "" : "disabled"} title="${tr("Следующий трек", "Keyingi trek")}">${YTP_ICONS.next}</button>
+        </div>
+
+        <button type="button" class="ytp-avatar-box" id="ytpAvatarBtn" title="${esc(fullTitle)}">
+          ${avSrc ? `<img src="${esc(avSrc)}" alt="" onerror="this.onerror=null; this.src='${esc(trk.thumbnail || "")}';" />` : YTP_ICONS.music}
+        </button>
+
+        <div class="ytp-cluster">
+          <button type="button" class="ytp-ico-btn ${saved ? "is-saved" : ""}" id="ytpAddPlBtn" title="${saved ? tr("В плейлисте (нажмите, чтобы удалить)", "Pleylistda (öçiriş uçun bosing)") : tr("Сохранить в плейлист", "Pleylistga saqlaş")}">${saved ? YTP_ICONS.check : YTP_ICONS.plus}</button>
+          <button type="button" class="ytp-ico-btn" id="ytpMoreBtn" title="${tr("Меню плеера", "Pleyer menyusi")}">${YTP_ICONS.dots}</button>
+        </div>
+
+        <div class="ytp-seek-bar" id="ytpSeekBar" title="${esc(fullTitle)}">
+          <div class="ytp-seek-fill"></div>
+          <div class="ytp-seek-layer base">
+            <span class="ytp-time-cur">0:00</span>
+            <div class="ytp-title-viewport"><span class="ytp-title-track">${esc(fullTitle)}</span></div>
+            <span class="ytp-time-rem">-0:00</span>
+          </div>
+          <div class="ytp-seek-layer overlay" aria-hidden="true">
+            <span class="ytp-time-cur">0:00</span>
+            <div class="ytp-title-viewport"><span class="ytp-title-track">${esc(fullTitle)}</span></div>
+            <span class="ytp-time-rem">-0:00</span>
+          </div>
+        </div>
+
+        <button type="button" class="ytp-video-btn" id="ytpVideoBtn" title="${tr("Открыть видео в окне", "Videoni oynada oçiş")}">
+          ${YTP_ICONS.video}
+          <span>${tr("Видео", "Video")}</span>
+        </button>
+
+        <div class="ytp-vol-bar" id="ytpVolBar" title="${tr("Громкость", "Ovoz balandligi")}">
+          <div class="ytp-vol-fill"></div>
+          <div class="ytp-vol-ico-layer base"></div>
+          <div class="ytp-vol-ico-layer overlay" aria-hidden="true"></div>
+          <button type="button" class="ytp-vol-mute-hit" id="ytpMuteBtn" aria-label="${tr("Выключить / включить звук", "Ovozni öçiriş / yoqiş")}"></button>
+        </div>
+      </div>
+    `;
+
+    document.getElementById("ytpPrevBtn")?.addEventListener("click", (e) => { e.stopPropagation(); playPrevInPlaylist(); });
+    document.getElementById("ytpPlayPauseBtn")?.addEventListener("click", (e) => { e.stopPropagation(); toggleYtpPlayPause(); });
+    document.getElementById("ytpNextBtn")?.addEventListener("click", (e) => { e.stopPropagation(); playNextInPlaylist(); });
+    document.getElementById("ytpAvatarBtn")?.addEventListener("click", (e) => { e.stopPropagation(); openYtVideoModal(); });
+    document.getElementById("ytpAddPlBtn")?.addEventListener("click", (e) => { e.stopPropagation(); toggleTrackInPlaylist(_ytp.currentTrack); });
+    document.getElementById("ytpMoreBtn")?.addEventListener("click", (e) => { e.stopPropagation(); toggleYtMoreMenu(e.currentTarget); });
+    document.getElementById("ytpVideoBtn")?.addEventListener("click", (e) => { e.stopPropagation(); openYtVideoModal(); });
+    document.getElementById("ytpMuteBtn")?.addEventListener("click", (e) => { e.stopPropagation(); toggleYtpMute(); });
+
+    bindSeekBarInteraction(document.getElementById("ytpSeekBar"));
+    bindVolumeBarInteraction(document.getElementById("ytpVolBar"));
+    updateYtPlayerBarDom(true);
+  }
+
+  window.addEventListener("resize", () => {
+    if (_ytp.currentTrack && !_ytp.isVideoModalOpen) {
+      updateYtpMarqueeMeasurement();
+    }
+  });
+
   // ---------- 7. БЕЗОПАСНЫЕ ХУКИ И ЖИЗНЕННЫЙ ЦИКЛ ----------
   let _prevUnreadCount = null;
 
@@ -5342,6 +7442,7 @@
     if (!getMe()) return;
     renderSamarkandWeatherPill();
     renderFxTickerPill(false);
+    renderYtPlayerPill(false);
     renderNewsTickerBar();
     renderMyDayDashboardWidget();
     syncProfileAtmosphereControls();
@@ -5385,6 +7486,9 @@
         if (wPop && !wPop.classList.contains("hidden")) renderWeatherPopoverBody(wPop);
         const fxPop = document.getElementById("atmFxPopover");
         if (fxPop && !fxPop.classList.contains("hidden")) renderFxPopoverBody(fxPop);
+        const ytPop = document.getElementById("ytpSearchPopover");
+        if (ytPop && !ytPop.classList.contains("hidden")) renderYtPopoverBody(ytPop);
+        renderYtPlayerPill(true);
         const rssMod = document.getElementById("atmRssManagerModal");
         if (rssMod && !rssMod.classList.contains("hidden")) openRssManagerModal();
         return res;
@@ -5480,6 +7584,7 @@
 
   // ---------- 8. ИНИЦИАЛИЗАЦИЯ ----------
   ensureAtmosphereStyles();
+  ensureYtPlayerStyles();
   installHooks();
   fetchSamarkandWeather(false);
   fetchCurrencyRates(false);
@@ -5504,6 +7609,7 @@
         if (dash && !dash.classList.contains("hidden")) {
           if (!document.getElementById("dashSamarkandWeatherPill")) renderSamarkandWeatherPill();
           if (!document.getElementById("dashCurrencyTickerPill")) renderFxTickerPill(false);
+          if (!document.getElementById("dashYtPlayerWrap")) renderYtPlayerPill(false);
           if (!document.getElementById("atmNewsTickerBar")) renderNewsTickerBar();
           if (!document.getElementById("atmMyDaySection")) renderMyDayDashboardWidget();
         }
