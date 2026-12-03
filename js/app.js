@@ -46,7 +46,7 @@ const I18N = {
     lbl_mon_partner: "Поиск второй половинки (студент)",
     ph_mon_partner_search: "Введите Ф.И.О. или группу студента...",
     students_title: "Студенты и HEMIS",
-    btn_sync_hemis: "Синхронизировать с tyutor.hemis.uz",
+    btn_sync_hemis: "Импорт базы",
     btn_add_student: "Добавить студента",
     sub_all_students: "Все студенты",
     sub_housing: "Жилье",
@@ -175,8 +175,9 @@ const I18N = {
     lbl_mon_cat: "Категория мониторинга",
     lbl_mon_custom: "Укажите категорию вручную",
     lbl_mon_note: "Первичная запись в дневнике",
-    hemis_desc: "Вставьте список студентов из выгрузки HEMIS (каждый с новой строки в формате: Ф.И.О. | Группа | Курс | Пол (М/Ж) | Телефон) или подключите токен API HEMIS.",
-    lbl_hemis_url: "API Токен / Ссылка профиля tyutor.hemis.uz",
+    hemis_desc: "Вставьте публичную ссылку на таблицу Google Sheets с данными студентов (доступ «Все, у кого есть ссылка — Читатель») или загрузите файл Excel / CSV.",
+    lbl_hemis_url: "Публичная ссылка на Google Sheets",
+    btn_load_gsheet: "Загрузить",
     lbl_hemis_bulk: "Пакетный импорт списка студентов",
     btn_import_db: "Импортировать в базу",
     btn_summary_excel: "Сводный отчёт",
@@ -184,7 +185,7 @@ const I18N = {
     lbl_birth_date: "Дата рождения",
     btn_attach_visit_photo: "Прикрепить фото обхода",
     btn_take_gps: "Взять GPS-координаты",
-    lbl_hemis_excel: "Импорт из Excel / CSV файла (tyutor.hemis.uz)",
+    lbl_hemis_excel: "Импорт из Excel / CSV файла",
     hemis_drop_title: "Перетащите файл .xlsx / .csv сюда или нажмите для выбора",
     hemis_drop_sub: "Автораспознавание столбцов: Ф.И.О., Группа, Курс, Пол, Телефон, ПИНФЛ, HEMIS ID",
     ev_modal_title: "Новое событие календаря",
@@ -313,7 +314,7 @@ const I18N = {
     lbl_mon_partner: "Ikkinçi yarmini qidiriş (talaba)",
     ph_mon_partner_search: "Talabaning F.I.Ş. yoki guruhini kiriting...",
     students_title: "Talabalar va HEMIS",
-    btn_sync_hemis: "tyutor.hemis.uz bilan sinxronlaş",
+    btn_sync_hemis: "Bazani import qiliş",
     btn_add_student: "Talaba qöşiş",
     sub_all_students: "Barça talabalar",
     sub_housing: "Turar joy",
@@ -442,8 +443,9 @@ const I18N = {
     lbl_mon_cat: "Monitoring toifasi",
     lbl_mon_custom: "Toifani qölda kiriting",
     lbl_mon_note: "Kundalikdagi dastlabki qayd",
-    hemis_desc: "HEMIS tizimidan talabalar röyxatini joylaştiring (har bir qatorda: F.I.Ş. | Guruh | Kurs | Jinsi (E/A) | Telefon) yoki HEMIS API tokenini ulang.",
-    lbl_hemis_url: "API Token / tyutor.hemis.uz profil havolasi",
+    hemis_desc: "Talabalar ma’lumotlari joylaşgan oçiq Google Sheets havolasini kiriting («Havolaga ega har kim — Öquvçi» ruxsati bilan) yoki Excel / CSV fayl yuklang.",
+    lbl_hemis_url: "Google Sheets oçiq havolasi",
+    btn_load_gsheet: "Yuklaş",
     lbl_hemis_bulk: "Talabalar röyxatini ommaviy import qiliş",
     btn_import_db: "Bazaga import qiliş",
     btn_summary_excel: "Yiğma hisobot",
@@ -451,7 +453,7 @@ const I18N = {
     lbl_birth_date: "Tuğilgan sana",
     btn_attach_visit_photo: "Tekşiruv rasmini biriktiriş",
     btn_take_gps: "GPS koordinata oliş",
-    lbl_hemis_excel: "Excel / CSV fayldan import (tyutor.hemis.uz)",
+    lbl_hemis_excel: "Excel / CSV fayldan import",
     hemis_drop_title: ".xlsx / .csv faylni bu yerga taşlang yoki tanlaş uçun bosing",
     hemis_drop_sub: "Ustunlarni avtomatik taniş: F.I.Ş., Guruh, Kurs, Jinsi, Telefon, JŞŞIR, HEMIS ID",
     ev_modal_title: "Taqvimda yangi tadbir",
@@ -2775,8 +2777,8 @@ function renderStudentsSection() {
   const syncEl = document.getElementById("hemisSyncStatus");
   if (syncEl && !syncEl.dataset.customTime) {
     syncEl.textContent = t(
-      "Синхронизация с tyutor.hemis.uz: готова к импорту",
-      "tyutor.hemis.uz bilan sinxronlaş: importga tayyor"
+      "Импорт базы (Google Sheets / Excel): готов",
+      "Bazani import qiliş (Google Sheets / Excel): tayyor"
     );
   }
 
@@ -5752,66 +5754,40 @@ function deleteStudentFromModal(btnEl) {
   deleteStudent(id, btnEl, () => closeModal("studentModal"));
 }
 
-// Импорт HEMIS
+// Импорт базы студентов (Google Sheets + Excel / CSV)
+const GSHEET_IMPORT_URL_KEY = "mytutors_gsheet_import_url_v1";
+
 function openHemisImportModal() {
-  document.getElementById("hemisModal").classList.remove("hidden");
+  const modal = document.getElementById("hemisModal");
+  if (!modal) return;
+  const urlInp = document.getElementById("hemisUrlInput");
+  if (urlInp && !urlInp.value.trim()) {
+    try {
+      const savedUrl = localStorage.getItem(GSHEET_IMPORT_URL_KEY) || "";
+      if (savedUrl) urlInp.value = savedUrl;
+    } catch (_) {}
+  }
+  const gsStatus = document.getElementById("gsheetImportStatus");
+  if (gsStatus) gsStatus.textContent = "";
+  const box = document.getElementById("hemisDiffPreviewBox");
+  if (box && !_pendingHemisDiff) {
+    box.innerHTML = "";
+    box.classList.add("hidden");
+  }
+  modal.classList.remove("hidden");
 }
 
 function runHemisImport() {
-  const bulk = document.getElementById("hemisBulkText").value.trim();
-  if (!bulk) {
-    showToast(t("Вставьте данные студентов из HEMIS", "HEMIS dan talabalar ma’lumotlarini kiriting"));
+  if (_pendingHemisDiff && ((_pendingHemisDiff.toAdd && _pendingHemisDiff.toAdd.length) || (_pendingHemisDiff.toUpdate && _pendingHemisDiff.toUpdate.length))) {
+    applyPendingHemisDiff();
     return;
   }
-  const lines = bulk.split("\n").filter(Boolean);
-  let added = 0;
-  const touchedTutorIds = new Set();
-
-  lines.forEach((line, i) => {
-    const parts = line.split("|").map(p => p.trim());
-    if (parts[0]) {
-      const cleanName = normalizeImportedFullName(parts[0], false);
-      const group = normalizeGroupCode(parts[1] || "") || "TR-101";
-      const resolvedTutorId = resolveTutorIdForImportedStudent("", group);
-      const tutorObj = (appState.users || []).find(u => u && u.id === resolvedTutorId);
-      const course = (String(parts[2] || "").match(/[1-4]/) || [tutorObj && tutorObj.course ? String(tutorObj.course) : "1"])[0];
-      const gRaw = (parts[3] || "М").toUpperCase();
-      const isFemale = gRaw.startsWith("Ж") || gRaw.startsWith("A") || gRaw.startsWith("F");
-      appState.students.unshift({
-        id: `hemis_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 5)}`,
-        name: cleanName,
-        group,
-        isLeader: false,
-        isQalqon: false,
-        course,
-        gender: isFemale ? "Ж" : "М",
-        phone: parts[4] || "",
-        birthDate: "",
-        tutorId: resolvedTutorId,
-        studyForm: "contract",
-        contractAmount: "",
-        passport: "", passportExpiry: "", foreignPassport: "", foreignPassportExpiry: "",
-        pinfl: "", hemisId: "",
-        region: "", homeAddress: "",
-        housingType: "own",
-        room: "", address: "", landlord: "", mapLink: "", relativeHost: "",
-        employed: false, empOrg: "", empPosition: "", empAddress: "",
-        empBossName: "", empBossPhone: "", empTimeFrom: "", empTimeTo: "", empSalary: "",
-        photo: "", maritalStatus: "single", spouseName: "", spouseBirth: "", childrenCount: "",
-        family: [], achievements: [], social: [], volunteer: [], languages: []
-      });
-      if (resolvedTutorId) touchedTutorIds.add(resolvedTutorId);
-      added++;
-    }
-  });
-  saveState();
-  touchedTutorIds.forEach(tid => syncSpecificTutorFolder(tid));
-  closeModal("hemisModal");
-  const syncEl = document.getElementById("hemisSyncStatus");
-  syncEl.dataset.customTime = "1";
-  syncEl.textContent = `${t("Последняя синхронизация с tyutor.hemis.uz", "tyutor.hemis.uz bilan oxirgi sinxronlaş")}: ${new Date().toLocaleString()}`;
-  renderAllViews();
-  showToast(`${t("Импортировано студентов", "Import qilingan talabalar")}: ${added}`);
+  const urlVal = (document.getElementById("hemisUrlInput")?.value || "").trim();
+  if (urlVal) {
+    loadStudentsFromGoogleSheetUrl();
+    return;
+  }
+  showToast(t("Вставьте ссылку Google Sheets или выберите файл Excel / CSV", "Google Sheets havolasini kiriting yoki Excel / CSV fayl tanlang"));
 }
 
 // ==================== 3. TELEGRAM И ОТЧЕТЫ GOOGLE DOCS ====================
@@ -23484,7 +23460,7 @@ function parseRowToImportedStudent(row) {
   const pickStr = (patterns, excludePatterns = []) => String(pickRaw(patterns, excludePatterns) || "").trim();
 
   const rawName = pickStr(
-    [/ф\.?и\.?о\.?\s*студ/, /talabaning\s*f\.?i\.?[şs]/, /^ф\.?и\.?о/, /^f\.?i\.?[şs]/, /fish/, /фиш/, /full\s*name/, /студент/, /talaba/, /^ism/],
+    [/talabaning\s*f\.?i\.?[şs].*yangi/, /ф\.?и\.?о\.?\s*студ/, /talabaning\s*f\.?i\.?[şs]/, /^ф\.?и\.?о/, /^f\.?i\.?[şs]/, /fish/, /фиш/, /full\s*name/, /студент/, /talaba/, /^ism/],
     [/руковод/, /rahbar/, /супруг/, /örtoğ/, /ortog/, /мать/, /onasi/, /отец/, /otasi/, /родств/, /qarind/, /владел/, /uy egasi/]
   );
   if (!rawName) return null;
@@ -23646,6 +23622,321 @@ function parseRowToImportedStudent(row) {
   };
 }
 
+function parseGoogleSheetsUrlInfo(rawUrl) {
+  const url = String(rawUrl || "").trim();
+  if (!url) return null;
+  const gidMatch = url.match(/[#?&]gid=(\d+)/i);
+  const gid = gidMatch ? gidMatch[1] : "";
+
+  const pubMatch = url.match(/docs\.google\.com\/spreadsheets\/d\/e\/([a-zA-Z0-9_-]+)/i);
+  if (pubMatch) {
+    return { type: "published", pubId: pubMatch[1], gid };
+  }
+
+  const idMatch = url.match(/docs\.google\.com\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/i);
+  if (idMatch && idMatch[1] !== "e") {
+    return { type: "standard", sheetId: idMatch[1], gid };
+  }
+  return null;
+}
+
+function parseCsvTextToRows(csvText) {
+  const cleanText = String(csvText || "").replace(/^\uFEFF/, "");
+  if (!cleanText.trim()) return [];
+  if (typeof XLSX !== "undefined") {
+    const wb = XLSX.read(cleanText, { type: "string", raw: false });
+    const firstSheet = wb.Sheets[wb.SheetNames[0]];
+    return XLSX.utils.sheet_to_json(firstSheet, { defval: "" });
+  }
+  return [];
+}
+
+function convertGvizDateValue(val) {
+  if (typeof val !== "string") return val;
+  const m = val.match(/^Date\((\d{4}),(\d{1,2}),(\d{1,2})/);
+  if (!m) return val;
+  const y = m[1];
+  const mo = String(Number(m[2]) + 1).padStart(2, "0");
+  const d = String(Number(m[3])).padStart(2, "0");
+  return `${y}-${mo}-${d}`;
+}
+
+function fetchGoogleSheetViaJsonp(sheetId, gid, sheetName = "") {
+  return new Promise((resolve, reject) => {
+    const cbName = `__mtGvizCb_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const script = document.createElement("script");
+    let settled = false;
+
+    const cleanup = () => {
+      try { delete window[cbName]; } catch (_) { window[cbName] = undefined; }
+      if (script.parentNode) script.parentNode.removeChild(script);
+    };
+
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(new Error("timeout"));
+    }, 15000);
+
+    window[cbName] = (resp) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      cleanup();
+      if (!resp || resp.status === "error" || !resp.table) {
+        reject(new Error("gviz_error"));
+        return;
+      }
+      const cols = resp.table.cols || [];
+      const rawRows = resp.table.rows || [];
+      let headers = cols.map((c, idx) => String((c && c.label) || "").trim() || `col_${idx}`);
+      let dataStartIdx = 0;
+
+      const nonEmptyHeaders = headers.filter(h => !h.startsWith("col_")).length;
+      if (nonEmptyHeaders < 2 && rawRows.length > 0 && rawRows[0] && Array.isArray(rawRows[0].c)) {
+        headers = rawRows[0].c.map((cell, idx) => String((cell && (cell.f || cell.v)) || "").trim() || `col_${idx}`);
+        dataStartIdx = 1;
+      }
+
+      const outRows = [];
+      for (let i = dataStartIdx; i < rawRows.length; i++) {
+        const rObj = rawRows[i];
+        if (!rObj || !Array.isArray(rObj.c)) continue;
+        const item = {};
+        let hasAny = false;
+        headers.forEach((h, ci) => {
+          const cell = rObj.c[ci];
+          let val = "";
+          if (cell) {
+            if (cell.v !== null && cell.v !== undefined) {
+              if (typeof cell.v === "string" && cell.v.startsWith("Date(")) {
+                val = convertGvizDateValue(cell.v);
+              } else if (cell.f && typeof cell.v === "number" && String(cell.f).includes("-")) {
+                val = String(cell.f);
+              } else if (typeof cell.v === "number" && String(cell.v).length >= 12) {
+                val = String(Math.round(cell.v));
+              } else {
+                val = String(cell.v);
+              }
+            } else if (cell.f) {
+              val = String(cell.f);
+            }
+          }
+          if (val.trim()) hasAny = true;
+          item[h] = val;
+        });
+        if (hasAny) outRows.push(item);
+      }
+      resolve(outRows);
+    };
+
+    script.onerror = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      cleanup();
+      reject(new Error("script_error"));
+    };
+
+    const params = [`tqx=${encodeURIComponent(`out:json;responseHandler:${cbName}`)}`, "headers=1"];
+    if (gid) params.push(`gid=${encodeURIComponent(gid)}`);
+    else if (sheetName) params.push(`sheet=${encodeURIComponent(sheetName)}`);
+    script.src = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?${params.join("&")}`;
+    document.head.appendChild(script);
+  });
+}
+
+async function fetchGoogleSheetRows(rawUrl) {
+  const info = parseGoogleSheetsUrlInfo(rawUrl);
+  if (!info) {
+    throw new Error("INVALID_URL");
+  }
+
+  const tryFetchCsv = async (csvUrl) => {
+    const res = await fetch(csvUrl, { method: "GET", mode: "cors", redirect: "follow" });
+    if (!res.ok) throw new Error(`HTTP_${res.status}`);
+    const text = await res.text();
+    const trimmed = text.trim();
+    if (/^<!doctype\s+html|^<html/i.test(trimmed)) {
+      throw new Error("ACCESS_DENIED");
+    }
+    return parseCsvTextToRows(text);
+  };
+
+  if (info.type === "published") {
+    const pubUrl = `https://docs.google.com/spreadsheets/d/e/${info.pubId}/pub?output=csv${info.gid ? `&gid=${info.gid}` : ""}`;
+    return await tryFetchCsv(pubUrl);
+  }
+
+  // 1. Прямой CSV через Google Visualization API
+  const csvCandidates = info.gid
+    ? [
+        `https://docs.google.com/spreadsheets/d/${info.sheetId}/gviz/tq?tqx=out:csv&gid=${info.gid}`,
+        `https://docs.google.com/spreadsheets/d/${info.sheetId}/export?format=csv&gid=${info.gid}`
+      ]
+    : [
+        `https://docs.google.com/spreadsheets/d/${info.sheetId}/gviz/tq?tqx=out:csv&sheet=Talabalar`,
+        `https://docs.google.com/spreadsheets/d/${info.sheetId}/gviz/tq?tqx=out:csv`,
+        `https://docs.google.com/spreadsheets/d/${info.sheetId}/export?format=csv`
+      ];
+
+  let accessDeniedSeen = false;
+  for (const csvUrl of csvCandidates) {
+    try {
+      const rows = await tryFetchCsv(csvUrl);
+      if (rows && rows.length > 0) return rows;
+    } catch (err) {
+      if (err && err.message === "ACCESS_DENIED") accessDeniedSeen = true;
+    }
+  }
+
+  // 2. Безотказный JSONP-фолбэк (работает независимо от CORS браузера)
+  try {
+    const jsonpRows = await fetchGoogleSheetViaJsonp(info.sheetId, info.gid, info.gid ? "" : "Talabalar");
+    if (jsonpRows && jsonpRows.length > 0) return jsonpRows;
+  } catch (_) {}
+
+  if (!info.gid) {
+    try {
+      const fallbackRows = await fetchGoogleSheetViaJsonp(info.sheetId, "", "");
+      if (fallbackRows && fallbackRows.length > 0) return fallbackRows;
+    } catch (_) {}
+  }
+
+  if (accessDeniedSeen) {
+    throw new Error("ACCESS_DENIED");
+  }
+  throw new Error("FETCH_FAILED");
+}
+
+function prepareImportedRowsDiffPreview(rows, sourceLabel) {
+  if (!Array.isArray(rows) || !rows.length) {
+    showToast(t("Таблица пустая", "Jadval böş"));
+    return false;
+  }
+
+  const existing = appState.students || [];
+  const toAdd = [];
+  const toUpdate = [];
+  const incomingKeys = new Set();
+  const tutorDistribution = new Map();
+
+  rows.forEach(r => {
+    const parsed = parseRowToImportedStudent(r);
+    if (!parsed || !parsed.name) return;
+
+    const key = parsed.hemisId || parsed.pinfl || `${parsed.name.toLowerCase()}|${parsed.group.toLowerCase()}`;
+    incomingKeys.add(key);
+
+    const trObj = (appState.users || []).find(u => u && u.id === parsed.tutorId);
+    const trLabel = trObj ? trObj.name : t("Без тютора", "Tyutorsiz");
+    tutorDistribution.set(trLabel, (tutorDistribution.get(trLabel) || 0) + 1);
+
+    const match = existing.find(s =>
+      (parsed.hemisId && s.hemisId && String(s.hemisId).trim() === String(parsed.hemisId).trim()) ||
+      (parsed.pinfl && s.pinfl && String(s.pinfl).trim() === String(parsed.pinfl).trim()) ||
+      (normalizeTutorMatchKey(s.name) === normalizeTutorMatchKey(parsed.name) && normalizeGroupCode(s.group) === normalizeGroupCode(parsed.group))
+    );
+
+    if (!match) {
+      toAdd.push(parsed);
+    } else {
+      toUpdate.push({ existingId: match.id, parsed });
+    }
+  });
+
+  if (!toAdd.length && !toUpdate.length) {
+    showToast(t("В таблице не найдено заполненных строк студентов", "Jadvalda töldirilgan talaba qatorlari topilmadi"));
+    return false;
+  }
+
+  const scoped = getRoleScopedStudents();
+  const missingCount = scoped.filter(s =>
+    !incomingKeys.has(s.hemisId) &&
+    !incomingKeys.has(s.pinfl) &&
+    !incomingKeys.has(`${(s.name || "").toLowerCase()}|${normalizeGroupCode(s.group).toLowerCase()}`)
+  ).length;
+
+  _pendingHemisDiff = { toAdd, toUpdate, fileName: sourceLabel };
+
+  const tutorSummaryHtml = [...tutorDistribution.entries()]
+    .map(([tName, cnt]) => `<span class="badge-pill" style="font-size:11px;">${tName}: ${cnt}</span>`)
+    .join(" ");
+
+  const box = document.getElementById("hemisDiffPreviewBox");
+  if (box) {
+    box.classList.remove("hidden");
+    box.innerHTML = `
+      <div class="hemis-diff-card">
+        <div style="font-weight:800;">${t("Предпросмотр импорта", "Importni oldindan köriş")} (${sourceLabel})</div>
+        <div class="hemis-diff-stats">
+          <span class="badge-pill house">+ ${t("Новых студентов", "Yangi talabalar")}: ${toAdd.length}</span>
+          <span class="badge-pill">↻ ${t("Обновятся / дополнятся", "Yangilanadi / töldiriladi")}: ${toUpdate.length}</span>
+          <span class="badge-pill rent">${t("Нет в таблице", "Jadvalda yöq")}: ${missingCount}</span>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:5px; margin:8px 0 10px;">
+          <span class="st-meta" style="width:100%; font-weight:700;">${t("Распределение по тюторам", "Tyutorlar böyiça taqsimot")}:</span>
+          ${tutorSummaryHtml}
+        </div>
+        <button type="button" class="btn-orange sm" onclick="applyPendingHemisDiff()">${t("Применить импорт без дублей", "Dublikatsiz import qiliş")}</button>
+      </div>
+    `;
+  }
+  return true;
+}
+
+async function loadStudentsFromGoogleSheetUrl() {
+  const urlInp = document.getElementById("hemisUrlInput");
+  const statusEl = document.getElementById("gsheetImportStatus");
+  const loadBtn = document.getElementById("btnLoadGoogleSheet");
+  const rawUrl = (urlInp ? urlInp.value : "").trim();
+
+  if (!rawUrl) {
+    showToast(t("Вставьте публичную ссылку на Google Sheets", "Google Sheets oçiq havolasini kiriting"));
+    if (urlInp) urlInp.focus();
+    return;
+  }
+
+  if (!parseGoogleSheetsUrlInfo(rawUrl)) {
+    showToast(t("Некорректная ссылка Google Sheets (ожидается https://docs.google.com/spreadsheets/d/...)", "Notöğri Google Sheets havolasi (https://docs.google.com/spreadsheets/d/... şaklida bölişi kerak)"));
+    return;
+  }
+
+  try { localStorage.setItem(GSHEET_IMPORT_URL_KEY, rawUrl); } catch (_) {}
+
+  if (loadBtn) {
+    loadBtn.disabled = true;
+    loadBtn.textContent = t("Загрузка...", "Yuklanmoqda...");
+  }
+  if (statusEl) {
+    statusEl.textContent = t("Чтение таблицы Google Sheets...", "Google Sheets jadvali öqilmoqda...");
+  }
+
+  try {
+    const rows = await fetchGoogleSheetRows(rawUrl);
+    const ok = prepareImportedRowsDiffPreview(rows, "Google Sheets");
+    if (ok && statusEl) {
+      statusEl.textContent = `${t("Таблица загружена", "Jadval yuklandi")}: +${_pendingHemisDiff.toAdd.length} / ↻${_pendingHemisDiff.toUpdate.length}`;
+      showToast(t("Google Sheets загружен — проверьте предпросмотр и нажмите «Импортировать в базу»", "Google Sheets yuklandi — natijani tekşirib «Bazaga import qiliş» tugmasini bosing"));
+    } else if (statusEl) {
+      statusEl.textContent = "";
+    }
+  } catch (err) {
+    console.error("Google Sheets import error:", err);
+    const msg = err && err.message === "ACCESS_DENIED"
+      ? t("Таблица закрыта! Откройте доступ в Google Sheets: «Все, у кого есть ссылка — Читатель».", "Jadval yopiq! Google Sheets da «Havolaga ega har kim — Öquvçi» ruxsatini yoqing.")
+      : t("Не удалось загрузить Google Sheets. Проверьте ссылку и публичный доступ («Читатель»).", "Google Sheets ni yuklab bölmadi. Havola va oçiq ruxsat («Öquvçi») borligini tekşiring.");
+    if (statusEl) statusEl.textContent = msg;
+    showToast(msg);
+  } finally {
+    if (loadBtn) {
+      loadBtn.disabled = false;
+      loadBtn.textContent = t("Загрузить", "Yuklaş");
+    }
+  }
+}
+
 const _origHandleHemisExcelFile = typeof handleHemisExcelFile === "function" ? handleHemisExcelFile : null;
 window.handleHemisExcelFile = function(file) {
   if (!file) return;
@@ -23661,82 +23952,10 @@ window.handleHemisExcelFile = function(file) {
       const wb = XLSX.read(data, { type: "array", cellDates: false });
       const sheetName = wb.SheetNames.find(n => /talaba|student|импорт|import/i.test(n)) || wb.SheetNames[0];
       const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: "" });
-      if (!rows.length) {
-        showToast(t("Файл пустой", "Fayl böş"));
-        return;
-      }
-
-      const existing = appState.students || [];
-      const toAdd = [];
-      const toUpdate = [];
-      const incomingKeys = new Set();
-      const tutorDistribution = new Map();
-
-      rows.forEach(r => {
-        const parsed = parseRowToImportedStudent(r);
-        if (!parsed || !parsed.name) return;
-
-        const key = parsed.hemisId || parsed.pinfl || `${parsed.name.toLowerCase()}|${parsed.group.toLowerCase()}`;
-        incomingKeys.add(key);
-
-        const trObj = (appState.users || []).find(u => u && u.id === parsed.tutorId);
-        const trLabel = trObj ? trObj.name : t("Без тютора", "Tyutorsiz");
-        tutorDistribution.set(trLabel, (tutorDistribution.get(trLabel) || 0) + 1);
-
-        const match = existing.find(s =>
-          (parsed.hemisId && s.hemisId && String(s.hemisId).trim() === String(parsed.hemisId).trim()) ||
-          (parsed.pinfl && s.pinfl && String(s.pinfl).trim() === String(parsed.pinfl).trim()) ||
-          (normalizeTutorMatchKey(s.name) === normalizeTutorMatchKey(parsed.name) && normalizeGroupCode(s.group) === normalizeGroupCode(parsed.group))
-        );
-
-        if (!match) {
-          toAdd.push(parsed);
-        } else {
-          toUpdate.push({ existingId: match.id, parsed });
-        }
-      });
-
-      if (!toAdd.length && !toUpdate.length) {
-        showToast(t("В файле не найдено заполненных строк студентов", "Faylda töldirilgan talaba qatorlari topilmadi"));
-        return;
-      }
-
-      const scoped = getRoleScopedStudents();
-      const missingCount = scoped.filter(s =>
-        !incomingKeys.has(s.hemisId) &&
-        !incomingKeys.has(s.pinfl) &&
-        !incomingKeys.has(`${(s.name || "").toLowerCase()}|${normalizeGroupCode(s.group).toLowerCase()}`)
-      ).length;
-
-      _pendingHemisDiff = { toAdd, toUpdate, fileName: file.name };
-
-      const tutorSummaryHtml = [...tutorDistribution.entries()]
-        .map(([tName, cnt]) => `<span class="badge-pill" style="font-size:11px;">${tName}: ${cnt}</span>`)
-        .join(" ");
-
+      const ok = prepareImportedRowsDiffPreview(rows, file.name);
       const statusEl = document.getElementById("hemisExcelStatus");
-      if (statusEl) {
-        statusEl.textContent = `${file.name} — ${t("Новых", "Yangi")}: ${toAdd.length}, ${t("К обновлению", "Yangilanadi")}: ${toUpdate.length}`;
-      }
-
-      const box = document.getElementById("hemisDiffPreviewBox");
-      if (box) {
-        box.classList.remove("hidden");
-        box.innerHTML = `
-          <div class="hemis-diff-card">
-            <div style="font-weight:800;">${t("Предпросмотр импорта Excel (все поля анкеты)", "Excel importini oldindan köriş (barça anketa maydonlari)")}</div>
-            <div class="hemis-diff-stats">
-              <span class="badge-pill house">+ ${t("Новых студентов", "Yangi talabalar")}: ${toAdd.length}</span>
-              <span class="badge-pill">↻ ${t("Обновятся / дополнятся", "Yangilanadi / töldiriladi")}: ${toUpdate.length}</span>
-              <span class="badge-pill rent">${t("Нет в файле", "Faylda yöq")}: ${missingCount}</span>
-            </div>
-            <div style="display:flex; flex-wrap:wrap; gap:5px; margin:8px 0 10px;">
-              <span class="st-meta" style="width:100%; font-weight:700;">${t("Распределение по тюторам", "Tyutorlar böyiça taqsimot")}:</span>
-              ${tutorSummaryHtml}
-            </div>
-            <button type="button" class="btn-orange sm" onclick="applyPendingHemisDiff()">${t("Применить импорт без дублей", "Dublikatsiz import qiliş")}</button>
-          </div>
-        `;
+      if (ok && statusEl && _pendingHemisDiff) {
+        statusEl.textContent = `${file.name} — ${t("Новых", "Yangi")}: ${_pendingHemisDiff.toAdd.length}, ${t("К обновлению", "Yangilanadi")}: ${_pendingHemisDiff.toUpdate.length}`;
       }
       if (fileInp) fileInp.value = "";
     } catch (err) {
@@ -23923,7 +24142,7 @@ function applyPendingHemisDiff() {
   const syncEl = document.getElementById("hemisSyncStatus");
   if (syncEl) {
     syncEl.dataset.customTime = "1";
-    syncEl.textContent = `${t("Последняя синхронизация с tyutor.hemis.uz", "tyutor.hemis.uz bilan oxirgi sinxronlaş")}: ${new Date().toLocaleString()}`;
+    syncEl.textContent = `${t("Последний импорт базы", "Oxirgi baza importi")}: ${new Date().toLocaleString()}`;
   }
 
   _pendingHemisDiff = null;
