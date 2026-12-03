@@ -2167,6 +2167,30 @@
         background: var(--surface-alt);
         color: var(--accent);
       }
+      .st-ctx-item.danger {
+        color: #dc2626;
+      }
+      .st-ctx-item.danger:hover {
+        background: rgba(239, 68, 68, 0.12);
+        color: #dc2626;
+      }
+      body.dark .st-ctx-item.danger {
+        color: #f87171;
+      }
+      body.dark .st-ctx-item.danger:hover {
+        background: rgba(239, 68, 68, 0.2);
+        color: #fca5a5;
+      }
+      .bulk-act-btn.danger-btn {
+        border-color: rgba(239, 68, 68, 0.48);
+        background: rgba(239, 68, 68, 0.18);
+        color: #fecaca;
+      }
+      .bulk-act-btn.danger-btn:hover {
+        background: #ef4444;
+        border-color: #ef4444;
+        color: #ffffff;
+      }
       .st-ctx-item svg {
         flex-shrink: 0;
       }
@@ -8843,16 +8867,29 @@ ${docRelsItems}
     return Boolean(currentUser && activeStudentSubtab === "all" && view && !view.classList.contains("hidden"));
   }
 
-  window.clearBulkStudentSelection = function() {
+  window.clearBulkStudentSelection = function(skipAppRerender = false) {
     _selectedStudentIds.clear();
     _lastBulkClickedId = null;
+    if (typeof selectedStudentIds !== "undefined" && selectedStudentIds && typeof selectedStudentIds.clear === "function") {
+      selectedStudentIds.clear();
+    }
     syncBulkCheckboxesUi();
     renderBulkStudentsActionBar();
+    if (!skipAppRerender && typeof renderStudentsAllTable === "function") {
+      renderStudentsAllTable();
+    }
   };
 
   window.selectAllFilteredStudentsForBulk = function() {
     const filtered = typeof getFilteredStudentsForTable === "function" ? getFilteredStudentsForTable() : [];
-    filtered.forEach(s => { if (s && s.id) _selectedStudentIds.add(s.id); });
+    filtered.forEach(s => {
+      if (s && s.id) {
+        _selectedStudentIds.add(s.id);
+        if (typeof selectedStudentIds !== "undefined" && selectedStudentIds && typeof selectedStudentIds.add === "function") {
+          selectedStudentIds.add(s.id);
+        }
+      }
+    });
     syncBulkCheckboxesUi();
     renderBulkStudentsActionBar();
     showToast(`${t("Выбраны все студенты по фильтру", "Filtr böyiça barça talabalar tanlandi")}: ${_selectedStudentIds.size}`);
@@ -8879,8 +8916,13 @@ ${docRelsItems}
       }
     }
 
-    if (_selectedStudentIds.has(studentId)) _selectedStudentIds.delete(studentId);
-    else _selectedStudentIds.add(studentId);
+    if (_selectedStudentIds.has(studentId)) {
+      _selectedStudentIds.delete(studentId);
+      if (typeof selectedStudentIds !== "undefined" && selectedStudentIds) selectedStudentIds.delete(studentId);
+    } else {
+      _selectedStudentIds.add(studentId);
+      if (typeof selectedStudentIds !== "undefined" && selectedStudentIds) selectedStudentIds.add(studentId);
+    }
     _lastBulkClickedId = studentId;
     syncBulkCheckboxesUi();
     renderBulkStudentsActionBar();
@@ -9014,6 +9056,10 @@ ${docRelsItems}
       }
     }
 
+    if (typeof selectedStudentIds !== "undefined" && selectedStudentIds) {
+      _selectedStudentIds.clear();
+      selectedStudentIds.forEach(id => _selectedStudentIds.add(id));
+    }
     pruneDeletedStudentSelections();
     syncBulkCheckboxesUi();
     renderBulkStudentsActionBar();
@@ -9079,6 +9125,12 @@ ${docRelsItems}
         <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14z"/><path d="M3 10h18"/><path d="M10 3v18"/></svg>
         <span>${t("Конструктор", "Konstruktor")}</span>
       </button>
+      ${(typeof canDeleteStudent === "function" ? canDeleteStudent(null) : (currentUser && (currentUser.role === "admin" || currentUser.role === "management" || currentUser.role === "tutor"))) ? `
+        <button type="button" class="bulk-act-btn danger-btn" onclick="openConfirmDeleteStudentsModal([...getSelectedStudentsObjects().map(s => s.id)])">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg>
+          <span>${t("Удалить", "Öçiriş")}</span>
+        </button>
+      ` : ""}
       <button type="button" class="bulk-act-btn close-btn" onclick="clearBulkStudentSelection()" title="${t("Снять выделение", "Tanlovni bekor qiliş")}">
         <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>
       </button>
@@ -9086,7 +9138,7 @@ ${docRelsItems}
     bar.classList.remove("hidden");
   }
 
-  function getSelectedStudentsObjects() {
+  window.getSelectedStudentsObjects = function getSelectedStudentsObjects() {
     pruneDeletedStudentSelections();
     return (appState.students || []).filter(s => _selectedStudentIds.has(s.id));
   }
@@ -9635,6 +9687,13 @@ ${docRelsItems}
             <span>${isSelected ? t("Снять выделение", "Tanlovni bekor qiliş") : t("Выбрать для действий", "Ommaviy amalga tanlaş")}</span>
           </button>
         ` : ""}
+        ${(typeof canDeleteStudent === "function" ? canDeleteStudent(st) : (currentUser && (currentUser.role === "admin" || currentUser.role === "management" || (currentUser.role === "tutor" && (currentUser.partialAdmin === true || st.tutorId === currentUser.id))))) ? `
+          <div class="st-ctx-sep"></div>
+          <button type="button" class="st-ctx-item danger" data-act="delete-student">
+            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg>
+            <span>${t("Удалить студента", "Talabani öçiriş")}</span>
+          </button>
+        ` : ""}
       `;
 
       const bind = (act, fn) => {
@@ -9651,6 +9710,11 @@ ${docRelsItems}
       bind("copy-hemis", () => copyTextWithToast(st.hemisId, "HEMIS ID"));
       bind("copy-pinfl", () => copyTextWithToast(st.pinfl, t("ПИНФЛ", "JŞŞIR")));
       bind("toggle-bulk", () => toggleSingleStudentBulkSelect(st.id, false));
+      bind("delete-student", () => {
+        if (typeof openConfirmDeleteStudentsModal === "function") {
+          openConfirmDeleteStudentsModal([st.id]);
+        }
+      });
 
       menu.classList.remove("hidden");
       const mw = menu.offsetWidth || 256;
