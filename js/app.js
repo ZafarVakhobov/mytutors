@@ -9209,11 +9209,71 @@ let dormModalState = {
   roomSearch: "",
   roomTutorFilter: "all",
   category: "Санитарно-гигиеническая ситуация",
+  targetStudentIds: "all",
   problemResidents: [],
   collaborators: [],
   collabSearch: "",
   conflictStudentId: ""
 };
+let dormQuickTargetState = {}; // logId -> "all" | [stId, ...]
+
+function isDormConflictCategory(cat) {
+  return cat === "Проблема с конкретными жильцами" || cat === "Конфликт с...";
+}
+
+function ensureDormResidentTargetStyles() {
+  if (typeof ensureRentMultiStudentStyles === "function") ensureRentMultiStudentStyles();
+  if (document.getElementById("dormResidentTargetStyles")) return;
+  const st = document.createElement("style");
+  st.id = "dormResidentTargetStyles";
+  st.textContent = `
+    .dorm-qt-chip-locked {
+      opacity: 0.56;
+      cursor: not-allowed !important;
+      border-style: dashed !important;
+      background: var(--surface-alt) !important;
+      color: var(--text-muted) !important;
+    }
+    .dorm-qt-chip-locked:hover {
+      border-color: var(--border) !important;
+      color: var(--text-muted) !important;
+    }
+    .dorm-qt-roommate-tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(100, 116, 139, 0.14);
+      color: var(--text-muted);
+      font-size: 10px;
+      font-weight: 700;
+    }
+    .rent-qt-chip.active .dorm-qt-roommate-tag {
+      background: rgba(255, 255, 255, 0.24);
+      color: inherit;
+    }
+    .dorm-conflict-unlock-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.34);
+      color: #b45309;
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+    body.dark .dorm-conflict-unlock-pill {
+      color: #fbbf24;
+    }
+    .dorm-res-chip-other {
+      border-style: dashed;
+      background: var(--surface-alt);
+    }
+  `;
+  document.head.appendChild(st);
+}
 
 function getAvailableDormRoomsForCurrentUser(tutorFilterId = "all") {
   let scoped = getRoleScopedStudents();
@@ -9328,6 +9388,7 @@ function renderDormRoomOptionsList() {
 function selectDormModalRoom(roomNum) {
   dormModalState.room = roomNum;
   dormModalState.roomSearch = "";
+  dormModalState.targetStudentIds = "all";
   dormModalState.problemResidents = [];
   dormModalState.debtStudentId = "";
   const wrap = document.getElementById("dormRoomSelectWrap");
@@ -9345,13 +9406,36 @@ function getDormRoomResidentsSplit(roomNum) {
   if (!rStr) return { mine: [], others: [], all: [] };
   const all = (appState.students || []).filter(s => s.housingType === "dorm" && String(s.room || "").trim() === rStr);
   if (isTutorOnly()) {
+    const effIds = typeof getEffectiveTutorIdsForUser === "function"
+      ? getEffectiveTutorIdsForUser(currentUser.id)
+      : [currentUser.id];
     return {
-      mine: all.filter(s => s.tutorId === currentUser.id),
-      others: all.filter(s => s.tutorId !== currentUser.id),
+      mine: all.filter(s => effIds.includes(s.tutorId)),
+      others: all.filter(s => !effIds.includes(s.tutorId)),
       all
     };
   }
   return { mine: all, others: [], all };
+}
+
+function getDormCardResidentsSplit(rec) {
+  const liveSplit = getDormRoomResidentsSplit(rec ? rec.room : "");
+  if (liveSplit.all.length) return liveSplit;
+  const fallback = (rec && Array.isArray(rec.residents) ? rec.residents : []).map(r => {
+    const full = r && r.id ? (appState.students || []).find(s => s.id === r.id) : null;
+    return full || { id: r.id || "", name: r.name || "—", group: r.group || "", tutorId: r.tutorId || "" };
+  }).filter(Boolean);
+  if (isTutorOnly()) {
+    const effIds = typeof getEffectiveTutorIdsForUser === "function"
+      ? getEffectiveTutorIdsForUser(currentUser.id)
+      : [currentUser.id];
+    return {
+      mine: fallback.filter(s => effIds.includes(s.tutorId)),
+      others: fallback.filter(s => !effIds.includes(s.tutorId)),
+      all: fallback
+    };
+  }
+  return { mine: fallback, others: [], all: fallback };
 }
 
 function openDormLogModal(preselectRoom = "") {
@@ -9367,6 +9451,7 @@ function openDormLogModal(preselectRoom = "") {
     roomSearch: "",
     roomTutorFilter: "all",
     category: DORM_CHECK_CATEGORIES[0].value,
+    targetStudentIds: "all",
     problemResidents: [],
     debtStudentId: "",
     collaborators: [],
@@ -9405,7 +9490,32 @@ function openDormLogModal(preselectRoom = "") {
   document.getElementById("dormDiaryModal").classList.remove("hidden");
 }
 
+function toggleDormModalTargetStudent(studentId) {
+  const split = getDormRoomResidentsSplit(dormModalState.room);
+  const allowOthers = !isTutorOnly() || isDormConflictCategory(dormModalState.category);
+  const selectable = allowOthers ? split.all : split.mine;
+  const selectableIds = selectable.map(x => x.id).filter(Boolean);
+
+  if (studentId === "__all__") {
+    dormModalState.targetStudentIds = "all";
+  } else {
+    if (!selectableIds.includes(studentId)) return;
+    const cur = dormModalState.targetStudentIds;
+    if (!cur || cur === "all") {
+      dormModalState.targetStudentIds = [studentId];
+    } else if (cur.includes(studentId)) {
+      const next = cur.filter(id => id !== studentId);
+      dormModalState.targetStudentIds = next.length ? next : "all";
+    } else {
+      const next = [...cur, studentId];
+      dormModalState.targetStudentIds = (selectableIds.length > 0 && next.length >= selectableIds.length) ? "all" : next;
+    }
+  }
+  renderDormModalResidentsPreview();
+}
+
 function renderDormModalResidentsPreview() {
+  ensureDormResidentTargetStyles();
   const box = document.getElementById("dormResidentsPreview");
   if (!box) return;
   const split = getDormRoomResidentsSplit(dormModalState.room);
@@ -9415,12 +9525,84 @@ function renderDormModalResidentsPreview() {
   }
   box.classList.remove("hidden");
 
+  const allowOthers = !isTutorOnly() || isDormConflictCategory(dormModalState.category);
+  const selectable = allowOthers ? split.all : split.mine;
+  const selectableIds = new Set(selectable.map(s => s.id));
+  const mineIds = new Set(split.mine.map(s => s.id));
+
+  // Если переключили категорию с конфликтной на обычную — автоматически снимаем чужих студентов из выделения
+  if (Array.isArray(dormModalState.targetStudentIds)) {
+    const cleaned = dormModalState.targetStudentIds.filter(id => selectableIds.has(id));
+    dormModalState.targetStudentIds = (!cleaned.length || (selectable.length > 0 && cleaned.length >= selectable.length)) ? "all" : cleaned;
+  }
+
+  const cur = dormModalState.targetStudentIds || "all";
+  const isAll = cur === "all";
+  const checkSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12l5 5l10 -10"/></svg>`;
+  const lockSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6z"/><path d="M8 11v-4a4 4 0 1 1 8 0v4"/></svg>`;
+
+  const orderedResidents = isTutorOnly() ? [...split.mine, ...split.others] : split.all;
+  const allBtnLabel = (isTutorOnly() && !allowOthers && split.others.length)
+    ? `${t("Все ваши", "Barça siznikilar")} (${selectable.length})`
+    : `${t("Все жильцы", "Barçasi")} (${selectable.length})`;
+
+  let targetBarHtml = "";
+  if (orderedResidents.length > 1 || (isTutorOnly() && split.others.length > 0)) {
+    targetBarHtml = `
+      <div class="rent-quick-targets-bar" style="margin:8px 0 10px 0; background:var(--surface);">
+        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+          <div class="rent-quick-targets-label">${t("Выделите жильца(ов), к которым относится запись:", "Qayd qaysi talaba(lar)ga tegişli ekanini tanlang:")}</div>
+          ${(isTutorOnly() && split.others.length && isDormConflictCategory(dormModalState.category))
+            ? `<span class="dorm-conflict-unlock-pill">${t("Режим конфликта: соседи других тюторов доступны", "Nizo rejimi: boşqa tyutorlar talabalari ham faol")}</span>`
+            : ""}
+        </div>
+        <div class="rent-quick-targets-chips">
+          ${selectable.length ? `
+            <button type="button" class="rent-qt-chip is-all ${isAll ? "active" : ""}" onclick="toggleDormModalTargetStudent('__all__')">
+              ${isAll ? checkSvg : ""}
+              <span>${allBtnLabel}</span>
+            </button>
+          ` : ""}
+          ${orderedResidents.map(s => {
+            const isMine = !isTutorOnly() || mineIds.has(s.id);
+            const canSelect = selectableIds.has(s.id);
+            const picked = canSelect && !isAll && Array.isArray(cur) && cur.includes(s.id);
+            const shortName = String(s.name || "").split(" ").slice(0, 2).join(" ");
+            const trObj = appState.users.find(u => u.id === s.tutorId);
+            const trName = trObj ? trObj.name : "—";
+            if (!canSelect) {
+              const lockTitle = t(
+                `Сосед по комнате (Тютор: ${trName}). Выделение доступно только для «Проблема с конкретными жильцами».`,
+                `Xonadoş (Tyutor: ${trName}). Faqat «Ayrim xonadoşlar bilan muammo» toifasida tanlaş mumkin.`
+              ).replace(/"/g, "&quot;");
+              return `
+                <button type="button" class="rent-qt-chip dorm-qt-chip-locked" disabled title="${lockTitle}">
+                  ${lockSvg}
+                  <span>${shortName}</span>
+                  <span class="dorm-qt-roommate-tag">${t("сосед", "xonadoş")}</span>
+                </button>
+              `;
+            }
+            return `
+              <button type="button" class="rent-qt-chip ${picked ? "active" : ""}" onclick="toggleDormModalTargetStudent('${s.id}')" title="${(s.name || "").replace(/"/g, "&quot;")}${!isMine ? ` • ${t("Тютор", "Tyutor")}: ${trName}` : ""}">
+                ${picked ? checkSvg : ""}
+                <span>${shortName}</span>
+                ${!isMine ? `<span class="dorm-qt-roommate-tag">${t("сосед", "xonadoş")}</span>` : ""}
+              </button>
+            `;
+          }).join("")}
+        </div>
+      </div>
+    `;
+  }
+
   const renderRow = (s, showTutor) => {
     const tr = appState.users.find(u => u.id === s.tutorId);
     return `<div class="dorm-res-line">• <strong>${s.name}</strong> (${s.group}, ${s.course} ${t("курс", "kurs")})${showTutor ? ` — <span class="st-meta">${t("Тютор", "Tyutor")}: ${tr ? tr.name : "—"}</span>` : ""}</div>`;
   };
 
   let html = `<div class="sub-panel-title">${t("ЖИЛЬЦЫ КОМНАТЫ №", "XONA AHOLISI №")} ${dormModalState.room}</div>`;
+  html += targetBarHtml;
   if (isTutorOnly()) {
     html += `<div class="dorm-res-group-label">${t("Ваши студенты", "Sizning talabalaringiz")}:</div>`;
     html += split.mine.length
@@ -9444,12 +9626,16 @@ function renderDormProblemResidentsCheckboxes() {
     wrap.innerHTML = `<div class="st-meta">${t("В комнате нет жильцов", "Xonada talabalar yöq")}</div>`;
     return;
   }
-  wrap.innerHTML = split.all.map(s => {
+  const mineIds = new Set(split.mine.map(s => s.id));
+  const ordered = isTutorOnly() ? [...split.mine, ...split.others] : split.all;
+  wrap.innerHTML = ordered.map(s => {
     const checked = dormModalState.problemResidents.includes(s.id);
+    const isOther = isTutorOnly() && !mineIds.has(s.id);
+    const trObj = isOther ? appState.users.find(u => u.id === s.tutorId) : null;
     return `
       <label class="social-check-option">
         <input type="checkbox" ${checked ? "checked" : ""} onchange="toggleDormProblemResident('${s.id}')" />
-        <span>${s.name} <span class="st-meta">(${s.group})</span></span>
+        <span>${s.name} <span class="st-meta">(${s.group}${isOther ? ` • ${t("сосед", "xonadoş")}${trObj ? `, ${t("Тютор", "Tyutor")}: ${trObj.name}` : ""}` : ""})</span></span>
       </label>
     `;
   }).join("");
@@ -9534,6 +9720,10 @@ function updateDormCategoryFieldsVisibility() {
   if (cWrap) cWrap.classList.toggle("hidden", cat !== "Профилактическая беседа");
   if (cfWrap) cfWrap.classList.toggle("hidden", cat !== "Конфликт с...");
   if (dWrap) dWrap.classList.toggle("hidden", cat !== "Неуплата за жильё");
+  renderDormModalResidentsPreview();
+  if (cat === "Проблема с конкретными жильцами") {
+    renderDormProblemResidentsCheckboxes();
+  }
 }
 
 function formatDormCollabTrigger() {
@@ -9740,6 +9930,25 @@ function saveDormLog() {
     }
   }
 
+  const allowOthersModal = !isTutorOnly() || isDormConflictCategory(dormModalState.category);
+  const modalSelectable = allowOthersModal ? split.all : split.mine;
+  const rawModalSel = dormModalState.targetStudentIds || "all";
+  let modalTargeted = (rawModalSel === "all" || !Array.isArray(rawModalSel) || !rawModalSel.length)
+    ? (modalSelectable.length ? modalSelectable : split.all)
+    : modalSelectable.filter(s => rawModalSel.includes(s.id));
+  if (dormModalState.category === "Проблема с конкретными жильцами" && Array.isArray(dormModalState.problemResidents) && dormModalState.problemResidents.length) {
+    const extraProb = split.all.filter(s => dormModalState.problemResidents.includes(s.id));
+    const mapT = new Map();
+    if (Array.isArray(rawModalSel) && rawModalSel.length) {
+      modalTargeted.forEach(s => mapT.set(s.id, s));
+    }
+    extraProb.forEach(s => mapT.set(s.id, s));
+    if (mapT.size) modalTargeted = [...mapT.values()];
+  }
+  const finalProblemNames = (dormModalState.category === "Проблема с конкретными жильцами" && !problemNames.length && Array.isArray(rawModalSel) && rawModalSel.length)
+    ? modalTargeted.map(s => `${s.name} (${s.group})`)
+    : problemNames;
+
   const nowTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   const entryDate = document.getElementById("dormDateInput").value || new Date().toISOString().slice(0, 10);
   const newEntry = {
@@ -9747,7 +9956,9 @@ function saveDormLog() {
     time: nowTime,
     authorId: currentUser.id,
     category: dormModalState.category,
-    problemResidents: problemNames,
+    targetStudentIds: modalTargeted.map(s => s.id).filter(Boolean),
+    targetStudents: modalTargeted.map(s => ({ id: s.id, name: s.name, group: s.group || "", tutorId: s.tutorId || "" })),
+    problemResidents: finalProblemNames,
     relocationNote: dormModalState.category === "Запрос о переселении" ? document.getElementById("dormRelocationInput").value.trim() : "",
     collaborators: dormModalState.category === "Профилактическая беседа" ? [...dormModalState.collaborators] : [],
     conflictStudent: conflictObj,
@@ -9813,6 +10024,114 @@ function saveDormLog() {
   showToast(t("Запись добавлена в дневник комнаты", "Qayd xona kundaligiga qöşildi"));
 }
 
+function toggleDormQuickTargetStudent(logId, studentId) {
+  const rec = (appState.dormLogs || []).find(d => d.id === logId);
+  if (!rec) return;
+  const catVal = document.getElementById(`dormQuickCat_${logId}`)?.value || DORM_CHECK_CATEGORIES[0].value;
+  const split = getDormCardResidentsSplit(rec);
+  const allowOthers = !isTutorOnly() || isDormConflictCategory(catVal);
+  const selectable = allowOthers ? split.all : split.mine;
+  const selectableIds = selectable.map(x => x.id).filter(Boolean);
+
+  if (studentId === "__all__") {
+    dormQuickTargetState[logId] = "all";
+  } else {
+    if (!selectableIds.includes(studentId)) return;
+    const cur = dormQuickTargetState[logId];
+    if (!cur || cur === "all") {
+      dormQuickTargetState[logId] = [studentId];
+    } else if (cur.includes(studentId)) {
+      const next = cur.filter(id => id !== studentId);
+      dormQuickTargetState[logId] = next.length ? next : "all";
+    } else {
+      const next = [...cur, studentId];
+      dormQuickTargetState[logId] = (selectableIds.length > 0 && next.length >= selectableIds.length) ? "all" : next;
+    }
+  }
+  renderDormQuickTargetsBar(logId);
+}
+
+function renderDormQuickTargetsBar(logId) {
+  const wrap = document.getElementById(`dormQuickTargetsWrap_${logId}`);
+  if (!wrap) return;
+  const rec = (appState.dormLogs || []).find(d => d.id === logId);
+  if (!rec) return;
+
+  const split = getDormCardResidentsSplit(rec);
+  if (split.all.length <= 1 && !split.others.length) {
+    wrap.classList.add("hidden");
+    wrap.innerHTML = "";
+    return;
+  }
+
+  const catVal = document.getElementById(`dormQuickCat_${logId}`)?.value || DORM_CHECK_CATEGORIES[0].value;
+  const allowOthers = !isTutorOnly() || isDormConflictCategory(catVal);
+  const selectable = allowOthers ? split.all : split.mine;
+  const selectableIds = new Set(selectable.map(x => x.id).filter(Boolean));
+  const mineIds = new Set(split.mine.map(x => x.id).filter(Boolean));
+
+  if (Array.isArray(dormQuickTargetState[logId])) {
+    const cleaned = dormQuickTargetState[logId].filter(id => selectableIds.has(id));
+    dormQuickTargetState[logId] = (!cleaned.length || (selectable.length > 0 && cleaned.length >= selectable.length)) ? "all" : cleaned;
+  }
+
+  const cur = dormQuickTargetState[logId] || "all";
+  const isAll = cur === "all";
+  const checkSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12l5 5l10 -10"/></svg>`;
+  const lockSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6z"/><path d="M8 11v-4a4 4 0 1 1 8 0v4"/></svg>`;
+
+  const ordered = isTutorOnly() ? [...split.mine, ...split.others] : split.all;
+  const allBtnLabel = (isTutorOnly() && !allowOthers && split.others.length)
+    ? `${t("Все ваши", "Barça siznikilar")} (${selectable.length})`
+    : `${t("Все жильцы", "Barçasi")} (${selectable.length})`;
+
+  wrap.classList.remove("hidden");
+  wrap.innerHTML = `
+    <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+      <div class="rent-quick-targets-label">${t("Выделите студента(ов), к которым относится запись:", "Qayd qaysi talaba(lar)ga tegişli ekanini tanlang:")}</div>
+      ${(isTutorOnly() && split.others.length && isDormConflictCategory(catVal))
+        ? `<span class="dorm-conflict-unlock-pill">${t("Режим конфликта: соседи доступны", "Nizo rejimi: xonadoşlar faol")}</span>`
+        : ""}
+    </div>
+    <div class="rent-quick-targets-chips">
+      ${selectable.length ? `
+        <button type="button" class="rent-qt-chip is-all ${isAll ? "active" : ""}" onclick="toggleDormQuickTargetStudent('${logId}', '__all__')">
+          ${isAll ? checkSvg : ""}
+          <span>${allBtnLabel}</span>
+        </button>
+      ` : ""}
+      ${ordered.map(res => {
+        const isMine = !isTutorOnly() || mineIds.has(res.id);
+        const canSelect = selectableIds.has(res.id);
+        const picked = canSelect && !isAll && Array.isArray(cur) && cur.includes(res.id);
+        const shortName = String(res.name || "").split(" ").slice(0, 2).join(" ");
+        const trObj = (appState.users || []).find(u => u.id === res.tutorId);
+        const trName = trObj ? trObj.name : "—";
+        if (!canSelect) {
+          const lockTitle = t(
+            `Сосед по комнате (Тютор: ${trName}). Выделение доступно только при выборе «Проблема с конкретными жильцами».`,
+            `Xonadoş (Tyutor: ${trName}). Faqat «Ayrim xonadoşlar bilan muammo» toifasida tanlaş mumkin.`
+          ).replace(/"/g, "&quot;");
+          return `
+            <button type="button" class="rent-qt-chip dorm-qt-chip-locked" disabled title="${lockTitle}">
+              ${lockSvg}
+              <span>${shortName}</span>
+              <span class="dorm-qt-roommate-tag">${t("сосед", "xonadoş")}</span>
+            </button>
+          `;
+        }
+        return `
+          <button type="button" class="rent-qt-chip ${picked ? "active" : ""}" onclick="toggleDormQuickTargetStudent('${logId}', '${res.id}')" title="${(res.name || "").replace(/"/g, "&quot;")}${!isMine ? ` • ${t("Тютор", "Tyutor")}: ${trName}` : ""}">
+            ${picked ? checkSvg : ""}
+            <span>${shortName}</span>
+            ${!isMine ? `<span class="dorm-qt-roommate-tag">${t("сосед", "xonadoş")}</span>` : ""}
+          </button>
+        `;
+      }).join("")}
+    </div>
+  `;
+}
+
 function addDormQuickEntry(logId) {
   const rec = (appState.dormLogs || []).find(d => d.id === logId);
   if (!rec) return;
@@ -9827,6 +10146,14 @@ function addDormQuickEntry(logId) {
   const nowDate = new Date().toISOString().slice(0, 10);
   const nowTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
+  const split = getDormCardResidentsSplit(rec);
+  const allowOthers = !isTutorOnly() || isDormConflictCategory(cat);
+  const selectable = allowOthers ? split.all : split.mine;
+  const rawSel = dormQuickTargetState[logId] || "all";
+  let targetedResidents = (rawSel === "all" || !Array.isArray(rawSel) || !rawSel.length)
+    ? (selectable.length ? selectable : split.all)
+    : selectable.filter(res => rawSel.includes(res.id));
+
   if (!Array.isArray(rec.entries)) rec.entries = getDormLogEntries(rec);
   const qMedia = consumeDiaryMediaDraft(`dorm_q_${logId}`);
   const newDormEnt = {
@@ -9834,6 +10161,8 @@ function addDormQuickEntry(logId) {
     time: nowTime,
     authorId: currentUser.id,
     category: cat,
+    targetStudentIds: targetedResidents.map(x => x.id).filter(Boolean),
+    targetStudents: targetedResidents.map(x => ({ id: x.id, name: x.name, group: x.group || "", tutorId: x.tutorId || "" })),
     notes: text,
     photo: qMedia.photos[0] || "",
     photos: qMedia.photos,
@@ -9847,12 +10176,30 @@ function addDormQuickEntry(logId) {
     }).filter(Boolean);
     const namesA = formatNames(draft.sideA || []);
     const namesB = formatNames(draft.sideB || []);
+    const conflictIds = [...new Set([...(draft.sideA || []), ...(draft.sideB || [])])];
     if (namesA.length && namesB.length) {
       newDormEnt.conflictSideA = namesA;
       newDormEnt.conflictSideB = namesB;
       newDormEnt.problemResidents = [...new Set([...namesA, ...namesB])];
     } else if (namesA.length || namesB.length) {
       newDormEnt.problemResidents = [...new Set([...namesA, ...namesB])];
+    } else if (Array.isArray(rawSel) && rawSel.length) {
+      newDormEnt.problemResidents = targetedResidents.map(s => `${s.name} (${s.group || ""})`);
+    }
+    if (conflictIds.length) {
+      const mergedMap = new Map();
+      if (Array.isArray(rawSel) && rawSel.length) {
+        targetedResidents.forEach(s => mergedMap.set(s.id, s));
+      }
+      conflictIds.forEach(cid => {
+        const st = split.all.find(x => x.id === cid) || (appState.students || []).find(x => x.id === cid);
+        if (st) mergedMap.set(st.id, st);
+      });
+      if (mergedMap.size) {
+        const finalT = [...mergedMap.values()];
+        newDormEnt.targetStudentIds = finalT.map(x => x.id).filter(Boolean);
+        newDormEnt.targetStudents = finalT.map(x => ({ id: x.id, name: x.name, group: x.group || "", tutorId: x.tutorId || "" }));
+      }
     }
     if (window._dormQuickConflictDraft) window._dormQuickConflictDraft[logId] = { sideA: [], sideB: [] };
   }
@@ -9875,6 +10222,8 @@ function addDormQuickEntry(logId) {
         tutorId: debtSt.tutorId || "",
         tutorName: dTr ? dTr.name : "—"
       };
+      newDormEnt.targetStudentIds = [debtSt.id];
+      newDormEnt.targetStudents = [{ id: debtSt.id, name: debtSt.name, group: debtSt.group || "", tutorId: debtSt.tutorId || "" }];
     }
     const rawDormDebt = (document.getElementById(`dormQuickDebtInput_${logId}`)?.value || "").trim();
     if (rawDormDebt !== "") {
@@ -9884,9 +10233,12 @@ function addDormQuickEntry(logId) {
   rec.entries.push(newDormEnt);
   rec.date = nowDate;
   rec.category = cat;
+  rec.residents = split.all.map(s => ({ id: s.id, name: s.name, group: s.group || "", tutorId: s.tutorId || "" }));
+  dormQuickTargetState[logId] = "all";
 
   saveState();
-  syncSpecificTutorFolder(rec.tutorId);
+  const tutorsToSync = new Set([rec.tutorId, ...(newDormEnt.targetStudents || []).map(x => x.tutorId)].filter(Boolean));
+  tutorsToSync.forEach(tid => syncSpecificTutorFolder(tid));
   renderDormLogsList();
   showToast(t("Запись добавлена в дневник комнаты", "Qayd xona kundaligiga qöşildi"));
 }
@@ -9959,6 +10311,7 @@ function resetDormListFilters() {
 
 function renderDormLogsList() {
   ensureGoodHousingStyles();
+  ensureDormResidentTargetStyles();
   const container = document.getElementById("dormLogsCardsContainer");
   const resetBtn = document.getElementById("dormListResetBtn");
   if (!container) return;
@@ -9992,7 +10345,8 @@ function renderDormLogsList() {
       const entriesMatch = getDormLogEntries(d).some(e =>
         (e.notes || "").toLowerCase().includes(q) ||
         (e.category || "").toLowerCase().includes(q) ||
-        (e.conflictStudent && (e.conflictStudent.name || "").toLowerCase().includes(q))
+        (e.conflictStudent && (e.conflictStudent.name || "").toLowerCase().includes(q)) ||
+        (e.targetStudents || []).some(ts => (ts.name || "").toLowerCase().includes(q))
       );
       return roomMatch || resMatch || entriesMatch;
     });
@@ -10010,12 +10364,16 @@ function renderDormLogsList() {
   }
 
   const availCats = DORM_CHECK_CATEGORIES.filter(c => !c.adminOnly || hasAdminPrivileges());
+  const userSmSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0"/><path d="M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/></svg>`;
 
   container.innerHTML = `
     <div class="diary-grid">
       ${list.map(d => {
         const entries = getDormLogEntries(d);
-        const resNames = (d.residents || []).map(r => `${r.name} (${r.group})`).join(", ");
+        const roomSplit = getDormCardResidentsSplit(d);
+        const allRoomRes = roomSplit.all;
+        const mineIds = new Set(roomSplit.mine.map(x => x.id));
+        const orderedRes = isTutorOnly() ? [...roomSplit.mine, ...roomSplit.others] : allRoomRes;
         return `
           <div class="diary-card ${d.isGood ? 'is-good-housing' : ''}" data-diary-rec-id="${d.id}">
             <div class="st-card-top">
@@ -10037,11 +10395,54 @@ function renderDormLogsList() {
               </div>
             </div>
 
-            ${resNames ? `<div class="st-meta mb-8"><strong>${t("Жильцы", "Xonadoşlar")}:</strong> ${resNames}</div>` : ""}
+            ${orderedRes.length ? `
+              <div class="roommates-panel mb-10" style="padding:9px 11px;">
+                <div class="rent-residents-head" style="margin-bottom:6px;">
+                  <strong style="font-size:12px;">${t("Проживающие студенты", "Yaşovçi talabalar")} (${orderedRes.length}):</strong>
+                  ${(isTutorOnly() && roomSplit.others.length) ? `<span class="st-meta" style="font-size:11px;">${t("Ваши", "Sizniki")}: ${roomSplit.mine.length} • ${t("Соседи", "Xonadoşlar")}: ${roomSplit.others.length}</span>` : ""}
+                </div>
+                <div class="rent-residents-chips">
+                  ${orderedRes.map(res => {
+                    const isOther = isTutorOnly() && !mineIds.has(res.id);
+                    const trObj = isOther ? (appState.users || []).find(u => u.id === res.tutorId) : null;
+                    const trSuffix = trObj ? ` • ${trObj.name}` : "";
+                    return `
+                      <span class="rent-res-chip no-rm ${isOther ? "dorm-res-chip-other" : ""}" title="${isOther ? t(`Сосед по комнате (Тютор: ${trObj ? trObj.name : "—"})`, `Xonadoş (Tyutor: ${trObj ? trObj.name : "—"})`).replace(/"/g, "&quot;") : t("Открыть карточку студента", "Talaba kartasini oçiş")}">
+                        <button type="button" class="rent-res-chip-btn" ${(!isOther && res.id) ? `onclick="openStudentModal('${res.id}')"` : 'style="cursor:default;"'}>
+                          ${userSmSvg}
+                          <span>${res.name}${res.group ? ` (${res.group})` : ""}</span>
+                          ${isOther ? `<span class="dorm-qt-roommate-tag">${t("сосед", "xonadoş")}${trSuffix}</span>` : ""}
+                        </button>
+                      </span>
+                    `;
+                  }).join("")}
+                </div>
+              </div>
+            ` : ""}
 
             <div class="diary-entries">
               ${sortDiaryEntriesNewestFirst(entries).map(({ ent, origIdx: entIdx }) => {
                 const entAuthor = appState.users.find(u => u.id === ent.authorId);
+                let dormTargetsHtml = "";
+                const entTargetList = Array.isArray(ent.targetStudents) && ent.targetStudents.length
+                  ? ent.targetStudents
+                  : (Array.isArray(ent.targetStudentIds) && ent.targetStudentIds.length
+                      ? allRoomRes.filter(res => ent.targetStudentIds.includes(res.id))
+                      : []);
+                const hasFormerInEntry = entTargetList.some(ts => ts.id && !allRoomRes.some(res => res.id === ts.id));
+                if (allRoomRes.length > 1 || hasFormerInEntry || entTargetList.length) {
+                  const coversAll = !hasFormerInEntry && (!entTargetList.length || (allRoomRes.length > 0 && entTargetList.length >= allRoomRes.length));
+                  if (allRoomRes.length > 1 || hasFormerInEntry) {
+                    dormTargetsHtml = `
+                      <div class="rent-entry-targets">
+                        <span>${t("По студентам", "Talabalar böyiça")}:</span>
+                        ${coversAll
+                          ? `<span class="rent-entry-target-pill all">${t("Все жильцы", "Barça yaşovçilar")} (${allRoomRes.length})</span>`
+                          : entTargetList.map(ts => `<span class="rent-entry-target-pill">${userSmSvg}<span>${ts.name}</span></span>`).join("")}
+                      </div>
+                    `;
+                  }
+                }
                 return `
                   <div class="diary-entry-item">
                     <div class="diary-entry-date" style="display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:4px;">
@@ -10049,6 +10450,7 @@ function renderDormLogsList() {
                       <span class="badge-pill" style="font-size:10px; padding:2px 8px;">${getLabelFromDict(DORM_CHECK_CATEGORIES, ent.category)}</span>
                       ${entAuthor ? renderUserBadgeHtml(entAuthor) : ""}
                     </div>
+                    ${dormTargetsHtml}
                     ${(ent.debtStudent || (ent.debtAmount !== undefined && ent.debtAmount !== "")) ? `
                       <div class="mon-debt-badge mb-8" style="${(ent.debtAmount !== undefined && ent.debtAmount !== "" && Number(ent.debtAmount) <= 0) ? 'background:rgba(16,185,129,0.1); border-color:rgba(16,185,129,0.28); color:var(--emerald);' : ''}">
                         ${ent.debtStudent ? `<strong>${ent.debtStudent.name}</strong>${ent.debtStudent.group ? ` <span>(${ent.debtStudent.group})</span>` : ""} ${ent.debtStudent.tutorId ? renderUserBadgeHtml(ent.debtStudent.tutorId, { fallback: ent.debtStudent.tutorName }) : ""}` : `<span>${t("Долг за общежитие", "Yotoqxona qarzi")}:</span>`}
@@ -10080,6 +10482,7 @@ function renderDormLogsList() {
 
             <div class="mt-10" style="padding-top:10px; border-top:1px solid var(--border);">
               <input type="hidden" id="dormQuickCat_${d.id}" value="${availCats[0] ? availCats[0].value.replace(/"/g, '&quot;') : ''}" />
+              <div id="dormQuickTargetsWrap_${d.id}" class="rent-quick-targets-bar hidden"></div>
               <div class="custom-select mb-8" id="dormQuickCatWrap_${d.id}"></div>
               <div id="dormQuickDebtWrap_${d.id}" class="session-inline-controls mb-8 hidden">
                 <input type="hidden" id="dormQuickDebtStudent_${d.id}" value="" />
@@ -10170,6 +10573,7 @@ function renderDormLogsList() {
       if (debtWrap) debtWrap.classList.toggle("hidden", val !== "Неуплата за жильё");
       const confWrap = document.getElementById(`dormQuickConflictWrap_${d.id}`);
       if (confWrap) confWrap.classList.toggle("hidden", val !== "Проблема с конкретными жильцами");
+      renderDormQuickTargetsBar(d.id);
     };
     const onCatChg = (val) => {
       if (inpEl) inpEl.value = val;
@@ -17952,7 +18356,15 @@ async function exportStudentCardDocx(studentId) {
     totalDiaryBlocks++;
     bodyParts.push(docxPara(docxRun(L("Записи по общежитию:", "Yotoqxona qaydlari:"), { bold: true, sz: 24, color: "14171F" }), { before: 80, after: 40 }));
     dormRecs.forEach(d => {
-      getDormLogEntries(d).forEach(ent => {
+      getDormLogEntries(d)
+        .filter(ent => {
+          if (!Array.isArray(ent.targetStudentIds) || !ent.targetStudentIds.length) return true;
+          if (ent.targetStudentIds.includes(s.id)) return true;
+          if (ent.debtStudent && ent.debtStudent.id === s.id) return true;
+          if (ent.conflictStudent && ent.conflictStudent.id === s.id) return true;
+          return false;
+        })
+        .forEach(ent => {
         const catLabel = getLabelFromDict(DORM_CHECK_CATEGORIES, ent.category);
         const conductors = formatConductors(ent.authorId || d.tutorId, ent.collaborators);
         bodyParts.push(docxPara(
