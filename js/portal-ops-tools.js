@@ -2761,7 +2761,7 @@
       bg: "rgba(14, 165, 233, 0.14)",
       icon: "megaphone",
       ru: "11. Иная духовно-просветительская активность",
-      oz: "11. Ma’naviy-ma’rifiy boşqa yöналишlardagi faolligi",
+      oz: "11. Ma’naviy-ma’rifiy boşqa yönalişlardagi faolligi",
       conditions: [
         { id: "oi1", score10: 10, ru: "Организация мероприятий с партнёрами, на Аллее литераторов и в соцсетях (5/5)", oz: "Hamkor taşkilotlar bilan va Adiblar xiyobonida tadbirlar taşkil etiş (5/5)" },
         { id: "oi2", score10: 6, ru: "Активная просветительская и медиа-деятельность среди сверстников (3/5)", oz: "Tengdoşlari va ijtimoiy tarmoqlarda faol targ‘ibot işlari (3/5)" },
