@@ -1044,6 +1044,20 @@ function canEditStudent(st = null, user = currentUser) {
   return false;
 }
 
+function canDeleteStudent(st = null, user = currentUser) {
+  if (!user) return false;
+  if (user.role === "admin" || user.role === "management") return true;
+  if (user.role === "tutor") {
+    if (user.partialAdmin === true) return true;
+    if (!st) return true;
+    const effIds = typeof getEffectiveTutorIdsForUser === "function"
+      ? getEffectiveTutorIdsForUser(user.id)
+      : [user.id];
+    return effIds.includes(st.tutorId);
+  }
+  return false;
+}
+
 function canEditTgPost(post, user = currentUser) {
   if (!user || !post) return false;
   if (isLeadershipRole(user)) return true;
@@ -3986,6 +4000,7 @@ function renderStudentsAllTable() {
     </div>
   ` : "";
 
+  const canBulkDelete = canDeleteStudent(null);
   const bulkBarHtml = (canBulkEdit && selectedStudentIds.size > 0) ? `
     <div class="st-bulk-bar">
       <div class="st-bulk-info">
@@ -3997,7 +4012,8 @@ function renderStudentsAllTable() {
         ${hasAdminPrivileges() ? `<button type="button" class="btn-blue sm" style="padding:7px 12px; font-size:12px; border-radius:10px;" onclick="openBulkTransferModal()">${t("Передать тютору", "Tyutorga ötkaziş")}</button>` : ""}
         <button type="button" class="btn-dark sm" style="padding:7px 12px; font-size:12px; border-radius:10px;" onclick="openBulkVolunteerModal()">${t("Волонтёрство", "Volontyorlik")}</button>
         <button type="button" class="btn-export sm" onclick="exportStudentsVcf(true)">${t("Контакты .vcf", "Kontaktlar .vcf")}</button>
-        <button type="button" class="btn-export sm" onclick="selectedStudentIds.clear(); renderStudentsAllTable();">${t("Отмена", "Bekor qiliş")}</button>
+        ${canBulkDelete ? `<button type="button" class="btn-danger-sm st-bulk-del-btn" style="display:inline-flex; align-items:center; gap:5px; padding:7px 12px; font-size:12px; border-radius:10px;" onclick="openConfirmDeleteStudentsModal()"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg><span>${t("Удалить", "Öçiriş")} (${selectedStudentIds.size})</span></button>` : ""}
+        <button type="button" class="btn-export sm" onclick="clearAllSelectedStudents()">${t("Отмена", "Bekor qiliş")}</button>
       </div>
     </div>
   ` : "";
@@ -5218,7 +5234,7 @@ function openStudentModal(studentId = null, prefillName = "") {
   if (stSaveBtn) stSaveBtn.classList.toggle("hidden", !canEditThisSt);
   const stDelBtn = document.getElementById("stModalDeleteBtn");
   if (stDelBtn) {
-    stDelBtn.classList.toggle("hidden", !(st && canEditThisSt && canDeleteData(st.tutorId)));
+    stDelBtn.classList.toggle("hidden", !(st && canDeleteStudent(st)));
   }
   if (!canEditThisSt && st) {
     document.getElementById("studentModalTitle").textContent = t("Карточка студента (только просмотр)", "Talaba kartasi (faqat köriş)");
@@ -5710,7 +5726,7 @@ function saveStudent() {
 
 function deleteStudent(id, btnEl, onDeleted = null) {
   const checkTarget = appState.students.find(s => s.id === id);
-  if (!checkTarget || !canDeleteData(checkTarget.tutorId)) {
+  if (!checkTarget || !canDeleteStudent(checkTarget)) {
     showToast(t("Недостаточно прав для удаления", "Öçiriş uçun ruxsat yetarli emas"));
     return;
   }
@@ -21753,6 +21769,161 @@ function toggleSelectAllStudentsOnPage(checked) {
 function selectAllFilteredStudents() {
   getFilteredStudentsForTable().forEach(s => selectedStudentIds.add(s.id));
   renderStudentsAllTable();
+}
+
+function clearAllSelectedStudents() {
+  selectedStudentIds.clear();
+  if (typeof window.clearBulkStudentSelection === "function") {
+    window.clearBulkStudentSelection(true);
+  }
+  renderStudentsAllTable();
+}
+
+let _pendingDeleteStudentIds = [];
+
+function openConfirmDeleteStudentsModal(explicitIds = null) {
+  if (!canDeleteStudent(null)) {
+    showToast(t("Недостаточно прав для удаления студентов", "Talabalarni öçiriş uçun ruxsat yetarli emas"));
+    return;
+  }
+
+  const rawIds = Array.isArray(explicitIds) ? explicitIds : [...selectedStudentIds];
+  const uniqueIds = [...new Set(rawIds.filter(Boolean))];
+  const deletable = (appState.students || []).filter(s => s && uniqueIds.includes(s.id) && canDeleteStudent(s));
+
+  if (!deletable.length) {
+    showToast(t("Нет доступных для удаления студентов", "Öçiriş mumkin bölgan talabalar topilmadi"));
+    return;
+  }
+
+  _pendingDeleteStudentIds = deletable.map(s => s.id);
+
+  let modal = document.getElementById("bulkDeleteStudentsConfirmModal");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "bulkDeleteStudentsConfirmModal";
+    modal.className = "modal-backdrop hidden";
+    modal.style.zIndex = "1640";
+    modal.addEventListener("click", () => closeModal("bulkDeleteStudentsConfirmModal"));
+    document.body.appendChild(modal);
+  }
+
+  const isSingle = deletable.length === 1;
+  const titleTxt = isSingle
+    ? t("Удаление студента", "Talabani öçiriş")
+    : `${t("Удаление выбранных студентов", "Tanlangan talabalarni öçiriş")} (${deletable.length})`;
+
+  const escTxt = (str) => String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+
+  const previewLimit = 8;
+  const shownList = deletable.slice(0, previewLimit);
+  const restCount = deletable.length - shownList.length;
+
+  const listHtml = shownList.map((s, idx) => `
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 10px; border-radius:9px; background:var(--surface-alt); border:1px solid var(--border); font-size:12.5px;">
+      <strong style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${idx + 1}. ${escTxt(s.name)}</strong>
+      <span class="st-meta" style="white-space:nowrap;">${escTxt(s.group || "—")} • ${escTxt(s.course || "—")} ${t("курс", "kurs")}</span>
+    </div>
+  `).join("");
+
+  modal.innerHTML = `
+    <div class="modal-box" style="max-width:480px;" onclick="event.stopPropagation()">
+      <div class="modal-head">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span style="width:34px; height:34px; border-radius:10px; background:rgba(239,68,68,0.12); color:#ef4444; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg>
+          </span>
+          <h3 class="modal-title">${titleTxt}</h3>
+        </div>
+        <button type="button" class="icon-circle-btn sm" onclick="closeModal('bulkDeleteStudentsConfirmModal')">
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div style="font-size:13px; color:var(--text); margin-bottom:10px;">
+          ${isSingle
+            ? t("Вы точно хотите удалить этого студента из базы?", "Uşbu talabani bazadan öçirişni tasdiqlaysizmi?")
+            : t(`Вы точно хотите удалить выбранных студентов (${deletable.length}) из базы?`, `Tanlangan talabalarni (${deletable.length}) bazadan öçirişni tasdiqlaysizmi?`)}
+        </div>
+        <div style="display:flex; flex-direction:column; gap:5px; max-height:220px; overflow-y:auto; margin-bottom:10px;">
+          ${listHtml}
+          ${restCount > 0 ? `<div class="st-meta" style="text-align:center; padding:4px 0;">${t(`и ещё ${restCount} студ.`, `va yana ${restCount} nafar talaba`)}</div>` : ""}
+        </div>
+        <div class="st-meta" style="padding:8px 10px; border-radius:9px; background:rgba(245,158,11,0.09); border:1px solid rgba(245,158,11,0.28);">
+          ${t("Удалённые карточки переместятся в «Корзину» (хранение 30 дней) — при необходимости их можно восстановить.", "Öçirilgan kartalar «Savatça»ga ötkaziladi (30 kun saqlanadi) — zarur bölsa qayta tiklaş mumkin.")}
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn-export" onclick="closeModal('bulkDeleteStudentsConfirmModal')">${t("Отмена", "Bekor qiliş")}</button>
+        <button type="button" class="btn-danger-sm" style="height:38px; padding:0 16px; border-radius:11px; font-size:13px; font-weight:700;" onclick="executePendingBulkDeleteStudents()">
+          ${isSingle ? t("Удалить студента", "Talabani öçiriş") : `${t("Удалить", "Öçiriş")} (${deletable.length})`}
+        </button>
+      </div>
+    </div>
+  `;
+  modal.classList.remove("hidden");
+}
+
+function executePendingBulkDeleteStudents() {
+  if (!canDeleteStudent(null) || !_pendingDeleteStudentIds.length) {
+    closeModal("bulkDeleteStudentsConfirmModal");
+    return;
+  }
+
+  const idSet = new Set(_pendingDeleteStudentIds);
+  const targets = (appState.students || []).filter(s => s && idSet.has(s.id) && canDeleteStudent(s));
+  if (!targets.length) {
+    closeModal("bulkDeleteStudentsConfirmModal");
+    return;
+  }
+
+  const deleteIdSet = new Set();
+  const touchedTutorIds = new Set();
+
+  targets.forEach(target => {
+    deleteIdSet.add(target.id);
+    if (target.tutorId) touchedTutorIds.add(target.tutorId);
+    moveToTrash(
+      "student",
+      "students",
+      target,
+      target.name,
+      `${target.group || ""} • ${target.course || ""} ${t("курс", "kurs")}`,
+      target.tutorId || null
+    );
+    selectedStudentIds.delete(target.id);
+  });
+
+  appState.students = (appState.students || []).filter(s => !deleteIdSet.has(s.id));
+
+  if (targets.length === 1) {
+    const one = targets[0];
+    logAuditAction("delete", `${one.name} (${one.group || ""})`, t("Удалена карточка студента", "Talaba kartasi öçirildi"));
+  } else {
+    const sampleNames = targets.slice(0, 3).map(s => s.name).join(", ");
+    const suffix = targets.length > 3 ? ` (+${targets.length - 3})` : "";
+    logAuditAction("delete", `${t("Массовое удаление студентов", "Talabalarni ommaviy öçiriş")} (${targets.length})`, `${sampleNames}${suffix}`);
+  }
+
+  saveState();
+  touchedTutorIds.forEach(tid => syncSpecificTutorFolder(tid));
+
+  _pendingDeleteStudentIds = [];
+  if (typeof window.clearBulkStudentSelection === "function") {
+    window.clearBulkStudentSelection(true);
+  }
+  closeModal("bulkDeleteStudentsConfirmModal");
+  renderAllViews();
+
+  if (targets.length === 1) {
+    showToast(t("Студент удален из базы", "Talaba bazadan öçirildi"));
+  } else {
+    showToast(`${t("Удалено студентов", "Öçirilgan talabalar")}: ${targets.length}`);
+  }
 }
 
 function bulkPromoteStudentsCourse() {
