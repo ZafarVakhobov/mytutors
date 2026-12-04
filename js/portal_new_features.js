@@ -383,14 +383,17 @@
       }
 
       /* ===== 5. ЖИВОЙ КЛИМАТ САМАРКАНДА (AMBIENT CANVAS) ===== */
-      .nf-climate-canvas {
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        pointer-events: none;
-        z-index: 0;
+      #authScreen > canvas.nf-climate-canvas,
+      #view-dashboard .page-header > canvas.nf-climate-canvas,
+      canvas.nf-climate-canvas {
+        position: absolute !important;
+        inset: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
+        pointer-events: none !important;
+        z-index: 0 !important;
         border-radius: inherit;
+        margin: 0 !important;
       }
       #authScreen {
         position: relative;
@@ -1936,7 +1939,8 @@
       c = document.createElement("canvas");
       c.id = id;
       c.className = "nf-climate-canvas";
-      hostEl.insertBefore(c, hostEl.firstChild);
+      c.setAttribute("aria-hidden", "true");
+      hostEl.appendChild(c);
     }
     return c;
   }
@@ -2213,8 +2217,7 @@
     }
     _lastStickersSig = sig;
 
-    _lastStickersSig = "";
-        document.querySelectorAll(".nf-floating-sticker").forEach(el => el.remove());
+    document.querySelectorAll(".nf-floating-sticker").forEach(el => el.remove());
     if (!loggedIn) return;
     pinnedList.forEach(stObj => {
       const el = document.createElement("div");
