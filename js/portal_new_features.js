@@ -401,45 +401,27 @@
         z-index: 2;
       }
 
-      /* ===== 6. ВЫДВИЖНАЯ ПОЛКА УТИЛИТ ТЮТОРА + ПЛАВАЮЩИЕ СТИКЕРЫ ===== */
-      .nf-shelf-tab {
-        position: fixed;
-        right: 0;
-        top: 50%;
-        transform: translateY(-50%);
-        z-index: 960;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 10px 9px 10px 11px;
-        border-radius: 14px 0 0 14px;
-        border: 1px solid var(--border);
-        border-right: none;
-        background: rgba(255, 255, 255, 0.92);
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
-        color: var(--text);
-        font-family: inherit;
-        font-size: 12px;
-        font-weight: 800;
-        cursor: pointer;
-        box-shadow: -4px 8px 24px rgba(15, 23, 42, 0.12);
-        transition: transform 0.18s ease, border-color 0.16s ease, color 0.16s ease;
+      /* ===== 6. ПОЛКА ИНСТРУМЕНТОВ ТЮТОРА (КНОПКА В НИЖНЕЙ ПАНЕЛИ ВМЕСТО ACCENT PICKER) + СТИКЕРЫ ===== */
+      #accentPickerWrap {
+        display: none !important;
       }
-      body.dark .nf-shelf-tab {
-        background: rgba(22, 26, 36, 0.94);
-        box-shadow: -4px 10px 28px rgba(0, 0, 0, 0.48);
+      .nf-floating-tools-btn {
+        transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease, transform 0.15s ease;
       }
-      .nf-shelf-tab:hover {
-        border-color: var(--accent, #ff6b3d);
-        color: var(--accent, #ff6b3d);
-        transform: translateY(-50%) translateX(-2px);
+      .nf-floating-tools-btn:hover,
+      .nf-floating-tools-btn.active {
+        border-color: var(--accent, #ff6b3d) !important;
+        color: var(--accent, #ff6b3d) !important;
+        background: rgba(var(--accent-rgb, 255, 107, 61), 0.12) !important;
+      }
+      .nf-floating-tools-btn:active {
+        transform: scale(0.94);
       }
       .nf-shelf-drawer {
         position: fixed;
-        top: 72px;
-        right: 12px;
-        bottom: 84px;
+        top: 74px;
+        left: 16px;
+        bottom: 76px;
         width: min(92vw, 390px);
         z-index: 1580;
         border-radius: 20px;
@@ -451,8 +433,12 @@
         display: flex;
         flex-direction: column;
         overflow: hidden;
-        transform: translateX(112%);
+        transform: translateX(-115%);
+        pointer-events: none;
         transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .nf-shelf-drawer.open {
+        pointer-events: auto;
       }
       body.dark .nf-shelf-drawer {
         background: rgba(20, 24, 34, 0.97);
@@ -2263,20 +2249,64 @@
   }
 
   function ensureUtilityShelfUi() {
-    if (!getMe()) return;
-    let tab = document.getElementById("nfUtilityShelfTab");
-    if (!tab) {
-      tab = document.createElement("button");
-      tab.type = "button";
-      tab.id = "nfUtilityShelfTab";
-      tab.className = "nf-shelf-tab";
-      tab.onclick = () => {
-        _shelf.open = !_shelf.open;
-        renderUtilityShelfState();
-      };
-      document.body.appendChild(tab);
+    // Убираем прежнюю боковую кнопку справа, если оставалась в DOM
+    document.getElementById("nfUtilityShelfTab")?.remove();
+
+    const loggedIn = Boolean(getMe());
+    const tipText = tr("Инструменты тютора", "Tyutor asboblari");
+    const toolsSvg18 = NF_ICONS.tools.replace('width="16" height="16"', 'width="18" height="18"');
+
+    // 1. Кнопка с иконкой инструментов в нижней левой панели (вместо кнопки акцентного цвета)
+    const fc = document.getElementById("floatingControls");
+    if (fc) {
+      let btn = document.getElementById("nfFloatingToolsBtn");
+      if (!btn) {
+        btn = document.createElement("button");
+        btn.type = "button";
+        btn.id = "nfFloatingToolsBtn";
+        btn.className = "icon-circle-btn nf-floating-tools-btn";
+        btn.innerHTML = toolsSvg18;
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          _shelf.open = !_shelf.open;
+          renderUtilityShelfState();
+        };
+        const themeBtn = document.getElementById("themeToggleBtn");
+        if (themeBtn && themeBtn.parentElement === fc) {
+          themeBtn.insertAdjacentElement("afterend", btn);
+        } else {
+          fc.appendChild(btn);
+        }
+      }
+      btn.classList.toggle("hidden", !loggedIn);
+      btn.setAttribute(btn.hasAttribute("data-smart-title") ? "data-smart-title" : "title", tipText);
+      btn.setAttribute("aria-label", tipText);
     }
-    tab.innerHTML = `${NF_ICONS.tools}<span>${tr("Утилиты", "Asboblar")}</span>`;
+
+    // 2. Аналогичная кнопка в нижней панели мобильного меню
+    const mobControls = document.querySelector(".mobile-footer-controls");
+    if (mobControls) {
+      let mBtn = document.getElementById("nfMobileToolsBtn");
+      if (!mBtn) {
+        mBtn = document.createElement("button");
+        mBtn.type = "button";
+        mBtn.id = "nfMobileToolsBtn";
+        mBtn.className = "icon-circle-btn nf-floating-tools-btn";
+        mBtn.innerHTML = toolsSvg18;
+        mBtn.onclick = (e) => {
+          e.stopPropagation();
+          if (typeof toggleMobileMenu === "function") toggleMobileMenu(false);
+          _shelf.open = !_shelf.open;
+          renderUtilityShelfState();
+        };
+        mobControls.appendChild(mBtn);
+      }
+      mBtn.classList.toggle("hidden", !loggedIn);
+      mBtn.setAttribute(mBtn.hasAttribute("data-smart-title") ? "data-smart-title" : "title", tipText);
+      mBtn.setAttribute("aria-label", tipText);
+    }
+
+    if (!loggedIn) return;
 
     let drawer = document.getElementById("nfUtilityShelfDrawer");
     if (!drawer) {
@@ -2284,14 +2314,22 @@
       drawer.id = "nfUtilityShelfDrawer";
       drawer.className = "nf-shelf-drawer";
       document.body.appendChild(drawer);
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && _shelf.open) {
+          _shelf.open = false;
+          renderUtilityShelfState();
+        }
+      });
     }
     renderUtilityShelfState();
   }
 
   function renderUtilityShelfState() {
     const drawer = document.getElementById("nfUtilityShelfDrawer");
-    if (!drawer) return;
-    drawer.classList.toggle("open", _shelf.open);
+    if (drawer) drawer.classList.toggle("open", _shelf.open);
+    document.querySelectorAll(".nf-floating-tools-btn").forEach(b => {
+      b.classList.toggle("active", _shelf.open);
+    });
     if (_shelf.open) renderUtilityShelfBody();
   }
 
@@ -3247,6 +3285,8 @@
         _shelf.open = false;
         stopPollLiveRefresh();
         document.getElementById("nfUtilityShelfTab")?.remove();
+        document.getElementById("nfFloatingToolsBtn")?.classList.add("hidden");
+        document.getElementById("nfMobileToolsBtn")?.classList.add("hidden");
         document.getElementById("nfUtilityShelfDrawer")?.remove();
         document.querySelectorAll(".nf-floating-sticker").forEach(el => el.remove());
         return origLogout.apply(this, arguments);
@@ -3258,6 +3298,7 @@
 
   function syncAllNewFeaturesUi() {
     syncAmbientClimateCanvases();
+    ensureUtilityShelfUi();
     if (!getMe()) return;
     ensureUzMapSubtabButton();
     ensureDormWizardButton();
