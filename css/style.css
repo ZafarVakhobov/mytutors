@@ -6714,3 +6714,24 @@ body.dark .cal-holiday-badge {
   color: var(--accent) !important;
   white-space: nowrap;
 }
+
+.social-other-dropdown {
+  position: relative;
+  display: inline-block;
+}
+.social-other-menu {
+  display: none;
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 6px);
+  min-width: 240px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 8px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.16);
+  z-index: 1200;
+}
+.social-other-dropdown.open .social-other-menu {
+  display: block;
+}
