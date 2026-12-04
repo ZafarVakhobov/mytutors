@@ -15263,18 +15263,145 @@ function addOrSelectVolunteer(rawVal) {
 let isCustomSocialInputOpen = false;
 let socialOtherSearchQuery = "";
 
+function escapeJsAttr(str) {
+  return String(str)
+    .replace(/\\/g, "\\\\")
+    .replace(/'/g, "\\'")
+    .replace(/"/g, "&quot;");
+}
+
 function getAllSocialCategories() {
-  const baseVals = SOCIAL_CATEGORIES.map(c => c.value);
-  const extras = new Set(appState.customSocialCategories || []);
+  const deletedSet = new Set(appState.deletedCustomSocialCategories || []);
+  const baseVals = new Set(SOCIAL_CATEGORIES.map(c => c.value));
+  const extras = new Set();
+
+  (appState.customSocialCategories || []).forEach(c => {
+    if (c && !baseVals.has(c) && !deletedSet.has(c)) extras.add(c);
+  });
+
   (appState.students || []).forEach(s => {
     (s.social || []).forEach(c => {
-      if (c && !baseVals.includes(c)) extras.add(c);
+      if (c && !baseVals.has(c) && !deletedSet.has(c)) extras.add(c);
     });
   });
+
   return [
-    ...SOCIAL_CATEGORIES.map(c => ({ value: c.value, label: currentLang === "oz" ? c.oz : c.ru })),
-    ...[...extras].map(c => ({ value: c, label: c }))
+    ...SOCIAL_CATEGORIES.map(c => ({
+      value: c.value,
+      label: currentLang === "oz" ? c.oz : c.ru,
+      isCustom: false
+    })),
+    ...[...extras].map(c => ({
+      value: c,
+      label: c,
+      isCustom: true
+    }))
   ];
+}
+
+function renderStudentSocialArea() {
+  const container = document.getElementById("studentSocialArea") || document.getElementById("stSocialChips");
+  if (!container) return;
+
+  const allCats = getAllSocialCategories();
+  const baseCats = allCats.filter(c => !c.isCustom);
+  const customCats = allCats.filter(c => c.isCustom);
+  const selectedSet = new Set((typeof modalStudentState !== "undefined" && modalStudentState.selectedSocial) || []);
+
+  const trashSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>`;
+
+  const baseHtml = baseCats.map(c => {
+    const active = selectedSet.has(c.value) ? " active" : "";
+    const safeVal = escapeJsAttr(c.value);
+    return `<button type="button" class="social-chip${active}" onclick="toggleModalStudentSocial('${safeVal}')">${escapeHtml(c.label)}</button>`;
+  }).join("");
+
+  const customItemsHtml = customCats.length
+    ? customCats.map(c => {
+        const checked = selectedSet.has(c.value) ? "checked" : "";
+        const safeVal = escapeJsAttr(c.value);
+        return `
+          <div class="social-other-item" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:8px;">
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;flex:1;min-width:0;">
+              <input type="checkbox" ${checked} onchange="toggleModalStudentSocial('${safeVal}')" />
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(c.label)}</span>
+            </label>
+            <button type="button"
+              class="social-cat-del-btn"
+              title="${t("Удалить категорию", "Toifani öçiriş")}"
+              onclick="deleteCustomSocialCategory('${safeVal}', this, event)"
+              style="background:none;border:none;color:var(--danger,#ef4444);cursor:pointer;padding:4px;display:inline-flex;align-items:center;border-radius:6px;">
+              ${trashSvg}
+            </button>
+          </div>`;
+      }).join("")
+    : `<div style="padding:8px;font-size:12px;color:var(--text-muted);">${t("Нет дополнительных категорий", "Qöşimça toifalar yöq")}</div>`;
+
+  const otherBtnLabel = customCats.length
+    ? `${t("Другие категории", "Boşqa toifalar")} (${customCats.length})`
+    : t("Другие категории", "Boşqa toifalar");
+
+  container.innerHTML = `
+    <div class="social-chips-wrap" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+      ${baseHtml}
+      <div class="social-other-dropdown" id="stSocialOtherDropdown" style="position:relative;display:inline-block;">
+        <button type="button"
+          class="social-chip social-other-trigger"
+          onclick="toggleSocialOtherDropdown(event)">
+          ${otherBtnLabel}
+        </button>
+        <div class="social-other-menu" onclick="event.stopPropagation()">
+          ${customItemsHtml}
+        </div>
+      </div>
+    </div>`;
+}
+
+function toggleSocialOtherDropdown(e) {
+  if (e) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+  const dd = document.getElementById("stSocialOtherDropdown");
+  if (!dd) return;
+  const isOpen = dd.classList.contains("open");
+  document.querySelectorAll(".social-other-dropdown.open, .tg-all-tags-dropdown.open").forEach(el => {
+    el.classList.remove("open");
+  });
+  if (!isOpen) dd.classList.add("open");
+}
+
+function toggleModalStudentSocial(val) {
+  if (!modalStudentState.selectedSocial) modalStudentState.selectedSocial = [];
+  const idx = modalStudentState.selectedSocial.indexOf(val);
+  if (idx === -1) modalStudentState.selectedSocial.push(val);
+  else modalStudentState.selectedSocial.splice(idx, 1);
+  renderStudentSocialArea();
+}
+
+function deleteCustomSocialCategory(catVal, btnEl, e) {
+  if (e) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+  askConfirmDelete(btnEl, () => {
+    appState.customSocialCategories = (appState.customSocialCategories || []).filter(c => c !== catVal);
+    appState.deletedCustomSocialCategories = [...new Set([...(appState.deletedCustomSocialCategories || []), catVal])];
+    if (modalStudentState && Array.isArray(modalStudentState.selectedSocial)) {
+      modalStudentState.selectedSocial = modalStudentState.selectedSocial.filter(c => c !== catVal);
+    }
+    (appState.students || []).forEach(st => {
+      if (Array.isArray(st.social)) {
+        st.social = st.social.filter(c => c !== catVal);
+      }
+    });
+    saveState();
+    renderStudentSocialArea();
+    if (typeof renderStudentsSection === "function" && activeTab === "students") {
+      renderStudentsSection();
+    }
+    showToast(t("Категория удалена", "Toifa öçirildi"));
+  }, t(`Удалить категорию «${catVal}»?`, `«${catVal}» toifasini öçirmoqçimisiz?`));
 }
 
 function toggleStudentSocialCategory(val) {
