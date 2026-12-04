@@ -2194,10 +2194,29 @@
     return { valid: true, gender, iso, pretty, age, checksumOk, matchedStudent, regionCode: d.slice(7, 10) };
   }
 
-  function renderFloatingStickersOnScreen() {
-    document.querySelectorAll(".nf-floating-sticker").forEach(el => el.remove());
-    if (!getMe()) return;
-    _shelf.stickers.filter(s => s && s.pinned).forEach(stObj => {
+  let _lastStickersSig = "";
+
+  function renderFloatingStickersOnScreen(force = false) {
+    const loggedIn = Boolean(getMe());
+    const pinnedList = loggedIn ? _shelf.stickers.filter(s => s && s.pinned) : [];
+    const sig = `${loggedIn ? "1" : "0"}|${isOz() ? "oz" : "ru"}|${pinnedList.map(s => `${s.id}:${s.color}`).join(",")}`;
+
+    if (!force && sig === _lastStickersSig) {
+      // Синхронизируем только текст, если пользователь не печатает прямо в этом стикере
+      pinnedList.forEach(stObj => {
+        const ta = document.querySelector(`.nf-floating-sticker textarea[data-edit-st="${stObj.id}"]`);
+        if (ta && document.activeElement !== ta && ta.value !== (stObj.text || "")) {
+          ta.value = stObj.text || "";
+        }
+      });
+      return;
+    }
+    _lastStickersSig = sig;
+
+    _lastStickersSig = "";
+        document.querySelectorAll(".nf-floating-sticker").forEach(el => el.remove());
+    if (!loggedIn) return;
+    pinnedList.forEach(stObj => {
       const el = document.createElement("div");
       el.className = "nf-floating-sticker";
       el.style.background = stObj.color || "#fef3c7";
@@ -2236,12 +2255,14 @@
       el.querySelector("[data-unpin]").onclick = () => {
         stObj.pinned = false;
         saveStickers();
-        renderFloatingStickersOnScreen();
+        renderFloatingStickersOnScreen(true);
         if (_shelf.open) renderUtilityShelfBody();
       };
       el.querySelector("textarea").oninput = (ev) => {
         stObj.text = ev.target.value;
         saveStickers();
+        const shelfTa = document.querySelector(`#nfUtilityShelfDrawer textarea[data-sh-edit="${stObj.id}"]`);
+        if (shelfTa && shelfTa.value !== stObj.text) shelfTa.value = stObj.text;
       };
 
       document.body.appendChild(el);
@@ -2269,7 +2290,7 @@
         btn.onclick = (e) => {
           e.stopPropagation();
           _shelf.open = !_shelf.open;
-          renderUtilityShelfState();
+          renderUtilityShelfState(true);
         };
         const themeBtn = document.getElementById("themeToggleBtn");
         if (themeBtn && themeBtn.parentElement === fc) {
@@ -2278,9 +2299,12 @@
           fc.appendChild(btn);
         }
       }
-      btn.classList.toggle("hidden", !loggedIn);
-      btn.setAttribute(btn.hasAttribute("data-smart-title") ? "data-smart-title" : "title", tipText);
-      btn.setAttribute("aria-label", tipText);
+      if (btn.classList.contains("hidden") === loggedIn) btn.classList.toggle("hidden", !loggedIn);
+      const tAttr = btn.hasAttribute("data-smart-title") ? "data-smart-title" : "title";
+      if (btn.getAttribute(tAttr) !== tipText) {
+        btn.setAttribute(tAttr, tipText);
+        btn.setAttribute("aria-label", tipText);
+      }
     }
 
     // 2. Аналогичная кнопка в нижней панели мобильного меню
@@ -2297,13 +2321,16 @@
           e.stopPropagation();
           if (typeof toggleMobileMenu === "function") toggleMobileMenu(false);
           _shelf.open = !_shelf.open;
-          renderUtilityShelfState();
+          renderUtilityShelfState(true);
         };
         mobControls.appendChild(mBtn);
       }
-      mBtn.classList.toggle("hidden", !loggedIn);
-      mBtn.setAttribute(mBtn.hasAttribute("data-smart-title") ? "data-smart-title" : "title", tipText);
-      mBtn.setAttribute("aria-label", tipText);
+      if (mBtn.classList.contains("hidden") === loggedIn) mBtn.classList.toggle("hidden", !loggedIn);
+      const mtAttr = mBtn.hasAttribute("data-smart-title") ? "data-smart-title" : "title";
+      if (mBtn.getAttribute(mtAttr) !== tipText) {
+        mBtn.setAttribute(mtAttr, tipText);
+        mBtn.setAttribute("aria-label", tipText);
+      }
     }
 
     if (!loggedIn) return;
@@ -2313,24 +2340,34 @@
       drawer = document.createElement("aside");
       drawer.id = "nfUtilityShelfDrawer";
       drawer.className = "nf-shelf-drawer";
+      drawer.addEventListener("click", (e) => e.stopPropagation());
       document.body.appendChild(drawer);
       document.addEventListener("keydown", (e) => {
         if (e.key === "Escape" && _shelf.open) {
           _shelf.open = false;
-          renderUtilityShelfState();
+          renderUtilityShelfState(false);
         }
       });
     }
-    renderUtilityShelfState();
+    // Синхронизируем только классы открытости — содержимое панели НЕ перерисовываем в фоновых циклах!
+    renderUtilityShelfState(false);
   }
 
-  function renderUtilityShelfState() {
+  function renderUtilityShelfState(shouldRenderBody = true) {
     const drawer = document.getElementById("nfUtilityShelfDrawer");
-    if (drawer) drawer.classList.toggle("open", _shelf.open);
+    if (drawer) {
+      if (drawer.classList.contains("open") !== _shelf.open) {
+        drawer.classList.toggle("open", _shelf.open);
+      }
+    }
     document.querySelectorAll(".nf-floating-tools-btn").forEach(b => {
-      b.classList.toggle("active", _shelf.open);
+      if (b.classList.contains("active") !== _shelf.open) {
+        b.classList.toggle("active", _shelf.open);
+      }
     });
-    if (_shelf.open) renderUtilityShelfBody();
+    if (_shelf.open && shouldRenderBody) {
+      renderUtilityShelfBody();
+    }
   }
 
   function renderUtilityShelfBody() {
@@ -2344,8 +2381,8 @@
         : convertUzbekLatinToCyrillic(_shelf.convIn);
       bodyHtml = `
         <div class="nf-chips-row">
-          <button type="button" class="nf-chip-btn ${_shelf.convDir === "toNewLat" ? "active" : ""}" data-conv-dir="toNewLat">Кир/Лат → Ö, Ğ, Ş, Ç</button>
-          <button type="button" class="nf-chip-btn ${_shelf.convDir === "toCyr" ? "active" : ""}" data-conv-dir="toCyr">Латинский → Кириллица</button>
+          <button type="button" class="nf-chip-btn ${_shelf.convDir === "toNewLat" ? "active" : ""}" data-conv-dir="toNewLat">${tr("Кир/Лат → Ö, Ğ, Ş, Ç", "Kir/Lot → Ö, Ğ, Ş, Ç")}</button>
+          <button type="button" class="nf-chip-btn ${_shelf.convDir === "toCyr" ? "active" : ""}" data-conv-dir="toCyr">${tr("Латинский → Кириллица", "Lotin → Kirill")}</button>
         </div>
         <textarea id="nfConvInput" class="form-textarea" rows="4" placeholder="${tr("Вставьте текст для мгновенной конвертации...", "Tezkor konvertatsiya uçun matn kiriting...")}">${esc(_shelf.convIn)}</textarea>
         <div style="display:flex; justify-content:space-between; align-items:center;">
@@ -2355,28 +2392,9 @@
         <textarea id="nfConvOutput" class="form-textarea" rows="4" readonly>${esc(converted)}</textarea>
       `;
     } else if (_shelf.tab === "pinfl") {
-      const dec = decodeUzbekPinfl(_shelf.pinflIn);
-      let resHtml = `<div class="st-meta">${tr("Введите 14 цифр ПИНФЛ (JŞŞIR) для автоматической расшифровки даты рождения, пола и поиска в базе.", "Tuğilgan sana, jins va bazadan qidiriş uçun 14 raqamli JŞŞIR kiriting.")}</div>`;
-      if (dec && !dec.valid) {
-        resHtml = `<div style="padding:10px; border-radius:11px; background:rgba(239,68,68,0.12); color:#dc2626; font-size:12.5px; font-weight:700;">${esc(dec.error)}</div>`;
-      } else if (dec && dec.valid) {
-        resHtml = `
-          <div style="padding:12px; border-radius:13px; background:var(--surface-alt); border:1px solid var(--border); display:flex; flex-direction:column; gap:6px; font-size:12.5px;">
-            <div><strong>${tr("Дата рождения", "Tuğilgan sana")}:</strong> ${esc(dec.pretty)} (${dec.age} ${tr("лет", "yoş")})</div>
-            <div><strong>${tr("Пол", "Jinsi")}:</strong> ${esc(dec.gender)}</div>
-            <div><strong>${tr("Контрольная сумма", "Nazorat raqami")}:</strong> <span style="color:${dec.checksumOk ? "#10b981" : "#f59e0b"}; font-weight:700;">${dec.checksumOk ? tr("Корректна", "Töğri") : tr("Не совпадает", "Mos emas")}</span></div>
-            ${dec.matchedStudent ? `
-              <div style="margin-top:4px; padding-top:8px; border-top:1px solid var(--border);">
-                <div class="st-meta">${tr("Найден в базе портала", "Portal bazasida topildi")}:</div>
-                <button type="button" class="btn-orange sm" style="margin-top:5px; width:100%; justify-content:center;" id="nfPinflOpenStBtn">${esc(dec.matchedStudent.name)} (${esc(dec.matchedStudent.group || "")})</button>
-              </div>
-            ` : `<div class="st-meta">${tr("Студент с таким ПИНФЛ в базе не найден.", "Uşbu JŞŞIR bilan talaba topilmadi.")}</div>`}
-          </div>
-        `;
-      }
       bodyHtml = `
-        <input type="text" id="nfPinflInp" class="form-input" maxlength="14" inputmode="numeric" value="${esc(_shelf.pinflIn)}" placeholder="30101051234567" />
-        ${resHtml}
+        <input type="text" id="nfPinflInp" class="form-input" maxlength="14" inputmode="numeric" value="${esc(_shelf.pinflIn)}" placeholder="30101051234567" autocomplete="off" />
+        <div id="nfPinflResultHost"></div>
       `;
     } else {
       const colors = ["#fef3c7", "#dcfce7", "#dbeafe", "#fce7f3"];
@@ -2448,22 +2466,52 @@
         toast(tr("Результат скопирован", "Natija nusxalandi"));
       };
     }
+    const updatePinflResultOnly = () => {
+      const host = drawer.querySelector("#nfPinflResultHost");
+      if (!host) return;
+      const dec = decodeUzbekPinfl(_shelf.pinflIn);
+      if (!dec) {
+        const left = Math.max(0, 14 - _shelf.pinflIn.length);
+        host.innerHTML = `<div class="st-meta">${
+          _shelf.pinflIn.length
+            ? `${tr("Введено цифр", "Kiritilgan raqamlar")}: <strong>${_shelf.pinflIn.length}/14</strong> (${tr("осталось", "qoldi")}: ${left})`
+            : tr("Введите 14 цифр ПИНФЛ (JŞŞIR) для автоматической расшифровки даты рождения, пола и поиска в базе.", "Tuğilgan sana, jins va bazadan qidiriş uçun 14 raqamli JŞŞIR kiriting.")
+        }</div>`;
+        return;
+      }
+      if (!dec.valid) {
+        host.innerHTML = `<div style="padding:10px; border-radius:11px; background:rgba(239,68,68,0.12); color:#dc2626; font-size:12.5px; font-weight:700;">${esc(dec.error)}</div>`;
+        return;
+      }
+      host.innerHTML = `
+        <div style="padding:12px; border-radius:13px; background:var(--surface-alt); border:1px solid var(--border); display:flex; flex-direction:column; gap:6px; font-size:12.5px;">
+          <div><strong>${tr("Дата рождения", "Tuğilgan sana")}:</strong> ${esc(dec.pretty)} (${dec.age} ${tr("лет", "yoş")})</div>
+          <div><strong>${tr("Пол", "Jinsi")}:</strong> ${esc(dec.gender)}</div>
+          <div><strong>${tr("Контрольная сумма", "Nazorat raqami")}:</strong> <span style="color:${dec.checksumOk ? "#10b981" : "#f59e0b"}; font-weight:700;">${dec.checksumOk ? tr("Корректна", "Töğri") : tr("Не совпадает", "Mos emas")}</span></div>
+          ${dec.matchedStudent ? `
+            <div style="margin-top:4px; padding-top:8px; border-top:1px solid var(--border);">
+              <div class="st-meta">${tr("Найден в базе портала", "Portal bazasida topildi")}:</div>
+              <button type="button" class="btn-orange sm" style="margin-top:5px; width:100%; justify-content:center;" id="nfPinflOpenStBtn">${esc(dec.matchedStudent.name)} (${esc(dec.matchedStudent.group || "")})</button>
+            </div>
+          ` : `<div class="st-meta">${tr("Студент с таким ПИНФЛ в базе не найден.", "Uşbu JŞŞIR bilan talaba topilmadi.")}</div>`}
+        </div>
+      `;
+      const openStBtn = host.querySelector("#nfPinflOpenStBtn");
+      if (openStBtn && dec.matchedStudent) {
+        openStBtn.onclick = () => {
+          if (typeof openStudentModal === "function") openStudentModal(dec.matchedStudent.id);
+        };
+      }
+    };
+
     const pinflInp = drawer.querySelector("#nfPinflInp");
     if (pinflInp) {
+      updatePinflResultOnly();
       pinflInp.oninput = () => {
-        _shelf.pinflIn = pinflInp.value.replace(/\D/g, "").slice(0, 14);
-        renderUtilityShelfBody();
-        const r = document.getElementById("nfPinflInp");
-        if (r) { r.focus(); r.setSelectionRange(r.value.length, r.value.length); }
-      };
-    }
-    const openStBtn = drawer.querySelector("#nfPinflOpenStBtn");
-    if (openStBtn) {
-      const dec = decodeUzbekPinfl(_shelf.pinflIn);
-      openStBtn.onclick = () => {
-        if (dec && dec.matchedStudent && typeof openStudentModal === "function") {
-          openStudentModal(dec.matchedStudent.id);
-        }
+        const clean = pinflInp.value.replace(/\D/g, "").slice(0, 14);
+        if (pinflInp.value !== clean) pinflInp.value = clean;
+        _shelf.pinflIn = clean;
+        updatePinflResultOnly();
       };
     }
     drawer.querySelectorAll("[data-add-sticker]").forEach(b => {
@@ -2489,14 +2537,14 @@
     drawer.querySelectorAll("[data-sh-pin]").forEach(b => {
       b.onclick = () => {
         const item = _shelf.stickers.find(x => x.id === b.dataset.shPin);
-        if (item) { item.pinned = !item.pinned; saveStickers(); renderFloatingStickersOnScreen(); renderUtilityShelfBody(); }
+        if (item) { item.pinned = !item.pinned; saveStickers(); renderFloatingStickersOnScreen(true); renderUtilityShelfBody(); }
       };
     });
     drawer.querySelectorAll("[data-sh-del]").forEach(b => {
       b.onclick = () => {
         _shelf.stickers = _shelf.stickers.filter(x => x.id !== b.dataset.shDel);
         saveStickers();
-        renderFloatingStickersOnScreen();
+        renderFloatingStickersOnScreen(true);
         renderUtilityShelfBody();
       };
     });
@@ -3181,7 +3229,11 @@
     }
     const stBtn = document.getElementById("nfOpenStudioTgBtn");
     if (stBtn) {
-      stBtn.innerHTML = `${NF_ICONS.palette}<span>${tr("Студия открыток", "Tabriknoma studiyasi")}</span>`;
+      const stLbl = tr("Студия открыток", "Tabriknoma studiyasi");
+      if (stBtn.dataset.lbl !== stLbl) {
+        stBtn.dataset.lbl = stLbl;
+        stBtn.innerHTML = `${NF_ICONS.palette}<span>${esc(stLbl)}</span>`;
+      }
     }
 
     // 2. Кнопка «Пульс QR-Опрос» в шапке Календаря
@@ -3196,7 +3248,11 @@
     }
     const pollBtn = document.getElementById("nfOpenPollCalBtn");
     if (pollBtn) {
-      pollBtn.innerHTML = `${NF_ICONS.qr}<span>${tr("QR-Опрос группы", "Guruh QR-sörovnomasi")}</span>`;
+      const pollLbl = tr("QR-Опрос группы", "Guruh QR-sörovnomasi");
+      if (pollBtn.dataset.lbl !== pollLbl) {
+        pollBtn.dataset.lbl = pollLbl;
+        pollBtn.innerHTML = `${NF_ICONS.qr}<span>${esc(pollLbl)}</span>`;
+      }
     }
 
     // 3. Быстрые кнопки «Открытка» в виджете Дней рождения
@@ -3288,6 +3344,7 @@
         document.getElementById("nfFloatingToolsBtn")?.classList.add("hidden");
         document.getElementById("nfMobileToolsBtn")?.classList.add("hidden");
         document.getElementById("nfUtilityShelfDrawer")?.remove();
+        _lastStickersSig = "";
         document.querySelectorAll(".nf-floating-sticker").forEach(el => el.remove());
         return origLogout.apply(this, arguments);
       };
@@ -3296,16 +3353,23 @@
     }
   }
 
+  let _nfMutating = false;
+
   function syncAllNewFeaturesUi() {
-    syncAmbientClimateCanvases();
-    ensureUtilityShelfUi();
-    if (!getMe()) return;
-    ensureUzMapSubtabButton();
-    ensureDormWizardButton();
-    ensureSectionActionButtons();
-    ensureUtilityShelfUi();
-    renderFloatingStickersOnScreen();
-    syncProfileClimateToggle();
+    if (_nfMutating) return;
+    _nfMutating = true;
+    try {
+      syncAmbientClimateCanvases();
+      ensureUtilityShelfUi();
+      if (!getMe()) return;
+      ensureUzMapSubtabButton();
+      ensureDormWizardButton();
+      ensureSectionActionButtons();
+      renderFloatingStickersOnScreen(false);
+      syncProfileClimateToggle();
+    } finally {
+      setTimeout(() => { _nfMutating = false; }, 0);
+    }
   }
 
   ensureNewFeaturesStyles();
@@ -3314,12 +3378,22 @@
 
   if (typeof MutationObserver !== "undefined") {
     let obsT = null;
-    const obs = new MutationObserver(() => {
-      if (obsT) return;
+    const obs = new MutationObserver((mutations) => {
+      if (_nfMutating) return;
+      // Игнорируем любые мутации внутри самой панели утилит, стикеров и модалок нашего модуля
+      const hasExternal = mutations.some(m => {
+        const t = m.target;
+        if (!t || !t.closest) return true;
+        if (t.closest("#nfUtilityShelfDrawer, .nf-floating-sticker, #nfCardStudioModal, #nfPulsePollModal, #nfBioModal, #nfHousingWizardModal")) {
+          return false;
+        }
+        return true;
+      });
+      if (!hasExternal || obsT) return;
       obsT = setTimeout(() => {
         obsT = null;
         syncAllNewFeaturesUi();
-      }, 150);
+      }, 180);
     });
     obs.observe(document.body, { childList: true, subtree: true });
   }
