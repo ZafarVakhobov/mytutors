@@ -1465,6 +1465,7 @@ function sanitizeAppState(rawObj) {
     customVolunteers: Array.isArray(base.customVolunteers) ? [...new Set(base.customVolunteers.filter(Boolean))] : [],
     customLanguages: Array.isArray(base.customLanguages) ? [...new Set(base.customLanguages.filter(Boolean))] : [],
     customSocialCategories: Array.isArray(base.customSocialCategories) ? [...new Set(base.customSocialCategories.filter(Boolean))] : [],
+    deletedCustomSocialCategories: Array.isArray(base.deletedCustomSocialCategories) ? [...new Set(base.deletedCustomSocialCategories.filter(Boolean))] : [],
     chats: deduplicateById(base.chats || []),
     tasks: deduplicateById(base.tasks || []),
     notifications: deduplicateById(base.notifications || []),
@@ -1519,8 +1520,8 @@ function buildPayloadForCurrentUser() {
       recentTags: appState.recentTags || [],
       customVolunteers: appState.customVolunteers || [],
     customLanguages: appState.customLanguages || [],
-      customLanguages: appState.customLanguages || [],
       customSocialCategories: appState.customSocialCategories || [],
+      deletedCustomSocialCategories: appState.deletedCustomSocialCategories || [],
       customRoles: appState.customRoles || []
     };
   }
@@ -1544,7 +1545,8 @@ function buildPayloadForCurrentUser() {
     customVolunteers: appState.customVolunteers || [],
     customLanguages: appState.customLanguages || [],
     customSocialCategories: appState.customSocialCategories || [],
-      customRoles: appState.customRoles || [],
+    deletedCustomSocialCategories: appState.deletedCustomSocialCategories || [],
+    customRoles: appState.customRoles || [],
     kpiHistory: appState.kpiHistory || [],
     tutorSubstitutions: appState.tutorSubstitutions || [],
     trash: appState.trash || []
@@ -1885,7 +1887,21 @@ async function loadFromGoogleDrive() {
           recentTags: incoming.recentTags || appState.recentTags || [],
           customVolunteers: [...new Set([...(incoming.customVolunteers || []), ...((json.sharedDicts && json.sharedDicts.customVolunteers) || []), ...(appState.customVolunteers || [])])],
           customLanguages: [...new Set([...(incoming.customLanguages || []), ...((json.sharedDicts && json.sharedDicts.customLanguages) || []), ...(appState.customLanguages || [])])],
-          customSocialCategories: [...new Set([...(incoming.customSocialCategories || []), ...((json.sharedDicts && json.sharedDicts.customSocialCategories) || []), ...(appState.customSocialCategories || [])])],
+          customSocialCategories: (() => {
+            const deletedSet = new Set([
+              ...(incoming.deletedCustomSocialCategories || []),
+              ...(appState.deletedCustomSocialCategories || [])
+            ]);
+            return [...new Set([
+              ...(incoming.customSocialCategories || []),
+              ...((json.sharedDicts && json.sharedDicts.customSocialCategories) || []),
+              ...(appState.customSocialCategories || [])
+            ])].filter(c => !deletedSet.has(c));
+          })(),
+          deletedCustomSocialCategories: [...new Set([
+            ...(incoming.deletedCustomSocialCategories || []),
+            ...(appState.deletedCustomSocialCategories || [])
+          ])],
           chats: appState.chats || [],
           tasks: appState.tasks || [],
           notifications: appState.notifications || [],
@@ -1920,7 +1936,21 @@ async function loadFromGoogleDrive() {
           recentTags: incoming.recentTags || appState.recentTags || [],
           customVolunteers: [...new Set([...(incoming.customVolunteers || []), ...((json.sharedDicts && json.sharedDicts.customVolunteers) || []), ...(appState.customVolunteers || [])])],
           customLanguages: [...new Set([...(incoming.customLanguages || []), ...((json.sharedDicts && json.sharedDicts.customLanguages) || []), ...(appState.customLanguages || [])])],
-          customSocialCategories: [...new Set([...(incoming.customSocialCategories || []), ...((json.sharedDicts && json.sharedDicts.customSocialCategories) || []), ...(appState.customSocialCategories || [])])],
+          customSocialCategories: (() => {
+            const deletedSet = new Set([
+              ...(incoming.deletedCustomSocialCategories || []),
+              ...(appState.deletedCustomSocialCategories || [])
+            ]);
+            return [...new Set([
+              ...(incoming.customSocialCategories || []),
+              ...((json.sharedDicts && json.sharedDicts.customSocialCategories) || []),
+              ...(appState.customSocialCategories || [])
+            ])].filter(c => !deletedSet.has(c));
+          })(),
+          deletedCustomSocialCategories: [...new Set([
+            ...(incoming.deletedCustomSocialCategories || []),
+            ...(appState.deletedCustomSocialCategories || [])
+          ])],
           chats: appState.chats || [],
           tasks: appState.tasks || [],
           notifications: appState.notifications || [],
@@ -15282,6 +15312,7 @@ function addOrSelectCustomSocial(rawVal) {
 
   if (!existing) {
     appState.customSocialCategories = [clean, ...(appState.customSocialCategories || [])];
+    appState.deletedCustomSocialCategories = (appState.deletedCustomSocialCategories || []).filter(x => x !== clean);
     saveState();
   }
 
@@ -15347,6 +15378,78 @@ function toggleOtherSocialDropdown(e) {
   }
 }
 
+function canDeleteCustomSocialCategory() {
+  if (!currentUser) return false;
+  if (hasAdminPrivileges(currentUser) || isLeadershipRole(currentUser)) return true;
+  const stId = document.getElementById("editStudentId")?.value || "";
+  const st = stId ? (appState.students || []).find(s => s.id === stId) : null;
+  return canEditStudent(st, currentUser);
+}
+
+function deleteCustomSocialCategory(rawVal, event) {
+  if (event) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+  const val = String(rawVal || "").trim();
+  if (!val || !canDeleteCustomSocialCategory()) return;
+
+  const baseVals = SOCIAL_CATEGORIES.map(c => c.value);
+  if (baseVals.includes(val)) return; // Шаблонные 5 категорий удалять нельзя
+
+  const isAdminOrLead = hasAdminPrivileges(currentUser) || isLeadershipRole(currentUser);
+  const confirmMsg = isAdminOrLead
+    ? t(
+        `Удалить категорию «${val}» из списка и снять её у всех студентов?`,
+        `«${val}» toifasini röyxatdan öçirib, barça talabalardan olib taşlaysizmi?`
+      )
+    : t(
+        `Удалить категорию «${val}» у ваших студентов?`,
+        `«${val}» toifasini talabalaringizdan olib taşlaysizmi?`
+      );
+
+  if (!window.confirm(confirmMsg)) return;
+
+  // 1. Снимаем категорию в текущей открытой карточке студента
+  if (modalStudentState && Array.isArray(modalStudentState.selectedSocial)) {
+    modalStudentState.selectedSocial = modalStudentState.selectedSocial.filter(x => x !== val);
+  }
+
+  // 2. Снимаем категорию у студентов в зависимости от роли
+  const allowedTutorIds = isAdminOrLead ? null : getEffectiveTutorIdsForUser(currentUser.id);
+  (appState.students || []).forEach(st => {
+    if (!Array.isArray(st.social) || !st.social.includes(val)) return;
+    if (isAdminOrLead || (allowedTutorIds && allowedTutorIds.includes(st.tutorId))) {
+      st.social = st.social.filter(x => x !== val);
+    }
+  });
+
+  // 3. Проверяем, осталась ли категория у других студентов (если удалял тютор)
+  const stillUsedElsewhere = (appState.students || []).some(
+    st => Array.isArray(st.social) && st.social.includes(val)
+  );
+
+  if (isAdminOrLead || !stillUsedElsewhere) {
+    appState.customSocialCategories = (appState.customSocialCategories || []).filter(x => x !== val);
+    appState.deletedCustomSocialCategories = [
+      ...new Set([...(appState.deletedCustomSocialCategories || []), val])
+    ];
+  }
+
+  saveState();
+  renderStudentSocialArea();
+
+  // Оставляем выпадающий список открытым, если в нём ещё есть другие категории
+  const remainingExtra = getAllSocialCategories().slice(5);
+  if (remainingExtra.length > 0) {
+    const dd = document.getElementById("socialOtherDropdown");
+    if (dd) {
+      dd.classList.add("open");
+      renderOtherSocialList();
+    }
+  }
+}
+
 function renderOtherSocialList() {
   const listEl = document.getElementById("socialOtherList");
   const inp = document.getElementById("socialOtherSearchInput");
@@ -15365,13 +15468,29 @@ function renderOtherSocialList() {
     return;
   }
 
+  const allowDelete = canDeleteCustomSocialCategory();
+
   listEl.innerHTML = filtered.map(c => {
     const checked = (modalStudentState.selectedSocial || []).includes(c.value);
+    const escaped = c.value.replace(/'/g, "\\'");
     return `
-      <label class="social-check-option">
-        <input type="checkbox" ${checked ? "checked" : ""} onchange="toggleStudentSocialCategory('${c.value.replace(/'/g, "\\'")}')" />
-        <span>${c.label}</span>
-      </label>
+      <div class="social-check-option" style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+        <label style="display:flex; align-items:center; gap:8px; flex:1; cursor:pointer; margin:0;">
+          <input type="checkbox" ${checked ? "checked" : ""} onchange="toggleStudentSocialCategory('${escaped}')" />
+          <span>${c.label}</span>
+        </label>
+        ${allowDelete ? `
+          <button type="button"
+                  class="btn-icon-danger"
+                  title="${t("Удалить категорию", "Toifani öçiriş")}"
+                  onclick="deleteCustomSocialCategory('${escaped}', event)"
+                  style="background:transparent; border:none; color:#ef4444; cursor:pointer; padding:2px 4px; display:inline-flex; align-items:center; border-radius:4px;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/>
+            </svg>
+          </button>
+        ` : ""}
+      </div>
     `;
   }).join("");
 }
