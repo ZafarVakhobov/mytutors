@@ -441,7 +441,11 @@
         if (review.rows.length) {
           _pendingRowsForReview = mergedRows;
           _pendingReviewSummary = review;
-          if (typeof window.renderGoogleSheetAutoImportReview === "function") {
+          if (silent && typeof window.queueGoogleSheetAutoImportReview === "function") {
+            // Фоновая проверка только запоминает предпросмотр; интерфейс откроется
+            // по явному действию пользователя из окна импорта.
+            window.queueGoogleSheetAutoImportReview(review);
+          } else if (typeof window.renderGoogleSheetAutoImportReview === "function") {
             window.renderGoogleSheetAutoImportReview(review);
           }
           if (!silent && typeof showToast === "function") {
