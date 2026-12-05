@@ -6856,3 +6856,116 @@ body.dark .cal-holiday-badge {
 .social-other-dropdown.open .social-other-menu {
   display: block;
 }
+
+/* Лента изменений и спокойные микроанимации */
+.activity-feed-card {
+  transition: box-shadow 180ms ease, border-color 180ms ease;
+}
+
+.activity-feed-filters {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(180px, 0.8fr);
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.activity-feed-filters .form-input {
+  min-width: 0;
+  height: 38px;
+}
+
+.activity-feed-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 360px;
+  overflow: auto;
+}
+
+.activity-feed-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-alt);
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+  animation: activityFeedEnter 220ms ease both;
+  transition: border-color 160ms ease, background 160ms ease, transform 160ms ease;
+}
+
+button.activity-feed-item { cursor: pointer; }
+button.activity-feed-item:hover {
+  border-color: rgba(255, 107, 61, 0.45);
+  background: var(--surface);
+  transform: translateY(-1px);
+}
+
+.activity-feed-item.is-fresh {
+  border-color: rgba(16, 185, 129, 0.38);
+  background: rgba(16, 185, 129, 0.055);
+}
+
+.activity-feed-main,
+.activity-feed-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.activity-feed-main > span {
+  color: var(--text-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.activity-feed-meta {
+  align-items: flex-end;
+  flex: 0 0 auto;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.activity-feed-open,
+.activity-feed-count {
+  flex: 0 0 auto;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(255, 107, 61, 0.1);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.activity-feed-empty {
+  padding: 12px;
+  color: var(--text-muted);
+  text-align: center;
+  font-size: 13px;
+}
+
+@keyframes activityFeedEnter {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 640px) {
+  .activity-feed-filters { grid-template-columns: 1fr; }
+  .activity-feed-item { align-items: flex-start; gap: 8px; }
+  .activity-feed-meta { white-space: nowrap; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
