@@ -5729,6 +5729,31 @@ function saveStudent() {
   };
 
   if (editId) {
+    // Remember intentional clears for fields that background Google Sheets sync may fill.
+    // Non-empty site edits already win because that sync only fills empty fields.
+    const googleSheetManagedFields = [
+      "photo", "phone", "birthDate", "pinfl", "hemisId", "passport", "passportExpiry",
+      "foreignPassport", "foreignPassportExpiry", "region", "homeAddress", "tutorId",
+      "family", "languages", "volunteer"
+    ];
+    const clearedFields = new Set(Array.isArray(oldStudent?.googleSheetClearedFields)
+      ? oldStudent.googleSheetClearedFields
+      : []);
+    const sameValue = (a, b) => {
+      if (Array.isArray(a) || Array.isArray(b)) {
+        return JSON.stringify(Array.isArray(a) ? a : []) === JSON.stringify(Array.isArray(b) ? b : []);
+      }
+      return String(a ?? "") === String(b ?? "");
+    };
+    const isCleared = value => value == null || value === "" || (Array.isArray(value) && value.length === 0);
+    googleSheetManagedFields.forEach(field => {
+      if (!sameValue(oldStudent[field], record[field])) {
+        if (isCleared(record[field])) clearedFields.add(field);
+        else clearedFields.delete(field);
+      }
+    });
+    record.googleSheetClearedFields = [...clearedFields];
+
     const idx = appState.students.findIndex(s => s.id === editId);
     if (idx !== -1) appState.students[idx] = record;
   } else {
@@ -23695,11 +23720,10 @@ function parseRowToImportedStudent(row) {
       const found = keys.find(k => {
         const kl = String(k).toLowerCase();
         if (!pat.test(kl)) return false;
-        return !excludePatterns.some(ex => ex.test(kl));
+        if (excludePatterns.some(ex => ex.test(kl))) return false;
+        return row[k] !== undefined && row[k] !== null && String(row[k]).trim() !== "";
       });
-      if (found !== undefined && row[found] !== undefined && row[found] !== null && String(row[found]).trim() !== "") {
-        return row[found];
-      }
+      if (found !== undefined) return row[found];
     }
     return "";
   };
@@ -23944,6 +23968,16 @@ function fetchGoogleSheetViaJsonp(sheetId, gid, sheetName = "") {
         headers = rawRows[0].c.map((cell, idx) => String((cell && (cell.f || cell.v)) || "").trim() || `col_${idx}`);
         dataStartIdx = 1;
       }
+
+      // Google Forms may repeat labels (for example, several "Guruh" columns).
+      // Keep every cell by assigning a stable suffix to each duplicate header.
+      const headerCounts = new Map();
+      headers = headers.map((header, idx) => {
+        const base = String(header || "").trim() || `col_${idx}`;
+        const count = (headerCounts.get(base) || 0) + 1;
+        headerCounts.set(base, count);
+        return count === 1 ? base : `${base}__${count}`;
+      });
 
       const outRows = [];
       for (let i = dataStartIdx; i < rawRows.length; i++) {
@@ -28235,69 +28269,3 @@ if (document.readyState === "loading") {
 }
 
 
-(function bindSocialOtherDropdownFix() {
-  if (!document.getElementById("socialOtherFixStyles")) {
-    const style = document.createElement("style");
-    style.id = "socialOtherFixStyles";
-    style.textContent = `
-      .social-other-dropdown {
-        position: relative;
-        display: inline-block;
-      }
-      .social-other-menu {
-        display: none;
-        position: absolute;
-        left: 0;
-        bottom: calc(100% + 6px);
-        min-width: 250px;
-        max-height: 220px;
-        overflow-y: auto;
-        background: var(--surface, #ffffff);
-        color: var(--text, #111827);
-        border: 1px solid var(--border, #e5e7eb);
-        border-radius: 12px;
-        padding: 8px;
-        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.18);
-        z-index: 9999;
-      }
-      .social-other-dropdown.open .social-other-menu,
-      .social-other-menu.open {
-        display: block !important;
-      }
-    `;
-    document.head.appendChild(style);
-  }
-
-  document.addEventListener("click", function (e) {
-    const btn = e.target.closest(".social-other-trigger, #stSocialOtherBtn, [data-social-other-btn]");
-    const clickedTrigger = btn || (
-      e.target.closest("button") &&
-      /Boşqa toifalar|Другие категории/i.test(e.target.closest("button").textContent || "")
-        ? e.target.closest("button")
-        : null
-    );
-
-    if (!clickedTrigger) return;
-
-    e.preventDefault();
-    e.stopPropagation();
-
-    const dropdown = clickedTrigger.closest(".social-other-dropdown") || clickedTrigger.parentElement;
-    if (!dropdown) return;
-
-    const menu = dropdown.querySelector(".social-other-menu") || dropdown.nextElementSibling;
-    const isOpen = dropdown.classList.contains("open") || (menu && menu.classList.contains("open"));
-
-    document.querySelectorAll(".social-other-dropdown.open, .tg-all-tags-dropdown.open").forEach(el => {
-      el.classList.remove("open");
-    });
-    document.querySelectorAll(".social-other-menu.open").forEach(el => {
-      el.classList.remove("open");
-    });
-
-    if (!isOpen) {
-      dropdown.classList.add("open");
-      if (menu) menu.classList.add("open");
-    }
-  }, true);
-})();
