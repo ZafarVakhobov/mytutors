@@ -174,6 +174,10 @@
         stroke-width: 3 !important;
         filter: drop-shadow(0 0 8px rgba(var(--accent-rgb, 255, 107, 61), 0.45));
       }
+      .nf-uz-region.selected path, .nf-uz-region.selected polygon {
+        stroke: var(--accent, #ff6b3d) !important;
+        stroke-width: 3 !important;
+      }
       .nf-uz-bar-row {
         display: flex;
         flex-direction: column;
@@ -710,6 +714,38 @@
   ];
 
   const _uzMapState = { selectedRegionId: "samarkand" };
+  let _uzMapSvgMarkup = "";
+  let _uzMapSvgPromise = null;
+  const UZ_MAP_SVG_REGION_IDS = {
+    UZQR: "karakalpakstan", UZXO: "khorezm", UZNW: "navoiy", UZBU: "bukhara",
+    UZSA: "samarkand", UZJI: "jizzakh", UZSI: "sirdaryo", UZTO: "tashkent_region",
+    UZTK: "tashkent_city", UZNG: "namangan", UZAN: "andijan", UZFA: "fergana",
+    UZQA: "kashkadarya", UZSU: "surkhandarya"
+  };
+
+  function loadUzbekistanMapSvg() {
+    if (_uzMapSvgMarkup) return Promise.resolve(_uzMapSvgMarkup);
+    if (_uzMapSvgPromise) return _uzMapSvgPromise;
+    const mapUrl = new URL("map.svg", document.baseURI).href;
+    _uzMapSvgPromise = fetch(mapUrl, { cache: "force-cache" })
+      .then(response => {
+        if (!response.ok) throw new Error(`Map request failed: ${response.status}`);
+        return response.text();
+      })
+      .then(markup => {
+        const parsed = new DOMParser().parseFromString(markup, "image/svg+xml");
+        if (parsed.querySelector("parsererror") || parsed.documentElement.localName !== "svg") {
+          throw new Error("Invalid Uzbekistan map SVG");
+        }
+        _uzMapSvgMarkup = markup;
+        return markup;
+      })
+      .catch(error => {
+        _uzMapSvgPromise = null;
+        throw error;
+      });
+    return _uzMapSvgPromise;
+  }
 
   function detectStudentRegionId(student) {
     const raw = String((student && (student.region || student.originRegion || student.address)) || "").toLowerCase().trim();
@@ -732,6 +768,16 @@
   }
 
   function renderUzbekistanMapWorkspace(area) {
+    if (!_uzMapSvgMarkup) {
+      area.innerHTML = `<div class="nf-uz-map-card"><div class="nf-uz-stage" style="min-height:260px;display:grid;place-items:center;"><span class="st-meta">${tr("Загрузка карты Узбекистана...", "Özbekiston xaritasi yuklanmoqda...")}</span></div></div>`;
+      loadUzbekistanMapSvg()
+        .then(() => { if (area.isConnected) renderUzbekistanMapWorkspace(area); })
+        .catch(() => {
+          if (area.isConnected) area.innerHTML = `<div class="nf-uz-map-card"><div class="nf-uz-stage" style="min-height:260px;display:grid;place-items:center;"><span class="st-meta">${tr("Не удалось загрузить map.svg. Проверьте, что файл находится в корне сайта.", "map.svg yuklanmadi. Fayl saytning asosiy papkasida ekanini tekshiring.")}</span></div></div>`;
+        });
+      return;
+    }
+
     const students = getScopedStudentsSafe();
     const byRegion = new Map();
     UZ_MAP_REGIONS.forEach(r => byRegion.set(r.id, []));
@@ -750,22 +796,29 @@
     const isDark = document.body.classList.contains("dark");
     const accentHex = getAccentHex();
 
-    const regionsSvg = UZ_MAP_REGIONS.map(r => {
-      const cnt = (byRegion.get(r.id) || []).length;
+    const mapDoc = new DOMParser().parseFromString(_uzMapSvgMarkup, "image/svg+xml");
+    const svgNamespace = "http://www.w3.org/2000/svg";
+    const sourceRoot = mapDoc.documentElement;
+    const sourceFeatures = mapDoc.getElementById("features") || sourceRoot;
+    const mapViewBox = sourceRoot.getAttribute("viewBox") || "0 0 1000 652";
+    const regionShapes = [...sourceFeatures.querySelectorAll("path[id], polygon[id]")];
+    const regionsSvg = regionShapes.map(shape => {
+      const regionId = UZ_MAP_SVG_REGION_IDS[shape.getAttribute("id")];
+      const region = UZ_MAP_REGIONS.find(item => item.id === regionId);
+      if (!region) return "";
+      const cnt = (byRegion.get(region.id) || []).length;
       const ratio = cnt / maxCnt;
-      const isSel = r.id === selReg.id;
       const fill = cnt === 0
         ? (isDark ? "#1e293b" : "#e2e8f0")
         : `rgba(var(--accent-rgb, 255, 107, 61), ${(0.18 + ratio * 0.68).toFixed(2)})`;
-      const stroke = isDark ? "#334155" : "#ffffff";
-      const lblCol = ratio > 0.45 ? "#ffffff" : (isDark ? "#e2e8f0" : "#1e293b");
-      return `
-        <g class="nf-uz-region ${isSel ? "selected" : ""}" data-uz-reg="${r.id}">
-          <path d="${r.path}" fill="${fill}" stroke="${stroke}" stroke-width="1.6" stroke-linejoin="round"/>
-          <text x="${r.cx}" y="${r.cy - 2}" text-anchor="middle" font-family="Onest, system-ui, sans-serif" font-size="10.5" font-weight="800" fill="${lblCol}" pointer-events="none">${r.short}</text>
-          <text x="${r.cx}" y="${r.cy + 12}" text-anchor="middle" font-family="Onest, system-ui, sans-serif" font-size="11.5" font-weight="800" fill="${lblCol}" pointer-events="none">${cnt}</text>
-        </g>
-      `;
+      const regionGroup = mapDoc.createElementNS(svgNamespace, "g");
+      regionGroup.setAttribute("class", `nf-uz-region ${region.id === selReg.id ? "selected" : ""}`);
+      regionGroup.setAttribute("data-uz-reg", region.id);
+      const shapeClone = shape.cloneNode(true);
+      shapeClone.setAttribute("style", `fill:${fill};stroke:${isDark ? "#334155" : "#ffffff"};stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke;`);
+      shapeClone.setAttribute("pointer-events", "visiblePainted");
+      regionGroup.appendChild(shapeClone);
+      return new XMLSerializer().serializeToString(regionGroup);
     }).join("");
 
     // Статистика выбранного региона
@@ -831,7 +884,7 @@
           </div>
 
           <div class="nf-uz-stage">
-            <svg viewBox="0 0 900 495" width="100%" style="display:block; max-height:430px;" xmlns="http://www.w3.org/2000/svg">
+            <svg id="nfUzbekistanMapSvg" viewBox="${esc(mapViewBox)}" width="100%" style="display:block; width:100%; height:auto; max-width:100%; max-height:430px; margin:auto;" xmlns="http://www.w3.org/2000/svg">
               ${regionsSvg}
             </svg>
           </div>
@@ -874,6 +927,37 @@
         </aside>
       </div>
     `;
+
+    const mapSvg = area.querySelector("#nfUzbekistanMapSvg");
+    mapSvg?.querySelectorAll(".nf-uz-region").forEach(group => {
+      const region = UZ_MAP_REGIONS.find(item => item.id === group.getAttribute("data-uz-reg"));
+      const shape = group.querySelector("path, polygon");
+      if (!region || !shape) return;
+      let bounds;
+      try { bounds = shape.getBBox(); } catch (e) { return; }
+      const count = (byRegion.get(region.id) || []).length;
+      const labelSize = Math.max(8, Math.min(15, Math.min(bounds.width / 4.2, bounds.height / 3.1)));
+      const text = mapDoc.createElementNS(svgNamespace, "text");
+      text.setAttribute("x", String(bounds.x + bounds.width / 2));
+      text.setAttribute("y", String(bounds.y + bounds.height / 2 - labelSize * 0.12));
+      text.setAttribute("text-anchor", "middle");
+      text.setAttribute("font-family", "Onest, system-ui, sans-serif");
+      text.setAttribute("font-size", String(labelSize));
+      text.setAttribute("font-weight", "800");
+      text.setAttribute("fill", (count / maxCnt) > 0.45 ? "#ffffff" : (isDark ? "#e2e8f0" : "#1e293b"));
+      text.setAttribute("pointer-events", "none");
+      const shortLabel = mapDoc.createElementNS(svgNamespace, "tspan");
+      shortLabel.textContent = region.short;
+      shortLabel.setAttribute("x", String(bounds.x + bounds.width / 2));
+      text.appendChild(shortLabel);
+      const countLabel = mapDoc.createElementNS(svgNamespace, "tspan");
+      countLabel.textContent = String(count);
+      countLabel.setAttribute("x", String(bounds.x + bounds.width / 2));
+      countLabel.setAttribute("dy", String(labelSize * 1.15));
+      text.appendChild(countLabel);
+      // Move the label into the live SVG namespace/document after using the parsed map for geometry.
+      mapSvg.appendChild(document.importNode(text, true));
+    });
 
     area.querySelectorAll("[data-uz-reg]").forEach(el => {
       el.addEventListener("click", () => {
