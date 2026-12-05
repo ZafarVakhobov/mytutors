@@ -856,12 +856,13 @@ function getStudentLanguages(s) {
   return [...new Set(raw.map(v => String(v || "").trim()).filter(Boolean))];
 }
 
-function getAllVolunteerLanguages() {
+function getAllVolunteerLanguages(options = {}) {
   const baseVals = new Set(VOLUNTEER_LANGUAGES.map(l => l.value));
   const list = VOLUNTEER_LANGUAGES.map(l => ({ value: l.value, label: currentLang === "oz" ? l.oz : l.ru, isCustom: false }));
   const deletedSet = new Set(appState.deletedCustomLanguages || []);
-  const customSet = new Set(appState.customLanguages || []);
-  (appState.students || []).forEach(s => {
+  const students = Array.isArray(options.students) ? options.students : (appState.students || []);
+  const customSet = new Set(options.includeUnused === false ? [] : (appState.customLanguages || []));
+  students.forEach(s => {
     getStudentLanguages(s).forEach(lang => {
       if (!baseVals.has(lang) && !deletedSet.has(lang)) customSet.add(lang);
     });
@@ -2680,7 +2681,7 @@ function renderCharts() {
     ];
     colors = ["#10b981", "#2563eb", "#7c3aed", "#ff6b3d"];
   } else if (distChartMode === "volunteers") {
-    const allDirs = getAllVolunteerDirections();
+    const allDirs = getAllVolunteerDirections({ students, includeUnused: false });
     labels = allDirs.map(d => d.label);
     series = allDirs.map(d => {
       if (d.value === "Не состоит") {
@@ -3105,7 +3106,7 @@ function renderStudentsSection() {
 
   if (activeStudentSubtab === "social") {
     const socList = students.filter(s => Array.isArray(s.social) && s.social.length > 0);
-    const allCats = getAllSocialCategories();
+    const allCats = getAllSocialCategories({ students, includeUnused: false });
     const first5Cats = allCats.slice(0, 5);
     const extraCats = allCats.slice(5);
 
@@ -3194,7 +3195,7 @@ function renderStudentsSection() {
 
   if (activeStudentSubtab === "volunteers") {
     const vols = students.filter(s => getStudentVolunteers(s).length > 0);
-    const activeDirs = getAllVolunteerDirections()
+    const activeDirs = getAllVolunteerDirections({ students, includeUnused: false })
       .filter(d => d.value !== "Не состоит")
       .map(d => ({ ...d, count: vols.filter(s => getStudentVolunteers(s).includes(d.value)).length }))
       .sort((a, b) => b.count - a.count);
@@ -4243,7 +4244,7 @@ function renderSocialFilterSearchList() {
   const q = socialFilterSearchQuery.trim();
   const students = getRoleScopedStudents();
   const socList = students.filter(s => Array.isArray(s.social) && s.social.length > 0);
-  const extraCats = getAllSocialCategories().slice(5);
+  const extraCats = getAllSocialCategories({ students, includeUnused: false }).slice(5);
   const filtered = q
     ? extraCats.filter(c => isSimilarCategoryMatch(q, c.label) || isSimilarCategoryMatch(q, c.value))
     : extraCats;
@@ -4392,7 +4393,7 @@ function renderVolLangFilterSearchList() {
   const q = volLangFilterSearchQuery.trim();
   const students = getRoleScopedStudents();
   const vols = students.filter(s => getStudentVolunteers(s).length > 0);
-  const allLangs = getAllVolunteerLanguages();
+  const allLangs = getAllVolunteerLanguages({ students: vols, includeUnused: false });
   const filtered = q
     ? allLangs.filter(l => isSimilarCategoryMatch(q, l.label) || isSimilarCategoryMatch(q, l.value))
     : allLangs;
@@ -6017,6 +6018,10 @@ function renderGoogleSheetAutoImportReview(review) {
   notice.classList.remove("hidden");
 }
 
+function queueGoogleSheetAutoImportReview(review) {
+  _pendingGoogleSheetAutoReview = review || null;
+}
+
 function openGoogleSheetAutoReview() {
   openHemisImportModal();
   if (_pendingGoogleSheetAutoReview) renderGoogleSheetAutoImportReview(_pendingGoogleSheetAutoReview);
@@ -6034,6 +6039,7 @@ function showGoogleSheetAutoImportAmbiguities(review) {
   renderGoogleSheetAutoImportReview({ rows: unresolved, added: 0, updated: 0, ambiguous: unresolved.length, warningOnly: true });
 }
 window.renderGoogleSheetAutoImportReview = renderGoogleSheetAutoImportReview;
+window.queueGoogleSheetAutoImportReview = queueGoogleSheetAutoImportReview;
 window.clearGoogleSheetAutoImportReview = clearGoogleSheetAutoImportReview;
 window.showGoogleSheetAutoImportAmbiguities = showGoogleSheetAutoImportAmbiguities;
 
@@ -15262,11 +15268,12 @@ function closeModal(id) {
 // ==================== КАСТОМНЫЕ НАПРАВЛЕНИЯ ВОЛОНТЕРСТВА (DROP-UP + МУЛЬТИВЫБОР + ПОИСК) ====================
 let volSearchQuery = "";
 
-function getAllVolunteerDirections() {
+function getAllVolunteerDirections(options = {}) {
   const baseVals = new Set(VOLUNTEER_DIRECTIONS.map(v => v.value));
   const deletedSet = new Set(appState.deletedCustomVolunteers || []);
-  const extras = new Set(appState.customVolunteers || []);
-  (appState.students || []).forEach(s => {
+  const students = Array.isArray(options.students) ? options.students : (appState.students || []);
+  const extras = new Set(options.includeUnused === false ? [] : (appState.customVolunteers || []));
+  students.forEach(s => {
     getStudentVolunteers(s).forEach(v => {
       if (!baseVals.has(v) && !deletedSet.has(v)) extras.add(v);
     });
@@ -15546,16 +15553,19 @@ function escapeHtml(value) {
     .replace(/'/g, "&#39;");
 }
 
-function getAllSocialCategories() {
+function getAllSocialCategories(options = {}) {
   const deletedSet = new Set(appState.deletedCustomSocialCategories || []);
   const baseVals = new Set(SOCIAL_CATEGORIES.map(c => c.value));
   const extras = new Set();
+  const students = Array.isArray(options.students) ? options.students : (appState.students || []);
 
-  (appState.customSocialCategories || []).forEach(c => {
-    if (c && !baseVals.has(c) && !deletedSet.has(c)) extras.add(c);
-  });
+  if (options.includeUnused !== false) {
+    (appState.customSocialCategories || []).forEach(c => {
+      if (c && !baseVals.has(c) && !deletedSet.has(c)) extras.add(c);
+    });
+  }
 
-  (appState.students || []).forEach(s => {
+  students.forEach(s => {
     (s.social || []).forEach(c => {
       if (c && !baseVals.has(c) && !deletedSet.has(c)) extras.add(c);
     });
