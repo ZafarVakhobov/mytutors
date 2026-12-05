@@ -15,6 +15,8 @@
 
   let _autoImportInFlight = false;
   let _pollTimerId = null;
+  let _pendingRowsForReview = null;
+  let _pendingReviewSummary = null;
 
   function tr(ru, oz) {
     if (typeof window.t === "function") {
@@ -310,20 +312,112 @@
         ? normalizeGroupCode(parsed.group)
         : String(parsed.group || "").trim().toUpperCase();
 
-    return list.find(s =>
-      (parsed.hemisId && s.hemisId && String(s.hemisId).trim() === String(parsed.hemisId).trim()) ||
-      (parsed.pinfl && s.pinfl && String(s.pinfl).trim() === String(parsed.pinfl).trim()) ||
-      (normKeyStr(s.name) === normKeyStr(parsed.name) &&
+    const idCandidates = new Set();
+    const nameCandidates = new Set();
+    if (parsed.hemisId) list.filter(s => s.hemisId && String(s.hemisId).trim() === String(parsed.hemisId).trim()).forEach(s => idCandidates.add(s));
+    if (parsed.pinfl) list.filter(s => s.pinfl && String(s.pinfl).trim() === String(parsed.pinfl).trim()).forEach(s => idCandidates.add(s));
+    if (parsed.name) {
+      list.filter(s => normKeyStr(s.name) === normKeyStr(parsed.name) &&
         (typeof normalizeGroupCode === "function"
           ? normalizeGroupCode(s.group) === grpNorm
-          : String(s.group || "").trim().toUpperCase() === grpNorm))
-    );
+          : String(s.group || "").trim().toUpperCase() === grpNorm)
+      ).forEach(s => nameCandidates.add(s));
+    }
+    const hasStrongIds = Boolean(parsed.hemisId || parsed.pinfl);
+    if (hasStrongIds && !idCandidates.size && nameCandidates.size) return { student: null, ambiguous: true };
+    const candidates = new Set([...idCandidates, ...nameCandidates]);
+    if (!hasStrongIds && !idCandidates.size) nameCandidates.forEach(s => candidates.add(s));
+    return { student: candidates.size === 1 ? [...candidates][0] : null, ambiguous: candidates.size > 1 };
+  }
+
+  const IMPORT_FIELD_LABELS = {
+    name: "Ф.И.О.", group: "Группа", course: "Курс", gender: "Пол", phone: "Телефон", email: "E-mail",
+    birthDate: "Дата рождения", tutorId: "Тьютор", studyForm: "Форма обучения", contractAmount: "Контракт",
+    passport: "Паспорт", passportExpiry: "Срок паспорта", foreignPassport: "Загранпаспорт",
+    foreignPassportExpiry: "Срок загранпаспорта", pinfl: "ПИНФЛ", hemisId: "HEMIS ID", region: "Регион",
+    homeAddress: "Адрес регистрации", housingType: "Тип проживания", room: "Комната", address: "Адрес",
+    landlord: "Арендодатель", relativeHost: "Родственник", family: "Родственники", languages: "Языки",
+    volunteer: "Волонтёрство", social: "Соцреестр", photo: "Фото", employed: "Занятость", empOrg: "Организация",
+    empPosition: "Должность", maritalStatus: "Семейное положение"
+  };
+
+  function hasIncomingValue(value) {
+    if (Array.isArray(value)) return value.length > 0;
+    if (typeof value === "boolean") return value;
+    return value !== undefined && value !== null && String(value).trim() !== "";
+  }
+
+  function isExistingValueEmpty(value) {
+    if (Array.isArray(value)) return value.length === 0;
+    return value === undefined || value === null || String(value).trim() === "";
+  }
+
+  function getNewImportedOptionLabels(parsed) {
+    const groups = [
+      [parsed.social, "customSocialCategories", typeof SOCIAL_CATEGORIES !== "undefined" ? SOCIAL_CATEGORIES : [], "Соцреестр"],
+      [parsed.volunteer, "customVolunteers", typeof VOLUNTEER_DIRECTIONS !== "undefined" ? VOLUNTEER_DIRECTIONS : [], "Волонтёрство"],
+      [parsed.languages, "customLanguages", typeof VOLUNTEER_LANGUAGES !== "undefined" ? VOLUNTEER_LANGUAGES : [], "Язык"]
+    ];
+    return groups.flatMap(([values, key, defaults, label]) => (Array.isArray(values) ? values : [])
+      .filter(value => !(defaults || []).some(item => normKeyStr(item.value) === normKeyStr(value)) &&
+        !((appState && Array.isArray(appState[key]) ? appState[key] : []).some(item => normKeyStr(item) === normKeyStr(value))) &&
+        !((appState && Array.isArray(appState[`deleted${key.charAt(0).toUpperCase()}${key.slice(1)}`]) ? appState[`deleted${key.charAt(0).toUpperCase()}${key.slice(1)}`] : []).some(item => normKeyStr(item) === normKeyStr(value))))
+      .map(value => `${tr("Новое значение", "Yangi qiymat")} ${label}: ${value}`));
+  }
+
+  function buildAutoImportReview(rows) {
+    const fillableFields = ["phone", "email", "birthDate", "pinfl", "hemisId", "passport", "passportExpiry",
+      "foreignPassport", "foreignPassportExpiry", "region", "homeAddress", "tutorId", "family", "languages", "volunteer"];
+    const reviewRows = [];
+    const preparedRows = (rows || []).map(rawRow => ({
+      rawRow,
+      parsed: typeof parseRowToImportedStudent === "function" ? parseRowToImportedStudent(rawRow, { registerCustom: false }) : null
+    })).filter(item => item.parsed && item.parsed.name);
+    const importKeyCounts = new Map();
+    preparedRows.forEach(({ parsed }) => {
+      const key = parsed.hemisId ? `h:${parsed.hemisId}` : (parsed.pinfl ? `p:${parsed.pinfl}` : `n:${normKeyStr(parsed.name)}|${normKeyStr(parsed.group)}`);
+      importKeyCounts.set(key, (importKeyCounts.get(key) || 0) + 1);
+    });
+    preparedRows.forEach(({ rawRow, parsed }) => {
+      const importKey = parsed.hemisId ? `h:${parsed.hemisId}` : (parsed.pinfl ? `p:${parsed.pinfl}` : `n:${normKeyStr(parsed.name)}|${normKeyStr(parsed.group)}`);
+      if (importKeyCounts.get(importKey) > 1) {
+        reviewRows.push({ name: parsed.name, group: parsed.group || "", type: "ambiguous", fields: [], reason: tr("В таблице найдено несколько строк для одной карточки", "Jadvalda bitta karta uçun bir neçta qator topildi") });
+        return;
+      }
+      const match = findExistingStudentMatch(parsed);
+      if (match.ambiguous) {
+        reviewRows.push({ name: parsed.name, group: parsed.group || "", type: "ambiguous", fields: [], reason: tr("Несколько карточек подходят по HEMIS ID / PINFL", "HEMIS ID / PINFL böyiça bir neçta karta mos keldi") });
+        return;
+      }
+      const fields = match.student
+        ? fillableFields.filter(field => isExistingValueEmpty(match.student[field]) && hasIncomingValue(parsed[field]) &&
+            !(Array.isArray(match.student.googleSheetClearedFields) && match.student.googleSheetClearedFields.includes(field)))
+        : Object.keys(IMPORT_FIELD_LABELS).filter(field => hasIncomingValue(parsed[field]) || (field === "photo" && rawRow.__resolvedPhotoUrl));
+      const labeledFields = fields.map(field => IMPORT_FIELD_LABELS[field] || field);
+      labeledFields.push(...getNewImportedOptionLabels(parsed));
+      if (rawRow.__resolvedPhotoUrl && !match.student?.photo && !fields.includes("photo") &&
+        !(Array.isArray(match.student?.googleSheetClearedFields) && match.student.googleSheetClearedFields.includes("photo"))) labeledFields.push(IMPORT_FIELD_LABELS.photo);
+      if (!labeledFields.length) return;
+      reviewRows.push({
+        name: parsed.name,
+        group: parsed.group || "",
+        type: match.student ? "update" : "new",
+        fields: labeledFields
+      });
+    });
+    return {
+      rows: reviewRows,
+      added: reviewRows.filter(row => row.type === "new").length,
+      updated: reviewRows.filter(row => row.type === "update").length,
+      ambiguous: reviewRows.filter(row => row.type === "ambiguous").length
+    };
   }
 
   // Основная функция фоновой синхронизации
   async function runBackgroundGoogleSheetSync(options = {}) {
     const silent = options.silent !== false;
     if (_autoImportInFlight) return { ok: false, reason: "busy" };
+    if (_pendingRowsForReview && options.approved !== true) return { ok: true, reason: "pending_review" };
     if (typeof appState === "undefined" || !Array.isArray(appState.students)) {
       return { ok: false, reason: "state_not_ready" };
     }
@@ -336,25 +430,56 @@
 
     _autoImportInFlight = true;
     try {
-      const mergedRows = await fetchMergedRowsWithPhotos(sheetUrl);
+      const mergedRows = options.approved === true && Array.isArray(options.rows)
+        ? options.rows
+        : await fetchMergedRowsWithPhotos(sheetUrl);
       if (!mergedRows.length) return { ok: true, added: 0, photosUpdated: 0 };
+
+      if (options.approved !== true) {
+        const review = buildAutoImportReview(mergedRows);
+        try { localStorage.setItem(LAST_SYNC_KEY, new Date().toISOString()); } catch (_) {}
+        if (review.rows.length) {
+          _pendingRowsForReview = mergedRows;
+          _pendingReviewSummary = review;
+          if (typeof window.renderGoogleSheetAutoImportReview === "function") {
+            window.renderGoogleSheetAutoImportReview(review);
+          }
+          if (!silent && typeof showToast === "function") {
+            showToast(tr("Найдены изменения в таблице — проверьте предпросмотр", "Jadvalda o‘zgarishlar topildi — oldindan körişni tekşiring"));
+          }
+          return { ok: true, pendingReview: true, added: review.added, updated: review.updated, ambiguous: review.ambiguous };
+        }
+        return { ok: true, added: 0, updated: 0, ambiguous: 0 };
+      }
 
       let addedCount = 0;
       let updatedFieldsCount = 0;
       let photosUploadedCount = 0;
       const touchedTutorIds = new Set();
       const customCategoriesBefore = new Set(appState.customSocialCategories || []);
+      const parsedRowsForDuplicateCheck = mergedRows.map(rawRow => ({
+        rawRow,
+        parsed: typeof parseRowToImportedStudent === "function" ? parseRowToImportedStudent(rawRow, { registerCustom: false }) : null
+      }));
+      const importKeyCounts = new Map();
+      parsedRowsForDuplicateCheck.forEach(({ parsed }) => {
+        if (!parsed || !parsed.name) return;
+        const key = parsed.hemisId ? `h:${parsed.hemisId}` : (parsed.pinfl ? `p:${parsed.pinfl}` : `n:${normKeyStr(parsed.name)}|${normKeyStr(parsed.group)}`);
+        importKeyCounts.set(key, (importKeyCounts.get(key) || 0) + 1);
+      });
 
-      for (let i = 0; i < mergedRows.length; i++) {
-        const rawRow = mergedRows[i];
-        const parsed =
-          typeof parseRowToImportedStudent === "function"
-            ? parseRowToImportedStudent(rawRow)
-            : null;
+      for (let i = 0; i < parsedRowsForDuplicateCheck.length; i++) {
+        const { rawRow, parsed: previewParsed } = parsedRowsForDuplicateCheck[i];
+        if (!previewParsed || !previewParsed.name) continue;
+        const importKey = previewParsed.hemisId ? `h:${previewParsed.hemisId}` : (previewParsed.pinfl ? `p:${previewParsed.pinfl}` : `n:${normKeyStr(previewParsed.name)}|${normKeyStr(previewParsed.group)}`);
+        if (importKeyCounts.get(importKey) > 1) continue;
+        const parsed = typeof parseRowToImportedStudent === "function" ? parseRowToImportedStudent(rawRow) : null;
         if (!parsed || !parsed.name) continue;
 
         const photoDriveUrl = rawRow.__resolvedPhotoUrl || "";
-        const existing = findExistingStudentMatch(parsed);
+        const match = findExistingStudentMatch(parsed);
+        if (match.ambiguous) continue;
+        const existing = match.student;
 
         if (!existing) {
           // Новый студент из Google Формы
@@ -567,6 +692,27 @@
 
   // Экспортируем в window для ручного запуска или вызова из модального окна
   window.runBackgroundGoogleSheetSync = runBackgroundGoogleSheetSync;
+  window.confirmGoogleSheetAutoImportReview = async function() {
+    if (!_pendingRowsForReview) return { ok: false, reason: "no_pending_review" };
+    const rows = _pendingRowsForReview;
+    const result = await runBackgroundGoogleSheetSync({ silent: false, approved: true, rows });
+    if (result && result.ok) {
+      _pendingRowsForReview = null;
+      if (_pendingReviewSummary && _pendingReviewSummary.ambiguous > 0 && typeof window.showGoogleSheetAutoImportAmbiguities === "function") {
+        window.showGoogleSheetAutoImportAmbiguities(_pendingReviewSummary);
+      } else if (typeof window.clearGoogleSheetAutoImportReview === "function") {
+        window.clearGoogleSheetAutoImportReview();
+      }
+      _pendingReviewSummary = null;
+    }
+    return result;
+  };
+  window.retryGoogleSheetAutoImportReview = async function() {
+    _pendingRowsForReview = null;
+    _pendingReviewSummary = null;
+    if (typeof window.clearGoogleSheetAutoImportReview === "function") window.clearGoogleSheetAutoImportReview();
+    return runBackgroundGoogleSheetSync({ silent: false });
+  };
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", startAutoImportScheduler);
