@@ -3755,7 +3755,7 @@ function renderStudentMonitoringBadgesHtml(studentId) {
   const badges = [];
   const activeMon = (appState.monitoring || []).find(m => m.studentId === studentId && m.status === "active");
   if (activeMon) {
-    badges.push(`<button type="button" class="user-role-pill role-tutor clickable" onclick="jumpToDiaryRecord('monitoring', '${activeMon.id}')" title="${t("Перейти к записи мониторинга", "Monitoring qaydigа ötiş")}">${t("Учет у тютора", "Tyutor nazoratida")}</button>`);
+    badges.push(`<button type="button" class="user-role-pill role-tutor clickable" onclick="jumpToDiaryRecord('monitoring', '${activeMon.id}')" title="${t("Перейти к записи мониторинга", "Monitoring qaydiga ötiş")}">${t("Учет у тютора", "Tyutor nazoratida")}</button>`);
   }
   const activePsych = (appState.psychLogs || []).find(x => x.studentId === studentId && x.status !== "archived");
   if (activePsych) {
@@ -16439,7 +16439,7 @@ function renderChatDrawerBody() {
         </div>
         ${hasAdminPrivileges() ? `
           <div style="display:flex; align-items:center; gap:6px;">
-            <button type="button" class="btn-export sm" onclick="openTaskTemplatesModal()" title="${t("Шаблоны регулярных заданий", "Doimiy vazifalar şablonlari")}">
+            <button type="button" class="btn-green sm" onclick="openTaskTemplatesModal()" title="${t("Шаблоны регулярных заданий", "Doimiy vazifalar şablonlari")}">
               <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2h-2"/><path d="M9 3m0 2a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v0a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2z"/><path d="M9 12h6"/><path d="M9 16h6"/></svg>
               <span>${t("Шаблоны", "Şablonlar")}</span>
             </button>
@@ -17033,7 +17033,8 @@ function confirmCreateChat() {
     addSystemNotification([targetId], `${currentUser.name} ${t("начал(а) с вами чат", "siz bilan çat boşladi")}`, "chat", newChat.id);
     activeChatTabId = newChat.id;
   } else {
-    const title = document.getElementById("chatNewGroupName").value.trim() || t("Новая группа", "Yangi guruh");
+    const groupNameInput = document.getElementById("chatNewGroupName");
+    const title = Array.from((groupNameInput ? groupNameInput.value : "").trim()).slice(0, 20).join("") || t("Новая группа", "Yangi guruh");
     const members = [...new Set([currentUser.id, ...chatCreateSelectedIds])].sort();
     const existingGroup = (appState.chats || []).find(c => {
       if (c.type !== "group") return false;
