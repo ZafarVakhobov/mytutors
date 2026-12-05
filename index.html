@@ -876,7 +876,7 @@
           </div>
           <div class="form-group">
             <label class="form-label" data-i18n="lbl_st_phone">Телефон студента</label>
-            <input type="text" id="stPhone" class="form-input" placeholder="+998 90 000 00 00" />
+            <input type="text" id="stPhone" class="form-input" placeholder="+998 90 000 00 00" onblur="normalizeUzbekPhoneInput(this)" />
           </div>
           <div class="form-group">
             <label class="form-label" data-i18n="lbl_st_tutor">Закрепленный тютор</label>
@@ -959,7 +959,7 @@
               </div>
               <div class="form-group">
                 <label class="form-label" data-i18n="lbl_emp_boss_phone">Номер телефона руководителя</label>
-                <input type="text" id="stEmpBossPhone" class="form-input" placeholder="+998 90 000 00 00" />
+                <input type="text" id="stEmpBossPhone" class="form-input" placeholder="+998 90 000 00 00" onblur="normalizeUzbekPhoneInput(this)" />
               </div>
             </div>
             <div class="form-grid-3 emp-schedule-grid">
