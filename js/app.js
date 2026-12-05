@@ -3788,12 +3788,13 @@ function jumpToDiaryRecord(tabKey, recId) {
   activeDiarySubtab = tabKey;
 
   if (tabKey === "monitoring") {
-    activeMonitoringFilter = "active";
+    const targetRecord = (appState.monitoring || []).find(m => m.id === recId);
+    activeMonitoringFilter = targetRecord && targetRecord.status === "archived" ? "archived" : "active";
     monListFilters = { search: "", tutors: [], groups: [], categories: [], dateFrom: "", dateTo: "" };
     const fullList = (isTutorOnly()
       ? (appState.monitoring || []).filter(m => m.tutorId === currentUser.id)
       : (appState.monitoring || [])
-    ).filter(m => m.status === "active");
+    ).filter(m => m.status === activeMonitoringFilter);
     const idx = fullList.findIndex(m => m.id === recId);
     if (idx !== -1) {
       paginationState.monitoring = Math.floor(idx / (PAGE_LIMITS.monitoring || 10)) + 1;
@@ -8980,13 +8981,13 @@ function addMonitoringEntry(recId) {
 
   if (isPositive) {
     rec.status = "archived";
-    logAuditAction("monitoring_archive", `${rec.studentName || ""}`, `${t("Снят с учёта мониторинга", "Monitoring hisobidan çiqarildi")} (${rec.category || ""})`);
+    logAuditAction("monitoring_archive", `${rec.studentName || ""}`, `${t("Снят с учёта мониторинга", "Monitoring hisobidan çiqarildi")} (${rec.category || ""})`, { studentId: rec.studentId, studentName: rec.studentName, entityType: "monitoring", entityId: rec.id });
     showToast(t("Положительный результат зафиксирован. Студент перенесен в архив.", "Ijobiy natija qayd etildi. Talaba arxivga ötkazildi."));
   } else {
     showToast(t("Запись добавлена в дневник", "Qayd kundalikka qöşildi"));
   }
 
-  logAuditAction("diary_entry", rec.studentName || rec.studentId, t("Добавлена запись мониторинга", "Monitoringga yangi qayd qöşildi"), { studentId: rec.studentId, studentName: rec.studentName, entityType: "monitoring", entityId: rec.id });
+  logAuditAction("diary_entry", rec.studentName || rec.studentId, `${t("Добавлена запись мониторинга", "Monitoringga yangi qayd qöşildi")}: ${rec.category || ""}`, { studentId: rec.studentId, studentName: rec.studentName, entityType: "monitoring", entityId: rec.id });
   saveState();
   syncSpecificTutorFolder(rec.tutorId);
   renderDiariesSection();
@@ -21445,16 +21446,25 @@ function renderRecentActivityFeed() {
     delete: t("Удаление записи", "Qayd öçirildi")
   };
   const rows = items.map(item => {
-    const studentText = `${item.studentName || ""} ${item.target || ""}`.trim();
+    const relatedMonitoring = item.entityType === "monitoring"
+      ? (appState.monitoring || []).find(rec => rec.id === item.entityId)
+      : null;
+    const studentName = String(item.studentName || relatedMonitoring?.studentName || item.target || "").trim();
+    const entityName = item.entityType === "monitoring" && relatedMonitoring
+      ? `${studentName} · ${getLabelFromDict(MONITORING_CATEGORIES, relatedMonitoring.category)}`
+      : studentName;
+    const studentText = `${studentName} ${item.details || ""} ${item.target || ""}`.trim();
     const actorId = String(item.actorId || "");
     const actorName = item.actorName || t("Сотрудник", "Xodim");
     const when = Number(item.ts) ? new Date(Number(item.ts)).toLocaleString(currentLang === "oz" ? "uz-UZ" : "ru-RU", { dateStyle: "short", timeStyle: "short" }) : (item.date || "");
     const title = actionLabels[item.type] || t("Изменение", "O‘zgarish");
-    const content = `<span class="activity-feed-main"><strong>${escapeHtml(title)}</strong><span>${escapeHtml(item.details || item.target || "")}</span></span><span class="activity-feed-meta"><span>${escapeHtml(actorName)}</span><time>${escapeHtml(when)}</time></span>`;
+    const content = `<span class="activity-feed-main"><strong>${escapeHtml(title)}</strong>${entityName ? `<span class="activity-feed-entity" style="color:var(--text); font-size:12.5px; font-weight:700;">${escapeHtml(entityName)}</span>` : ""}<span>${escapeHtml(item.details || item.target || "")}</span></span><span class="activity-feed-meta"><span>${escapeHtml(actorName)}</span><time>${escapeHtml(when)}</time></span>`;
     const freshClass = Number(item.ts) && Date.now() - Number(item.ts) < 10000 ? " is-fresh" : "";
     const sharedAttrs = `class="activity-feed-item${freshClass}" data-activity-actor="${escapeHtml(actorId)}" data-activity-student="${escapeHtml(studentText.toLocaleLowerCase())}"`;
-    return item.studentId
-      ? `<button type="button" ${sharedAttrs} onclick="openStudentModal('${escapeJsAttr(item.studentId)}')">${content}<span class="activity-feed-open">${t("Открыть", "Oçiş")}</span></button>`
+    const canOpen = item.type !== "delete" && (relatedMonitoring || item.studentId);
+    const clickAction = `openActivityFeedItem('${escapeJsAttr(item.id)}')`;
+    return canOpen
+      ? `<button type="button" ${sharedAttrs} onclick="${clickAction}">${content}<span class="activity-feed-open">${t("Открыть", "Oçiş")}</span></button>`
       : `<div ${sharedAttrs}>${content}</div>`;
   }).join("");
 
@@ -21466,14 +21476,30 @@ function renderRecentActivityFeed() {
       </div>
       <div class="activity-feed-filters">
         <input class="form-input" type="search" value="${escapeHtml(_activityFeedStudentQuery)}" placeholder="${t("Фильтр по студенту", "Talaba böyiça filtr")}" oninput="_activityFeedStudentQuery=this.value; filterRecentActivityFeed()" />
-        <select class="form-input" onchange="_activityFeedActorId=this.value; filterRecentActivityFeed()">
-          <option value="all">${t("Все сотрудники", "Barça xodimlar")}</option>
-          ${actorUsers.map(user => `<option value="${escapeHtml(user.id)}" ${_activityFeedActorId === user.id ? "selected" : ""}>${escapeHtml(user.name)}</option>`).join("")}
-        </select>
+        <div class="custom-select" id="activityFeedActorSelectWrap"></div>
       </div>
       <div class="activity-feed-list">${rows || `<div class="activity-feed-empty">${t("Пока нет записей об изменениях", "Hozirça özgarişlar qaydi yöq")}</div>`}</div>
       <div class="activity-feed-empty activity-feed-filter-empty hidden">${t("По этим фильтрам ничего не найдено", "Bu filtrlar böyiça heç narsa topilmadi")}</div>
     </div>`;
+
+  const actorOptions = [
+    { value: "all", label: t("Все сотрудники", "Barça xodimlar") },
+    ...actorUsers.map(user => ({ value: user.id, label: escapeHtml(user.name) }))
+  ];
+  renderCustomSelect("activityFeedActorSelectWrap", actorOptions, _activityFeedActorId, (value) => {
+    _activityFeedActorId = value;
+    renderRecentActivityFeed();
+  });
+}
+
+function openActivityFeedItem(itemId) {
+  const item = (appState.auditLog || []).find(entry => entry.id === itemId);
+  if (!item || item.type === "delete") return;
+  if (item.entityType === "monitoring" && item.entityId && (appState.monitoring || []).some(rec => rec.id === item.entityId)) {
+    jumpToDiaryRecord("monitoring", item.entityId);
+    return;
+  }
+  if (item.studentId) openStudentModal(item.studentId);
 }
 
 function filterRecentActivityFeed() {
