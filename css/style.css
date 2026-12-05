@@ -4776,6 +4776,81 @@ body.dark .diary-section-select .cs-trigger {
   margin-top: 2px;
 }
 
+.attention-student-preview {
+  grid-column: 1 / -1;
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-alt);
+}
+.attention-preview-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px; font-size:12px; }
+.attention-preview-head span { color:var(--text-muted); }
+.attention-preview-list { display:grid; gap:6px; }
+.attention-student-row {
+  display:grid;
+  grid-template-columns:minmax(150px,1fr) minmax(180px,1.4fr) minmax(120px,.8fr);
+  align-items:center;
+  gap:10px;
+  width:100%;
+  padding:9px 10px;
+  color:var(--text);
+  text-align:left;
+  border:1px solid var(--border);
+  border-radius:10px;
+  background:var(--surface);
+  cursor:pointer;
+}
+.attention-student-row:hover { border-color:var(--accent); transform:translateY(-1px); }
+.attention-student-name { font-size:12px; font-weight:750; }
+.attention-student-name small,.attention-student-meta,.attention-student-tutor { color:var(--text-muted); font-size:11px; }
+.attention-student-meta { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.attention-view-all { margin-top:9px; }
+.attention-student-preview.is-clear { color:var(--text-muted); font-size:12px; }
+.attention-students-modal { width:min(900px,94vw); }
+.attention-students-modal-list { max-height:min(65vh,620px); overflow:auto; display:grid; gap:7px; }
+
+.gsheet-review-notice {
+  position:fixed;
+  z-index:2500;
+  right:18px;
+  bottom:18px;
+  display:flex;
+  align-items:center;
+  gap:12px;
+  max-width:min(520px,calc(100vw - 28px));
+  padding:11px 13px;
+  color:var(--text);
+  background:var(--surface);
+  border:1px solid var(--accent);
+  border-radius:14px;
+  box-shadow:0 12px 34px rgba(15,23,42,.2);
+  font-size:12px;
+}
+.gsheet-review-notice.hidden { display:none; }
+.gsheet-review-notice button { border:0; border-radius:9px; padding:8px 11px; background:var(--accent); color:#fff; font-weight:750; cursor:pointer; white-space:nowrap; }
+.gsheet-review-card { margin-top:8px; }
+.gsheet-review-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
+.gsheet-review-head .st-meta { margin-top:4px; }
+.gsheet-review-section { margin-top:12px; }
+.gsheet-review-section h4 { display:flex; justify-content:space-between; gap:10px; margin:0 0 7px; font-size:12px; }
+.gsheet-review-list { max-height:300px; overflow:auto; border:1px solid var(--border); border-radius:10px; }
+.gsheet-review-row { padding:8px 10px; border-bottom:1px solid var(--border); }
+.gsheet-review-row:last-child { border-bottom:0; }
+.gsheet-review-row summary { display:flex; align-items:center; gap:10px; cursor:pointer; font-size:12px; }
+.gsheet-review-row summary strong { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.gsheet-review-row summary span,.gsheet-review-row summary small { color:var(--text-muted); }
+.gsheet-review-row.is-ambiguous { background:rgba(245,158,11,.08); }
+.gsheet-review-fields { display:flex; flex-wrap:wrap; gap:5px; padding-top:8px; }
+.gsheet-review-fields span { padding:4px 7px; border-radius:999px; background:var(--surface-alt); color:var(--text-muted); font-size:10px; }
+.gsheet-review-fields em { color:#b45309; font-size:11px; }
+
+@media (max-width: 680px) {
+  .attention-student-row { grid-template-columns:1fr; gap:3px; }
+  .gsheet-review-head { align-items:flex-start; flex-direction:column; }
+  .gsheet-review-notice { left:12px; right:12px; bottom:12px; justify-content:space-between; }
+}
+
 .kpi-bar-track {
   width: 110px;
   height: 8px;
