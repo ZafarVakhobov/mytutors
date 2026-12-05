@@ -21438,11 +21438,11 @@ function renderRecentActivityFeed() {
   const actionLabels = {
     student_create: t("Добавлена карточка студента", "Talaba kartasi qöşildi"),
     student_edit: t("Обновлена карточка студента", "Talaba kartasi yangilandi"),
-    tutor_change: t("Изменён тьютор", "Tyutor o‘zgartirildi"),
+    tutor_change: t("Изменён тьютор", "Tyutor özgartirildi"),
     diary_entry: t("Новая запись в дневнике", "Kundalikka yangi qayd"),
-    task: t("Изменение задания", "Vazifa o‘zgarishi"),
+    task: t("Изменение задания", "Vazifa özgarişi"),
     monitoring_archive: t("Обновлён мониторинг", "Monitoring yangilandi"),
-    delete: t("Удаление записи", "Qayd o‘chirildi")
+    delete: t("Удаление записи", "Qayd öçirildi")
   };
   const rows = items.map(item => {
     const studentText = `${item.studentName || ""} ${item.target || ""}`.trim();
@@ -21461,18 +21461,18 @@ function renderRecentActivityFeed() {
   container.innerHTML = `
     <div class="bento-card activity-feed-card">
       <div class="card-head">
-        <div><h3 class="card-title">${t("Что нового", "So‘nggi o‘zgarishlar")}</h3><p class="card-sub">${t("Последние действия сотрудников и изменения карточек", "Xodimlarning so‘nggi ishlari va kartalardagi o‘zgarishlar")}</p></div>
+        <div><h3 class="card-title">${t("Что нового", "Sönggi özgarişlar")}</h3><p class="card-sub">${t("Последние действия сотрудников и изменения карточек", "Xodimlarning sönggi işlari va kartalardagi özgarişlar")}</p></div>
         <span class="activity-feed-count">${items.length}</span>
       </div>
       <div class="activity-feed-filters">
         <input class="form-input" type="search" value="${escapeHtml(_activityFeedStudentQuery)}" placeholder="${t("Фильтр по студенту", "Talaba böyiça filtr")}" oninput="_activityFeedStudentQuery=this.value; filterRecentActivityFeed()" />
         <select class="form-input" onchange="_activityFeedActorId=this.value; filterRecentActivityFeed()">
-          <option value="all">${t("Все сотрудники", "Barcha xodimlar")}</option>
+          <option value="all">${t("Все сотрудники", "Barça xodimlar")}</option>
           ${actorUsers.map(user => `<option value="${escapeHtml(user.id)}" ${_activityFeedActorId === user.id ? "selected" : ""}>${escapeHtml(user.name)}</option>`).join("")}
         </select>
       </div>
-      <div class="activity-feed-list">${rows || `<div class="activity-feed-empty">${t("Пока нет записей об изменениях", "Hozirça o‘zgarishlar qaydi yöq")}</div>`}</div>
-      <div class="activity-feed-empty activity-feed-filter-empty hidden">${t("По этим фильтрам ничего не найдено", "Bu filtrlar böyiça hech narsa topilmadi")}</div>
+      <div class="activity-feed-list">${rows || `<div class="activity-feed-empty">${t("Пока нет записей об изменениях", "Hozirça özgarişlar qaydi yöq")}</div>`}</div>
+      <div class="activity-feed-empty activity-feed-filter-empty hidden">${t("По этим фильтрам ничего не найдено", "Bu filtrlar böyiça heç narsa topilmadi")}</div>
     </div>`;
 }
 
