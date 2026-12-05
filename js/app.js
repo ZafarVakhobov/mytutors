@@ -2520,6 +2520,7 @@ function renderDashboard() {
   // построение остальных панелей дашборда.
   [
     ["attentionAlertsContainer", renderAttentionAlerts],
+    ["activityFeedContainer", renderRecentActivityFeed],
     ["birthdaysWidgetContainer", renderBirthdaysWidget],
     ["visitPhotosFeedContainer", renderVisitPhotosFeed],
     ["inspectionPlanContainer", renderInspectionPlanWidget],
@@ -5925,13 +5926,21 @@ function saveStudent() {
 
   if (editId) {
     const tutorChanged = oldStudent && oldStudent.tutorId !== record.tutorId;
+    const changeNotes = [];
+    if (tutorChanged) {
+      const newTutor = (appState.users || []).find(u => u.id === record.tutorId);
+      changeNotes.push(`${t("Тьютор назначен", "Tyutor tayinlandi")}${newTutor ? `: ${newTutor.name}` : ""}`);
+    }
+    if (oldStudent && String(oldStudent.phone || "") !== String(record.phone || "")) changeNotes.push(t("Телефон обновлён", "Telefon yangilandi"));
+    if (oldStudent && String(oldStudent.email || "") !== String(record.email || "")) changeNotes.push(t("E-mail обновлён", "E-mail yangilandi"));
     logAuditAction(
       tutorChanged ? "tutor_change" : "student_edit",
       `${record.name} (${record.group})`,
-      tutorChanged ? `${t("Смена тютора", "Tyutor almashtirildi")}` : t("Редактирование карточки студента", "Talaba kartasi tahrirlandi")
+      changeNotes.join(" • ") || t("Редактирование карточки студента", "Talaba kartasi tahrirlandi"),
+      { studentId: record.id, studentName: record.name, entityType: "student", entityId: record.id }
     );
   } else {
-    logAuditAction("student_create", `${record.name} (${record.group})`, t("Добавлен новый студент", "Yangi talaba qöşildi"));
+    logAuditAction("student_create", `${record.name} (${record.group})`, t("Добавлен новый студент", "Yangi talaba qöşildi"), { studentId: record.id, studentName: record.name, entityType: "student", entityId: record.id });
   }
   closeModal("studentModal");
   renderAllViews();
@@ -8900,6 +8909,7 @@ function saveMonitoringRecord() {
   }
 
   const savedRec = appState.monitoring.find(m => m.studentId === st.id && m.category === finalCat);
+  logAuditAction("diary_entry", st.name, `${t("Запись в мониторинг", "Monitoringga qayd")}: ${finalCat}`, { studentId: st.id, studentName: st.name, entityType: "monitoring", entityId: savedRec ? savedRec.id : "" });
   saveState();
   syncSpecificTutorFolder(st.tutorId);
   if (savedRec) {
@@ -8970,6 +8980,7 @@ function addMonitoringEntry(recId) {
     showToast(t("Запись добавлена в дневник", "Qayd kundalikka qöşildi"));
   }
 
+  logAuditAction("diary_entry", rec.studentName || rec.studentId, t("Добавлена запись мониторинга", "Monitoringga yangi qayd qöşildi"), { studentId: rec.studentId, studentName: rec.studentName, entityType: "monitoring", entityId: rec.id });
   saveState();
   syncSpecificTutorFolder(rec.tutorId);
   renderDiariesSection();
@@ -10397,7 +10408,7 @@ function saveDormLog() {
     participantStudents: conflictParticipants
   });
 
-  logAuditAction("student_edit", `${t("Комната №", "Xona №")} ${room}`, `${t("Запись в дневнике общежития", "Yotoqxona kundaligi")}: ${getLabelFromDict(DORM_CHECK_CATEGORIES, dormModalState.category)}`);
+  logAuditAction("diary_entry", `${t("Комната №", "Xona №")} ${room}`, `${t("Запись в дневнике общежития", "Yotoqxona kundaligi")}: ${getLabelFromDict(DORM_CHECK_CATEGORIES, dormModalState.category)}`, { studentId: modalTargeted.length === 1 ? modalTargeted[0].id : "", studentName: modalTargeted.map(s => s.name).join(", "), entityType: "dorm", entityId: savedDormRec ? savedDormRec.id : "" });
   closeModal("dormDiaryModal");
   renderDiariesSection();
   if (notifiedNames.length) {
@@ -10620,6 +10631,7 @@ function addDormQuickEntry(logId) {
   dormQuickTargetState[logId] = "all";
 
   saveState();
+  logAuditAction("diary_entry", rec.room ? `${t("Комната №", "Xona №")} ${rec.room}` : "", t("Добавлена запись в дневник общежития", "Yotoqxona kundaligiga yangi qayd qöşildi"), { studentId: newDormEnt.targetStudentIds.length === 1 ? newDormEnt.targetStudentIds[0] : "", studentName: (newDormEnt.targetStudents || []).map(s => s.name).join(", "), entityType: "dorm", entityId: rec.id });
   const tutorsToSync = new Set([rec.tutorId, ...(newDormEnt.targetStudents || []).map(x => x.tutorId)].filter(Boolean));
   tutorsToSync.forEach(tid => syncSpecificTutorFolder(tid));
   const notifiedNames = notifyOtherTutorsOnDormConflict({
@@ -12028,6 +12040,7 @@ function saveRentLog() {
     syncTutors.forEach(tid => syncSpecificTutorFolder(tid));
   }
 
+  logAuditAction("diary_entry", primarySt.name, t("Добавлена запись в дневник съёмной квартиры", "Ijara xonadon kundaligiga qayd qöşildi"), { studentId: primarySt.id, studentName: selectedStudents.map(s => s.name).join(", "), entityType: "rent", entityId: existing ? existing.id : "" });
   closeModal("rentDiaryModal");
   renderDiariesSection();
   showToast(t("Запись добавлена в дневник съемной квартиры", "Qayd ijara xonadon kundaligiga qöşildi"));
@@ -12311,6 +12324,7 @@ function addRentQuickEntry(logId) {
   rentQuickTargetState[logId] = "all";
 
   saveState();
+  logAuditAction("diary_entry", rec.studentName || rec.studentId || "", t("Добавлена запись в дневник съёмной квартиры", "Ijara xonadon kundaligiga yangi qayd qöşildi"), { studentId: rec.studentId || "", studentName: rec.studentName || "", entityType: "rent", entityId: rec.id });
   getRentLogTutorIds(rec).forEach(tid => syncSpecificTutorFolder(tid));
   renderRentLogsList();
   showToast(t("Запись добавлена в дневник съемной квартиры", "Qayd ijara xonadon kundaligiga qöşildi"));
@@ -13322,6 +13336,8 @@ function saveSessionDiaryRecord() {
   }
 
   const savedSess = list.find(x => x.studentId === st.id);
+  const sessionKindTitle = cfg.kind === "psych" ? t("Психологическая беседа", "Psixologik suhbat") : t("Профилактическая беседа", "Profilaktik suhbat");
+  logAuditAction("diary_entry", st.name, sessionKindTitle, { studentId: st.id, studentName: st.name, entityType: cfg.kind, entityId: savedSess ? savedSess.id : "" });
   if (savedSess && st.tutorId && st.tutorId !== currentUser.id) {
     const kindLabel = cfg.kind === "psych"
       ? t("психологическую беседу", "psixologik suhbatni")
@@ -13381,6 +13397,7 @@ function addSessionInlineEntry(kind, recId) {
   }
 
   saveState();
+  logAuditAction("diary_entry", rec.studentName || rec.studentId, t("Добавлена запись беседы", "Suhbatga yangi qayd qöşildi"), { studentId: rec.studentId, studentName: rec.studentName, entityType: kind, entityId: rec.id });
   syncSpecificTutorFolder(rec.tutorId);
   renderSessionDiaryTab(kind);
 }
@@ -21361,7 +21378,8 @@ function checkForgottenCasesBellNotifications() {
 }
 
 // --- Журнал действий (Audit Log) для администратора ---
-function logAuditAction(type, target, details = "") {
+let _auditLogPersistTimer = null;
+function logAuditAction(type, target, details = "", metadata = {}) {
   if (!currentUser) return;
   if (!Array.isArray(appState.auditLog)) appState.auditLog = [];
   const now = new Date();
@@ -21375,9 +21393,96 @@ function logAuditAction(type, target, details = "") {
     actorRole: currentUser.role,
     type,
     target: String(target || ""),
-    details: String(details || "")
+    details: String(details || ""),
+    studentId: String(metadata.studentId || ""),
+    studentName: String(metadata.studentName || ""),
+    entityType: String(metadata.entityType || ""),
+    entityId: String(metadata.entityId || "")
   });
   appState.auditLog = appState.auditLog.slice(0, 300);
+  clearTimeout(_auditLogPersistTimer);
+  _auditLogPersistTimer = setTimeout(() => {
+    _auditLogPersistTimer = null;
+    if (currentUser) saveState();
+  }, 350);
+}
+
+let _activityFeedStudentQuery = "";
+let _activityFeedActorId = "all";
+
+function renderRecentActivityFeed() {
+  const container = document.getElementById("activityFeedContainer");
+  if (!container || !currentUser) return;
+
+  const allItems = [...(appState.auditLog || [])].sort((a, b) => (Number(b.ts) || 0) - (Number(a.ts) || 0));
+  const scopedIds = new Set((getRoleScopedStudents() || []).map(s => String(s.id)));
+  const items = isLeadershipRole()
+    ? allItems
+    : allItems.filter(item => item.actorId === currentUser.id || (item.studentId && scopedIds.has(String(item.studentId))));
+  const actorIds = [...new Set(items.map(item => item.actorId).filter(Boolean))];
+  if (_activityFeedActorId !== "all" && !actorIds.includes(_activityFeedActorId)) _activityFeedActorId = "all";
+  const actorUsers = actorIds.map(id => (appState.users || []).find(u => u.id === id) || items.find(item => item.actorId === id))
+    .filter(Boolean)
+    .map(user => ({ id: user.id || user.actorId, name: user.name || user.actorName || "—" }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const actionLabels = {
+    student_create: t("Добавлена карточка студента", "Talaba kartasi qöşildi"),
+    student_edit: t("Обновлена карточка студента", "Talaba kartasi yangilandi"),
+    tutor_change: t("Изменён тьютор", "Tyutor o‘zgartirildi"),
+    diary_entry: t("Новая запись в дневнике", "Kundalikka yangi qayd"),
+    task: t("Изменение задания", "Vazifa o‘zgarishi"),
+    monitoring_archive: t("Обновлён мониторинг", "Monitoring yangilandi"),
+    delete: t("Удаление записи", "Qayd o‘chirildi")
+  };
+  const rows = items.map(item => {
+    const studentText = `${item.studentName || ""} ${item.target || ""}`.trim();
+    const actorId = String(item.actorId || "");
+    const actorName = item.actorName || t("Сотрудник", "Xodim");
+    const when = Number(item.ts) ? new Date(Number(item.ts)).toLocaleString(currentLang === "oz" ? "uz-UZ" : "ru-RU", { dateStyle: "short", timeStyle: "short" }) : (item.date || "");
+    const title = actionLabels[item.type] || t("Изменение", "O‘zgarish");
+    const content = `<span class="activity-feed-main"><strong>${escapeHtml(title)}</strong><span>${escapeHtml(item.details || item.target || "")}</span></span><span class="activity-feed-meta"><span>${escapeHtml(actorName)}</span><time>${escapeHtml(when)}</time></span>`;
+    const freshClass = Number(item.ts) && Date.now() - Number(item.ts) < 10000 ? " is-fresh" : "";
+    const sharedAttrs = `class="activity-feed-item${freshClass}" data-activity-actor="${escapeHtml(actorId)}" data-activity-student="${escapeHtml(studentText.toLocaleLowerCase())}"`;
+    return item.studentId
+      ? `<button type="button" ${sharedAttrs} onclick="openStudentModal('${escapeJsAttr(item.studentId)}')">${content}<span class="activity-feed-open">${t("Открыть", "Oçiş")}</span></button>`
+      : `<div ${sharedAttrs}>${content}</div>`;
+  }).join("");
+
+  container.innerHTML = `
+    <div class="bento-card activity-feed-card">
+      <div class="card-head">
+        <div><h3 class="card-title">${t("Что нового", "So‘nggi o‘zgarishlar")}</h3><p class="card-sub">${t("Последние действия сотрудников и изменения карточек", "Xodimlarning so‘nggi ishlari va kartalardagi o‘zgarishlar")}</p></div>
+        <span class="activity-feed-count">${items.length}</span>
+      </div>
+      <div class="activity-feed-filters">
+        <input class="form-input" type="search" value="${escapeHtml(_activityFeedStudentQuery)}" placeholder="${t("Фильтр по студенту", "Talaba böyiça filtr")}" oninput="_activityFeedStudentQuery=this.value; filterRecentActivityFeed()" />
+        <select class="form-input" onchange="_activityFeedActorId=this.value; filterRecentActivityFeed()">
+          <option value="all">${t("Все сотрудники", "Barcha xodimlar")}</option>
+          ${actorUsers.map(user => `<option value="${escapeHtml(user.id)}" ${_activityFeedActorId === user.id ? "selected" : ""}>${escapeHtml(user.name)}</option>`).join("")}
+        </select>
+      </div>
+      <div class="activity-feed-list">${rows || `<div class="activity-feed-empty">${t("Пока нет записей об изменениях", "Hozirça o‘zgarishlar qaydi yöq")}</div>`}</div>
+      <div class="activity-feed-empty activity-feed-filter-empty hidden">${t("По этим фильтрам ничего не найдено", "Bu filtrlar böyiça hech narsa topilmadi")}</div>
+    </div>`;
+}
+
+function filterRecentActivityFeed() {
+  const container = document.getElementById("activityFeedContainer");
+  if (!container) return;
+  const query = String(_activityFeedStudentQuery || "").trim().toLocaleLowerCase();
+  let visible = 0;
+  container.querySelectorAll(".activity-feed-item").forEach(item => {
+    const matchesQuery = !query || String(item.dataset.activityStudent || "").includes(query);
+    const matchesActor = _activityFeedActorId === "all" || item.dataset.activityActor === _activityFeedActorId;
+    const show = matchesQuery && matchesActor;
+    item.classList.toggle("hidden", !show);
+    if (show) visible++;
+  });
+  const empty = container.querySelector(".activity-feed-filter-empty");
+  const hasRows = container.querySelector(".activity-feed-item");
+  if (empty) empty.classList.toggle("hidden", visible > 0 || !hasRows);
+  const count = container.querySelector(".activity-feed-count");
+  if (count) count.textContent = String(visible);
 }
 
 let _auditFilterType = "all";
@@ -26030,6 +26135,7 @@ function saveSpecialDiaryRecord() {
   appState[cfg.storeKey].unshift(rec);
   _diaryMediaDraft.special = { photos: [], files: [] };
   saveState();
+  logAuditAction("diary_entry", studentNames.join(", ") || t("Без привязки к студентам", "Talabalarga bog‘lanmagan"), `${t("Запись в дневнике", "Kundalik qaydi")}: ${cfg.title || kind}`, { studentId: studentNames.length === 1 ? specialModalState.studentIds[0] : "", studentName: studentNames.join(", "), entityType: kind, entityId: rec.id });
   closeModal("specialDiaryModal");
   renderSpecialDiaryTab(kind);
   showToast(t("Запись сохранена", "Qayd saqlandi"));
@@ -26053,6 +26159,7 @@ function addSpecialDiaryQuickEntry(kind, recId) {
     files: qMedia.files
   });
   saveState();
+  logAuditAction("diary_entry", rec.studentNames || rec.studentName || "", t("Добавлена запись в дневник", "Kundalikka yangi qayd qöşildi"), { studentId: rec.studentId || (Array.isArray(rec.studentIds) && rec.studentIds.length === 1 ? rec.studentIds[0] : ""), studentName: rec.studentNames || rec.studentName || "", entityType: kind, entityId: rec.id });
   renderSpecialDiaryCards(kind);
   showToast(t("Запись добавлена", "Qayd qöşildi"));
 }
@@ -26763,6 +26870,7 @@ function getAllLeadershipWidgetIds() {
     "dash_chart_activity",
     "dash_chart_dist",
     "attentionAlertsContainer",
+    "activityFeedContainer",
     "birthdaysWidgetContainer",
     "visitPhotosFeedContainer",
     "inspectionPlanContainer",
@@ -26951,6 +27059,7 @@ function applyLeadershipCollapsibleWidgets() {
   // 2. Все динамические контейнеры виджетов
   const dynamicContainers = [
     { id: "attentionAlertsContainer", title: t("Требует внимания", "E’tibor talab qiladi") },
+    { id: "activityFeedContainer", title: t("Что нового", "Nima yangilik?") },
     { id: "birthdaysWidgetContainer", title: t("Дни рождения", "Tuğilgan kunlar") },
     { id: "visitPhotosFeedContainer", title: t("Лента фото обходов", "Tekşiruv rasmlari lentasi") },
     { id: "inspectionPlanContainer", title: t("План-график обходов", "Tekşiruvlar reja-grafigi") },
