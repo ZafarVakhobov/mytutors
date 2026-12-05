@@ -418,7 +418,9 @@
         border: 0;
         pointer-events: none;
         transform: scale(var(--atm-video-cover-scale, 1));
-        transform-origin: 100% 50%;
+        /* Масштабируем относительно центра содержимого: иначе внутренняя
+           боковая полоса YouTube сдвигается и оставляет пустой край справа. */
+        transform-origin: 50% 50%;
       }
       #view-dashboard .atm-living-header > :not(.atm-header-video-bg) {
         position: relative;
@@ -7842,7 +7844,10 @@
         bg.style.setProperty("--atm-video-cover-scale", coverScale.toFixed(3));
       }
       try {
-        iframe.contentWindow.postMessage(JSON.stringify({ event: "command", func: _ytp.isPlaying ? "playVideo" : "pauseVideo", args: [] }), "https://www.youtube-nocookie.com");
+        // YouTube может перенаправить nocookie iframe на youtube.com; wildcard
+        // здесь нужен только для команды нашему собственному iframe и избегает
+        // ошибок несоответствия origin после такого перенаправления.
+        iframe.contentWindow.postMessage(JSON.stringify({ event: "command", func: _ytp.isPlaying ? "playVideo" : "pauseVideo", args: [] }), "*");
       } catch (_) {}
     }
   }
