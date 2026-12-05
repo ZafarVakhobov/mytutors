@@ -5946,6 +5946,65 @@ function deleteStudentFromModal(btnEl) {
 
 // Импорт базы студентов (Google Sheets + Excel / CSV)
 const GSHEET_IMPORT_URL_KEY = "mytutors_gsheet_import_url_v1";
+let _pendingGoogleSheetAutoReview = null;
+
+function renderGoogleSheetAutoImportReview(review) {
+  _pendingGoogleSheetAutoReview = review || null;
+  const box = document.getElementById("hemisAutoDiffPreviewBox");
+  if (!_pendingGoogleSheetAutoReview || !Array.isArray(_pendingGoogleSheetAutoReview.rows)) return;
+  const rows = _pendingGoogleSheetAutoReview.rows;
+  const sections = [
+    { type: "new", title: t("Новые карточки", "Yangi kartalar") },
+    { type: "update", title: t("Будут заполнены пустые поля", "Boş maydonlar töldiriladi") },
+    { type: "ambiguous", title: t("Нужно проверить вручную — эти строки не импортируются", "Qölda tekşiriş kerak — bu qatorlar import qilinmaydi") }
+  ];
+  const content = sections.map(section => {
+    const items = rows.filter(row => row.type === section.type);
+    if (!items.length) return "";
+    return `<section class="gsheet-review-section"><h4>${section.title} <span>${items.length}</span></h4><div class="gsheet-review-list">${items.map(row => `
+      <details class="gsheet-review-row ${row.type === "ambiguous" ? "is-ambiguous" : ""}">
+        <summary><strong>${escapeHtml(row.name || "—")}</strong><span>${escapeHtml(row.group || "")}</span><small>${row.type === "ambiguous" ? t("Совпадение неоднозначно", "Moslik aniq emas") : `${row.fields.length} ${t("полей", "maydon")}`}</small></summary>
+        <div class="gsheet-review-fields">${row.type === "ambiguous" ? `<em>${escapeHtml(row.reason || "")}</em>` : row.fields.map(field => `<span>${escapeHtml(field)}</span>`).join("")}</div>
+      </details>`).join("")}</div></section>`;
+  }).join("");
+  const summary = `${t("Новые карточки", "Yangi kartalar")}: ${_pendingGoogleSheetAutoReview.added || 0} · ${t("пополнение карточек", "kartalarni töldiriş")}: ${_pendingGoogleSheetAutoReview.updated || 0} · ${t("неоднозначные", "aniq emas")}: ${_pendingGoogleSheetAutoReview.ambiguous || 0}`;
+  const canApply = !_pendingGoogleSheetAutoReview.warningOnly && ((_pendingGoogleSheetAutoReview.added || 0) + (_pendingGoogleSheetAutoReview.updated || 0) > 0);
+  const action = canApply
+    ? `<button type="button" class="btn-orange sm" onclick="confirmGoogleSheetAutoImportReview()">${t("Применить безопасные изменения", "Xavfsiz o‘zgarishlarni qöllash")}</button>`
+    : `<div><span class="st-meta">${t("Исправьте или уточните эти строки в таблице, затем проверьте снова.", "Jadvaldagi ushbu qatorlarni aniqlashtirib, qayta tekşiring.")}</span><button type="button" class="btn-export sm" style="margin-left:8px;" onclick="retryGoogleSheetAutoImportReview()">${t("Проверить снова", "Qayta tekşirish")}</button></div>`;
+  const html = `<div class="hemis-diff-card gsheet-review-card"><div class="gsheet-review-head"><div><strong>${t("Предпросмотр Google Sheets", "Google Sheets oldindan körişi")}</strong><div class="st-meta">${summary}</div></div>${action}</div>${content}<p class="st-meta">${t("Заполняются только пустые поля; неоднозначные совпадения пропускаются. Ваши заполненные данные на сайте сохраняются.", "Faqat boş maydonlar töldiriladi; aniq böImagan mosliklar ötkazib yuboriladi. Saytdagi mavjud ma’lumotlaringiz saqlanadi.")}</p></div>`;
+  if (box) { box.innerHTML = html; box.classList.remove("hidden"); }
+
+  let notice = document.getElementById("googleSheetReviewNotice");
+  if (!notice) {
+    notice = document.createElement("div");
+    notice.id = "googleSheetReviewNotice";
+    notice.className = "gsheet-review-notice";
+    document.body.appendChild(notice);
+  }
+  notice.innerHTML = `<span>${t("Google Sheets: есть изменения для проверки", "Google Sheets: tekşiriş uçun o‘zgarishlar bor")}</span><button type="button" onclick="openGoogleSheetAutoReview()">${t("Посмотреть", "Köriş")}</button>`;
+  notice.classList.remove("hidden");
+}
+
+function openGoogleSheetAutoReview() {
+  openHemisImportModal();
+  if (_pendingGoogleSheetAutoReview) renderGoogleSheetAutoImportReview(_pendingGoogleSheetAutoReview);
+}
+
+function clearGoogleSheetAutoImportReview() {
+  _pendingGoogleSheetAutoReview = null;
+  const box = document.getElementById("hemisAutoDiffPreviewBox");
+  if (box) { box.innerHTML = ""; box.classList.add("hidden"); }
+  const notice = document.getElementById("googleSheetReviewNotice");
+  if (notice) notice.classList.add("hidden");
+}
+function showGoogleSheetAutoImportAmbiguities(review) {
+  const unresolved = (review && Array.isArray(review.rows) ? review.rows : []).filter(row => row.type === "ambiguous");
+  renderGoogleSheetAutoImportReview({ rows: unresolved, added: 0, updated: 0, ambiguous: unresolved.length, warningOnly: true });
+}
+window.renderGoogleSheetAutoImportReview = renderGoogleSheetAutoImportReview;
+window.clearGoogleSheetAutoImportReview = clearGoogleSheetAutoImportReview;
+window.showGoogleSheetAutoImportAmbiguities = showGoogleSheetAutoImportAmbiguities;
 
 function openHemisImportModal() {
   const modal = document.getElementById("hemisModal");
@@ -5965,10 +6024,15 @@ function openHemisImportModal() {
     box.classList.add("hidden");
   }
   modal.classList.remove("hidden");
+  if (_pendingGoogleSheetAutoReview) renderGoogleSheetAutoImportReview(_pendingGoogleSheetAutoReview);
 }
 
 function runHemisImport() {
-  if (_pendingHemisDiff && ((_pendingHemisDiff.toAdd && _pendingHemisDiff.toAdd.length) || (_pendingHemisDiff.toUpdate && _pendingHemisDiff.toUpdate.length))) {
+  if (_pendingGoogleSheetAutoReview && typeof window.confirmGoogleSheetAutoImportReview === "function") {
+    window.confirmGoogleSheetAutoImportReview();
+    return;
+  }
+  if (_pendingHemisDiff) {
     applyPendingHemisDiff();
     return;
   }
@@ -19201,6 +19265,7 @@ function renderAttentionAlerts() {
 
   // Незаполненные текстовые поля в карточке студента
   const incompleteSt = students.filter(s => getMissingStudentTextFields(s).length > 0);
+  const incompletePreview = incompleteSt.slice(0, 5);
 
   container.innerHTML = `
     <div class="bento-card">
@@ -19241,15 +19306,36 @@ function renderAttentionAlerts() {
           </div>
         </div>
 
-        <div class="attention-card ${incompleteSt.length ? 'info' : 'ok'}" onclick="switchTab('students', 'all')">
+        <div class="attention-card ${incompleteSt.length ? 'info' : 'ok'}" onclick="openIncompleteStudentsAttentionModal()">
           <div class="attention-icon">
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2h-2"/><path d="M9 3m0 2a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v0a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2z"/><path d="M9 12h6"/><path d="M9 16h6"/></svg>
           </div>
           <div>
             <div class="attention-count">${incompleteSt.length}</div>
-            <div class="attention-label">${t("Неполные карточки (ПИНФЛ / адрес / родители)", "Töliq töldirilmagan kartalar (JŞŞIR / manzil / ota-ona)")}</div>
+          <div class="attention-label">${t("Неполные карточки (контакты / документы / адрес)", "Töliq töldirilmagan kartalar (aloqa / hujjat / manzil)")}</div>
           </div>
         </div>
+
+        ${incompletePreview.length ? `
+          <div class="attention-student-preview">
+            <div class="attention-preview-head">
+              <strong>${t("Карточки с пропусками", "Boş maydonli kartalar")}</strong>
+              <span>${t("показаны первые", "birinchi")}: ${incompletePreview.length}${incompleteSt.length > incompletePreview.length ? ` / ${incompleteSt.length}` : ""}</span>
+            </div>
+            <div class="attention-preview-list">
+              ${incompletePreview.map(s => {
+                const tutor = (appState.users || []).find(u => u.id === s.tutorId);
+                const missing = getMissingStudentTextFields(s);
+                return `<button type="button" class="attention-student-row" onclick="openStudentModal('${escapeJsAttr(s.id)}')">
+                  <span class="attention-student-name">${escapeHtml(s.name || "—")} <small>${escapeHtml(s.group || "")}</small></span>
+                  <span class="attention-student-meta">${escapeHtml(missing.slice(0, 4).join(" · "))}${missing.length > 4 ? ` · +${missing.length - 4}` : ""}</span>
+                  <span class="attention-student-tutor">${escapeHtml(tutor ? tutor.name : t("Тьютор не назначен", "Tyutor biriktirilmagan"))}</span>
+                </button>`;
+              }).join("")}
+            </div>
+            ${incompleteSt.length > incompletePreview.length ? `<button type="button" class="btn-export sm attention-view-all" onclick="openIncompleteStudentsAttentionModal()">${t("Открыть все неполные карточки", "Barcha töliqmas kartalarni oçiş")} (${incompleteSt.length})</button>` : ""}
+          </div>
+        ` : `<div class="attention-student-preview is-clear">${t("Карточки студентов заполнены по основным полям.", "Talaba kartalarining asosiy maydonlari töldirilgan.")}</div>`}
 
         ${myActiveTasks.length > 0 ? `
         <div class="attention-card warn" onclick="activeChatTabId='tasks'; toggleChatDrawer(true)">
@@ -19264,6 +19350,38 @@ function renderAttentionAlerts() {
       </div>
     </div>
   `;
+}
+
+function openIncompleteStudentsAttentionModal() {
+  const students = getVisibleStudents().filter(student => getMissingStudentTextFields(student).length > 0);
+  let modal = document.getElementById("incompleteStudentAttentionModal");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "incompleteStudentAttentionModal";
+    modal.className = "modal-backdrop hidden";
+    modal.innerHTML = `<div class="modal-box attention-students-modal"><div class="modal-head"><div><h3 class="modal-title">${t("Неполные карточки студентов", "Töliqmas talaba kartalari")}</h3><p class="card-sub">${t("Выберите студента, чтобы открыть его карточку", "Kartasini oçiş uçun talabani tanlang")}</p></div><button type="button" class="icon-circle-btn sm" data-close-attention-modal aria-label="${t("Закрыть", "Yopiş")}">×</button></div><div class="modal-body attention-students-modal-list"></div></div>`;
+    modal.addEventListener("click", event => {
+      if (event.target === modal || event.target.closest("[data-close-attention-modal]")) modal.classList.add("hidden");
+      const row = event.target.closest("[data-attention-student-id]");
+      if (row) {
+        const id = row.getAttribute("data-attention-student-id");
+        modal.classList.add("hidden");
+        openStudentModal(id);
+      }
+    });
+    document.body.appendChild(modal);
+  }
+  const list = modal.querySelector(".attention-students-modal-list");
+  list.innerHTML = students.length ? students.map(student => {
+    const tutor = (appState.users || []).find(user => user.id === student.tutorId);
+    const missing = getMissingStudentTextFields(student);
+    return `<button type="button" class="attention-student-row" data-attention-student-id="${escapeHtml(student.id)}">
+      <span class="attention-student-name">${escapeHtml(student.name || "—")} <small>${escapeHtml(student.group || "")}</small></span>
+      <span class="attention-student-meta">${escapeHtml(missing.join(" · "))}</span>
+      <span class="attention-student-tutor">${escapeHtml(tutor ? tutor.name : t("Тьютор не назначен", "Tyutor biriktirilmagan"))}</span>
+    </button>`;
+  }).join("") : `<div class="empty-state">${t("Неполных карточек не найдено", "Töliqmas kartalar topilmadi")}</div>`;
+  modal.classList.remove("hidden");
 }
 
 // ==================== АВТОМАТИЧЕСКИЙ KPI-РЕЙТИНГ ТЮТОРОВ, ПСИХОЛОГОВ И ИНСПЕКТОРОВ ====================
@@ -20085,7 +20203,22 @@ function getMissingStudentTextFields(s) {
   if (isEmpty(s.name)) missing.push(t("Ф.И.О.", "F.I.Ş."));
   if (isEmpty(s.birthDate)) missing.push(t("Дата рождения", "Tuğilgan sana"));
   if (isEmpty(s.phone)) missing.push(t("Телефон", "Telefon"));
+  if (isEmpty(s.email)) missing.push("E-mail");
+  if (isEmpty(s.tutorId)) missing.push(t("Тьютор", "Tyutor"));
   if (isEmpty(s.passport)) missing.push(t("Паспорт", "Pasport"));
+  if (!isEmpty(s.passport) && isEmpty(s.passportExpiry)) {
+    missing.push(t("Срок паспорта", "Pasport muddati"));
+  } else if (!isEmpty(s.passportExpiry)) {
+    const rawExpiry = String(s.passportExpiry).trim();
+    let expiryDate = /^\d{4}-\d{2}-\d{2}$/.test(rawExpiry) ? new Date(`${rawExpiry}T23:59:59`) : null;
+    const dmy = rawExpiry.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
+    if (!expiryDate && dmy) expiryDate = new Date(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1]), 23, 59, 59);
+    if (expiryDate && !Number.isNaN(expiryDate.getTime())) {
+      const daysLeft = Math.ceil((expiryDate.getTime() - Date.now()) / 86400000);
+      if (daysLeft < 0) missing.push(`${t("Паспорт просрочен", "Pasport muddati o‘tgan")}: ${Math.abs(daysLeft)} ${t("дн.", "kun")}`);
+      else if (daysLeft <= 45) missing.push(`${t("Паспорт истекает", "Pasport muddati tugaydi")}: ${daysLeft} ${t("дн.", "kun")}`);
+    }
+  }
   if (isEmpty(s.pinfl)) missing.push(t("ПИНФЛ", "JŞŞIR"));
   if (isEmpty(s.hemisId)) missing.push("HEMIS ID");
 
@@ -23769,7 +23902,7 @@ function mapImportedRegion(rawVal) {
   return convertUzbekLatinText(clean);
 }
 
-function mapImportedMultiList(rawVal, dictArr, customStoreKey, skipValues = []) {
+function mapImportedMultiList(rawVal, dictArr, customStoreKey, skipValues = [], registerCustom = true) {
   const raw = String(rawVal || "").trim();
   if (!raw) return [];
   const skipSet = new Set(skipValues.map(x => normalizeTutorMatchKey(x)));
@@ -23790,10 +23923,11 @@ function mapImportedMultiList(rawVal, dictArr, customStoreKey, skipValues = []) 
       }
     } else {
       const converted = convertUzbekLatinText(tok);
+      if (customStoreKey === "customSocialCategories" && (appState.deletedCustomSocialCategories || []).includes(converted)) return;
       if (customStoreKey === "customLanguages" && (appState.deletedCustomLanguages || []).includes(converted)) return;
       if (customStoreKey === "customVolunteers" && (appState.deletedCustomVolunteers || []).includes(converted)) return;
       if (!res.includes(converted)) res.push(converted);
-      if (customStoreKey && Array.isArray(appState[customStoreKey]) && !appState[customStoreKey].includes(converted)) {
+      if (registerCustom && customStoreKey && Array.isArray(appState[customStoreKey]) && !appState[customStoreKey].includes(converted)) {
         appState[customStoreKey].push(converted);
       }
     }
@@ -23867,7 +24001,7 @@ function parseImportedExtraRelatives(rawVal) {
   return out;
 }
 
-function parseRowToImportedStudent(row) {
+function parseRowToImportedStudent(row, options = {}) {
   const keys = Object.keys(row || {});
   const pickRaw = (patterns, excludePatterns = []) => {
     for (const pat of patterns) {
@@ -23983,18 +24117,23 @@ function parseRowToImportedStudent(row) {
   const social = mapImportedMultiList(
     pickStr([/социальн/, /соц\.?\s*катег/, /ijtimoiy\s*toif/, /social/]),
     SOCIAL_CATEGORIES,
-    "customSocialCategories"
+    "customSocialCategories",
+    [],
+    options.registerCustom !== false
   );
   const volunteer = mapImportedMultiList(
     pickStr([/волонтер/, /волонтёр/, /volontyor/, /volunteer/]),
     VOLUNTEER_DIRECTIONS,
     "customVolunteers",
-    ["Не состоит", "A’zo emas", "A'zo emas", "Нет", "Yöq"]
+    ["Не состоит", "A’zo emas", "A'zo emas", "Нет", "Yöq"],
+    options.registerCustom !== false
   );
   const languages = mapImportedMultiList(
     pickStr([/владение\s*язык/, /язык/, /til\s*bili/, /language/]),
     VOLUNTEER_LANGUAGES,
-    "customLanguages"
+    "customLanguages",
+    [],
+    options.registerCustom !== false
   );
 
   return {
@@ -24247,6 +24386,59 @@ async function fetchGoogleSheetRows(rawUrl) {
   throw new Error("FETCH_FAILED");
 }
 
+const IMPORTED_DIFF_FIELD_LABELS = {
+  name:"Ф.И.О.", group:"Группа", course:"Курс", gender:"Пол", tutorId:"Тьютор", phone:"Телефон", email:"E-mail",
+  birthDate:"Дата рождения", studyForm:"Форма обучения", contractAmount:"Контракт", pinfl:"ПИНФЛ", hemisId:"HEMIS ID",
+  passport:"Паспорт", passportExpiry:"Срок паспорта", foreignPassport:"Загранпаспорт", foreignPassportExpiry:"Срок загранпаспорта",
+  region:"Регион", homeAddress:"Адрес регистрации", housingType:"Тип проживания", room:"Комната", address:"Адрес",
+  landlord:"Арендодатель", mapLink:"Ссылка на карту", relativeHost:"Родственник", employed:"Занятость", empOrg:"Организация",
+  empPosition:"Должность", empAddress:"Адрес работы", empBossName:"Руководитель", empBossPhone:"Телефон руководителя",
+  empTimeFrom:"Начало рабочего времени", empTimeTo:"Окончание рабочего времени", empSalary:"Зарплата", maritalStatus:"Семейное положение",
+  spouseName:"Супруг(а)", spouseBirth:"Дата рождения супруга(и)", childrenCount:"Дети", family:"Родственники",
+  achievements:"Достижения", social:"Соцреестр", volunteer:"Волонтёрство", languages:"Языки"
+};
+
+function isImportedValueEmpty(value) {
+  if (Array.isArray(value)) return value.length === 0;
+  return value === undefined || value === null || String(value).trim() === "";
+}
+
+function getImportedCustomOptionLabels(parsed) {
+  const groups = [
+    [parsed.social, "customSocialCategories", SOCIAL_CATEGORIES, "соцреестра"],
+    [parsed.volunteer, "customVolunteers", VOLUNTEER_DIRECTIONS, "волонтёрства"],
+    [parsed.languages, "customLanguages", VOLUNTEER_LANGUAGES, "язык"]
+  ];
+  return groups.flatMap(([values, key, defaults, label]) => (Array.isArray(values) ? values : [])
+    .filter(value => !(defaults || []).some(item => normalizeTutorMatchKey(item.value) === normalizeTutorMatchKey(value)) &&
+      !((appState[key] || []).some(item => normalizeTutorMatchKey(item) === normalizeTutorMatchKey(value))) &&
+      !((appState[`deleted${key.charAt(0).toUpperCase()}${key.slice(1)}`] || []).some(item => normalizeTutorMatchKey(item) === normalizeTutorMatchKey(value))))
+    .map(value => `${t("Новое значение", "Yangi qiymat")} ${label}: ${value}`));
+}
+
+function resolveImportedStudentMatch(parsed, students = appState.students || []) {
+  const idCandidates = new Set();
+  const nameCandidates = new Set();
+  if (parsed.hemisId) students.filter(s => s.hemisId && String(s.hemisId).trim() === String(parsed.hemisId).trim()).forEach(s => idCandidates.add(s));
+  if (parsed.pinfl) students.filter(s => s.pinfl && String(s.pinfl).trim() === String(parsed.pinfl).trim()).forEach(s => idCandidates.add(s));
+  if (parsed.name) students.filter(s => normalizeTutorMatchKey(s.name) === normalizeTutorMatchKey(parsed.name) && normalizeGroupCode(s.group) === normalizeGroupCode(parsed.group)).forEach(s => nameCandidates.add(s));
+  const hasStrongIds = Boolean(parsed.hemisId || parsed.pinfl);
+  if (hasStrongIds && !idCandidates.size && nameCandidates.size) return { student: null, ambiguous: true };
+  const candidates = new Set([...idCandidates, ...nameCandidates]);
+  return { student: candidates.size === 1 ? [...candidates][0] : null, ambiguous: candidates.size > 1 };
+}
+
+function getImportedDiffFields(parsed, existing = null) {
+  const fields = Object.keys(IMPORTED_DIFF_FIELD_LABELS).filter(field => {
+    const value = parsed[field];
+    const hasValue = Array.isArray(value) ? value.length > 0 : value !== undefined && value !== null && String(value).trim() !== "";
+    if (!hasValue) return false;
+    if (!existing) return true;
+    return isImportedValueEmpty(existing[field]);
+  });
+  return [...fields.map(field => IMPORTED_DIFF_FIELD_LABELS[field]), ...getImportedCustomOptionLabels(parsed)];
+}
+
 function prepareImportedRowsDiffPreview(rows, sourceLabel) {
   if (!Array.isArray(rows) || !rows.length) {
     showToast(t("Таблица пустая", "Jadval böş"));
@@ -24256,34 +24448,42 @@ function prepareImportedRowsDiffPreview(rows, sourceLabel) {
   const existing = appState.students || [];
   const toAdd = [];
   const toUpdate = [];
+  const ambiguous = [];
   const incomingKeys = new Set();
   const tutorDistribution = new Map();
+  const preparedRows = rows.map(r => ({ rawRow: r, parsed: parseRowToImportedStudent(r, { registerCustom: false }) }))
+    .filter(item => item.parsed && item.parsed.name);
+  const importKeyCounts = new Map();
+  preparedRows.forEach(({ parsed }) => {
+    const key = parsed.hemisId ? `h:${parsed.hemisId}` : (parsed.pinfl ? `p:${parsed.pinfl}` : `n:${normalizeTutorMatchKey(parsed.name)}|${normalizeGroupCode(parsed.group)}`);
+    importKeyCounts.set(key, (importKeyCounts.get(key) || 0) + 1);
+  });
 
-  rows.forEach(r => {
-    const parsed = parseRowToImportedStudent(r);
-    if (!parsed || !parsed.name) return;
-
+  preparedRows.forEach(({ parsed }) => {
     const key = parsed.hemisId || parsed.pinfl || `${parsed.name.toLowerCase()}|${parsed.group.toLowerCase()}`;
     incomingKeys.add(key);
+    const duplicateKey = parsed.hemisId ? `h:${parsed.hemisId}` : (parsed.pinfl ? `p:${parsed.pinfl}` : `n:${normalizeTutorMatchKey(parsed.name)}|${normalizeGroupCode(parsed.group)}`);
+    if (importKeyCounts.get(duplicateKey) > 1) {
+      ambiguous.push({ parsed, reason: t("В таблице найдено несколько строк для одной карточки", "Jadvalda bitta karta uçun bir neçta qator topildi") });
+      return;
+    }
 
     const trObj = (appState.users || []).find(u => u && u.id === parsed.tutorId);
     const trLabel = trObj ? trObj.name : t("Без тютора", "Tyutorsiz");
     tutorDistribution.set(trLabel, (tutorDistribution.get(trLabel) || 0) + 1);
 
-    const match = existing.find(s =>
-      (parsed.hemisId && s.hemisId && String(s.hemisId).trim() === String(parsed.hemisId).trim()) ||
-      (parsed.pinfl && s.pinfl && String(s.pinfl).trim() === String(parsed.pinfl).trim()) ||
-      (normalizeTutorMatchKey(s.name) === normalizeTutorMatchKey(parsed.name) && normalizeGroupCode(s.group) === normalizeGroupCode(parsed.group))
-    );
-
-    if (!match) {
+    const matchResult = resolveImportedStudentMatch(parsed, existing);
+    if (matchResult.ambiguous) {
+      ambiguous.push({ parsed, reason: t("Несколько карточек совпали по идентификаторам или Ф.И.О. и группе", "Identifikator yoki F.I.Ş. va guruh böyiça bir neçta karta mos keldi") });
+    } else if (!matchResult.student) {
       toAdd.push(parsed);
     } else {
-      toUpdate.push({ existingId: match.id, parsed });
+      const fields = getImportedDiffFields(parsed, matchResult.student);
+      if (fields.length) toUpdate.push({ existingId: matchResult.student.id, parsed, fields });
     }
   });
 
-  if (!toAdd.length && !toUpdate.length) {
+  if (!toAdd.length && !toUpdate.length && !ambiguous.length) {
     showToast(t("В таблице не найдено заполненных строк студентов", "Jadvalda töldirilgan talaba qatorlari topilmadi"));
     return false;
   }
@@ -24295,7 +24495,7 @@ function prepareImportedRowsDiffPreview(rows, sourceLabel) {
     !incomingKeys.has(`${(s.name || "").toLowerCase()}|${normalizeGroupCode(s.group).toLowerCase()}`)
   ).length;
 
-  _pendingHemisDiff = { toAdd, toUpdate, fileName: sourceLabel };
+  _pendingHemisDiff = { toAdd, toUpdate, ambiguous, fileName: sourceLabel };
 
   const tutorSummaryHtml = [...tutorDistribution.entries()]
     .map(([tName, cnt]) => `<span class="badge-pill" style="font-size:11px;">${tName}: ${cnt}</span>`)
@@ -24311,10 +24511,21 @@ function prepareImportedRowsDiffPreview(rows, sourceLabel) {
           <span class="badge-pill house">+ ${t("Новых студентов", "Yangi talabalar")}: ${toAdd.length}</span>
           <span class="badge-pill">↻ ${t("Обновятся / дополнятся", "Yangilanadi / töldiriladi")}: ${toUpdate.length}</span>
           <span class="badge-pill rent">${t("Нет в таблице", "Jadvalda yöq")}: ${missingCount}</span>
+          <span class="badge-pill">${t("Неоднозначные совпадения (пропущены)", "Aniq böImagan mosliklar (ötkazildi)")}: ${ambiguous.length}</span>
         </div>
         <div style="display:flex; flex-wrap:wrap; gap:5px; margin:8px 0 10px;">
           <span class="st-meta" style="width:100%; font-weight:700;">${t("Распределение по тюторам", "Tyutorlar böyiça taqsimot")}:</span>
           ${tutorSummaryHtml}
+        </div>
+        <div class="gsheet-review-list import-review-list">
+          ${[
+            ...toAdd.map(p => ({ type:"new", name:p.name, group:p.group, fields:getImportedDiffFields(p) })),
+            ...toUpdate.map(x => ({ type:"update", name:x.parsed.name, group:x.parsed.group, fields:x.fields })),
+            ...ambiguous.map(x => ({ type:"ambiguous", name:x.parsed.name, group:x.parsed.group, fields:[], reason:x.reason }))
+          ].map(row => `<details class="gsheet-review-row ${row.type === "ambiguous" ? "is-ambiguous" : ""}">
+            <summary><strong>${escapeHtml(row.name || "—")}</strong><span>${escapeHtml(row.group || "")}</span><small>${row.type === "ambiguous" ? t("проверить вручную", "qölda tekşiring") : (row.type === "new" ? t("новая карточка", "yangi karta") : `${row.fields.length} ${t("полей к заполнению", "maydon töldiriladi")}`)}</small></summary>
+            <div class="gsheet-review-fields">${row.type === "ambiguous" ? `<em>${escapeHtml(row.reason)}</em>` : row.fields.map(field => `<span>${escapeHtml(field)}</span>`).join("")}</div>
+          </details>`).join("")}
         </div>
         <button type="button" class="btn-orange sm" onclick="applyPendingHemisDiff()">${t("Применить импорт без дублей", "Dublikatsiz import qiliş")}</button>
       </div>
@@ -24420,7 +24631,25 @@ function applyPendingHemisDiff() {
     });
   };
 
+  const registerImportedCustomValues = parsed => {
+    [
+      [parsed.social, "customSocialCategories", SOCIAL_CATEGORIES],
+      [parsed.volunteer, "customVolunteers", VOLUNTEER_DIRECTIONS],
+      [parsed.languages, "customLanguages", VOLUNTEER_LANGUAGES]
+    ].forEach(([values, key, defaults]) => {
+      if (!Array.isArray(values)) return;
+      const defaultKeys = new Set((defaults || []).map(item => normalizeTutorMatchKey(item.value)));
+      if (!Array.isArray(appState[key])) appState[key] = [];
+      values.forEach(value => {
+        const deletedKey = `deleted${key.charAt(0).toUpperCase()}${key.slice(1)}`;
+        if ((appState[deletedKey] || []).some(item => normalizeTutorMatchKey(item) === normalizeTutorMatchKey(value))) return;
+        if (!defaultKeys.has(normalizeTutorMatchKey(value)) && !appState[key].includes(value)) appState[key].push(value);
+      });
+    });
+  };
+
   toAdd.forEach((p, i) => {
+    registerImportedCustomValues(p);
     const newId = `hemis_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 5)}`;
     const hType = p.housingType || "own";
     const isLeaderVal = p.isLeader === true;
@@ -24478,90 +24707,69 @@ function applyPendingHemisDiff() {
   });
 
   toUpdate.forEach(({ existingId, parsed: p }) => {
+    registerImportedCustomValues(p);
     const s = (appState.students || []).find(x => x.id === existingId);
     if (!s) return;
     const prevTutorId = s.tutorId;
 
-    s.name = p.name;
-    if (p.group) s.group = p.group;
-    if (p.course) s.course = p.course;
-    if (p.tutorId) s.tutorId = p.tutorId;
-    if (p.genderProvided) s.gender = p.gender;
-    if (p.isLeader !== null) {
+    if (!s.name && p.name) s.name = p.name;
+    if (!s.group && p.group) s.group = p.group;
+    if (!s.course && p.course) s.course = p.course;
+    if (!s.tutorId && p.tutorId) s.tutorId = p.tutorId;
+    if (!s.gender && p.genderProvided) s.gender = p.gender;
+    if (typeof s.isLeader !== "boolean" && p.isLeader !== null) {
       s.isLeader = p.isLeader;
       if (s.isLeader) enforceSingleLeaderInGroup(s.group, s.id);
     }
-    if (p.phone) s.phone = p.phone;
+    if (!s.phone && p.phone) s.phone = p.phone;
     if (!s.email && p.email) s.email = p.email;
-    if (p.birthDate) s.birthDate = p.birthDate;
-    if (p.studyForm) s.studyForm = p.studyForm;
-    if (p.contractAmount) s.contractAmount = p.contractAmount;
-    if (p.pinfl) s.pinfl = p.pinfl;
-    if (p.hemisId) s.hemisId = p.hemisId;
-    if (p.passport) s.passport = p.passport;
-    if (p.passportExpiry) s.passportExpiry = p.passportExpiry;
-    if (p.foreignPassport) s.foreignPassport = p.foreignPassport;
-    if (p.foreignPassportExpiry) s.foreignPassportExpiry = p.foreignPassportExpiry;
+    if (!s.birthDate && p.birthDate) s.birthDate = p.birthDate;
+    if (!s.studyForm && p.studyForm) s.studyForm = p.studyForm;
+    if (!s.contractAmount && p.contractAmount) s.contractAmount = p.contractAmount;
+    if (!s.pinfl && p.pinfl) s.pinfl = p.pinfl;
+    if (!s.hemisId && p.hemisId) s.hemisId = p.hemisId;
+    if (!s.passport && p.passport) s.passport = p.passport;
+    if (!s.passportExpiry && p.passportExpiry) s.passportExpiry = p.passportExpiry;
+    if (!s.foreignPassport && p.foreignPassport) s.foreignPassport = p.foreignPassport;
+    if (!s.foreignPassportExpiry && p.foreignPassportExpiry) s.foreignPassportExpiry = p.foreignPassportExpiry;
 
-    if (p.housingType) s.housingType = p.housingType;
-    if (p.room) s.room = p.room;
-    if (p.address) s.address = p.address;
-    if (p.landlord) s.landlord = p.landlord;
-    if (p.mapLink) s.mapLink = p.mapLink;
-    if (p.relativeHost) s.relativeHost = p.relativeHost;
+    if (!s.housingType && p.housingType) s.housingType = p.housingType;
+    if (!s.room && p.room) s.room = p.room;
+    if (!s.address && p.address) s.address = p.address;
+    if (!s.landlord && p.landlord) s.landlord = p.landlord;
+    if (!s.mapLink && p.mapLink) s.mapLink = p.mapLink;
+    if (!s.relativeHost && p.relativeHost) s.relativeHost = p.relativeHost;
     if (s.housingType !== "dorm") {
       s.isQalqon = false;
     } else if (p.isQalqonFlag !== null) {
       s.isQalqon = p.isQalqonFlag;
     }
 
-    if (p.region) s.region = p.region;
-    if (p.homeAddress) s.homeAddress = p.homeAddress;
+    if (!s.region && p.region) s.region = p.region;
+    if (!s.homeAddress && p.homeAddress) s.homeAddress = p.homeAddress;
 
-    if (p.employedProvided) {
+    if (s.employed === undefined && p.employedProvided) {
       s.employed = Boolean(p.employed);
-      if (p.empOrg) s.empOrg = p.empOrg;
-      if (p.empPosition) s.empPosition = p.empPosition;
-      if (p.empAddress) s.empAddress = p.empAddress;
-      if (p.empBossName) s.empBossName = p.empBossName;
-      if (p.empBossPhone) s.empBossPhone = p.empBossPhone;
-      if (p.empTimeFrom) s.empTimeFrom = p.empTimeFrom;
-      if (p.empTimeTo) s.empTimeTo = p.empTimeTo;
-      if (p.empSalary) s.empSalary = p.empSalary;
+      if (!s.empOrg && p.empOrg) s.empOrg = p.empOrg;
+      if (!s.empPosition && p.empPosition) s.empPosition = p.empPosition;
+      if (!s.empAddress && p.empAddress) s.empAddress = p.empAddress;
+      if (!s.empBossName && p.empBossName) s.empBossName = p.empBossName;
+      if (!s.empBossPhone && p.empBossPhone) s.empBossPhone = p.empBossPhone;
+      if (!s.empTimeFrom && p.empTimeFrom) s.empTimeFrom = p.empTimeFrom;
+      if (!s.empTimeTo && p.empTimeTo) s.empTimeTo = p.empTimeTo;
+      if (!s.empSalary && p.empSalary) s.empSalary = p.empSalary;
     }
 
-    if (p.maritalStatus) s.maritalStatus = p.maritalStatus;
-    if (p.spouseName) s.spouseName = p.spouseName;
-    if (p.spouseBirth) s.spouseBirth = p.spouseBirth;
-    if (p.childrenCount) s.childrenCount = p.childrenCount;
+    if (!s.maritalStatus && p.maritalStatus) s.maritalStatus = p.maritalStatus;
+    if (!s.spouseName && p.spouseName) s.spouseName = p.spouseName;
+    if (!s.spouseBirth && p.spouseBirth) s.spouseBirth = p.spouseBirth;
+    if (!s.childrenCount && p.childrenCount) s.childrenCount = p.childrenCount;
 
-    if (p.family && p.family.length) {
-      const existingFam = Array.isArray(s.family) ? [...s.family] : [];
-      p.family.forEach(nf => {
-        const idx = existingFam.findIndex(ef => ef && ef.relation === nf.relation && (nf.relation === "Мать" || nf.relation === "Отец"));
-        if (idx !== -1) existingFam[idx] = nf;
-        else existingFam.push(nf);
-      });
-      s.family = existingFam;
-    }
-    if (p.achievements && p.achievements.length) {
-      const prevAch = Array.isArray(s.achievements) ? [...s.achievements] : [];
-      p.achievements.forEach(na => {
-        if (!prevAch.some(pa => pa && (pa.title || "").toLowerCase() === (na.title || "").toLowerCase())) {
-          prevAch.push(na);
-        }
-      });
-      s.achievements = prevAch;
-    }
-    if (p.social && p.social.length) {
-      s.social = [...new Set([...(s.social || []), ...p.social])];
-    }
-    if (p.volunteer && p.volunteer.length) {
-      s.volunteer = [...new Set([...getStudentVolunteers(s), ...p.volunteer])];
-    }
-    if (p.languages && p.languages.length) {
-      s.languages = [...new Set([...getStudentLanguages(s), ...p.languages])];
-    }
+    if (isImportedValueEmpty(s.family) && p.family && p.family.length) s.family = p.family;
+    if (isImportedValueEmpty(s.achievements) && p.achievements && p.achievements.length) s.achievements = p.achievements;
+    if (isImportedValueEmpty(s.social) && p.social && p.social.length) s.social = p.social;
+    if (isImportedValueEmpty(getStudentVolunteers(s)) && p.volunteer && p.volunteer.length) s.volunteer = p.volunteer;
+    if (isImportedValueEmpty(getStudentLanguages(s)) && p.languages && p.languages.length) s.languages = p.languages;
 
     if (prevTutorId) touchedTutorIds.add(prevTutorId);
     if (s.tutorId) touchedTutorIds.add(s.tutorId);
@@ -28426,5 +28634,3 @@ if (document.readyState === "loading") {
 } else {
   initFestiveFeaturesSystem();
 }
-
-
