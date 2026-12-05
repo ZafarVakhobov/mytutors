@@ -397,6 +397,7 @@
         position: absolute;
         z-index: 0;
         top: 0;
+        left: auto;
         right: 0;
         width: min(52%, 720px);
         height: 100%;
@@ -405,10 +406,10 @@
         opacity: 0;
         pointer-events: none;
         transition: opacity 900ms ease;
-        -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 48%, #000 100%);
-        mask-image: linear-gradient(90deg, transparent 0%, #000 48%, #000 100%);
+        -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 100%);
+        mask-image: linear-gradient(90deg, transparent 0%, #000 100%);
       }
-      #view-dashboard .atm-header-video-bg.is-playing { opacity: 0.33; }
+      #view-dashboard .atm-header-video-bg.is-playing { opacity: 0.45; }
       #view-dashboard .atm-header-video-bg iframe {
         position: absolute;
         inset: 0;
@@ -417,7 +418,7 @@
         border: 0;
         pointer-events: none;
         transform: scale(var(--atm-video-cover-scale, 1));
-        transform-origin: right center;
+        transform-origin: 100% 50%;
       }
       #view-dashboard .atm-living-header > :not(.atm-header-video-bg) {
         position: relative;
