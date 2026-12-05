@@ -5238,6 +5238,8 @@ function openStudentModal(studentId = null, prefillName = "") {
   _dismissedDupStudentKey = "";
   checkStudentNameDuplicates();
   document.getElementById("stPhone").value = normalizeUzbekPhone(st ? st.phone : "", st && st.region);
+  const emailEl = document.getElementById("stEmail");
+  if (emailEl) emailEl.value = st && st.email ? st.email : "";
   ensureStudentBirthDateField();
   const bdEl = document.getElementById("stBirthDate");
   if (bdEl) bdEl.value = st && st.birthDate ? st.birthDate : "";
@@ -5831,6 +5833,7 @@ function saveStudent() {
       ? (document.getElementById("stHomeAddressInput") ? document.getElementById("stHomeAddressInput").value.trim() : (modalStudentState.homeAddress || ""))
       : "",
     phone: normalizeUzbekPhone(document.getElementById("stPhone").value, modalStudentState.region),
+    email: document.getElementById("stEmail") ? document.getElementById("stEmail").value.trim() : "",
     birthDate: document.getElementById("stBirthDate") ? document.getElementById("stBirthDate").value : "",
     tutorId: modalStudentState.tutorId,
     housingType: modalStudentState.housingType,
@@ -5865,7 +5868,7 @@ function saveStudent() {
     // Non-empty site edits already win because that sync only fills empty fields.
     const googleSheetManagedFields = [
       "photo", "phone", "birthDate", "pinfl", "hemisId", "passport", "passportExpiry",
-      "foreignPassport", "foreignPassportExpiry", "region", "homeAddress", "tutorId",
+      "foreignPassport", "foreignPassportExpiry", "region", "homeAddress", "tutorId", "email",
       "family", "languages", "volunteer"
     ];
     const clearedFields = new Set(Array.isArray(oldStudent?.googleSheetClearedFields)
@@ -23911,6 +23914,7 @@ function parseRowToImportedStudent(row) {
     [/телефон\s*студ/, /talaba\s*telefon/, /^тел/, /phone/, /raqam/],
     [/руковод/, /rahbar/, /мать/, /onasi/, /отец/, /otasi/, /родств/, /qarind/, /владел/, /uy egasi/]
   ), region);
+  const email = String(row.__studentEmail || pickStr([/адрес\s*электронной\s*почты/, /e[ -]?mail/, /электронн.*почт/]) || "").trim();
   const birthDate = parseExcelDateToIso(pickRaw([/дата\s*рожд/, /tuğilgan\s*sana/, /tugilgan/, /birth/], [/супруг/, /örtoğ/, /ortog/]));
 
   const studyForm = mapImportedStudyForm(pickStr([/форма\s*обуч/, /ta[’']?lim\s*[şs]akli/, /study\s*form/, /основа/]));
@@ -24005,6 +24009,7 @@ function parseRowToImportedStudent(row) {
     gender: gender || "М",
     genderProvided: Boolean(gender),
     phone,
+    email,
     birthDate,
     studyForm,
     contractAmount,
@@ -24440,6 +24445,7 @@ function applyPendingHemisDiff() {
       region: p.region || "",
       homeAddress: p.region ? (p.homeAddress || "") : "",
       phone: p.phone || "",
+      email: p.email || "",
       birthDate: p.birthDate || "",
       tutorId: p.tutorId,
       housingType: hType,
@@ -24486,6 +24492,7 @@ function applyPendingHemisDiff() {
       if (s.isLeader) enforceSingleLeaderInGroup(s.group, s.id);
     }
     if (p.phone) s.phone = p.phone;
+    if (!s.email && p.email) s.email = p.email;
     if (p.birthDate) s.birthDate = p.birthDate;
     if (p.studyForm) s.studyForm = p.studyForm;
     if (p.contractAmount) s.contractAmount = p.contractAmount;
