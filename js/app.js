@@ -4193,9 +4193,12 @@ function renderSocialFilterSearchList() {
 
   listEl.innerHTML = filtered.map(c => {
     const cnt = socList.filter(s => (s.social || []).includes(c.value)).length;
+    const escapedVal = escapeJsAttr(c.value);
+    const allowDelete = canDeleteCustomSocialCategory(c.value, "filter");
     return `
       <div class="cs-option ${activeSocialFilter === c.value ? 'selected' : ''}" onclick="setSocialFilter('${c.value.replace(/'/g, "\'")}')">
-        <span>${c.label} (${cnt})</span>
+        <span>${escapeHtml(c.label)} (${cnt})</span>
+        ${allowDelete ? `<button type="button" class="social-filter-category-delete" title="${t("Удалить категорию", "Toifani öçiriş")}" aria-label="${t("Удалить категорию", "Toifani öçiriş")}" onclick="deleteCustomSocialCategory('${escapedVal}', event, 'filter')"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 13h12l1-13M9 7V4h6v3"/></svg></button>` : ""}
         ${activeSocialFilter === c.value ? '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12l5 5l10 -10"/></svg>' : ''}
       </div>
     `;
@@ -15530,21 +15533,26 @@ function toggleOtherSocialDropdown(e) {
   }
 }
 
-function canDeleteCustomSocialCategory() {
+function canDeleteCustomSocialCategory(category = "", source = "card") {
   if (!currentUser) return false;
   if (hasAdminPrivileges(currentUser) || isLeadershipRole(currentUser)) return true;
+  if (source === "filter") {
+    return Boolean(category) && (appState.students || []).some(st =>
+      Array.isArray(st.social) && st.social.includes(category) && canEditStudent(st, currentUser)
+    );
+  }
   const stId = document.getElementById("editStudentId")?.value || "";
   const st = stId ? (appState.students || []).find(s => s.id === stId) : null;
   return canEditStudent(st, currentUser);
 }
 
-function deleteCustomSocialCategory(rawVal, event) {
+function deleteCustomSocialCategory(rawVal, event, source = "card") {
   if (event) {
     event.preventDefault();
     event.stopPropagation();
   }
   const val = String(rawVal || "").trim();
-  if (!val || !canDeleteCustomSocialCategory()) return;
+  if (!val || !canDeleteCustomSocialCategory(val, source)) return;
 
   const baseVals = SOCIAL_CATEGORIES.map(c => c.value);
   if (baseVals.includes(val)) return; // Шаблонные 5 категорий удалять нельзя
@@ -15571,7 +15579,10 @@ function deleteCustomSocialCategory(rawVal, event) {
   const allowedTutorIds = isAdminOrLead ? null : getEffectiveTutorIdsForUser(currentUser.id);
   (appState.students || []).forEach(st => {
     if (!Array.isArray(st.social) || !st.social.includes(val)) return;
-    if (isAdminOrLead || (allowedTutorIds && allowedTutorIds.includes(st.tutorId))) {
+    const canRemoveFromStudent = isAdminOrLead || (source === "filter"
+      ? canEditStudent(st, currentUser)
+      : (allowedTutorIds && allowedTutorIds.includes(st.tutorId)));
+    if (canRemoveFromStudent) {
       st.social = st.social.filter(x => x !== val);
     }
   });
@@ -15590,6 +15601,13 @@ function deleteCustomSocialCategory(rawVal, event) {
 
   saveState();
   renderStudentSocialArea();
+
+  if (source === "filter") {
+    if (activeSocialFilter === val) activeSocialFilter = "all";
+    socialFilterSearchQuery = "";
+    renderStudentsSection();
+    return;
+  }
 
   // Оставляем выпадающий список открытым, если в нём ещё есть другие категории
   const remainingExtra = getAllSocialCategories().slice(5);
