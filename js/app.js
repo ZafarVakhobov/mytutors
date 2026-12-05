@@ -858,15 +858,16 @@ function getStudentLanguages(s) {
 
 function getAllVolunteerLanguages() {
   const baseVals = new Set(VOLUNTEER_LANGUAGES.map(l => l.value));
-  const list = VOLUNTEER_LANGUAGES.map(l => ({ value: l.value, label: currentLang === "oz" ? l.oz : l.ru }));
+  const list = VOLUNTEER_LANGUAGES.map(l => ({ value: l.value, label: currentLang === "oz" ? l.oz : l.ru, isCustom: false }));
+  const deletedSet = new Set(appState.deletedCustomLanguages || []);
   const customSet = new Set(appState.customLanguages || []);
   (appState.students || []).forEach(s => {
     getStudentLanguages(s).forEach(lang => {
-      if (!baseVals.has(lang)) customSet.add(lang);
+      if (!baseVals.has(lang) && !deletedSet.has(lang)) customSet.add(lang);
     });
   });
   customSet.forEach(c => {
-    if (c && !baseVals.has(c)) list.push({ value: c, label: c });
+    if (c && !baseVals.has(c) && !deletedSet.has(c)) list.push({ value: c, label: c, isCustom: true });
   });
   return list;
 }
@@ -1464,6 +1465,7 @@ function sanitizeAppState(rawObj) {
     recentTags: Array.isArray(base.recentTags) ? [...new Set(base.recentTags.filter(Boolean))] : [],
     customVolunteers: Array.isArray(base.customVolunteers) ? [...new Set(base.customVolunteers.filter(Boolean))] : [],
     customLanguages: Array.isArray(base.customLanguages) ? [...new Set(base.customLanguages.filter(Boolean))] : [],
+    deletedCustomLanguages: Array.isArray(base.deletedCustomLanguages) ? [...new Set(base.deletedCustomLanguages.filter(Boolean))] : [],
     customSocialCategories: Array.isArray(base.customSocialCategories) ? [...new Set(base.customSocialCategories.filter(Boolean))] : [],
     deletedCustomSocialCategories: Array.isArray(base.deletedCustomSocialCategories) ? [...new Set(base.deletedCustomSocialCategories.filter(Boolean))] : [],
     chats: deduplicateById(base.chats || []),
@@ -1519,7 +1521,8 @@ function buildPayloadForCurrentUser() {
       customTags: appState.customTags || [],
       recentTags: appState.recentTags || [],
       customVolunteers: appState.customVolunteers || [],
-    customLanguages: appState.customLanguages || [],
+      customLanguages: appState.customLanguages || [],
+      deletedCustomLanguages: appState.deletedCustomLanguages || [],
       customSocialCategories: appState.customSocialCategories || [],
       deletedCustomSocialCategories: appState.deletedCustomSocialCategories || [],
       customRoles: appState.customRoles || []
@@ -1544,6 +1547,7 @@ function buildPayloadForCurrentUser() {
     recentTags: appState.recentTags || [],
     customVolunteers: appState.customVolunteers || [],
     customLanguages: appState.customLanguages || [],
+    deletedCustomLanguages: appState.deletedCustomLanguages || [],
     customSocialCategories: appState.customSocialCategories || [],
     deletedCustomSocialCategories: appState.deletedCustomSocialCategories || [],
     customRoles: appState.customRoles || [],
@@ -1886,7 +1890,11 @@ async function loadFromGoogleDrive() {
           customTags: [...new Set([...(incoming.customTags || []), ...((json.sharedDicts && json.sharedDicts.customTags) || []), ...(appState.customTags || [])])],
           recentTags: incoming.recentTags || appState.recentTags || [],
           customVolunteers: [...new Set([...(incoming.customVolunteers || []), ...((json.sharedDicts && json.sharedDicts.customVolunteers) || []), ...(appState.customVolunteers || [])])],
-          customLanguages: [...new Set([...(incoming.customLanguages || []), ...((json.sharedDicts && json.sharedDicts.customLanguages) || []), ...(appState.customLanguages || [])])],
+          customLanguages: (() => {
+            const deletedSet = new Set([...(incoming.deletedCustomLanguages || []), ...(appState.deletedCustomLanguages || [])]);
+            return [...new Set([...(incoming.customLanguages || []), ...((json.sharedDicts && json.sharedDicts.customLanguages) || []), ...(appState.customLanguages || [])])].filter(lang => !deletedSet.has(lang));
+          })(),
+          deletedCustomLanguages: [...new Set([...(incoming.deletedCustomLanguages || []), ...(appState.deletedCustomLanguages || [])])],
           customSocialCategories: (() => {
             const deletedSet = new Set([
               ...(incoming.deletedCustomSocialCategories || []),
@@ -1935,7 +1943,11 @@ async function loadFromGoogleDrive() {
           customTags: [...new Set([...(incoming.customTags || []), ...((json.sharedDicts && json.sharedDicts.customTags) || []), ...(appState.customTags || [])])],
           recentTags: incoming.recentTags || appState.recentTags || [],
           customVolunteers: [...new Set([...(incoming.customVolunteers || []), ...((json.sharedDicts && json.sharedDicts.customVolunteers) || []), ...(appState.customVolunteers || [])])],
-          customLanguages: [...new Set([...(incoming.customLanguages || []), ...((json.sharedDicts && json.sharedDicts.customLanguages) || []), ...(appState.customLanguages || [])])],
+          customLanguages: (() => {
+            const deletedSet = new Set([...(incoming.deletedCustomLanguages || []), ...(appState.deletedCustomLanguages || [])]);
+            return [...new Set([...(incoming.customLanguages || []), ...((json.sharedDicts && json.sharedDicts.customLanguages) || []), ...(appState.customLanguages || [])])].filter(lang => !deletedSet.has(lang));
+          })(),
+          deletedCustomLanguages: [...new Set([...(incoming.deletedCustomLanguages || []), ...(appState.deletedCustomLanguages || [])])],
           customSocialCategories: (() => {
             const deletedSet = new Set([
               ...(incoming.deletedCustomSocialCategories || []),
@@ -4305,14 +4317,58 @@ function renderVolLangFilterSearchList() {
   html += filtered.map(l => {
     const cnt = vols.filter(s => getStudentLanguages(s).includes(l.value)).length;
     return `
-      <div class="cs-option ${activeVolunteerLangFilter === l.value ? 'selected' : ''}" onclick="setVolunteerLangFilter('${l.value.replace(/'/g, "\\'")}')">
+      <div class="cs-option ${activeVolunteerLangFilter === l.value ? 'selected' : ''}" onclick="setVolunteerLangFilter('${escapeJsAttr(l.value)}')">
         <span>${l.label} (${cnt})</span>
         ${activeVolunteerLangFilter === l.value ? checkSvg : ''}
+        ${l.isCustom && canDeleteCustomVolunteerLanguage(l.value) ? `<button type="button" class="social-filter-category-delete" title="${t("Удалить язык", "Tilni öçiriş")}" aria-label="${t("Удалить язык", "Tilni öçiriş")}" onclick="deleteCustomVolunteerLanguage('${escapeJsAttr(l.value)}', event)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8L6 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg></button>` : ''}
       </div>
     `;
   }).join("");
 
   listEl.innerHTML = html || `<div class="st-meta" style="padding:8px 10px;">${t("Языки не найдены", "Tillar topilmadi")}</div>`;
+}
+
+function canDeleteCustomVolunteerLanguage(language) {
+  if (!currentUser || !language) return false;
+  if (hasAdminPrivileges(currentUser) || isLeadershipRole(currentUser)) return true;
+  return (appState.students || []).some(st => getStudentLanguages(st).includes(language) && canEditStudent(st, currentUser));
+}
+
+function deleteCustomVolunteerLanguage(rawVal, event) {
+  if (event) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+  const val = String(rawVal || "").trim();
+  const baseValues = new Set(VOLUNTEER_LANGUAGES.map(lang => lang.value));
+  if (!val || baseValues.has(val) || !canDeleteCustomVolunteerLanguage(val)) return;
+
+  const isAdminOrLead = hasAdminPrivileges(currentUser) || isLeadershipRole(currentUser);
+  const confirmMsg = isAdminOrLead
+    ? t(`Удалить язык «${val}» из фильтра и карточек всех студентов?`, `«${val}» tilini filtrdan va barça talabalar kartasidan öçirasizmi?`)
+    : t(`Удалить язык «${val}» из фильтра и ваших карточек студентов?`, `«${val}» tilini filtrdan va sizning talabalar kartangizdan öçirasizmi?`);
+  if (!window.confirm(confirmMsg)) return;
+
+  if (modalStudentState && Array.isArray(modalStudentState.languages)) {
+    modalStudentState.languages = modalStudentState.languages.filter(lang => lang !== val);
+  }
+  (appState.students || []).forEach(st => {
+    const languages = getStudentLanguages(st);
+    if (!languages.includes(val) || (!isAdminOrLead && !canEditStudent(st, currentUser))) return;
+    st.languages = languages.filter(lang => lang !== val);
+    st.googleSheetClearedFields = [...new Set([...(st.googleSheetClearedFields || []), "languages"])];
+  });
+
+  const stillUsed = (appState.students || []).some(st => getStudentLanguages(st).includes(val));
+  if (isAdminOrLead || !stillUsed) {
+    appState.customLanguages = (appState.customLanguages || []).filter(lang => lang !== val);
+    appState.deletedCustomLanguages = [...new Set([...(appState.deletedCustomLanguages || []), val])];
+  }
+  if (activeVolunteerLangFilter === val) activeVolunteerLangFilter = "all";
+  volLangFilterSearchQuery = "";
+  saveState();
+  renderStudentLanguagesArea();
+  renderStudentsSection();
 }
 
 function setHousingFilter(filter) {
@@ -23656,6 +23712,7 @@ function mapImportedMultiList(rawVal, dictArr, customStoreKey, skipValues = []) 
       }
     } else {
       const converted = convertUzbekLatinText(tok);
+      if (customStoreKey === "customLanguages" && (appState.deletedCustomLanguages || []).includes(converted)) return;
       if (!res.includes(converted)) res.push(converted);
       if (customStoreKey && Array.isArray(appState[customStoreKey]) && !appState[customStoreKey].includes(converted)) {
         appState[customStoreKey].push(converted);
