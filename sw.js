@@ -1,9 +1,10 @@
-const CACHE_NAME = "mytutors-pwa-v2";
+const CACHE_NAME = "mytutors-pwa-v3";
 const STATIC_ASSETS = [
   "./",
   "./index.html",
   "./css/style.css",
   "./js/app.js",
+  "./map.svg",
   "./manifest.json",
   "./favicon.ico"
 ];
