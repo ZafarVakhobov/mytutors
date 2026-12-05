@@ -1264,6 +1264,9 @@ body.dark .subtab-btn.active {
 
 .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .form-grid-3 { display: grid; grid-template-columns: 1.5fr 1fr 0.7fr; gap: 12px; }
+.form-grid-student-contact { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 900px) { .form-grid-student-contact { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 600px) { .form-grid-student-contact { grid-template-columns: 1fr; } }
 
 .sub-panel {
   background: var(--surface-alt);
