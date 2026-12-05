@@ -122,6 +122,28 @@
     return { hemis, pinfl, name };
   }
 
+  function pickEmailFromRow(row) {
+    const key = Object.keys(row || {}).find(k => /(?:адрес\s*электронной\s*почты|e[ -]?mail|электронн.*почт)/i.test(String(k)));
+    const value = key ? String(row[key] || "").trim() : "";
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) ? value : "";
+  }
+
+  function uniqueEmailIndex(rows, keyName) {
+    const candidates = new Map();
+    (rows || []).forEach(row => {
+      const email = pickEmailFromRow(row);
+      const key = extractRowIdentifiers(row)[keyName];
+      if (!key || !email) return;
+      if (!candidates.has(key)) candidates.set(key, new Set());
+      candidates.get(key).add(email.toLowerCase());
+    });
+    const result = new Map();
+    candidates.forEach((emails, key) => {
+      if (emails.size === 1) result.set(key, [...emails][0]);
+    });
+    return result;
+  }
+
   // Чтение обоих листов (Talabalar + Ответы на форму (1)) и склейка анкет с фото
   async function fetchMergedRowsWithPhotos(rawUrl) {
     const info =
@@ -148,10 +170,18 @@
       cleanRows = await fetchGoogleSheetRows(rawUrl);
     }
 
-    // Если в первом листе есть ссылки на фото — строим индекс по HEMIS ID / JŞŞIR / F.I.Ş.
+    // Сопоставляем данные формы без привязки к порядку строк: HEMIS, PINFL, затем однозначное Ф.И.О.
     const photoByHemis = new Map();
     const photoByPinfl = new Map();
     const photoByName = new Map();
+    const emailByHemis = uniqueEmailIndex(formRows, "hemis");
+    const emailByPinfl = uniqueEmailIndex(formRows, "pinfl");
+    const emailByName = uniqueEmailIndex(formRows, "name");
+    const cleanNameCounts = new Map();
+    (cleanRows || []).forEach(row => {
+      const name = extractRowIdentifiers(row).name;
+      if (name) cleanNameCounts.set(name, (cleanNameCounts.get(name) || 0) + 1);
+    });
 
     (formRows || []).forEach(r => {
       const photoUrl = pickPhotoUrlFromRow(r);
@@ -172,10 +202,17 @@
         (ids.pinfl && photoByPinfl.get(ids.pinfl)) ||
         (ids.name && photoByName.get(ids.name)) ||
         "";
+      const emailCandidates = [
+        ids.hemis && emailByHemis.get(ids.hemis),
+        ids.pinfl && emailByPinfl.get(ids.pinfl),
+        ids.name && cleanNameCounts.get(ids.name) === 1 && emailByName.get(ids.name)
+      ].filter(Boolean);
+      const uniqueEmails = [...new Set(emailCandidates)];
 
       return {
         ...r,
-        __resolvedPhotoUrl: matchedPhoto
+        __resolvedPhotoUrl: matchedPhoto,
+        __studentEmail: pickEmailFromRow(r) || (uniqueEmails.length === 1 ? uniqueEmails[0] : "")
       };
     });
   }
@@ -347,6 +384,7 @@
             region: parsed.region || "",
             homeAddress: parsed.region ? (parsed.homeAddress || "") : "",
             phone: parsed.phone || "",
+            email: parsed.email || "",
             birthDate: parsed.birthDate || "",
             tutorId: parsed.tutorId || "",
             housingType: hType,
@@ -403,6 +441,7 @@
           };
 
           fillIfEmpty("phone", parsed.phone);
+          fillIfEmpty("email", parsed.email);
           fillIfEmpty("birthDate", parsed.birthDate);
           fillIfEmpty("pinfl", parsed.pinfl);
           fillIfEmpty("hemisId", parsed.hemisId);
