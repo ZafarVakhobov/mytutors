@@ -2392,6 +2392,27 @@
         btn.setAttribute(tAttr, tipText);
         btn.setAttribute("aria-label", tipText);
       }
+
+      // Значок чата находится сразу после кнопки инструментов в той же пилюле.
+      let chatBtn = document.getElementById("chatLauncherBtn");
+      if (!chatBtn) {
+        chatBtn = document.createElement("button");
+        chatBtn.type = "button";
+        chatBtn.id = "chatLauncherBtn";
+        chatBtn.className = "icon-circle-btn nf-chat-icon-btn";
+        chatBtn.setAttribute("data-i18n-title", "chat_btn_title");
+        chatBtn.innerHTML = `<span class="chat-pulse-dot hidden" id="chatLauncherPulse"></span><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 14l-3 -3h-7a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1h9a1 1 0 0 1 1 1v10"/><path d="M14 15v2a1 1 0 0 1 -1 1h-7l-3 3v-10a1 1 0 0 1 1 -1h2"/></svg>`;
+        chatBtn.onclick = (e) => {
+          e.stopPropagation();
+          if (typeof toggleChatDrawer === "function") toggleChatDrawer(true);
+        };
+      }
+      if (chatBtn.classList.contains("hidden") === loggedIn) chatBtn.classList.toggle("hidden", !loggedIn);
+      const chatTitleAttr = chatBtn.hasAttribute("data-smart-title") ? "data-smart-title" : "title";
+      const chatTitle = tr("Чаты и задания", "Çat va vazifalar");
+      if (chatBtn.getAttribute(chatTitleAttr) !== chatTitle) chatBtn.setAttribute(chatTitleAttr, chatTitle);
+      chatBtn.setAttribute("aria-label", chatTitle);
+      if (chatBtn.parentElement !== fc || chatBtn.previousElementSibling !== btn) btn.insertAdjacentElement("afterend", chatBtn);
     }
 
     // 2. Аналогичная кнопка в нижней панели мобильного меню
@@ -2418,7 +2439,28 @@
         mBtn.setAttribute(mtAttr, tipText);
         mBtn.setAttribute("aria-label", tipText);
       }
+
+      let mobileChatBtn = document.getElementById("nfMobileChatBtn");
+      if (!mobileChatBtn) {
+        mobileChatBtn = document.createElement("button");
+        mobileChatBtn.type = "button";
+        mobileChatBtn.id = "nfMobileChatBtn";
+        mobileChatBtn.className = "icon-circle-btn nf-chat-icon-btn";
+        mobileChatBtn.innerHTML = `<span class="chat-pulse-dot hidden" id="mobileChatLauncherPulse"></span><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 14l-3 -3h-7a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1h9a1 1 0 0 1 1 1v10"/><path d="M14 15v2a1 1 0 0 1 -1 1h-7l-3 3v-10a1 1 0 0 1 1 -1h2"/></svg>`;
+        mobileChatBtn.onclick = (e) => {
+          e.stopPropagation();
+          if (typeof toggleMobileMenu === "function") toggleMobileMenu(false);
+          if (typeof toggleChatDrawer === "function") toggleChatDrawer(true);
+        };
+      }
+      if (mobileChatBtn.classList.contains("hidden") === loggedIn) mobileChatBtn.classList.toggle("hidden", !loggedIn);
+      const chatTitle = tr("Чаты и задания", "Çat va vazifalar");
+      mobileChatBtn.setAttribute("title", chatTitle);
+      mobileChatBtn.setAttribute("aria-label", chatTitle);
+      if (mobileChatBtn.parentElement !== mobControls || mobileChatBtn.previousElementSibling !== mBtn) mBtn.insertAdjacentElement("afterend", mobileChatBtn);
     }
+
+    if (loggedIn && typeof updateChatIndicators === "function") updateChatIndicators();
 
     if (!loggedIn) return;
 
@@ -3430,6 +3472,7 @@
         document.getElementById("nfUtilityShelfTab")?.remove();
         document.getElementById("nfFloatingToolsBtn")?.classList.add("hidden");
         document.getElementById("nfMobileToolsBtn")?.classList.add("hidden");
+        document.getElementById("nfMobileChatBtn")?.classList.add("hidden");
         document.getElementById("nfUtilityShelfDrawer")?.remove();
         _lastStickersSig = "";
         document.querySelectorAll(".nf-floating-sticker").forEach(el => el.remove());
