@@ -880,6 +880,22 @@ function getStudentVolunteers(s) {
   return [...new Set(raw.map(v => String(v || "").trim()).filter(v => v && v !== "Не состоит"))];
 }
 
+function normalizeUzbekPhone(value, region = "") {
+  const raw = String(value ?? "").trim();
+  if (!raw || !/^[\d+\s().-]+$/.test(raw)) return raw;
+  const digits = raw.replace(/\D/g, "");
+  if (digits.length === 12 && digits.startsWith("998")) return `+${digits}`;
+  if (region && !UZ_REGIONS.includes(region)) return raw;
+  if (digits.length === 9 && !raw.startsWith("+")) return `+998${digits}`;
+  return raw;
+}
+
+function normalizeUzbekPhoneInput(input) {
+  const region = typeof modalStudentState !== "undefined" && modalStudentState ? modalStudentState.region : "";
+  if (input) input.value = normalizeUzbekPhone(input.value, region);
+  return input ? input.value : "";
+}
+
 const MONITORING_CATEGORIES = [
   { value: "Курение", ru: "Курение", oz: "Çekiş" },
   { value: "Хиджаб", ru: "Хиджаб", oz: "Römolli" },
@@ -1464,6 +1480,7 @@ function sanitizeAppState(rawObj) {
     customTags: Array.isArray(base.customTags) ? [...new Set(base.customTags.filter(Boolean))] : [],
     recentTags: Array.isArray(base.recentTags) ? [...new Set(base.recentTags.filter(Boolean))] : [],
     customVolunteers: Array.isArray(base.customVolunteers) ? [...new Set(base.customVolunteers.filter(Boolean))] : [],
+    deletedCustomVolunteers: Array.isArray(base.deletedCustomVolunteers) ? [...new Set(base.deletedCustomVolunteers.filter(Boolean))] : [],
     customLanguages: Array.isArray(base.customLanguages) ? [...new Set(base.customLanguages.filter(Boolean))] : [],
     deletedCustomLanguages: Array.isArray(base.deletedCustomLanguages) ? [...new Set(base.deletedCustomLanguages.filter(Boolean))] : [],
     customSocialCategories: Array.isArray(base.customSocialCategories) ? [...new Set(base.customSocialCategories.filter(Boolean))] : [],
@@ -1521,6 +1538,7 @@ function buildPayloadForCurrentUser() {
       customTags: appState.customTags || [],
       recentTags: appState.recentTags || [],
       customVolunteers: appState.customVolunteers || [],
+      deletedCustomVolunteers: appState.deletedCustomVolunteers || [],
       customLanguages: appState.customLanguages || [],
       deletedCustomLanguages: appState.deletedCustomLanguages || [],
       customSocialCategories: appState.customSocialCategories || [],
@@ -1546,6 +1564,7 @@ function buildPayloadForCurrentUser() {
     customTags: appState.customTags || [],
     recentTags: appState.recentTags || [],
     customVolunteers: appState.customVolunteers || [],
+    deletedCustomVolunteers: appState.deletedCustomVolunteers || [],
     customLanguages: appState.customLanguages || [],
     deletedCustomLanguages: appState.deletedCustomLanguages || [],
     customSocialCategories: appState.customSocialCategories || [],
@@ -1889,7 +1908,11 @@ async function loadFromGoogleDrive() {
           todos: (incoming.todos || []).filter(td => td.userId === currentUser.id),
           customTags: [...new Set([...(incoming.customTags || []), ...((json.sharedDicts && json.sharedDicts.customTags) || []), ...(appState.customTags || [])])],
           recentTags: incoming.recentTags || appState.recentTags || [],
-          customVolunteers: [...new Set([...(incoming.customVolunteers || []), ...((json.sharedDicts && json.sharedDicts.customVolunteers) || []), ...(appState.customVolunteers || [])])],
+          customVolunteers: (() => {
+            const deletedSet = new Set([...(incoming.deletedCustomVolunteers || []), ...(appState.deletedCustomVolunteers || [])]);
+            return [...new Set([...(incoming.customVolunteers || []), ...((json.sharedDicts && json.sharedDicts.customVolunteers) || []), ...(appState.customVolunteers || [])])].filter(value => !deletedSet.has(value));
+          })(),
+          deletedCustomVolunteers: [...new Set([...(incoming.deletedCustomVolunteers || []), ...(appState.deletedCustomVolunteers || [])])],
           customLanguages: (() => {
             const deletedSet = new Set([...(incoming.deletedCustomLanguages || []), ...(appState.deletedCustomLanguages || [])]);
             return [...new Set([...(incoming.customLanguages || []), ...((json.sharedDicts && json.sharedDicts.customLanguages) || []), ...(appState.customLanguages || [])])].filter(lang => !deletedSet.has(lang));
@@ -1942,7 +1965,11 @@ async function loadFromGoogleDrive() {
           todos: (incoming.todos || []).filter(td => td.userId === currentUser.id),
           customTags: [...new Set([...(incoming.customTags || []), ...((json.sharedDicts && json.sharedDicts.customTags) || []), ...(appState.customTags || [])])],
           recentTags: incoming.recentTags || appState.recentTags || [],
-          customVolunteers: [...new Set([...(incoming.customVolunteers || []), ...((json.sharedDicts && json.sharedDicts.customVolunteers) || []), ...(appState.customVolunteers || [])])],
+          customVolunteers: (() => {
+            const deletedSet = new Set([...(incoming.deletedCustomVolunteers || []), ...(appState.deletedCustomVolunteers || [])]);
+            return [...new Set([...(incoming.customVolunteers || []), ...((json.sharedDicts && json.sharedDicts.customVolunteers) || []), ...(appState.customVolunteers || [])])].filter(value => !deletedSet.has(value));
+          })(),
+          deletedCustomVolunteers: [...new Set([...(incoming.deletedCustomVolunteers || []), ...(appState.deletedCustomVolunteers || [])])],
           customLanguages: (() => {
             const deletedSet = new Set([...(incoming.deletedCustomLanguages || []), ...(appState.deletedCustomLanguages || [])]);
             return [...new Set([...(incoming.customLanguages || []), ...((json.sharedDicts && json.sharedDicts.customLanguages) || []), ...(appState.customLanguages || [])])].filter(lang => !deletedSet.has(lang));
@@ -3175,9 +3202,9 @@ function renderStudentsSection() {
       <div class="subtabs-pills mb-16">
         <button type="button" class="subtab-btn ${activeVolunteerFilter === 'all' ? 'active' : ''}" onclick="setVolunteerFilter('all')">${t("Все", "Barçasi")} (${vols.length})</button>
         ${top3Dirs.map(d => `
-          <button type="button" class="subtab-btn ${activeVolunteerFilter === d.value ? 'active' : ''}" onclick="setVolunteerFilter('${d.value.replace(/'/g, "\\'")}')">${d.label} (${d.count})</button>
+          <span class="vol-filter-pill-wrap"><button type="button" class="subtab-btn ${activeVolunteerFilter === d.value ? 'active' : ''}" onclick="setVolunteerFilter('${escapeJsAttr(d.value)}')">${d.label} (${d.count})</button>${d.isCustom && canDeleteCustomVolunteerDirection(d.value) ? `<button type="button" class="social-filter-category-delete" title="${t("Удалить направление", "Yönalişni öçiriş")}" aria-label="${t("Удалить направление", "Yönalişni öçiriş")}" onclick="deleteCustomVolunteerDirection('${escapeJsAttr(d.value)}', event, 'filter')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14M10 11v5m4-5v5"/></svg></button>` : ""}</span>
         `).join("")}
-        ${activeExtraObj ? `<button type="button" class="subtab-btn active" onclick="setVolunteerFilter('${activeExtraObj.value.replace(/'/g, "\\'")}')">${activeExtraObj.label} (${activeExtraObj.count})</button>` : ""}
+        ${activeExtraObj ? `<span class="vol-filter-pill-wrap"><button type="button" class="subtab-btn active" onclick="setVolunteerFilter('${escapeJsAttr(activeExtraObj.value)}')">${activeExtraObj.label} (${activeExtraObj.count})</button>${activeExtraObj.isCustom && canDeleteCustomVolunteerDirection(activeExtraObj.value) ? `<button type="button" class="social-filter-category-delete" title="${t("Удалить направление", "Yönalişni öçiriş")}" aria-label="${t("Удалить направление", "Yönalişni öçiriş")}" onclick="deleteCustomVolunteerDirection('${escapeJsAttr(activeExtraObj.value)}', event, 'filter')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14M10 11v5m4-5v5"/></svg></button>` : ""}</span>` : ""}
         ${extraDirs.length > 0 ? `
           <div class="tg-all-tags-dropdown" id="volOtherDirsDropdown">
             <button type="button" class="tg-all-tags-trigger" onclick="toggleVolOtherDirsDropdown(event)">
@@ -4258,11 +4285,56 @@ function renderVolFilterSearchList() {
   }
 
   listEl.innerHTML = filtered.map(d => `
-    <div class="cs-option ${activeVolunteerFilter === d.value ? 'selected' : ''}" onclick="setVolunteerFilter('${d.value.replace(/'/g, "\\'")}')">
+    <div class="cs-option ${activeVolunteerFilter === d.value ? 'selected' : ''}" onclick="setVolunteerFilter('${escapeJsAttr(d.value)}')">
       <span>${d.label} (${d.count})</span>
       ${activeVolunteerFilter === d.value ? '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12l5 5l10 -10"/></svg>' : ''}
+      ${d.isCustom && canDeleteCustomVolunteerDirection(d.value) ? `<button type="button" class="social-filter-category-delete" title="${t("Удалить направление", "Yönalişni öçiriş")}" aria-label="${t("Удалить направление", "Yönalişni öçiriş")}" onclick="deleteCustomVolunteerDirection('${escapeJsAttr(d.value)}', event, 'filter')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14M10 11v5m4-5v5"/></svg></button>` : ''}
     </div>
   `).join("");
+}
+
+function canDeleteCustomVolunteerDirection(value) {
+  if (!currentUser || !value) return false;
+  if (hasAdminPrivileges(currentUser) || isLeadershipRole(currentUser)) return true;
+  return (appState.students || []).some(st => getStudentVolunteers(st).includes(value) && canEditStudent(st, currentUser));
+}
+
+function deleteCustomVolunteerDirection(rawVal, event, source = "filter") {
+  if (event) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+  const value = String(rawVal || "").trim();
+  const builtIn = new Set(VOLUNTEER_DIRECTIONS.map(item => item.value));
+  if (!value || builtIn.has(value) || !canDeleteCustomVolunteerDirection(value)) return;
+
+  const isAdminOrLead = hasAdminPrivileges(currentUser) || isLeadershipRole(currentUser);
+  const confirmMessage = isAdminOrLead
+    ? t(`Удалить направление «${value}» из фильтра и карточек всех студентов?`, `«${value}» yönalişini filtrdan va barça talaba kartalaridan öçirasizmi?`)
+    : t(`Удалить направление «${value}» из фильтра и доступных вам карточек студентов?`, `«${value}» yönalişini filtrdan va sizga ruxsatli talaba kartalaridan öçirasizmi?`);
+  if (!window.confirm(confirmMessage)) return;
+
+  if (modalStudentState && Array.isArray(modalStudentState.volunteers)) {
+    modalStudentState.volunteers = modalStudentState.volunteers.filter(item => item !== value);
+  }
+  (appState.students || []).forEach(st => {
+    const directions = getStudentVolunteers(st);
+    if (!directions.includes(value) || (!isAdminOrLead && !canEditStudent(st, currentUser))) return;
+    st.volunteer = directions.filter(item => item !== value);
+    if (Array.isArray(st.volunteers)) st.volunteers = st.volunteers.filter(item => item !== value);
+    st.googleSheetClearedFields = [...new Set([...(st.googleSheetClearedFields || []), "volunteer"])];
+  });
+
+  const stillUsed = (appState.students || []).some(st => getStudentVolunteers(st).includes(value));
+  if (isAdminOrLead || !stillUsed) {
+    appState.customVolunteers = (appState.customVolunteers || []).filter(item => item !== value);
+    appState.deletedCustomVolunteers = [...new Set([...(appState.deletedCustomVolunteers || []), value])];
+  }
+  if (activeVolunteerFilter === value) activeVolunteerFilter = "all";
+  volFilterSearchQuery = "";
+  saveState();
+  renderStudentVolunteerSelect(true);
+  if (source === "filter") renderStudentsSection();
 }
 
 function setVolunteerLangFilter(val) {
@@ -5165,7 +5237,7 @@ function openStudentModal(studentId = null, prefillName = "") {
   document.getElementById("stFullName").value = st ? st.name : (prefillName || "");
   _dismissedDupStudentKey = "";
   checkStudentNameDuplicates();
-  document.getElementById("stPhone").value = st ? st.phone : "";
+  document.getElementById("stPhone").value = normalizeUzbekPhone(st ? st.phone : "", st && st.region);
   ensureStudentBirthDateField();
   const bdEl = document.getElementById("stBirthDate");
   if (bdEl) bdEl.value = st && st.birthDate ? st.birthDate : "";
@@ -5299,6 +5371,7 @@ function openStudentModal(studentId = null, prefillName = "") {
         { relation: "Мать", customRelation: "", name: "", phone: "", work: "" },
         { relation: "Отец", customRelation: "", name: "", phone: "", work: "" }
       ];
+  tempFamilyMembers = tempFamilyMembers.map(member => ({ ...member, phone: normalizeUzbekPhone(member.phone, st && st.region) }));
   renderFamilyMembersRows();
 
   // Достижения, сертификаты и стипендии
@@ -5373,7 +5446,7 @@ function renderEmploymentSelector(st = null) {
     document.getElementById("stEmpPosition").value = st && st.empPosition ? st.empPosition : "";
     document.getElementById("stEmpAddress").value = st && st.empAddress ? st.empAddress : "";
     document.getElementById("stEmpBossName").value = st && st.empBossName ? st.empBossName : "";
-    document.getElementById("stEmpBossPhone").value = st && st.empBossPhone ? st.empBossPhone : "";
+    document.getElementById("stEmpBossPhone").value = normalizeUzbekPhone(st && st.empBossPhone ? st.empBossPhone : "", st && st.region);
     document.getElementById("stEmpTimeFrom").value = st && st.empTimeFrom ? st.empTimeFrom : "14:00";
     document.getElementById("stEmpTimeTo").value = st && st.empTimeTo ? st.empTimeTo : "18:00";
     document.getElementById("stEmpSalary").value = st && st.empSalary ? st.empSalary : "";
@@ -5686,7 +5759,7 @@ function renderFamilyMembersRows() {
         ${mem.relation === "Другое..." ? `<input type="text" class="form-input mt-6" placeholder="${t("Кто именно...", "Kim ekanligi...")}" value="${mem.customRelation || ''}" onchange="tempFamilyMembers[${idx}].customRelation = this.value" />` : ""}
       </div>
       <input type="text" class="form-input" data-caps-name="1" placeholder="${t("Ф.И.О.", "F.I.Ş.")}" value="${mem.name || ''}" oninput="tempFamilyMembers[${idx}].name = this.value" onchange="tempFamilyMembers[${idx}].name = this.value" />
-      <input type="text" class="form-input" placeholder="${t("Телефон", "Telefon")}" value="${mem.phone || ''}" onchange="tempFamilyMembers[${idx}].phone = this.value" />
+      <input type="text" class="form-input" placeholder="${t("Телефон", "Telefon")}" value="${mem.phone || ''}" onblur="tempFamilyMembers[${idx}].phone = normalizeUzbekPhoneInput(this)" onchange="tempFamilyMembers[${idx}].phone = normalizeUzbekPhone(this.value, modalStudentState.region); this.value = tempFamilyMembers[${idx}].phone" />
       <input type="text" class="form-input" placeholder="${t("Место работы", "Iş joyi")}" value="${mem.work || ''}" onchange="tempFamilyMembers[${idx}].work = this.value" />
       ${canDeleteData(modalStudentState.tutorId) ? `<button type="button" class="btn-del-icon" data-del-trigger="1" onclick="removeFamilyMemberRow(${idx}, this)" title="${t("Удалить", "Öçiriş")}">
         <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>
@@ -5757,7 +5830,7 @@ function saveStudent() {
     homeAddress: modalStudentState.region
       ? (document.getElementById("stHomeAddressInput") ? document.getElementById("stHomeAddressInput").value.trim() : (modalStudentState.homeAddress || ""))
       : "",
-    phone: document.getElementById("stPhone").value.trim(),
+    phone: normalizeUzbekPhone(document.getElementById("stPhone").value, modalStudentState.region),
     birthDate: document.getElementById("stBirthDate") ? document.getElementById("stBirthDate").value : "",
     tutorId: modalStudentState.tutorId,
     housingType: modalStudentState.housingType,
@@ -5771,7 +5844,7 @@ function saveStudent() {
     empPosition: isEmployed ? document.getElementById("stEmpPosition").value.trim() : "",
     empAddress: isEmployed ? document.getElementById("stEmpAddress").value.trim() : "",
     empBossName: isEmployed ? document.getElementById("stEmpBossName").value.trim() : "",
-    empBossPhone: isEmployed ? document.getElementById("stEmpBossPhone").value.trim() : "",
+    empBossPhone: isEmployed ? normalizeUzbekPhone(document.getElementById("stEmpBossPhone").value, modalStudentState.region) : "",
     empTimeFrom: isEmployed ? document.getElementById("stEmpTimeFrom").value : "",
     empTimeTo: isEmployed ? document.getElementById("stEmpTimeTo").value : "",
     empSalary: isEmployed ? document.getElementById("stEmpSalary").value.trim() : "",
@@ -5780,7 +5853,7 @@ function saveStudent() {
     spouseName: modalStudentState.maritalStatus === "married" && document.getElementById("stSpouseName") ? document.getElementById("stSpouseName").value.trim() : "",
     spouseBirth: modalStudentState.maritalStatus === "married" && document.getElementById("stSpouseBirth") ? document.getElementById("stSpouseBirth").value : "",
     childrenCount: modalStudentState.maritalStatus === "married" && document.getElementById("stChildrenCount") ? document.getElementById("stChildrenCount").value : "",
-    family: tempFamilyMembers,
+    family: tempFamilyMembers.map(member => ({ ...member, phone: normalizeUzbekPhone(member.phone, modalStudentState.region) })),
     achievements: (tempStudentAchievements || []).filter(a => a && ((a.title || "").trim() || (a.note || "").trim())),
     social,
     volunteer: [...new Set(modalStudentState.volunteers || [])],
@@ -15084,16 +15157,17 @@ function closeModal(id) {
 let volSearchQuery = "";
 
 function getAllVolunteerDirections() {
-  const baseVals = VOLUNTEER_DIRECTIONS.map(v => v.value);
+  const baseVals = new Set(VOLUNTEER_DIRECTIONS.map(v => v.value));
+  const deletedSet = new Set(appState.deletedCustomVolunteers || []);
   const extras = new Set(appState.customVolunteers || []);
   (appState.students || []).forEach(s => {
     getStudentVolunteers(s).forEach(v => {
-      if (!baseVals.includes(v)) extras.add(v);
+      if (!baseVals.has(v) && !deletedSet.has(v)) extras.add(v);
     });
   });
   return [
-    ...VOLUNTEER_DIRECTIONS.map(v => ({ value: v.value, label: currentLang === "oz" ? v.oz : v.ru })),
-    ...[...extras].map(v => ({ value: v, label: v }))
+    ...VOLUNTEER_DIRECTIONS.map(v => ({ value: v.value, label: currentLang === "oz" ? v.oz : v.ru, isCustom: false })),
+    ...[...extras].filter(v => v && !baseVals.has(v) && !deletedSet.has(v)).map(v => ({ value: v, label: v, isCustom: true }))
   ];
 }
 
@@ -15334,6 +15408,7 @@ function addOrSelectVolunteer(rawVal) {
   }
 
   appState.customVolunteers = [clean, ...(appState.customVolunteers || [])];
+  appState.deletedCustomVolunteers = (appState.deletedCustomVolunteers || []).filter(value => value !== clean);
   if (!(modalStudentState.volunteers || []).includes(clean)) {
     modalStudentState.volunteers = [...(modalStudentState.volunteers || []), clean];
   }
@@ -23713,6 +23788,7 @@ function mapImportedMultiList(rawVal, dictArr, customStoreKey, skipValues = []) 
     } else {
       const converted = convertUzbekLatinText(tok);
       if (customStoreKey === "customLanguages" && (appState.deletedCustomLanguages || []).includes(converted)) return;
+      if (customStoreKey === "customVolunteers" && (appState.deletedCustomVolunteers || []).includes(converted)) return;
       if (!res.includes(converted)) res.push(converted);
       if (customStoreKey && Array.isArray(appState[customStoreKey]) && !appState[customStoreKey].includes(converted)) {
         appState[customStoreKey].push(converted);
@@ -23831,10 +23907,10 @@ function parseRowToImportedStudent(row) {
   const genderRaw = pickStr([/^пол/, /\bпол\b/, /jins/, /gender/]).toUpperCase();
   const gender = (genderRaw.startsWith("Ж") || genderRaw.startsWith("A") || genderRaw.startsWith("F")) ? "Ж" : (genderRaw ? "М" : "");
 
-  const phone = pickStr(
+  const phone = normalizeUzbekPhone(pickStr(
     [/телефон\s*студ/, /talaba\s*telefon/, /^тел/, /phone/, /raqam/],
     [/руковод/, /rahbar/, /мать/, /onasi/, /отец/, /otasi/, /родств/, /qarind/, /владел/, /uy egasi/]
-  );
+  ), region);
   const birthDate = parseExcelDateToIso(pickRaw([/дата\s*рожд/, /tuğilgan\s*sana/, /tugilgan/, /birth/], [/супруг/, /örtoğ/, /ortog/]));
 
   const studyForm = mapImportedStudyForm(pickStr([/форма\s*обуч/, /ta[’']?lim\s*[şs]akli/, /study\s*form/, /основа/]));
@@ -23869,7 +23945,7 @@ function parseRowToImportedStudent(row) {
   const empPosition = normalizeImportedMixedText(pickStr([/должност/, /lavozim/, /position/]));
   const empAddress = normalizeImportedMixedText(pickStr([/адрес\s*мест.*работ/, /i[şs]\s*joyi\s*manzil/, /work\s*address/]));
   const empBossName = normalizeImportedFullName(pickStr([/руковод/, /rahbar\s*f\.?i/, /boss\s*name/], [/тел/, /phone/]), false);
-  const empBossPhone = pickStr([/телефон\s*руковод/, /rahbar\s*telefon/, /boss\s*phone/]);
+  const empBossPhone = normalizeUzbekPhone(pickStr([/телефон\s*руковод/, /rahbar\s*telefon/, /boss\s*phone/]), region);
   const empTimeFrom = pickStr([/время\s*работы\s*\(с\)/, /i[şs]\s*vaqti\s*\(dan\)/, /time\s*from/]);
   const empTimeTo = pickStr([/время\s*работы\s*\(до\)/, /i[şs]\s*vaqti\s*\(ga[çc]a\)/, /time\s*to/]);
   const empSalary = parseGroupedAmountDigits(pickStr([/зарплат/, /mao[şs]/, /salary/]));
@@ -23897,6 +23973,7 @@ function parseRowToImportedStudent(row) {
   }
   const extraRelRaw = pickStr([/доп\.?\s*родств/, /extra\s*relat/, /bo[şs]qa\s*qarind/]);
   parseImportedExtraRelatives(extraRelRaw).forEach(r => family.push(r));
+  family.forEach(member => { member.phone = normalizeUzbekPhone(member.phone, region); });
 
   const achievements = parseImportedAchievements(pickStr([/достижен/, /сертификат/, /yutuq/, /achieve/]));
   const social = mapImportedMultiList(
