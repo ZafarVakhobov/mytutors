@@ -1769,7 +1769,8 @@ body.dark ::-webkit-scrollbar-thumb:hover {
   display: none;
 }
 
-.tg-all-tags-dropdown.open .tg-all-tags-menu {
+.tg-all-tags-dropdown.open .tg-all-tags-menu,
+.social-other-dropdown.open .tg-all-tags-menu {
   display: block;
   animation: popIn 0.15s ease;
 }
