@@ -2071,7 +2071,7 @@ async function handleLogin(e) {
     localStorage.setItem(SESSION_USER_KEY, currentUser.id);
     document.getElementById("authScreen").classList.add("hidden");
     document.getElementById("appShell").classList.remove("hidden");
-    const chatLaunch = document.getElementById("floatingChatLauncher"); if (chatLaunch) chatLaunch.classList.remove("hidden");
+    const chatLaunch = document.getElementById("chatLauncherBtn"); if (chatLaunch) chatLaunch.classList.remove("hidden");
     document.getElementById("navUsersBtn").classList.toggle("hidden", currentUser.role !== "admin");
     const mUsersBtn = document.getElementById("mobileNavUsersBtn"); if (mUsersBtn) mUsersBtn.classList.toggle("hidden", currentUser.role !== "admin");
 
@@ -2115,7 +2115,7 @@ function logout() {
   appState = sanitizeAppState(null);
 
   document.getElementById("appShell").classList.add("hidden");
-  const chatLaunch = document.getElementById("floatingChatLauncher"); if (chatLaunch) chatLaunch.classList.add("hidden");
+  const chatLaunch = document.getElementById("chatLauncherBtn"); if (chatLaunch) chatLaunch.classList.add("hidden");
   stopChatHubPolling();
   toggleChatDrawer(false);
   document.getElementById("authScreen").classList.remove("hidden");
@@ -2139,7 +2139,7 @@ function restoreSession() {
   selectedPostAuthorId = found.id;
   document.getElementById("authScreen").classList.add("hidden");
   document.getElementById("appShell").classList.remove("hidden");
-  const chatLaunch = document.getElementById("floatingChatLauncher"); if (chatLaunch) chatLaunch.classList.remove("hidden");
+  const chatLaunch = document.getElementById("chatLauncherBtn"); if (chatLaunch) chatLaunch.classList.remove("hidden");
   document.getElementById("navUsersBtn").classList.toggle("hidden", currentUser.role !== "admin");
     const mUsersBtn = document.getElementById("mobileNavUsersBtn"); if (mUsersBtn) mUsersBtn.classList.toggle("hidden", currentUser.role !== "admin");
 
@@ -16186,11 +16186,13 @@ function updateChatIndicators() {
   const unreadNotifs = (appState.notifications || []).filter(n => n.userId === currentUser.id && !n.read);
 
   const pulseEl = document.getElementById("chatLauncherPulse");
+  const mobileFloatingPulseEl = document.getElementById("mobileChatLauncherPulse");
   const badgeEl = document.getElementById("chatLauncherBadge");
   const notifCountEl = document.getElementById("chatNotifCount");
 
-  if (pulseEl) pulseEl.classList.toggle("hidden", myActiveTasks.length === 0);
   const totalCount = unreadNotifs.length + myActiveTasks.length;
+  if (pulseEl) pulseEl.classList.toggle("hidden", totalCount === 0);
+  if (mobileFloatingPulseEl) mobileFloatingPulseEl.classList.toggle("hidden", totalCount === 0);
   if (badgeEl) {
     badgeEl.textContent = totalCount;
     badgeEl.classList.toggle("hidden", totalCount === 0);
