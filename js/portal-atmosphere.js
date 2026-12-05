@@ -408,7 +408,7 @@
         -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 48%, #000 100%);
         mask-image: linear-gradient(90deg, transparent 0%, #000 48%, #000 100%);
       }
-      #view-dashboard .atm-header-video-bg.is-playing { opacity: 0.5; }
+      #view-dashboard .atm-header-video-bg.is-playing { opacity: 0.33; }
       #view-dashboard .atm-header-video-bg iframe {
         position: absolute;
         inset: 0;
@@ -416,6 +416,8 @@
         height: 100%;
         border: 0;
         pointer-events: none;
+        transform: scale(var(--atm-video-cover-scale, 1));
+        transform-origin: right center;
       }
       #view-dashboard .atm-living-header > :not(.atm-header-video-bg) {
         position: relative;
@@ -7832,6 +7834,12 @@
     bg.classList.toggle("is-playing", Boolean(_ytp.isPlaying && !_ytp.isVideoModalOpen));
     const iframe = bg.querySelector("iframe");
     if (iframe && iframe.contentWindow) {
+      const rect = bg.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        const ratio = rect.width / rect.height;
+        const coverScale = Math.max(ratio / (16 / 9), (16 / 9) / ratio);
+        bg.style.setProperty("--atm-video-cover-scale", coverScale.toFixed(3));
+      }
       try {
         iframe.contentWindow.postMessage(JSON.stringify({ event: "command", func: _ytp.isPlaying ? "playVideo" : "pauseVideo", args: [] }), "https://www.youtube-nocookie.com");
       } catch (_) {}
@@ -7848,6 +7856,7 @@
 
   window.addEventListener("scroll", scheduleYtDockScrollSync, { passive: true });
   window.addEventListener("resize", () => {
+    syncDashboardVideoBackdrop();
     if (_ytp.currentTrack && !_ytp.isVideoModalOpen) {
       renderYtGlobalDock(false);
       updateYtpMarqueeMeasurement();
