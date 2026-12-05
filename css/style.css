@@ -539,7 +539,7 @@ body.dark .user-avatar { background: var(--accent); }
 }
 
 /* Кнопки */
-.btn-orange, .btn-blue, .btn-dark, .btn-ghost, .btn-export {
+.btn-orange, .btn-green, .btn-blue, .btn-dark, .btn-ghost, .btn-export {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -557,6 +557,10 @@ body.dark .user-avatar { background: var(--accent); }
 .btn-orange { background: var(--accent); color: #fff; }
 .btn-orange:hover { background: var(--accent-hover); transform: translateY(-1px); }
 .btn-orange.sm { padding: 7px 12px; font-size: 12px; border-radius: 10px; }
+
+.btn-green { background: #10b981; color: #fff; }
+.btn-green:hover { background: #059669; transform: translateY(-1px); }
+.btn-green.sm { padding: 7px 12px; font-size: 12px; border-radius: 10px; }
 
 .btn-blue { background: var(--blue); color: #fff; }
 .btn-blue:hover { opacity: 0.92; transform: translateY(-1px); }
@@ -2525,7 +2529,7 @@ body.dark .chat-launcher-badge {
   left: 16px;
   right: auto;
   bottom: 76px;
-  width: min(92vw, 390px);
+  width: min(calc(100vw - 32px), max(40vw, 460px));
   max-width: calc(100vw - 32px);
   height: auto;
   background: rgba(255, 255, 255, 0.97);
@@ -5443,8 +5447,20 @@ body.dark .badge-pill.lang-pill {
   animation: popIn 0.14s ease;
 }
 
-.chat-rf-opt {
+.chat-react-filter-menu .chat-rf-opt {
+  justify-content: flex-start;
   gap: 8px;
+  text-align: left;
+}
+
+.chat-react-filter-menu .chat-rf-opt > img {
+  flex: 0 0 18px;
+}
+
+.chat-react-filter-menu .chat-rf-opt > span {
+  flex: 1 1 auto;
+  margin-left: 0;
+  text-align: left;
 }
 
 .chat-filter-reset-btn {
