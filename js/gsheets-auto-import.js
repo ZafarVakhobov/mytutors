@@ -306,6 +306,7 @@
       let updatedFieldsCount = 0;
       let photosUploadedCount = 0;
       const touchedTutorIds = new Set();
+      const customCategoriesBefore = new Set(appState.customSocialCategories || []);
 
       for (let i = 0; i < mergedRows.length; i++) {
         const rawRow = mergedRows[i];
@@ -381,8 +382,11 @@
         } else {
           // Существующий студент: бережно заполняем только пустые поля и отсутствующее фото
           let changed = false;
+          const protectedFields = new Set(Array.isArray(existing.googleSheetClearedFields)
+            ? existing.googleSheetClearedFields
+            : []);
 
-          if (!existing.photo && photoDriveUrl) {
+          if (!protectedFields.has("photo") && !existing.photo && photoDriveUrl) {
             const r2PhotoUrl = await downloadCropAndUploadPhotoToR2(photoDriveUrl);
             if (r2PhotoUrl) {
               existing.photo = r2PhotoUrl;
@@ -392,7 +396,7 @@
           }
 
           const fillIfEmpty = (field, val) => {
-            if (!existing[field] && val) {
+            if (!protectedFields.has(field) && !existing[field] && val) {
               existing[field] = val;
               changed = true;
             }
@@ -410,15 +414,15 @@
           fillIfEmpty("homeAddress", parsed.homeAddress);
           fillIfEmpty("tutorId", parsed.tutorId);
 
-          if ((!existing.family || !existing.family.length) && Array.isArray(parsed.family) && parsed.family.length) {
+          if (!protectedFields.has("family") && (!existing.family || !existing.family.length) && Array.isArray(parsed.family) && parsed.family.length) {
             existing.family = parsed.family;
             changed = true;
           }
-          if ((!existing.languages || !existing.languages.length) && Array.isArray(parsed.languages) && parsed.languages.length) {
+          if (!protectedFields.has("languages") && (!existing.languages || !existing.languages.length) && Array.isArray(parsed.languages) && parsed.languages.length) {
             existing.languages = parsed.languages;
             changed = true;
           }
-          if ((!existing.volunteer || !existing.volunteer.length) && Array.isArray(parsed.volunteer) && parsed.volunteer.length) {
+          if (!protectedFields.has("volunteer") && (!existing.volunteer || !existing.volunteer.length) && Array.isArray(parsed.volunteer) && parsed.volunteer.length) {
             existing.volunteer = parsed.volunteer;
             changed = true;
           }
@@ -430,11 +434,14 @@
         }
       }
 
+      const customCategoriesAddedCount = (appState.customSocialCategories || [])
+        .filter(category => !customCategoriesBefore.has(category)).length;
+
       try {
         localStorage.setItem(LAST_SYNC_KEY, new Date().toISOString());
       } catch (_) {}
 
-      if (addedCount > 0 || updatedFieldsCount > 0 || photosUploadedCount > 0) {
+      if (addedCount > 0 || updatedFieldsCount > 0 || photosUploadedCount > 0 || customCategoriesAddedCount > 0) {
         if (typeof saveState === "function") saveState();
         if (typeof syncSpecificTutorFolder === "function") {
           touchedTutorIds.forEach(tid => syncSpecificTutorFolder(tid));
@@ -448,6 +455,9 @@
           }
           if (photosUploadedCount > 0) {
             parts.push(`${tr("фото 3×4 в R2", "R2 ga 3×4 rasm")}: +${photosUploadedCount}`);
+          }
+          if (customCategoriesAddedCount > 0) {
+            parts.push(`${tr("новых категорий", "yangi toifalar")}: +${customCategoriesAddedCount}`);
           }
           if (!parts.length && updatedFieldsCount > 0) {
             parts.push(`${tr("обновлено анкет", "yangilangan anketalar")}: ${updatedFieldsCount}`);
