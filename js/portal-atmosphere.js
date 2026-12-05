@@ -393,6 +393,34 @@
         opacity: 1;
         transition: background 0.8s ease, opacity 0.5s ease;
       }
+      #view-dashboard .atm-header-video-bg {
+        position: absolute;
+        z-index: 0;
+        top: 0;
+        right: 0;
+        width: min(52%, 720px);
+        height: 100%;
+        overflow: hidden;
+        border-radius: inherit;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 900ms ease;
+        -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 48%, #000 100%);
+        mask-image: linear-gradient(90deg, transparent 0%, #000 48%, #000 100%);
+      }
+      #view-dashboard .atm-header-video-bg.is-playing { opacity: 0.5; }
+      #view-dashboard .atm-header-video-bg iframe {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        border: 0;
+        pointer-events: none;
+      }
+      #view-dashboard .atm-living-header > :not(.atm-header-video-bg) {
+        position: relative;
+        z-index: 1;
+      }
       #view-dashboard .atm-living-header.atm-phase-morning::before {
         background:
           radial-gradient(62% 130% at 8% 0%, rgba(251, 146, 60, 0.16) 0%, rgba(251, 146, 60, 0) 68%),
@@ -6187,8 +6215,8 @@
       }
       .ytp-video-box {
         width: min(94vw, 900px);
-        background: var(--surface);
-        border: 1px solid var(--border);
+        background: #11151d;
+        border: 1px solid #343b49;
         border-radius: 20px;
         box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55);
         overflow: hidden;
@@ -6201,7 +6229,9 @@
         justify-content: space-between;
         gap: 12px;
         padding: 13px 16px;
-        border-bottom: 1px solid var(--border);
+        color: #eef2f8;
+        background: #181d27;
+        border-bottom: 1px solid #343b49;
       }
       .ytp-video-head-left {
         display: flex;
@@ -6213,10 +6243,15 @@
       .ytp-video-head-title {
         font-size: 14px;
         font-weight: 800;
-        color: var(--text);
+        color: #eef2f8;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
+      }
+      #ytpVideoModal .icon-circle-btn {
+        color: #eef2f8;
+        background: #202633;
+        border-color: #3b4352;
       }
       .ytp-video-stage-wrap {
         padding: 14px;
@@ -7684,6 +7719,8 @@
       return;
     }
 
+    syncDashboardVideoBackdrop();
+
     let wrap = document.getElementById("dashYtPlayerWrap");
     if (!wrap) {
       wrap = document.createElement("div");
@@ -7760,8 +7797,45 @@
   }
 
   function renderAllYtPlayerSurfaces(forceRebuild = false) {
+    syncDashboardVideoBackdrop();
     renderYtPlayerPill(forceRebuild);
     renderYtGlobalDock(forceRebuild);
+  }
+
+  function syncDashboardVideoBackdrop() {
+    const dash = document.getElementById("view-dashboard");
+    const head = dash && dash.querySelector(".atm-living-header");
+    if (!head) return;
+    let bg = head.querySelector(":scope > .atm-header-video-bg");
+    if (!bg) {
+      bg = document.createElement("div");
+      bg.className = "atm-header-video-bg";
+      bg.setAttribute("aria-hidden", "true");
+      head.prepend(bg);
+    }
+    const track = _ytp.currentTrack;
+    if (!track || !track.videoId) {
+      bg.classList.remove("is-playing");
+      bg.innerHTML = "";
+      delete bg.dataset.videoId;
+      return;
+    }
+    if (bg.dataset.videoId !== track.videoId) {
+      const params = new URLSearchParams({
+        autoplay: "1", mute: "1", controls: "0", disablekb: "1", playsinline: "1",
+        rel: "0", loop: "1", playlist: track.videoId, start: String(Math.max(0, Math.floor(_ytp.currentTime || 0))),
+        enablejsapi: "1", origin: window.location.origin
+      });
+      bg.innerHTML = `<iframe title="${tr("Текущее видео", "Joriy video")}" src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(track.videoId)}?${params.toString()}" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+      bg.dataset.videoId = track.videoId;
+    }
+    bg.classList.toggle("is-playing", Boolean(_ytp.isPlaying && !_ytp.isVideoModalOpen));
+    const iframe = bg.querySelector("iframe");
+    if (iframe && iframe.contentWindow) {
+      try {
+        iframe.contentWindow.postMessage(JSON.stringify({ event: "command", func: _ytp.isPlaying ? "playVideo" : "pauseVideo", args: [] }), "https://www.youtube-nocookie.com");
+      } catch (_) {}
+    }
   }
 
   function scheduleYtDockScrollSync() {
