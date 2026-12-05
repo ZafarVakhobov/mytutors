@@ -1571,17 +1571,7 @@
   </div>
 
 
-  <!-- ФИКСИРОВАННАЯ КНОПКА ЧАТА И ЗАДАНИЙ (В ПРАВОМ НИЖНЕМ УГЛУ) -->
-  <div class="floating-chat-launcher hidden" id="floatingChatLauncher">
-    <button type="button" class="chat-launcher-btn" id="chatLauncherBtn" onclick="toggleChatDrawer(true)" data-i18n-title="chat_btn_title" title="Открыть чат и задания">
-      <span class="chat-pulse-dot hidden" id="chatLauncherPulse"></span>
-      <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 14l-3 -3h-7a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1h9a1 1 0 0 1 1 1v10"/><path d="M14 15v2a1 1 0 0 1 -1 1h-7l-3 3v-10a1 1 0 0 1 1 -1h2"/></svg>
-      <span class="chat-launcher-label" data-i18n="chat_btn_label">Чат и Задания</span>
-      <span class="chat-launcher-badge hidden" id="chatLauncherBadge">0</span>
-    </button>
-  </div>
-
-  <!-- ВЫДВИЖНОЕ ОКНО ЧАТОВ И ЗАДАНИЙ (СВАЙП СПРАВА НАЛЕВО) -->
+  <!-- ОКНО ЧАТОВ И ЗАДАНИЙ ОТКРЫВАЕТСЯ ИЗ НИЖНЕЙ ПАНЕЛИ ИНСТРУМЕНТОВ -->
   <div class="chat-drawer-backdrop hidden" id="chatDrawerBackdrop" onclick="toggleChatDrawer(false)"></div>
   <aside class="chat-drawer" id="chatDrawer" aria-hidden="true">
     <!-- Верхняя шапка окна чата -->
