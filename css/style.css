@@ -793,6 +793,17 @@ body.dark .pill-sm.active { background: var(--accent); }
   padding-bottom: 15px;
 }
 
+.vol-filter-pill-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.vol-filter-pill-wrap .social-filter-category-delete {
+  width: 26px;
+  height: 26px;
+}
+
 .subtab-btn {
   display: inline-flex;
   align-items: center;
