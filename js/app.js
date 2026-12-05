@@ -175,8 +175,8 @@ const I18N = {
     lbl_mon_cat: "Категория мониторинга",
     lbl_mon_custom: "Укажите категорию вручную",
     lbl_mon_note: "Первичная запись в дневнике",
-    hemis_desc: "Вставьте публичную ссылку на таблицу Google Sheets с данными студентов (доступ «Все, у кого есть ссылка — Читатель») или загрузите файл Excel / CSV.",
-    lbl_hemis_url: "Публичная ссылка на Google Sheets",
+    hemis_desc: "Вставьте ссылку на Google Sheets с данными студентов: настроенную таблицу портал прочитает через защищённый Worker. Также можно загрузить файл Excel / CSV.",
+    lbl_hemis_url: "Ссылка на Google Sheets",
     btn_load_gsheet: "Загрузить",
     lbl_hemis_bulk: "Пакетный импорт списка студентов",
     btn_import_db: "Импортировать в базу",
@@ -443,8 +443,8 @@ const I18N = {
     lbl_mon_cat: "Monitoring toifasi",
     lbl_mon_custom: "Toifani qölda kiriting",
     lbl_mon_note: "Kundalikdagi dastlabki qayd",
-    hemis_desc: "Talabalar ma’lumotlari joylaşgan oçiq Google Sheets havolasini kiriting («Havolaga ega har kim — Öquvçi» ruxsati bilan) yoki Excel / CSV fayl yuklang.",
-    lbl_hemis_url: "Google Sheets oçiq havolasi",
+    hemis_desc: "Talabalar ma’lumotlari joylaşgan Google Sheets havolasini kiriting: portal jadvalni himoyalangan Worker orqali öqiydi. Excel / CSV faylni ham yuklash mumkin.",
+    lbl_hemis_url: "Google Sheets havolasi",
     btn_load_gsheet: "Yuklaş",
     lbl_hemis_bulk: "Talabalar röyxatini ommaviy import qiliş",
     btn_import_db: "Bazaga import qiliş",
@@ -24461,8 +24461,38 @@ function convertGvizDateValue(val) {
   return `${y}-${mo}-${d}`;
 }
 
+const PORTAL_PRIVATE_SHEETS_ID = "1hMK0TDS-sQFB92yQM2o3kWQSmXXGNysKAqx8f8HK-1Q";
+
+async function fetchPrivateGoogleSheetTabViaWorker({ gid = "", sheetName = "" } = {}) {
+  if (!sessionToken) throw new Error("WORKER_SESSION_REQUIRED");
+  const workerBase = String(TELEGRAM_WORKER_URL || "").replace(/\/+$/, "");
+  if (!workerBase) throw new Error("WORKER_URL_MISSING");
+  const endpoint = new URL(`${workerBase}/sheets`);
+  if (gid) endpoint.searchParams.set("gid", String(gid));
+  else endpoint.searchParams.set("sheet", sheetName || "Talabalar");
+
+  const response = await fetch(endpoint.toString(), {
+    method: "GET",
+    headers: { "Authorization": `Bearer ${sessionToken}`, "Accept": "application/json" },
+    cache: "no-store"
+  });
+  if (response.status === 401) throw new Error("WORKER_UNAUTHORIZED");
+  if (!response.ok) throw new Error(`WORKER_SHEETS_HTTP_${response.status}`);
+  const payload = await response.json();
+  if (!payload || payload.ok !== true || !Array.isArray(payload.rows)) {
+    throw new Error("WORKER_SHEETS_BAD_RESPONSE");
+  }
+  return payload.rows;
+}
+
 function fetchGoogleSheetViaJsonp(sheetId, gid, sheetName = "") {
   return new Promise((resolve, reject) => {
+    if (String(sheetId) === PORTAL_PRIVATE_SHEETS_ID) {
+      fetchPrivateGoogleSheetTabViaWorker({ gid, sheetName })
+        .then(resolve)
+        .catch(reject);
+      return;
+    }
     const cbName = `__mtGvizCb_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     const script = document.createElement("script");
     let settled = false;
@@ -24561,6 +24591,13 @@ async function fetchGoogleSheetRows(rawUrl) {
   const info = parseGoogleSheetsUrlInfo(rawUrl);
   if (!info) {
     throw new Error("INVALID_URL");
+  }
+
+  if (info.type === "standard" && info.sheetId === PORTAL_PRIVATE_SHEETS_ID) {
+    return fetchPrivateGoogleSheetTabViaWorker({
+      gid: info.gid,
+      sheetName: info.gid ? "" : "Talabalar"
+    });
   }
 
   const tryFetchCsv = async (csvUrl) => {
@@ -24775,7 +24812,7 @@ async function loadStudentsFromGoogleSheetUrl() {
   const rawUrl = (urlInp ? urlInp.value : "").trim();
 
   if (!rawUrl) {
-    showToast(t("Вставьте публичную ссылку на Google Sheets", "Google Sheets oçiq havolasini kiriting"));
+    showToast(t("Вставьте ссылку на Google Sheets", "Google Sheets havolasini kiriting"));
     if (urlInp) urlInp.focus();
     return;
   }
@@ -24806,9 +24843,15 @@ async function loadStudentsFromGoogleSheetUrl() {
     }
   } catch (err) {
     console.error("Google Sheets import error:", err);
-    const msg = err && err.message === "ACCESS_DENIED"
-      ? t("Таблица закрыта! Откройте доступ в Google Sheets: «Все, у кого есть ссылка — Читатель».", "Jadval yopiq! Google Sheets da «Havolaga ega har kim — Öquvçi» ruxsatini yoqing.")
-      : t("Не удалось загрузить Google Sheets. Проверьте ссылку и публичный доступ («Читатель»).", "Google Sheets ni yuklab bölmadi. Havola va oçiq ruxsat («Öquvçi») borligini tekşiring.");
+    const info = parseGoogleSheetsUrlInfo(rawUrl);
+    const privateSheet = info && info.type === "standard" && info.sheetId === PORTAL_PRIVATE_SHEETS_ID;
+    const msg = err && err.message === "WORKER_UNAUTHORIZED"
+      ? t("Сессия портала истекла. Войдите снова и повторите импорт.", "Portal seansi muddati tugadi. Qayta kiring va importni yana bajaring.")
+      : privateSheet
+        ? t("Не удалось прочитать таблицу через Worker. Проверьте его настройки, вход в портал и доступ служебного аккаунта к таблице.", "Jadvalni Worker orqali öqib bölmadi. Worker sozlamalari, portal seansi va xizmat akkauntining jadvalga ruxsatini tekşiring.")
+        : err && err.message === "ACCESS_DENIED"
+          ? t("У этой таблицы нет доступа для импорта. Проверьте её настройки Google Sheets.", "Bu jadvalni import qiliş uçun ruxsat yöq. Google Sheets sozlamalarini tekşiring.")
+          : t("Не удалось загрузить Google Sheets. Проверьте ссылку и доступ к таблице.", "Google Sheets ni yuklab bölmadi. Havola va jadvalga ruxsatni tekşiring.");
     if (statusEl) statusEl.textContent = msg;
     showToast(msg);
   } finally {
