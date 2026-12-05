@@ -21421,6 +21421,62 @@ function logAuditAction(type, target, details = "", metadata = {}) {
 let _activityFeedStudentQuery = "";
 let _activityFeedActorId = "all";
 
+function isMonitoringActivityItem(item) {
+  return !!item && (
+    item.entityType === "monitoring" ||
+    item.type === "monitoring_archive" ||
+    /monitoring/i.test(String(item.details || ""))
+  );
+}
+
+function resolveActivityFeedStudent(item) {
+  if (!item) return null;
+  const students = appState.students || [];
+  if (item.studentId) {
+    const byId = students.find(student => String(student.id) === String(item.studentId));
+    if (byId) return byId;
+  }
+
+  const normalize = value => String(value || "").replace(/\s+/g, " ").trim().toLocaleLowerCase();
+  const target = normalize(item.target);
+  const studentName = normalize(item.studentName);
+  if (target) {
+    const exactCard = students.find(student => normalize(`${student.name} (${student.group || ""})`) === target);
+    if (exactCard) return exactCard;
+  }
+
+  const name = studentName || target.replace(/\s*\([^)]*\)\s*$/, "");
+  if (!name) return null;
+  const sameName = students.filter(student => normalize(student.name) === name);
+  if (sameName.length === 1) return sameName[0];
+
+  if (target && sameName.length > 1) {
+    const groupMatch = sameName.find(student => target === normalize(`${student.name} (${student.group || ""})`));
+    if (groupMatch) return groupMatch;
+  }
+  return null;
+}
+
+function resolveActivityFeedMonitoringRecord(item, student = null) {
+  if (!item || !isMonitoringActivityItem(item)) return null;
+  const records = appState.monitoring || [];
+  if (item.entityId) {
+    const byId = records.find(record => String(record.id) === String(item.entityId));
+    if (byId) return byId;
+  }
+
+  const linkedStudent = student || resolveActivityFeedStudent(item);
+  let matches = records.filter(record => linkedStudent
+    ? String(record.studentId) === String(linkedStudent.id)
+    : normalizeTutorMatchKey(record.studentName || "") === normalizeTutorMatchKey(item.studentName || item.target || ""));
+  if (matches.length > 1) {
+    const details = String(item.details || "").toLocaleLowerCase();
+    const categoryMatches = matches.filter(record => record.category && details.includes(String(record.category).toLocaleLowerCase()));
+    if (categoryMatches.length) matches = categoryMatches;
+  }
+  return matches.length === 1 ? matches[0] : null;
+}
+
 function renderRecentActivityFeed() {
   const container = document.getElementById("activityFeedContainer");
   if (!container || !currentUser) return;
@@ -21429,7 +21485,7 @@ function renderRecentActivityFeed() {
   const scopedIds = new Set((getRoleScopedStudents() || []).map(s => String(s.id)));
   const items = isLeadershipRole()
     ? allItems
-    : allItems.filter(item => item.actorId === currentUser.id || (item.studentId && scopedIds.has(String(item.studentId))));
+    : allItems.filter(item => item.actorId === currentUser.id || scopedIds.has(String(item.studentId || resolveActivityFeedStudent(item)?.id || "")));
   const actorIds = [...new Set(items.map(item => item.actorId).filter(Boolean))];
   if (_activityFeedActorId !== "all" && !actorIds.includes(_activityFeedActorId)) _activityFeedActorId = "all";
   const actorUsers = actorIds.map(id => (appState.users || []).find(u => u.id === id) || items.find(item => item.actorId === id))
@@ -21446,11 +21502,10 @@ function renderRecentActivityFeed() {
     delete: t("Удаление записи", "Qayd öçirildi")
   };
   const rows = items.map(item => {
-    const relatedMonitoring = item.entityType === "monitoring"
-      ? (appState.monitoring || []).find(rec => rec.id === item.entityId)
-      : null;
-    const studentName = String(item.studentName || relatedMonitoring?.studentName || item.target || "").trim();
-    const entityName = item.entityType === "monitoring" && relatedMonitoring
+    const relatedStudent = resolveActivityFeedStudent(item);
+    const relatedMonitoring = resolveActivityFeedMonitoringRecord(item, relatedStudent);
+    const studentName = String(item.studentName || relatedMonitoring?.studentName || relatedStudent?.name || item.target || "").trim();
+    const entityName = isMonitoringActivityItem(item) && relatedMonitoring
       ? `${studentName} · ${getLabelFromDict(MONITORING_CATEGORIES, relatedMonitoring.category)}`
       : studentName;
     const studentText = `${studentName} ${item.details || ""} ${item.target || ""}`.trim();
@@ -21461,7 +21516,7 @@ function renderRecentActivityFeed() {
     const content = `<span class="activity-feed-main"><strong>${escapeHtml(title)}</strong>${entityName ? `<span class="activity-feed-entity" style="color:var(--text); font-size:12.5px; font-weight:700;">${escapeHtml(entityName)}</span>` : ""}<span>${escapeHtml(item.details || item.target || "")}</span></span><span class="activity-feed-meta"><span>${escapeHtml(actorName)}</span><time>${escapeHtml(when)}</time></span>`;
     const freshClass = Number(item.ts) && Date.now() - Number(item.ts) < 10000 ? " is-fresh" : "";
     const sharedAttrs = `class="activity-feed-item${freshClass}" data-activity-actor="${escapeHtml(actorId)}" data-activity-student="${escapeHtml(studentText.toLocaleLowerCase())}"`;
-    const canOpen = item.type !== "delete" && (relatedMonitoring || item.studentId);
+    const canOpen = item.type !== "delete" && (relatedMonitoring || relatedStudent);
     const clickAction = `openActivityFeedItem('${escapeJsAttr(item.id)}')`;
     return canOpen
       ? `<button type="button" ${sharedAttrs} onclick="${clickAction}">${content}<span class="activity-feed-open">${t("Открыть", "Oçiş")}</span></button>`
@@ -21495,11 +21550,13 @@ function renderRecentActivityFeed() {
 function openActivityFeedItem(itemId) {
   const item = (appState.auditLog || []).find(entry => entry.id === itemId);
   if (!item || item.type === "delete") return;
-  if (item.entityType === "monitoring" && item.entityId && (appState.monitoring || []).some(rec => rec.id === item.entityId)) {
-    jumpToDiaryRecord("monitoring", item.entityId);
+  const student = resolveActivityFeedStudent(item);
+  const monitoring = resolveActivityFeedMonitoringRecord(item, student);
+  if (monitoring) {
+    jumpToDiaryRecord("monitoring", monitoring.id);
     return;
   }
-  if (item.studentId) openStudentModal(item.studentId);
+  if (student) openStudentModal(student.id);
 }
 
 function filterRecentActivityFeed() {
