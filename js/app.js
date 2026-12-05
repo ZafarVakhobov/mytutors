@@ -2516,13 +2516,35 @@ function renderDashboard() {
 
   renderDistModeSelect();
   renderCharts();
-  renderAttentionAlerts();
-  renderBirthdaysWidget();
-  renderVisitPhotosFeed();
-  renderInspectionPlanWidget();
-  renderRiskTrafficLight();
-  renderTutorKpiRating();
-  renderKpiHistoryChart();
+  // Изолируем динамические виджеты: ошибка в одном не должна обрывать
+  // построение остальных панелей дашборда.
+  [
+    ["attentionAlertsContainer", renderAttentionAlerts],
+    ["birthdaysWidgetContainer", renderBirthdaysWidget],
+    ["visitPhotosFeedContainer", renderVisitPhotosFeed],
+    ["inspectionPlanContainer", renderInspectionPlanWidget],
+    ["riskTrafficLightContainer", renderRiskTrafficLight],
+    ["tutorKpiRatingContainer", renderTutorKpiRating],
+    ["kpiHistoryChartContainer", renderKpiHistoryChart]
+  ].forEach(([containerId, renderWidget]) => {
+    try {
+      renderWidget();
+    } catch (error) {
+      console.error(`[MyTutors dashboard] Ошибка виджета ${containerId}:`, error);
+      const container = document.getElementById(containerId);
+      if (container) {
+        container.innerHTML = `
+          <div class="bento-card" role="status">
+            <div class="card-head" style="margin-bottom:0;">
+              <div>
+                <h3 class="card-title">${t("Не удалось загрузить виджет", "Vidjetni yuklab bo‘lmadi")}</h3>
+                <p class="card-sub">${t("Остальные панели дашборда продолжают работать. Подробности записаны в консоль браузера.", "Qolgan boshqaruv paneli vidjetlari ishlashda davom etadi. Batafsil ma’lumot brauzer konsoliga yozildi.")}</p>
+              </div>
+            </div>
+          </div>`;
+      }
+    }
+  });
   applyLeadershipCollapsibleWidgets();
 }
 
@@ -28634,3 +28656,5 @@ if (document.readyState === "loading") {
 } else {
   initFestiveFeaturesSystem();
 }
+
+
