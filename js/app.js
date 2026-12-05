@@ -15518,6 +15518,17 @@ function escapeJsAttr(str) {
     .replace(/"/g, "&quot;");
 }
 
+// Экранирование данных перед вставкой в HTML-шаблоны. Используется
+// в виджетах дашборда и предпросмотре синхронизации Google Sheets.
+function escapeHtml(value) {
+  return String(value === undefined || value === null ? "" : value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/\"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 function getAllSocialCategories() {
   const deletedSet = new Set(appState.deletedCustomSocialCategories || []);
   const baseVals = new Set(SOCIAL_CATEGORIES.map(c => c.value));
