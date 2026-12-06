@@ -366,9 +366,8 @@
   }
 
   function buildAutoImportReview(rows) {
-    const fillableFields = ["phone", "email", "birthDate", "pinfl", "hemisId", "passport", "passportExpiry",
-      "foreignPassport", "foreignPassportExpiry", "region", "homeAddress", "tutorId", "family", "languages", "volunteer"];
     const reviewRows = [];
+    let skippedCount = 0;
     const preparedRows = (rows || []).map(rawRow => ({
       rawRow,
       parsed: typeof parseRowToImportedStudent === "function" ? parseRowToImportedStudent(rawRow, { registerCustom: false }) : null
@@ -389,26 +388,25 @@
         reviewRows.push({ name: parsed.name, group: parsed.group || "", type: "ambiguous", fields: [], reason: tr("Несколько карточек подходят по HEMIS ID / PINFL", "HEMIS ID / PINFL böyiça bir neçta karta mos keldi") });
         return;
       }
-      const fields = match.student
-        ? fillableFields.filter(field => isExistingValueEmpty(match.student[field]) && hasIncomingValue(parsed[field]) &&
-            !(Array.isArray(match.student.googleSheetClearedFields) && match.student.googleSheetClearedFields.includes(field)))
-        : Object.keys(IMPORT_FIELD_LABELS).filter(field => hasIncomingValue(parsed[field]) || (field === "photo" && rawRow.__resolvedPhotoUrl));
+      if (match.student) {
+        skippedCount++;
+        return;
+      }
+      const fields = Object.keys(IMPORT_FIELD_LABELS).filter(field => hasIncomingValue(parsed[field]) || (field === "photo" && rawRow.__resolvedPhotoUrl));
       const labeledFields = fields.map(field => IMPORT_FIELD_LABELS[field] || field);
       labeledFields.push(...getNewImportedOptionLabels(parsed));
-      if (rawRow.__resolvedPhotoUrl && !match.student?.photo && !fields.includes("photo") &&
-        !(Array.isArray(match.student?.googleSheetClearedFields) && match.student.googleSheetClearedFields.includes("photo"))) labeledFields.push(IMPORT_FIELD_LABELS.photo);
       if (!labeledFields.length) return;
       reviewRows.push({
         name: parsed.name,
         group: parsed.group || "",
-        type: match.student ? "update" : "new",
+        type: "new",
         fields: labeledFields
       });
     });
     return {
       rows: reviewRows,
       added: reviewRows.filter(row => row.type === "new").length,
-      updated: reviewRows.filter(row => row.type === "update").length,
+      skipped: skippedCount,
       ambiguous: reviewRows.filter(row => row.type === "ambiguous").length
     };
   }
@@ -438,7 +436,7 @@
       if (options.approved !== true) {
         const review = buildAutoImportReview(mergedRows);
         try { localStorage.setItem(LAST_SYNC_KEY, new Date().toISOString()); } catch (_) {}
-        if (review.rows.length) {
+        if (review.added > 0) {
           _pendingRowsForReview = mergedRows;
           _pendingReviewSummary = review;
           if (silent && typeof window.queueGoogleSheetAutoImportReview === "function") {
@@ -451,13 +449,12 @@
           if (!silent && typeof showToast === "function") {
             showToast(tr("Найдены изменения в таблице — проверьте предпросмотр", "Jadvalda o‘zgarishlar topildi — oldindan körişni tekşiring"));
           }
-          return { ok: true, pendingReview: true, added: review.added, updated: review.updated, ambiguous: review.ambiguous };
+          return { ok: true, pendingReview: true, added: review.added, skipped: review.skipped, updated: 0, ambiguous: review.ambiguous };
         }
-        return { ok: true, added: 0, updated: 0, ambiguous: 0 };
+        return { ok: true, added: 0, skipped: review.skipped, updated: 0, ambiguous: review.ambiguous };
       }
 
       let addedCount = 0;
-      let updatedFieldsCount = 0;
       let photosUploadedCount = 0;
       const touchedTutorIds = new Set();
       const customCategoriesBefore = new Set(appState.customSocialCategories || []);
@@ -477,28 +474,34 @@
         if (!previewParsed || !previewParsed.name) continue;
         const importKey = previewParsed.hemisId ? `h:${previewParsed.hemisId}` : (previewParsed.pinfl ? `p:${previewParsed.pinfl}` : `n:${normKeyStr(previewParsed.name)}|${normKeyStr(previewParsed.group)}`);
         if (importKeyCounts.get(importKey) > 1) continue;
+        const parsedPreview = typeof parseRowToImportedStudent === "function" ? parseRowToImportedStudent(rawRow, { registerCustom: false }) : null;
+        if (!parsedPreview || !parsedPreview.name) continue;
+        const match = findExistingStudentMatch(parsedPreview);
+        if (match.ambiguous || match.student) continue;
+
+        // Register imported custom filters only for genuinely new cards.
         const parsed = typeof parseRowToImportedStudent === "function" ? parseRowToImportedStudent(rawRow) : null;
         if (!parsed || !parsed.name) continue;
 
         const photoDriveUrl = rawRow.__resolvedPhotoUrl || "";
-        const match = findExistingStudentMatch(parsed);
-        if (match.ambiguous) continue;
-        const existing = match.student;
+        // Новый студент из Google Формы
+        let r2PhotoUrl = "";
+        if (photoDriveUrl) {
+          r2PhotoUrl = await downloadCropAndUploadPhotoToR2(photoDriveUrl);
+          if (r2PhotoUrl) photosUploadedCount++;
+        }
 
-        if (!existing) {
-          // Новый студент из Google Формы
-          let r2PhotoUrl = "";
-          if (photoDriveUrl) {
-            r2PhotoUrl = await downloadCropAndUploadPhotoToR2(photoDriveUrl);
-            if (r2PhotoUrl) photosUploadedCount++;
-          }
-
-          const hType = parsed.housingType || "own";
-          const newRecord = {
+        const hType = parsed.housingType || "own";
+        const groupAlreadyHasLeader = (appState.students || []).some(student =>
+          student && student.isLeader && (typeof normalizeGroupCode === "function"
+            ? normalizeGroupCode(student.group) === normalizeGroupCode(parsed.group)
+            : String(student.group || "").trim().toUpperCase() === String(parsed.group || "").trim().toUpperCase())
+        );
+        const newRecord = {
             id: `gform_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 5)}`,
             name: parsed.name,
             group: parsed.group || "TR-101",
-            isLeader: parsed.isLeader === true,
+            isLeader: parsed.isLeader === true && !groupAlreadyHasLeader,
             isQalqon: hType === "dorm" && parsed.isQalqon === true,
             course: parsed.course || "1",
             gender: parsed.gender || "М",
@@ -541,65 +544,11 @@
             social: Array.isArray(parsed.social) ? parsed.social : [],
             volunteer: Array.isArray(parsed.volunteer) ? parsed.volunteer : [],
             languages: Array.isArray(parsed.languages) ? parsed.languages : []
-          };
+        };
 
-          appState.students.unshift(newRecord);
-          addedCount++;
-          if (newRecord.tutorId) touchedTutorIds.add(newRecord.tutorId);
-        } else {
-          // Существующий студент: бережно заполняем только пустые поля и отсутствующее фото
-          let changed = false;
-          const protectedFields = new Set(Array.isArray(existing.googleSheetClearedFields)
-            ? existing.googleSheetClearedFields
-            : []);
-
-          if (!protectedFields.has("photo") && !existing.photo && photoDriveUrl) {
-            const r2PhotoUrl = await downloadCropAndUploadPhotoToR2(photoDriveUrl);
-            if (r2PhotoUrl) {
-              existing.photo = r2PhotoUrl;
-              photosUploadedCount++;
-              changed = true;
-            }
-          }
-
-          const fillIfEmpty = (field, val) => {
-            if (!protectedFields.has(field) && !existing[field] && val) {
-              existing[field] = val;
-              changed = true;
-            }
-          };
-
-          fillIfEmpty("phone", parsed.phone);
-          fillIfEmpty("email", parsed.email);
-          fillIfEmpty("birthDate", parsed.birthDate);
-          fillIfEmpty("pinfl", parsed.pinfl);
-          fillIfEmpty("hemisId", parsed.hemisId);
-          fillIfEmpty("passport", parsed.passport);
-          fillIfEmpty("passportExpiry", parsed.passportExpiry);
-          fillIfEmpty("foreignPassport", parsed.foreignPassport);
-          fillIfEmpty("foreignPassportExpiry", parsed.foreignPassportExpiry);
-          fillIfEmpty("region", parsed.region);
-          fillIfEmpty("homeAddress", parsed.homeAddress);
-          fillIfEmpty("tutorId", parsed.tutorId);
-
-          if (!protectedFields.has("family") && (!existing.family || !existing.family.length) && Array.isArray(parsed.family) && parsed.family.length) {
-            existing.family = parsed.family;
-            changed = true;
-          }
-          if (!protectedFields.has("languages") && (!existing.languages || !existing.languages.length) && Array.isArray(parsed.languages) && parsed.languages.length) {
-            existing.languages = parsed.languages;
-            changed = true;
-          }
-          if (!protectedFields.has("volunteer") && (!existing.volunteer || !existing.volunteer.length) && Array.isArray(parsed.volunteer) && parsed.volunteer.length) {
-            existing.volunteer = parsed.volunteer;
-            changed = true;
-          }
-
-          if (changed) {
-            updatedFieldsCount++;
-            if (existing.tutorId) touchedTutorIds.add(existing.tutorId);
-          }
-        }
+        appState.students.unshift(newRecord);
+        addedCount++;
+        if (newRecord.tutorId) touchedTutorIds.add(newRecord.tutorId);
       }
 
       const customCategoriesAddedCount = (appState.customSocialCategories || [])
@@ -609,7 +558,7 @@
         localStorage.setItem(LAST_SYNC_KEY, new Date().toISOString());
       } catch (_) {}
 
-      if (addedCount > 0 || updatedFieldsCount > 0 || photosUploadedCount > 0 || customCategoriesAddedCount > 0) {
+      if (addedCount > 0 || photosUploadedCount > 0 || customCategoriesAddedCount > 0) {
         if (typeof saveState === "function") saveState();
         if (typeof syncSpecificTutorFolder === "function") {
           touchedTutorIds.forEach(tid => syncSpecificTutorFolder(tid));
@@ -627,9 +576,6 @@
           if (customCategoriesAddedCount > 0) {
             parts.push(`${tr("новых категорий", "yangi toifalar")}: +${customCategoriesAddedCount}`);
           }
-          if (!parts.length && updatedFieldsCount > 0) {
-            parts.push(`${tr("обновлено анкет", "yangilangan anketalar")}: ${updatedFieldsCount}`);
-          }
           showToast(
             `${tr("Автоимпорт Google Forms", "Google Forms avtoimporti")}: ${parts.join(", ")}`
           );
@@ -641,7 +587,7 @@
       return {
         ok: true,
         added: addedCount,
-        updated: updatedFieldsCount,
+        updated: 0,
         photosUpdated: photosUploadedCount
       };
     } catch (err) {
