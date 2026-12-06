@@ -179,7 +179,7 @@ const I18N = {
     lbl_hemis_url: "Ссылка на Google Sheets",
     btn_load_gsheet: "Загрузить",
     lbl_hemis_bulk: "Пакетный импорт списка студентов",
-    btn_import_db: "Импортировать в базу",
+    btn_import_db: "Добавить новые анкеты",
     btn_summary_excel: "Сводный отчёт",
     btn_monthly_docx: "Отчёт DOCX",
     lbl_birth_date: "Дата рождения",
@@ -447,7 +447,7 @@ const I18N = {
     lbl_hemis_url: "Google Sheets havolasi",
     btn_load_gsheet: "Yuklaş",
     lbl_hemis_bulk: "Talabalar röyxatini ommaviy import qiliş",
-    btn_import_db: "Bazaga import qiliş",
+    btn_import_db: "Yangi anketalarni qoşiş",
     btn_summary_excel: "Yiğma hisobot",
     btn_monthly_docx: "Oylik DOCX",
     lbl_birth_date: "Tuğilgan sana",
@@ -5982,13 +5982,18 @@ const GSHEET_IMPORT_URL_KEY = "mytutors_gsheet_import_url_v1";
 let _pendingGoogleSheetAutoReview = null;
 
 function renderGoogleSheetAutoImportReview(review) {
-  _pendingGoogleSheetAutoReview = review || null;
+  const reviewData = review || null;
+  _pendingGoogleSheetAutoReview = reviewData && !reviewData.warningOnly ? reviewData : null;
   const box = document.getElementById("hemisAutoDiffPreviewBox");
-  if (!_pendingGoogleSheetAutoReview || !Array.isArray(_pendingGoogleSheetAutoReview.rows)) return;
-  const rows = _pendingGoogleSheetAutoReview.rows;
+  if (!reviewData || !Array.isArray(reviewData.rows)) return;
+  const importButton = document.getElementById("hemisImportConfirmBtn");
+  if (importButton && !reviewData.warningOnly) {
+    importButton.textContent = t("Добавить новые анкеты", "Yangi anketalarni qoşiş");
+    importButton.disabled = !(reviewData.added > 0);
+  }
+  const rows = reviewData.rows;
   const sections = [
     { type: "new", title: t("Новые карточки", "Yangi kartalar") },
-    { type: "update", title: t("Будут заполнены пустые поля", "Boş maydonlar töldiriladi") },
     { type: "ambiguous", title: t("Нужно проверить вручную — эти строки не импортируются", "Qölda tekşiriş kerak — bu qatorlar import qilinmaydi") }
   ];
   const content = sections.map(section => {
@@ -5996,16 +6001,12 @@ function renderGoogleSheetAutoImportReview(review) {
     if (!items.length) return "";
     return `<section class="gsheet-review-section"><h4>${section.title} <span>${items.length}</span></h4><div class="gsheet-review-list">${items.map(row => `
       <details class="gsheet-review-row ${row.type === "ambiguous" ? "is-ambiguous" : ""}">
-        <summary><strong>${escapeHtml(row.name || "—")}</strong><span>${escapeHtml(row.group || "")}</span><small>${row.type === "ambiguous" ? t("Совпадение неоднозначно", "Moslik aniq emas") : `${row.fields.length} ${t("полей", "maydon")}`}</small></summary>
-        <div class="gsheet-review-fields">${row.type === "ambiguous" ? `<em>${escapeHtml(row.reason || "")}</em>` : row.fields.map(field => `<span>${escapeHtml(field)}</span>`).join("")}</div>
+        <summary><strong>${escapeHtml(row.name || "—")}</strong><span>${escapeHtml(row.group || "")}</span><small>${row.type === "ambiguous" ? t("Совпадение неоднозначно", "Moslik aniq emas") : row.type === "existing" ? t("пропущена", "ötkazildi") : `${row.fields.length} ${t("полей", "maydon")}`}</small></summary>
+        <div class="gsheet-review-fields">${row.type === "ambiguous" ? `<em>${escapeHtml(row.reason || "")}</em>` : row.type === "existing" ? `<span>${t("Данные существующей анкеты не изменятся", "Mavjud anketa ma’lumotlari özgarmaydi")}</span>` : row.fields.map(field => `<span>${escapeHtml(field)}</span>`).join("")}</div>
       </details>`).join("")}</div></section>`;
   }).join("");
-  const summary = `${t("Новые карточки", "Yangi kartalar")}: ${_pendingGoogleSheetAutoReview.added || 0} · ${t("пополнение карточек", "kartalarni töldiriş")}: ${_pendingGoogleSheetAutoReview.updated || 0} · ${t("неоднозначные", "aniq emas")}: ${_pendingGoogleSheetAutoReview.ambiguous || 0}`;
-  const canApply = !_pendingGoogleSheetAutoReview.warningOnly && ((_pendingGoogleSheetAutoReview.added || 0) + (_pendingGoogleSheetAutoReview.updated || 0) > 0);
-  const action = canApply
-    ? `<button type="button" class="btn-orange sm" onclick="confirmGoogleSheetAutoImportReview()">${t("Применить безопасные изменения", "Xavfsiz o‘zgarishlarni qöllash")}</button>`
-    : `<div><span class="st-meta">${t("Исправьте или уточните эти строки в таблице, затем проверьте снова.", "Jadvaldagi ushbu qatorlarni aniqlashtirib, qayta tekşiring.")}</span><button type="button" class="btn-export sm" style="margin-left:8px;" onclick="retryGoogleSheetAutoImportReview()">${t("Проверить снова", "Qayta tekşirish")}</button></div>`;
-  const html = `<div class="hemis-diff-card gsheet-review-card"><div class="gsheet-review-head"><div><strong>${t("Предпросмотр Google Sheets", "Google Sheets oldindan körişi")}</strong><div class="st-meta">${summary}</div></div>${action}</div>${content}<p class="st-meta">${t("Заполняются только пустые поля; неоднозначные совпадения пропускаются. Ваши заполненные данные на сайте сохраняются.", "Faqat boş maydonlar töldiriladi; aniq böImagan mosliklar ötkazib yuboriladi. Saytdagi mavjud ma’lumotlaringiz saqlanadi.")}</p></div>`;
+  const summary = `${t("Новые анкеты", "Yangi anketalar")}: ${reviewData.added || 0} · ${t("уже есть — пропущены", "bazoda bor — ötkazildi")}: ${reviewData.skipped || 0} · ${t("неоднозначные", "aniq emas")}: ${reviewData.ambiguous || 0}`;
+  const html = `<div class="hemis-diff-card gsheet-review-card"><div class="gsheet-review-head"><div><strong>${t("Предпросмотр Google Sheets", "Google Sheets oldindan körişi")}</strong><div class="st-meta">${summary}</div></div></div>${content}<p class="st-meta">${t("Будут добавлены только новые анкеты. Все существующие анкеты останутся без изменений; неоднозначные совпадения пропускаются.", "Faqat yangi anketalar qoşiladi. Mavjud anketalar özgarishsiz qoldiriladi; aniq böImagan mosliklar ötkaziladi.")}</p></div>`;
   if (box) { box.innerHTML = html; box.classList.remove("hidden"); }
 
   let notice = document.getElementById("googleSheetReviewNotice");
@@ -6034,6 +6035,8 @@ function clearGoogleSheetAutoImportReview() {
   if (box) { box.innerHTML = ""; box.classList.add("hidden"); }
   const notice = document.getElementById("googleSheetReviewNotice");
   if (notice) notice.classList.add("hidden");
+  const importButton = document.getElementById("hemisImportConfirmBtn");
+  if (importButton) importButton.disabled = false;
 }
 function showGoogleSheetAutoImportAmbiguities(review) {
   const unresolved = (review && Array.isArray(review.rows) ? review.rows : []).filter(row => row.type === "ambiguous");
@@ -6061,6 +6064,8 @@ function openHemisImportModal() {
     box.innerHTML = "";
     box.classList.add("hidden");
   }
+  const importButton = document.getElementById("hemisImportConfirmBtn");
+  if (importButton && !_pendingGoogleSheetAutoReview && !_pendingHemisDiff) importButton.disabled = false;
   modal.classList.remove("hidden");
   if (_pendingGoogleSheetAutoReview) renderGoogleSheetAutoImportReview(_pendingGoogleSheetAutoReview);
 }
@@ -24784,7 +24789,7 @@ function prepareImportedRowsDiffPreview(rows, sourceLabel) {
 
   const existing = appState.students || [];
   const toAdd = [];
-  const toUpdate = [];
+  const alreadyExists = [];
   const ambiguous = [];
   const incomingKeys = new Set();
   const tutorDistribution = new Map();
@@ -24805,22 +24810,20 @@ function prepareImportedRowsDiffPreview(rows, sourceLabel) {
       return;
     }
 
-    const trObj = (appState.users || []).find(u => u && u.id === parsed.tutorId);
-    const trLabel = trObj ? trObj.name : t("Без тютора", "Tyutorsiz");
-    tutorDistribution.set(trLabel, (tutorDistribution.get(trLabel) || 0) + 1);
-
     const matchResult = resolveImportedStudentMatch(parsed, existing);
     if (matchResult.ambiguous) {
       ambiguous.push({ parsed, reason: t("Несколько карточек совпали по идентификаторам или Ф.И.О. и группе", "Identifikator yoki F.I.Ş. va guruh böyiça bir neçta karta mos keldi") });
     } else if (!matchResult.student) {
       toAdd.push(parsed);
+      const trObj = (appState.users || []).find(u => u && u.id === parsed.tutorId);
+      const trLabel = trObj ? trObj.name : t("Без тютора", "Tyutorsiz");
+      tutorDistribution.set(trLabel, (tutorDistribution.get(trLabel) || 0) + 1);
     } else {
-      const fields = getImportedDiffFields(parsed, matchResult.student);
-      if (fields.length) toUpdate.push({ existingId: matchResult.student.id, parsed, fields });
+      alreadyExists.push({ parsed, existingId: matchResult.student.id });
     }
   });
 
-  if (!toAdd.length && !toUpdate.length && !ambiguous.length) {
+  if (!toAdd.length && !alreadyExists.length && !ambiguous.length) {
     showToast(t("В таблице не найдено заполненных строк студентов", "Jadvalda töldirilgan talaba qatorlari topilmadi"));
     return false;
   }
@@ -24832,7 +24835,12 @@ function prepareImportedRowsDiffPreview(rows, sourceLabel) {
     !incomingKeys.has(`${(s.name || "").toLowerCase()}|${normalizeGroupCode(s.group).toLowerCase()}`)
   ).length;
 
-  _pendingHemisDiff = { toAdd, toUpdate, ambiguous, fileName: sourceLabel };
+  _pendingHemisDiff = { toAdd, alreadyExists, ambiguous, fileName: sourceLabel };
+  const importButton = document.getElementById("hemisImportConfirmBtn");
+  if (importButton) {
+    importButton.textContent = t("Добавить новые анкеты", "Yangi anketalarni qoşiş");
+    importButton.disabled = toAdd.length === 0;
+  }
 
   const tutorSummaryHtml = [...tutorDistribution.entries()]
     .map(([tName, cnt]) => `<span class="badge-pill" style="font-size:11px;">${tName}: ${cnt}</span>`)
@@ -24846,7 +24854,7 @@ function prepareImportedRowsDiffPreview(rows, sourceLabel) {
         <div style="font-weight:800;">${t("Предпросмотр импорта", "Importni oldindan köriş")} (${sourceLabel})</div>
         <div class="hemis-diff-stats">
           <span class="badge-pill house">+ ${t("Новых студентов", "Yangi talabalar")}: ${toAdd.length}</span>
-          <span class="badge-pill">↻ ${t("Обновятся / дополнятся", "Yangilanadi / töldiriladi")}: ${toUpdate.length}</span>
+          <span class="badge-pill">✓ ${t("Уже есть — будут пропущены", "Bazoda bor — ötkaziladi")}: ${alreadyExists.length}</span>
           <span class="badge-pill rent">${t("Нет в таблице", "Jadvalda yöq")}: ${missingCount}</span>
           <span class="badge-pill">${t("Неоднозначные совпадения (пропущены)", "Aniq böImagan mosliklar (ötkazildi)")}: ${ambiguous.length}</span>
         </div>
@@ -24857,14 +24865,13 @@ function prepareImportedRowsDiffPreview(rows, sourceLabel) {
         <div class="gsheet-review-list import-review-list">
           ${[
             ...toAdd.map(p => ({ type:"new", name:p.name, group:p.group, fields:getImportedDiffFields(p) })),
-            ...toUpdate.map(x => ({ type:"update", name:x.parsed.name, group:x.parsed.group, fields:x.fields })),
+            ...alreadyExists.map(x => ({ type:"existing", name:x.parsed.name, group:x.parsed.group, fields:[] })),
             ...ambiguous.map(x => ({ type:"ambiguous", name:x.parsed.name, group:x.parsed.group, fields:[], reason:x.reason }))
           ].map(row => `<details class="gsheet-review-row ${row.type === "ambiguous" ? "is-ambiguous" : ""}">
-            <summary><strong>${escapeHtml(row.name || "—")}</strong><span>${escapeHtml(row.group || "")}</span><small>${row.type === "ambiguous" ? t("проверить вручную", "qölda tekşiring") : (row.type === "new" ? t("новая карточка", "yangi karta") : `${row.fields.length} ${t("полей к заполнению", "maydon töldiriladi")}`)}</small></summary>
-            <div class="gsheet-review-fields">${row.type === "ambiguous" ? `<em>${escapeHtml(row.reason)}</em>` : row.fields.map(field => `<span>${escapeHtml(field)}</span>`).join("")}</div>
+            <summary><strong>${escapeHtml(row.name || "—")}</strong><span>${escapeHtml(row.group || "")}</span><small>${row.type === "ambiguous" ? t("проверить вручную", "qölda tekşiring") : (row.type === "new" ? t("новая анкета", "yangi anketa") : row.type === "existing" ? t("уже есть — пропущена", "bazoda bor — ötkazildi") : `${row.fields.length} ${t("полей к заполнению", "maydon töldiriladi")}`)}</small></summary>
+            <div class="gsheet-review-fields">${row.type === "ambiguous" ? `<em>${escapeHtml(row.reason)}</em>` : row.type === "new" ? row.fields.map(field => `<span>${escapeHtml(field)}</span>`).join("") : row.type === "existing" ? `<span>${t("Данные существующей анкеты не изменятся", "Mavjud anketa ma’lumotlari özgarmaydi")}</span>` : row.fields.map(field => `<span>${escapeHtml(field)}</span>`).join("")}</div>
           </details>`).join("")}
         </div>
-        <button type="button" class="btn-orange sm" onclick="applyPendingHemisDiff()">${t("Применить импорт без дублей", "Dublikatsiz import qiliş")}</button>
       </div>
     `;
   }
@@ -24902,8 +24909,8 @@ async function loadStudentsFromGoogleSheetUrl() {
     const rows = await fetchGoogleSheetRows(rawUrl);
     const ok = prepareImportedRowsDiffPreview(rows, "Google Sheets");
     if (ok && statusEl) {
-      statusEl.textContent = `${t("Таблица загружена", "Jadval yuklandi")}: +${_pendingHemisDiff.toAdd.length} / ↻${_pendingHemisDiff.toUpdate.length}`;
-      showToast(t("Google Sheets загружен — проверьте предпросмотр и нажмите «Импортировать в базу»", "Google Sheets yuklandi — natijani tekşirib «Bazaga import qiliş» tugmasini bosing"));
+      statusEl.textContent = `${t("Таблица загружена", "Jadval yuklandi")}: +${_pendingHemisDiff.toAdd.length} / ${t("пропущено", "ötkazildi")}: ${_pendingHemisDiff.alreadyExists.length}`;
+      showToast(t("Google Sheets загружен — проверьте предпросмотр и нажмите «Добавить новые анкеты»", "Google Sheets yuklandi — oldindan körişni tekşirib «Yangi anketalarni qoşiş» tugmasini bosing"));
     } else if (statusEl) {
       statusEl.textContent = "";
     }
@@ -24946,7 +24953,7 @@ window.handleHemisExcelFile = function(file) {
       const ok = prepareImportedRowsDiffPreview(rows, file.name);
       const statusEl = document.getElementById("hemisExcelStatus");
       if (ok && statusEl && _pendingHemisDiff) {
-        statusEl.textContent = `${file.name} — ${t("Новых", "Yangi")}: ${_pendingHemisDiff.toAdd.length}, ${t("К обновлению", "Yangilanadi")}: ${_pendingHemisDiff.toUpdate.length}`;
+        statusEl.textContent = `${file.name} — ${t("Новых", "Yangi")}: ${_pendingHemisDiff.toAdd.length}, ${t("пропущено", "ötkazildi")}: ${_pendingHemisDiff.alreadyExists.length}`;
       }
       if (fileInp) fileInp.value = "";
     } catch (err) {
@@ -24960,27 +24967,16 @@ window.handleHemisExcelFile = function(file) {
 
 function applyPendingHemisDiff() {
   if (!_pendingHemisDiff) return;
-  const { toAdd, toUpdate } = _pendingHemisDiff;
+  const { toAdd, alreadyExists } = _pendingHemisDiff;
+  if (!Array.isArray(toAdd) || !toAdd.length) return;
   const touchedTutorIds = new Set();
 
-  const enforceSingleLeaderInGroup = (groupCode, winnerStudentId) => {
-    const gc = normalizeGroupCode(groupCode);
-    if (!gc) return;
-    (appState.students || []).forEach(other => {
-      if (other && other.id !== winnerStudentId && other.isLeader && normalizeGroupCode(other.group) === gc) {
-        other.isLeader = false;
-        if (other.tutorId) touchedTutorIds.add(other.tutorId);
-      }
-    });
-  };
-
-  const registerImportedCustomValues = (parsed, onlyKeys = null) => {
+  const registerImportedCustomValues = parsed => {
     [
       [parsed.social, "customSocialCategories", SOCIAL_CATEGORIES],
       [parsed.volunteer, "customVolunteers", VOLUNTEER_DIRECTIONS],
       [parsed.languages, "customLanguages", VOLUNTEER_LANGUAGES]
     ].forEach(([values, key, defaults]) => {
-      if (onlyKeys && !onlyKeys.includes(key)) return;
       if (!Array.isArray(values)) return;
       const defaultKeys = new Set((defaults || []).map(item => normalizeTutorMatchKey(item.value)));
       if (!Array.isArray(appState[key])) appState[key] = [];
@@ -24996,8 +24992,11 @@ function applyPendingHemisDiff() {
     registerImportedCustomValues(p);
     const newId = `hemis_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 5)}`;
     const hType = p.housingType || "own";
-    const isLeaderVal = p.isLeader === true;
-    if (isLeaderVal) enforceSingleLeaderInGroup(p.group, newId);
+    const hasExistingGroupLeader = (appState.students || []).some(student =>
+      student && student.isLeader && normalizeGroupCode(student.group) === normalizeGroupCode(p.group)
+    );
+    // Keep existing cards unchanged; if this group already has a leader, the new record is not marked as one.
+    const isLeaderVal = p.isLeader === true && !hasExistingGroupLeader;
 
     appState.students.unshift({
       id: newId,
@@ -25050,83 +25049,6 @@ function applyPendingHemisDiff() {
     if (p.tutorId) touchedTutorIds.add(p.tutorId);
   });
 
-  toUpdate.forEach(({ existingId, parsed: p }) => {
-    const s = (appState.students || []).find(x => x.id === existingId);
-    if (!s) return;
-    const prevTutorId = s.tutorId;
-
-    if (!s.name && p.name) s.name = p.name;
-    if (!s.group && p.group) s.group = p.group;
-    if (!s.course && p.course) s.course = p.course;
-    if (!s.tutorId && p.tutorId) s.tutorId = p.tutorId;
-    if (!s.gender && p.genderProvided) s.gender = p.gender;
-    if (typeof s.isLeader !== "boolean" && p.isLeader !== null) {
-      s.isLeader = p.isLeader;
-    }
-    if (!s.phone && p.phone) s.phone = p.phone;
-    if (!s.email && p.email) s.email = p.email;
-    if (!s.birthDate && p.birthDate) s.birthDate = p.birthDate;
-    if (!s.studyForm && p.studyForm) s.studyForm = p.studyForm;
-    if (!s.contractAmount && p.contractAmount) s.contractAmount = p.contractAmount;
-    if (!s.pinfl && p.pinfl) s.pinfl = p.pinfl;
-    if (!s.hemisId && p.hemisId) s.hemisId = p.hemisId;
-    if (!s.passport && p.passport) s.passport = p.passport;
-    if (!s.passportExpiry && p.passportExpiry) s.passportExpiry = p.passportExpiry;
-    if (!s.foreignPassport && p.foreignPassport) s.foreignPassport = p.foreignPassport;
-    if (!s.foreignPassportExpiry && p.foreignPassportExpiry) s.foreignPassportExpiry = p.foreignPassportExpiry;
-
-    if (!s.housingType && p.housingType) s.housingType = p.housingType;
-    if (!s.room && p.room) s.room = p.room;
-    if (!s.address && p.address) s.address = p.address;
-    if (!s.landlord && p.landlord) s.landlord = p.landlord;
-    if (!s.mapLink && p.mapLink) s.mapLink = p.mapLink;
-    if (!s.relativeHost && p.relativeHost) s.relativeHost = p.relativeHost;
-    if (s.housingType === "dorm" && s.isQalqon === undefined && p.isQalqonFlag !== null) {
-      s.isQalqon = p.isQalqonFlag;
-    }
-
-    if (!s.region && p.region) s.region = p.region;
-    if (!s.homeAddress && p.homeAddress) s.homeAddress = p.homeAddress;
-
-    if (s.employed === undefined && p.employedProvided) {
-      s.employed = Boolean(p.employed);
-      if (!s.empOrg && p.empOrg) s.empOrg = p.empOrg;
-      if (!s.empPosition && p.empPosition) s.empPosition = p.empPosition;
-      if (!s.empAddress && p.empAddress) s.empAddress = p.empAddress;
-      if (!s.empBossName && p.empBossName) s.empBossName = p.empBossName;
-      if (!s.empBossPhone && p.empBossPhone) s.empBossPhone = p.empBossPhone;
-      if (!s.empTimeFrom && p.empTimeFrom) s.empTimeFrom = p.empTimeFrom;
-      if (!s.empTimeTo && p.empTimeTo) s.empTimeTo = p.empTimeTo;
-      if (!s.empSalary && p.empSalary) s.empSalary = p.empSalary;
-    }
-
-    if (!s.maritalStatus && p.maritalStatus) s.maritalStatus = p.maritalStatus;
-    if (!s.spouseName && p.spouseName) s.spouseName = p.spouseName;
-    if (!s.spouseBirth && p.spouseBirth) s.spouseBirth = p.spouseBirth;
-    if (!s.childrenCount && p.childrenCount) s.childrenCount = p.childrenCount;
-
-    if (p.family && p.family.length) {
-      const mergedFamily = mergeImportedFamily(s.family, p.family);
-      if (JSON.stringify(mergedFamily) !== JSON.stringify(s.family || [])) s.family = mergedFamily;
-    }
-    if (isImportedValueEmpty(s.achievements) && p.achievements && p.achievements.length) s.achievements = p.achievements;
-    if (isImportedValueEmpty(s.social) && p.social && p.social.length) {
-      s.social = p.social;
-      registerImportedCustomValues(p, ["customSocialCategories"]);
-    }
-    if (isImportedValueEmpty(getStudentVolunteers(s)) && p.volunteer && p.volunteer.length) {
-      s.volunteer = p.volunteer;
-      registerImportedCustomValues(p, ["customVolunteers"]);
-    }
-    if (isImportedValueEmpty(getStudentLanguages(s)) && p.languages && p.languages.length) {
-      s.languages = p.languages;
-      registerImportedCustomValues(p, ["customLanguages"]);
-    }
-
-    if (prevTutorId) touchedTutorIds.add(prevTutorId);
-    if (s.tutorId) touchedTutorIds.add(s.tutorId);
-  });
-
   saveState();
   touchedTutorIds.forEach(tid => syncSpecificTutorFolder(tid));
 
@@ -25141,7 +25063,7 @@ function applyPendingHemisDiff() {
   if (box) { box.innerHTML = ""; box.classList.add("hidden"); }
   closeModal("hemisModal");
   renderAllViews();
-  showToast(`${t("Импорт Excel завершён", "Excel import yakunlandi")}: +${toAdd.length}, ↻${toUpdate.length}`);
+  showToast(`${t("Добавлены новые анкеты", "Yangi anketalar qoşildi")}: ${toAdd.length}. ${t("Существующие пропущены", "Mavjudlari ötkazildi")}: ${alreadyExists.length}.`);
 }
 
 function computeDbPhotoStats() {
