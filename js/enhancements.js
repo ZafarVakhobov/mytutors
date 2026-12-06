@@ -7768,8 +7768,10 @@ ${docRelsItems}
   };
 
 
-  // ---------- 31. МЕНЮ ПРОФИЛЯ: КНОПКА КАРТЫ ПОРТАЛА (MINDMAP) + СКРЫТИЕ ПЛАШКИ GOOGLE DRIVE ----------
+  // ---------- 31. МЕНЮ ПРОФИЛЯ: ПОЛИТИКА КОНФИДЕНЦИАЛЬНОСТИ, КАРТА ПОРТАЛА (MINDMAP) + СКРЫТИЕ ПЛАШКИ GOOGLE DRIVE ----------
+  const PRIVACY_PORTAL_URL = "https://mytutors.uz/privacy/";
   const MINDMAP_PORTAL_URL = "https://mytutors.uz/mind";
+  const PRIVACY_ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3"/><path d="M12 11m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M12 12l0 2.5"/></svg>`;
   const MINDMAP_ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15m0 2a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2z"/><path d="M15 15m0 2a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2z"/><path d="M9 3m0 2a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2z"/><path d="M6 15v-1a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v1"/><path d="M12 9l0 3"/></svg>`;
   const MINDMAP_EXT_SVG = `<svg class="pm-ext-icon" xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6h-6a2 2 0 0 0 -2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-6"/><path d="M11 13l9 -9"/><path d="M15 4h5v5"/></svg>`;
 
@@ -7853,6 +7855,11 @@ ${docRelsItems}
     const allBtns = Array.from(scopeRoot.querySelectorAll("button, a, [role='button']"));
     const editButtons = allBtns.filter(isProfileEditCvElement);
 
+    const privacyLabel = t("Политика конфиденциальности", "Maxfiylik siyosati");
+    const privacyTitle = t(
+      "Открыть политику конфиденциальности портала в новом окне",
+      "Portalning maxfiylik siyosatini yangi oynada oçiş"
+    );
     const mindLabel = t("Карта портала (Mindmap)", "Portal xaritasi (Mindmap)");
     const mindTitle = t(
       "Открыть интерактивную схему архитектуры портала в новом окне",
@@ -7876,23 +7883,24 @@ ${docRelsItems}
       }
       if (!menuEl) return;
 
-      // 1. Вставляем пункт перехода на https://mytutors.uz/mind прямо над кнопкой редактирования профиля и CV
       const parent = editBtn.parentElement;
-      let mindBtn = parent ? parent.querySelector(".profile-mindmap-menu-item") : null;
-      if (!mindBtn && parent) {
+      if (!parent) return;
+
+      const refSvg = editBtn.querySelector("svg");
+      const iconW = refSvg ? (refSvg.getAttribute("width") || "18") : "18";
+      const iconH = refSvg ? (refSvg.getAttribute("height") || "18") : "18";
+
+      // 1. Создаём/обновляем кнопку перехода на https://mytutors.uz/mind над кнопкой редактирования профиля и CV
+      let mindBtn = parent.querySelector(".profile-mindmap-menu-item:not(.profile-privacy-menu-item)");
+      if (!mindBtn) {
         mindBtn = document.createElement("button");
         mindBtn.type = "button";
         if (idx === 0 && !document.getElementById("profileMindmapMenuItem")) {
           mindBtn.id = "profileMindmapMenuItem";
         }
-        // Наследуем точные классы кнопки «Редактировать профиль и CV» для 100% визуального совпадения
         mindBtn.className = `${editBtn.className || ""} profile-mindmap-menu-item`.trim();
 
-        const refSvg = editBtn.querySelector("svg");
-        const iconW = refSvg ? (refSvg.getAttribute("width") || "18") : "18";
-        const iconH = refSvg ? (refSvg.getAttribute("height") || "18") : "18";
         const sizedIcon = MINDMAP_ICON_SVG.replace('width="18" height="18"', `width="${iconW}" height="${iconH}"`);
-
         mindBtn.innerHTML = `${sizedIcon}<span class="pm-mind-label"></span>${MINDMAP_EXT_SVG}`;
         mindBtn.addEventListener("click", (e) => {
           e.preventDefault();
@@ -7914,7 +7922,42 @@ ${docRelsItems}
         mindBtn.setAttribute(mindBtn.hasAttribute("data-smart-title") ? "data-smart-title" : "title", mindTitle);
       }
 
-      // 2. Полностью скрываем плашку статуса синхронизации Google Drive в меню профиля (без удаления из DOM, чтобы не ломать app.js)
+      // 2. Создаём/обновляем кнопку «Политика конфиденциальности» (https://mytutors.uz/privacy/) строго над «Карта портала»
+      let privacyBtn = parent.querySelector(".profile-privacy-menu-item");
+      if (!privacyBtn) {
+        privacyBtn = document.createElement("button");
+        privacyBtn.type = "button";
+        if (idx === 0 && !document.getElementById("profilePrivacyMenuItem")) {
+          privacyBtn.id = "profilePrivacyMenuItem";
+        }
+        privacyBtn.className = `${editBtn.className || ""} profile-mindmap-menu-item profile-privacy-menu-item`.trim();
+
+        const sizedPrivacyIcon = PRIVACY_ICON_SVG.replace('width="18" height="18"', `width="${iconW}" height="${iconH}"`);
+        privacyBtn.innerHTML = `${sizedPrivacyIcon}<span class="pm-mind-label"></span>${MINDMAP_EXT_SVG}`;
+        privacyBtn.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          window.open(PRIVACY_PORTAL_URL, "_blank", "noopener,noreferrer");
+          setTimeout(() => {
+            try { document.body.click(); } catch (_) {}
+          }, 20);
+        });
+      }
+
+      // Гарантируем строгий порядок: Политика конфиденциальности -> Карта портала -> Редактировать профиль и CV
+      if (privacyBtn.nextElementSibling !== (mindBtn || editBtn)) {
+        parent.insertBefore(privacyBtn, mindBtn || editBtn);
+      }
+
+      if (privacyBtn) {
+        const pLblEl = privacyBtn.querySelector(".pm-mind-label");
+        if (pLblEl && pLblEl.textContent !== privacyLabel) {
+          pLblEl.textContent = privacyLabel;
+        }
+        privacyBtn.setAttribute(privacyBtn.hasAttribute("data-smart-title") ? "data-smart-title" : "title", privacyTitle);
+      }
+
+      // 3. Полностью скрываем плашку статуса синхронизации Google Drive в меню профиля (без удаления из DOM, чтобы не ломать app.js)
       hideGoogleDriveSyncCardInContainer(menuEl, editBtn, logoutBtn);
     });
   };
