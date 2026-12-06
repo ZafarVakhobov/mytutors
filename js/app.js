@@ -24232,7 +24232,65 @@ function parseImportedExtraRelatives(rawVal) {
       work: normalizeImportedMixedText(parts[3] || "")
     });
   });
-  return out;
+  return mergeImportedFamily([], out);
+}
+
+function hasImportedFamilyMemberData(member) {
+  return Boolean(member && [member.customRelation, member.name, member.phone, member.work]
+    .some(value => String(value || "").trim()));
+}
+
+function importedFamilyRelationKey(member) {
+  return normalizeTutorMatchKey(member && member.relation || "");
+}
+
+function sameImportedFamilyMember(left, right, family = []) {
+  if (!left || !right) return false;
+  const leftRelation = importedFamilyRelationKey(left);
+  const rightRelation = importedFamilyRelationKey(right);
+  if (leftRelation && rightRelation && leftRelation !== rightRelation) return false;
+
+  const leftCustom = normalizeTutorMatchKey(left.customRelation || "");
+  const rightCustom = normalizeTutorMatchKey(right.customRelation || "");
+  const leftName = normalizeTutorMatchKey(left.name || "");
+  const rightName = normalizeTutorMatchKey(right.name || "");
+  if (leftCustom && rightCustom) {
+    if (leftCustom !== rightCustom) return false;
+    if (leftName && rightName && leftName !== rightName) return false;
+    return true;
+  }
+
+  if (leftName && rightName) return leftName === rightName;
+
+  const leftPhone = String(left.phone || "").replace(/\D/g, "");
+  const rightPhone = String(right.phone || "").replace(/\D/g, "");
+  if (leftPhone && rightPhone) return leftPhone === rightPhone;
+
+  // If a form left a single family row partially blank, reuse that row instead of adding another.
+  const identityIsMissing = member => !member.customRelation && !member.name && !String(member.phone || "").replace(/\D/g, "");
+  if (leftRelation && leftRelation === rightRelation && (identityIsMissing(left) || identityIsMissing(right))) {
+    const sameRelation = family.filter(member => importedFamilyRelationKey(member) === leftRelation);
+    if (sameRelation.length === 1) return true;
+  }
+  return false;
+}
+
+function mergeImportedFamily(existingFamily, importedFamily) {
+  const result = Array.isArray(existingFamily)
+    ? existingFamily.map(member => ({ ...(member || {}) }))
+    : [];
+  (Array.isArray(importedFamily) ? importedFamily : []).forEach(imported => {
+    if (!hasImportedFamilyMemberData(imported)) return;
+    let match = result.find(member => sameImportedFamilyMember(member, imported, result));
+    if (!match) {
+      result.push({ ...imported });
+      return;
+    }
+    ["relation", "customRelation", "name", "phone", "work"].forEach(key => {
+      if (!String(match[key] || "").trim() && String(imported[key] || "").trim()) match[key] = imported[key];
+    });
+  });
+  return result;
 }
 
 function parseRowToImportedStudent(row, options = {}) {
@@ -24346,6 +24404,7 @@ function parseRowToImportedStudent(row, options = {}) {
   const extraRelRaw = pickStr([/доп\.?\s*родств/, /extra\s*relat/, /bo[şs]qa\s*qarind/]);
   parseImportedExtraRelatives(extraRelRaw).forEach(r => family.push(r));
   family.forEach(member => { member.phone = normalizeUzbekPhone(member.phone, region); });
+  const uniqueFamily = mergeImportedFamily([], family);
 
   const achievements = parseImportedAchievements(pickStr([/достижен/, /сертификат/, /yutuq/, /achieve/]));
   const social = mapImportedMultiList(
@@ -24414,7 +24473,7 @@ function parseRowToImportedStudent(row, options = {}) {
     spouseName,
     spouseBirth,
     childrenCount,
-    family,
+    family: uniqueFamily,
     achievements,
     social,
     volunteer,
@@ -24674,17 +24733,21 @@ function isImportedValueEmpty(value) {
   return value === undefined || value === null || String(value).trim() === "";
 }
 
-function getImportedCustomOptionLabels(parsed) {
+function getImportedCustomOptionLabels(parsed, existing = null) {
   const groups = [
-    [parsed.social, "customSocialCategories", SOCIAL_CATEGORIES, "соцреестра"],
-    [parsed.volunteer, "customVolunteers", VOLUNTEER_DIRECTIONS, "волонтёрства"],
-    [parsed.languages, "customLanguages", VOLUNTEER_LANGUAGES, "язык"]
+    [parsed.social, "customSocialCategories", SOCIAL_CATEGORIES, "соцреестра", "social"],
+    [parsed.volunteer, "customVolunteers", VOLUNTEER_DIRECTIONS, "волонтёрства", "volunteer"],
+    [parsed.languages, "customLanguages", VOLUNTEER_LANGUAGES, "язык", "languages"]
   ];
-  return groups.flatMap(([values, key, defaults, label]) => (Array.isArray(values) ? values : [])
+  return groups.flatMap(([values, key, defaults, label, field]) => {
+    // A populated student card is authoritative; importing it must not re-register its old custom values.
+    if (existing && !isImportedValueEmpty(existing[field])) return [];
+    return (Array.isArray(values) ? values : [])
     .filter(value => !(defaults || []).some(item => normalizeTutorMatchKey(item.value) === normalizeTutorMatchKey(value)) &&
       !((appState[key] || []).some(item => normalizeTutorMatchKey(item) === normalizeTutorMatchKey(value))) &&
       !((appState[`deleted${key.charAt(0).toUpperCase()}${key.slice(1)}`] || []).some(item => normalizeTutorMatchKey(item) === normalizeTutorMatchKey(value))))
-    .map(value => `${t("Новое значение", "Yangi qiymat")} ${label}: ${value}`));
+      .map(value => `${t("Новое значение", "Yangi qiymat")} ${label}: ${value}`);
+  });
 }
 
 function resolveImportedStudentMatch(parsed, students = appState.students || []) {
@@ -24705,9 +24768,12 @@ function getImportedDiffFields(parsed, existing = null) {
     const hasValue = Array.isArray(value) ? value.length > 0 : value !== undefined && value !== null && String(value).trim() !== "";
     if (!hasValue) return false;
     if (!existing) return true;
+    if (field === "family") {
+      return JSON.stringify(mergeImportedFamily(existing.family, value)) !== JSON.stringify(existing.family || []);
+    }
     return isImportedValueEmpty(existing[field]);
   });
-  return [...fields.map(field => IMPORTED_DIFF_FIELD_LABELS[field]), ...getImportedCustomOptionLabels(parsed)];
+  return [...fields.map(field => IMPORTED_DIFF_FIELD_LABELS[field]), ...getImportedCustomOptionLabels(parsed, existing)];
 }
 
 function prepareImportedRowsDiffPreview(rows, sourceLabel) {
@@ -24908,12 +24974,13 @@ function applyPendingHemisDiff() {
     });
   };
 
-  const registerImportedCustomValues = parsed => {
+  const registerImportedCustomValues = (parsed, onlyKeys = null) => {
     [
       [parsed.social, "customSocialCategories", SOCIAL_CATEGORIES],
       [parsed.volunteer, "customVolunteers", VOLUNTEER_DIRECTIONS],
       [parsed.languages, "customLanguages", VOLUNTEER_LANGUAGES]
     ].forEach(([values, key, defaults]) => {
+      if (onlyKeys && !onlyKeys.includes(key)) return;
       if (!Array.isArray(values)) return;
       const defaultKeys = new Set((defaults || []).map(item => normalizeTutorMatchKey(item.value)));
       if (!Array.isArray(appState[key])) appState[key] = [];
@@ -24984,7 +25051,6 @@ function applyPendingHemisDiff() {
   });
 
   toUpdate.forEach(({ existingId, parsed: p }) => {
-    registerImportedCustomValues(p);
     const s = (appState.students || []).find(x => x.id === existingId);
     if (!s) return;
     const prevTutorId = s.tutorId;
@@ -24996,7 +25062,6 @@ function applyPendingHemisDiff() {
     if (!s.gender && p.genderProvided) s.gender = p.gender;
     if (typeof s.isLeader !== "boolean" && p.isLeader !== null) {
       s.isLeader = p.isLeader;
-      if (s.isLeader) enforceSingleLeaderInGroup(s.group, s.id);
     }
     if (!s.phone && p.phone) s.phone = p.phone;
     if (!s.email && p.email) s.email = p.email;
@@ -25016,9 +25081,7 @@ function applyPendingHemisDiff() {
     if (!s.landlord && p.landlord) s.landlord = p.landlord;
     if (!s.mapLink && p.mapLink) s.mapLink = p.mapLink;
     if (!s.relativeHost && p.relativeHost) s.relativeHost = p.relativeHost;
-    if (s.housingType !== "dorm") {
-      s.isQalqon = false;
-    } else if (p.isQalqonFlag !== null) {
+    if (s.housingType === "dorm" && s.isQalqon === undefined && p.isQalqonFlag !== null) {
       s.isQalqon = p.isQalqonFlag;
     }
 
@@ -25042,23 +25105,27 @@ function applyPendingHemisDiff() {
     if (!s.spouseBirth && p.spouseBirth) s.spouseBirth = p.spouseBirth;
     if (!s.childrenCount && p.childrenCount) s.childrenCount = p.childrenCount;
 
-    if (isImportedValueEmpty(s.family) && p.family && p.family.length) s.family = p.family;
+    if (p.family && p.family.length) {
+      const mergedFamily = mergeImportedFamily(s.family, p.family);
+      if (JSON.stringify(mergedFamily) !== JSON.stringify(s.family || [])) s.family = mergedFamily;
+    }
     if (isImportedValueEmpty(s.achievements) && p.achievements && p.achievements.length) s.achievements = p.achievements;
-    if (isImportedValueEmpty(s.social) && p.social && p.social.length) s.social = p.social;
-    if (isImportedValueEmpty(getStudentVolunteers(s)) && p.volunteer && p.volunteer.length) s.volunteer = p.volunteer;
-    if (isImportedValueEmpty(getStudentLanguages(s)) && p.languages && p.languages.length) s.languages = p.languages;
+    if (isImportedValueEmpty(s.social) && p.social && p.social.length) {
+      s.social = p.social;
+      registerImportedCustomValues(p, ["customSocialCategories"]);
+    }
+    if (isImportedValueEmpty(getStudentVolunteers(s)) && p.volunteer && p.volunteer.length) {
+      s.volunteer = p.volunteer;
+      registerImportedCustomValues(p, ["customVolunteers"]);
+    }
+    if (isImportedValueEmpty(getStudentLanguages(s)) && p.languages && p.languages.length) {
+      s.languages = p.languages;
+      registerImportedCustomValues(p, ["customLanguages"]);
+    }
 
     if (prevTutorId) touchedTutorIds.add(prevTutorId);
     if (s.tutorId) touchedTutorIds.add(s.tutorId);
   });
-
-  // Автоматический ремонт возможных «потерянных» студентов из прежних импортов
-  if (!isTutorOnly()) {
-    const fixedCnt = repairOrphanImportedStudents(false);
-    if (fixedCnt > 0) {
-      (appState.users || []).filter(u => u && u.role === "tutor").forEach(u => touchedTutorIds.add(u.id));
-    }
-  }
 
   saveState();
   touchedTutorIds.forEach(tid => syncSpecificTutorFolder(tid));
