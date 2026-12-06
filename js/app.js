@@ -7514,10 +7514,12 @@ function getFilteredReportPosts() {
 
 function updateReportPreview() {
   const matched = getFilteredReportPosts();
-  document.getElementById("reportSummaryBox").innerHTML = `
+  const summaryBox = document.getElementById("reportSummaryBox");
+  if (summaryBox) summaryBox.innerHTML = `
     ${t("Найдено публикаций за период", "Tanlangan davrda topilgan postlar")}: <strong>${matched.length}</strong><br/>
     <span class="st-meta">${t("Документ назначения", "Belgilangan hujjat")}: Google Doc (${currentUser.driveFolder})</span>
   `;
+  ensureExecutionCertificateButton();
 }
 
 async function exportToGoogleDoc() {
@@ -7621,6 +7623,246 @@ async function openMyGoogleDocReport() {
     console.error("Ошибка получения ссылки на Google Doc:", err);
     showToast(t("Не удалось открыть Google Doc", "Google Doc ni oçib bölmadi"));
   }
+}
+
+// --- Конструктор справки / Ijro xati по публикациям Telegram ---
+let executionReportSelectedTags = new Set();
+
+function ensureExecutionCertificateButton() {
+  const anchor = document.getElementById("openMyReportBtn");
+  if (!anchor || document.getElementById("openExecutionCertificateBtn")) return;
+  anchor.insertAdjacentHTML("afterend", `
+    <button type="button" id="openExecutionCertificateBtn" class="btn-orange w-full mt-10" style="justify-content:center; height:40px;" onclick="openExecutionCertificateBuilder()">
+      <span>${t("Справка / Ijro xati", "Ma’lumotnoma / Ijro xati")}</span>
+    </button>
+  `);
+}
+
+function ensureExecutionCertificateModal() {
+  let modal = document.getElementById("executionCertificateModal");
+  if (modal) return modal;
+  modal = document.createElement("div");
+  modal.id = "executionCertificateModal";
+  modal.className = "modal-backdrop hidden";
+  modal.style.zIndex = "1380";
+  modal.innerHTML = `
+    <div class="modal-box" style="width:min(920px,96vw);max-width:920px;max-height:92vh;display:flex;flex-direction:column;">
+      <div class="modal-head">
+        <div><h3 class="modal-title">${t("Конструктор справки / Ijro xati", "Ma’lumotnoma / Ijro xati konstruktori")}</h3><div class="st-meta">${t("Формирует справку по сохранённым публикациям Telegram.", "Saqlangan Telegram postlari asosida ma’lumotnoma tayyorlaydi.")}</div></div>
+        <button type="button" class="icon-circle-btn sm" onclick="closeModal('executionCertificateModal')" aria-label="${t("Закрыть", "Yopiş")}">×</button>
+      </div>
+      <div class="modal-body" style="overflow:auto;">
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;">
+          <div class="form-group"><label class="form-label">${t("Период с", "Davr boshlanishi")}</label><input id="executionReportFrom" type="date" class="form-input" onchange="updateExecutionReportPreview()" /></div>
+          <div class="form-group"><label class="form-label">${t("Период по", "Davr tugashi")}</label><input id="executionReportTo" type="date" class="form-input" onchange="updateExecutionReportPreview()" /></div>
+          <div class="form-group"><label class="form-label">${t("Язык документа", "Hujjat tili")}</label><select id="executionReportLang" class="form-input" onchange="updateExecutionReportPreview()"><option value="ru">Русский</option><option value="uz">O‘zbekcha</option></select></div>
+        </div>
+        <div class="form-group">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;"><label class="form-label" style="margin:0;">${t("Направления / теги", "Yönalişlar / teglar")}</label><div style="display:flex;gap:6px;"><button type="button" class="btn-export sm" onclick="selectExecutionReportTags(true)">${t("Выбрать все", "Barçasini tanlaş")}</button><button type="button" class="btn-export sm" onclick="selectExecutionReportTags(false)">${t("Очистить", "Tozalaş")}</button></div></div>
+          <input id="executionReportTagSearch" type="search" class="form-input mt-8" placeholder="${t("Найти тег...", "Tegni qidiriş...")}" oninput="renderExecutionReportTags()" />
+          <div id="executionReportTags" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;max-height:132px;overflow:auto;padding:2px;"></div>
+          <div class="st-meta mt-6">${t("Если теги не выбраны, попадут все направления.", "Teg tanlanmasa, barcha yönalişlar olinadi.")}</div>
+        </div>
+        <div id="executionReportStats" class="report-summary-box mb-10"></div>
+        <div class="form-group" style="margin-bottom:0;"><label class="form-label">${t("Предпросмотр справки — текст можно поправить перед выгрузкой", "Ma’lumotnoma oldindan körişi — eksportdan oldin matnni tahrirlash mumkin")}</label><textarea id="executionReportText" class="form-input" style="min-height:290px;resize:vertical;line-height:1.55;font-family:inherit;" spellcheck="true"></textarea></div>
+        <div class="st-meta mt-8">${t("Охват рассчитывается по текущему числу студентов в отмеченных группах. Это оценка аудитории, а не фактическая посещаемость.", "Qamrov tanlangan guruhlardagi talabalar soni böyiça hisoblanadi. Bu auditoriya bahosi, amaldagi qatnaşuv soni emas.")}</div>
+      </div>
+      <div class="modal-foot" style="justify-content:space-between;">
+        <button type="button" class="btn-ghost" onclick="closeModal('executionCertificateModal')">${t("Закрыть", "Yopiş")}</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;"><button type="button" class="btn-export" onclick="exportExecutionCertificatePdf()">PDF</button><button type="button" class="btn-blue" onclick="exportExecutionCertificateDocx()">DOCX</button></div>
+      </div>
+    </div>
+  `;
+  modal.addEventListener("click", event => { if (event.target === modal) closeModal("executionCertificateModal"); });
+  document.body.appendChild(modal);
+  return modal;
+}
+
+function openExecutionCertificateBuilder() {
+  const modal = ensureExecutionCertificateModal();
+  const fromEl = document.getElementById("executionReportFrom");
+  const toEl = document.getElementById("executionReportTo");
+  const langEl = document.getElementById("executionReportLang");
+  const today = new Date();
+  const todayLocal = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  fromEl.value = document.getElementById("reportDateFrom")?.value || `${new Date().getFullYear()}-01-01`;
+  toEl.value = document.getElementById("reportDateTo")?.value || todayLocal;
+  langEl.value = currentLang === "oz" ? "uz" : "ru";
+  executionReportSelectedTags = new Set(reportSelectedTag !== "all" ? [reportSelectedTag] : []);
+  renderExecutionReportTags();
+  modal.classList.remove("hidden");
+  updateExecutionReportPreview();
+}
+
+function renderExecutionReportTags() {
+  const box = document.getElementById("executionReportTags");
+  if (!box) return;
+  const query = (document.getElementById("executionReportTagSearch")?.value || "").trim().toLowerCase();
+  const availableTags = [...new Set(getExecutionReportSourcePosts().flatMap(post => Array.isArray(post.tags) ? post.tags : []))]
+    .sort((a, b) => a.localeCompare(b, currentLang === "ru" ? "ru" : "uz"));
+  const tags = availableTags.filter(tag => !query || tag.toLowerCase().includes(query));
+  box.innerHTML = tags.length ? tags.map(tag => `
+    <label class="tag-chip ${executionReportSelectedTags.has(tag) ? "active" : ""}" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+      <input type="checkbox" value="${escapeHtml(tag)}" ${executionReportSelectedTags.has(tag) ? "checked" : ""} onchange="toggleExecutionReportTag(this.value,this.checked)" />${escapeHtml(tag)}
+    </label>
+  `).join("") : `<span class="st-meta">${t("Теги не найдены", "Teglar topilmadi")}</span>`;
+}
+
+function toggleExecutionReportTag(tag, checked) {
+  if (checked) executionReportSelectedTags.add(tag);
+  else executionReportSelectedTags.delete(tag);
+  updateExecutionReportPreview();
+}
+
+function selectExecutionReportTags(selectAll) {
+  const availableTags = [...new Set(getExecutionReportSourcePosts().flatMap(post => Array.isArray(post.tags) ? post.tags : []))];
+  executionReportSelectedTags = new Set(selectAll ? availableTags : []);
+  renderExecutionReportTags();
+  updateExecutionReportPreview();
+}
+
+function getExecutionReportSourcePosts() {
+  return isLeadershipRole()
+    ? (appState.tgPosts || [])
+    : (appState.tgPosts || []).filter(post => post.authorId === currentUser.id ||
+      (post.collaborators || []).some(collab => collab && collab.type === "user" && collab.id === currentUser.id));
+}
+
+function getExecutionReportPosts() {
+  const from = document.getElementById("executionReportFrom")?.value || "";
+  const to = document.getElementById("executionReportTo")?.value || "";
+  if (from && to && from > to) return { posts: [], invalidRange: true };
+  const source = getExecutionReportSourcePosts();
+  const posts = source.filter(post => {
+    if (from && (post.date || "") < from) return false;
+    if (to && (post.date || "") > to) return false;
+    if (executionReportSelectedTags.size && !(post.tags || []).some(tag => executionReportSelectedTags.has(tag))) return false;
+    return true;
+  }).sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
+  return { posts, invalidRange: false };
+}
+
+function getExecutionPostCoverage(post) {
+  const explicit = Number(post && (post.participantCount ?? post.participantsCount ?? post.reach));
+  if (Number.isFinite(explicit) && explicit >= 0 && (post.participantCount !== undefined || post.participantsCount !== undefined || post.reach !== undefined)) {
+    return { count: explicit, studentIds: [], exact: true };
+  }
+  const groups = new Set((Array.isArray(post.groups) ? post.groups : []).map(normalizeGroupCode).filter(Boolean));
+  if (!groups.size) return { count: null, studentIds: [], exact: false };
+  const students = (appState.students || []).filter(student => groups.has(normalizeGroupCode(student.group)));
+  return { count: students.length, studentIds: students.map(student => student.id), exact: false };
+}
+
+function makeExecutionCertificateText(posts, from, to, lang) {
+  const uz = lang === "uz";
+  const L = (ru, uzText) => uz ? convertUzbekLatinText(uzText) : ru;
+  const ruCountWord = (count, one, few, many) => {
+    const mod100 = count % 100;
+    const mod10 = count % 10;
+    if (mod100 >= 11 && mod100 <= 14) return many;
+    if (mod10 === 1) return one;
+    if (mod10 >= 2 && mod10 <= 4) return few;
+    return many;
+  };
+  const range = `${from || "—"} — ${to || "—"}`;
+  const groupsByTag = new Map();
+  const coverageByPost = new Map();
+  posts.forEach(post => {
+    const matchingTags = (post.tags || []).filter(tag => !executionReportSelectedTags.size || executionReportSelectedTags.has(tag));
+    const directions = matchingTags.length ? matchingTags : [L("Без тега", "Tegsiz")];
+    directions.forEach(tag => {
+      if (!groupsByTag.has(tag)) groupsByTag.set(tag, []);
+      groupsByTag.get(tag).push(post);
+    });
+    coverageByPost.set(post.id, getExecutionPostCoverage(post));
+  });
+  const totalExposure = posts.reduce((sum, post) => sum + (coverageByPost.get(post.id)?.count || 0), 0);
+  const unknownCoverage = posts.filter(post => coverageByPost.get(post.id)?.count === null).length;
+  const uniqueStudents = new Set(posts.flatMap(post => coverageByPost.get(post.id)?.studentIds || []));
+  const lines = [
+    L("СПРАВКА", "IJRO XATI"),
+    L(`о мероприятиях по выполнению контрольного плана за период ${range}`, `${range} davrida nazorat rejasi ijrosi böyiça ma’lumot`),
+    "",
+    uz
+      ? L("", `Hisobot davrida Telegram bazasida ${posts.length} ta material qayd etildi. Hisoblangan qamrov: ${totalExposure} kishi-qatnaşuv; guruhlar böyiça noyob talabalar: ${uniqueStudents.size}.`)
+      : `За отчётный период в базе Telegram зафиксировано ${posts.length} ${ruCountWord(posts.length, "публикация", "публикации", "публикаций")}. Расчётный охват: ${totalExposure} посещений; уникальных студентов по отмеченным группам: ${uniqueStudents.size}.`,
+    L("Направления", "Yönalişlar") + ":"
+  ];
+  [...groupsByTag.entries()].forEach(([tag, taggedPosts]) => {
+    const exposure = taggedPosts.reduce((sum, post) => sum + (coverageByPost.get(post.id)?.count || 0), 0);
+    const eventCount = uz ? `${taggedPosts.length} ta tadbir` : `${taggedPosts.length} ${ruCountWord(taggedPosts.length, "мероприятие", "мероприятия", "мероприятий")}`;
+    lines.push(`• ${tag} — ${eventCount}; ${L("расчётный охват", "hisoblangan qamrov")}: ${exposure} ${L("участий", "qatnaşuv")}.`);
+    taggedPosts.forEach(post => {
+      const coverage = coverageByPost.get(post.id);
+      const groups = (post.groups || []).join(", ");
+      const excerpt = String(post.text || "").replace(/\s+/g, " ").trim();
+      const postText = excerpt;
+      const postDate = post.date ? formatDateDDMMYYYY(new Date(`${post.date}T12:00:00`)) : "—";
+      lines.push(`  ${postDate} — ${postText || L("Описание не указано", "Tavsif kiritilmagan")}`);
+      if (groups) lines.push(`  ${L("Группы", "Guruhlar")}: ${groups}.`);
+      lines.push(`  ${L("Охват", "Qamrov")}: ${coverage && coverage.count !== null ? `${coverage.count} ${L("участников", "iştirokçi")}` : L("не указан", "körsatilmagan")}.`);
+      if (post.url) lines.push(`  ${L("Источник", "Manba")}: ${post.url}`);
+    });
+  });
+  lines.push("", uz
+    ? L("", `Eslatma: qamrov mavjud talabalar tarkibi böyiça baholandi; guruhlar böyiça ishtirok bir neçta tadbirda takror hisoblanishi mumkin. Qamrovi körsatilmagan postlar: ${unknownCoverage}.`)
+    : `Примечание: охват оценён по текущему составу студентов в группах; повторное участие в разных мероприятиях суммируется. Публикаций без данных об охвате: ${unknownCoverage}.`);
+  return lines.join("\n");
+}
+
+function updateExecutionReportPreview() {
+  const stats = document.getElementById("executionReportStats");
+  const textArea = document.getElementById("executionReportText");
+  if (!stats || !textArea) return;
+  const { posts, invalidRange } = getExecutionReportPosts();
+  if (invalidRange) {
+    stats.textContent = t("Дата начала периода позже даты окончания.", "Davr boshlanish sanasi tugash sanasidan keyin.");
+    textArea.value = "";
+    return;
+  }
+  const coverage = posts.reduce((sum, post) => sum + (getExecutionPostCoverage(post).count || 0), 0);
+  stats.innerHTML = `${t("Публикаций", "Postlar")}: <strong>${posts.length}</strong> · ${t("Расчётный охват", "Hisoblangan qamrov")}: <strong>${coverage}</strong>`;
+  const lang = document.getElementById("executionReportLang")?.value || "ru";
+  textArea.value = makeExecutionCertificateText(posts, document.getElementById("executionReportFrom")?.value, document.getElementById("executionReportTo")?.value, lang);
+}
+
+function exportExecutionCertificateDocx() {
+  const text = document.getElementById("executionReportText")?.value || "";
+  const { posts, invalidRange } = getExecutionReportPosts();
+  if (invalidRange || !posts.length || !text.trim()) {
+    showToast(t("Проверьте даты и выберите период с публикациями.", "Sanalarni tekşirib, postlar bor davrni tanlang."));
+    return;
+  }
+  const lines = text.split(/\r?\n/);
+  const paragraphs = lines.map((line, index) => stage1DocxParagraph(line || " ", {
+    align: index === 0 ? "center" : "both",
+    bold: index === 0 || /^• /.test(line),
+    size: index === 0 ? 14 : 10.5,
+    after: line ? 65 : 30
+  })).join("");
+  const blob = buildSimpleTemplateDocxBlob(paragraphs);
+  const url = URL.createObjectURL(blob);
+  triggerDownload(url, `Ijro_xati_${new Date().toISOString().slice(0, 10)}.docx`);
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+  showToast(t("Справка DOCX сформирована.", "Ma’lumotnoma DOCX tayyorlandi."));
+}
+
+function exportExecutionCertificatePdf() {
+  const text = document.getElementById("executionReportText")?.value || "";
+  const { posts, invalidRange } = getExecutionReportPosts();
+  if (invalidRange || !posts.length || !text.trim()) {
+    showToast(t("Проверьте даты и выберите период с публикациями.", "Sanalarni tekşirib, postlar bor davrni tanlang."));
+    return;
+  }
+  const printWindow = window.open("", "_blank");
+  if (!printWindow) {
+    showToast(t("Разрешите всплывающее окно для печати в PDF.", "PDF ga çap qiliş uçun qalqib çiquvçi oynaga ruxsat bering."));
+    return;
+  }
+  const safeText = escapeHtml(text);
+  printWindow.document.open();
+  printWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Ijro xati</title><style>body{font:12pt 'Times New Roman',serif;color:#111;margin:22mm;line-height:1.45}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}.print-note{font:10pt Arial,sans-serif;color:#666;margin-bottom:18px}@page{size:A4;margin:18mm}@media print{.print-note{display:none}}</style></head><body><div class="print-note">${t("В диалоге печати выберите «Сохранить как PDF».", "Çap oynasida «PDF sifatida saqlaş»ni tanlang.")}</div><pre>${safeText}</pre><script>window.addEventListener('load',()=>setTimeout(()=>window.print(),250));</script></body></html>`);
+  printWindow.document.close();
 }
 
 function openLightbox(src, captionHtml = "") {
