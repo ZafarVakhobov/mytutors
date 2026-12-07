@@ -1,11 +1,10 @@
 // ==================== MYTUTORS LIVE OPS PACK (js/portal-live-ops.js) ====================
 // Подключается после js/dashboard-layout-pro.js. Три независимых блока:
-// 1. CELEBRATE — лёгкий canvas-салют на позитивные события (снятие с мониторинга,
-//    выполнение задания, 100% Data Health группы, сохранение KPI-снимка).
-// 2. TEAM RADAR — живой радар команды: Firebase presence + auditLog, вкладка сотрудника,
-//    последнее действие, клик по аватару → чат / упоминание.
-// 3. ROUTE BUILDER — конструктор маршрута обхода: комнаты ТТЖ + квартиры из план-графика,
-//    нумерованный маршрут на карте, расстояние/время, Google Maps, DOCX-лист, календарь.
+// 1. CELEBRATE — лёгкий canvas-салют на позитивные события.
+// 2. TEAM RADAR — живой радар команды (Firebase presence + auditLog).
+//    v2: инкрементальный рендер без мерцания, скролл ленты сохраняется,
+//        пузырьки равномерно распределены по кольцам и расталкиваются при коллизиях.
+// 3. ROUTE BUILDER — конструктор маршрута обхода (карта, Google Maps, DOCX, календарь).
 (function initPortalLiveOps() {
   if (window.__portalLiveOpsLoaded) return;
   window.__portalLiveOpsLoaded = true;
@@ -29,17 +28,11 @@
   function sound(k) { try { if (window.portalUiSounds) window.portalUiSounds.play(k); } catch (_) {} }
   function reduced() { try { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (_) { return false; } }
   function accentRgb() {
-    try {
-      const v = getComputedStyle(document.body).getPropertyValue("--accent-rgb").trim();
-      if (v) return v;
-    } catch (_) {}
+    try { const v = getComputedStyle(document.body).getPropertyValue("--accent-rgb").trim(); if (v) return v; } catch (_) {}
     return "255,107,61";
   }
   function accentHex() {
-    try {
-      const v = getComputedStyle(document.body).getPropertyValue("--accent").trim();
-      if (v) return v;
-    } catch (_) {}
+    try { const v = getComputedStyle(document.body).getPropertyValue("--accent").trim(); if (v) return v; } catch (_) {}
     return "#ff6b3d";
   }
   function relTime(ts) {
@@ -79,6 +72,18 @@
     const dLat = (b.lat - a.lat) * toR, dLng = (b.lng - a.lng) * toR;
     const s = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * toR) * Math.cos(b.lat * toR) * Math.sin(dLng / 2) ** 2;
     return 2 * R * Math.asin(Math.sqrt(s));
+  }
+
+  // Защита от самопетли MutationObserver: наши собственные DOM-правки не должны
+  // запускать повторный syncLiveOps (именно это вызывало мерцание радара).
+  let _loRendering = false;
+  function withLoGuard(fn) {
+    _loRendering = true;
+    try { fn(); } finally { setTimeout(() => { _loRendering = false; }, 0); }
+  }
+  const LO_OWN_SEL = "#loRadarHost, #loRouteModal, .lo-tip, .lo-pop, #loConfettiCanvas, #loRadarSettingsRow";
+  function isLoOwnNode(n) {
+    try { return !!(n && n.closest && n.closest(LO_OWN_SEL)); } catch (_) { return false; }
   }
 
   const LO_IC = {
@@ -121,25 +126,27 @@
       }
       .lo-radar-grid { display: grid; grid-template-columns: minmax(280px, 420px) minmax(0,1fr); gap: 18px; position: relative; }
       @media (max-width: 980px) { .lo-radar-grid { grid-template-columns: 1fr; } }
-      .lo-radar-stage { position: relative; aspect-ratio: 1/1; min-height: 280px; border-radius: 18px;
+      .lo-radar-stage { position: relative; aspect-ratio: 1/1; min-height: 320px; border-radius: 18px;
         background: radial-gradient(circle at 50% 50%, rgba(6,182,212,.07), var(--surface-alt) 72%);
         border: 1px solid var(--border); overflow: hidden; }
       body.dark .lo-radar-stage { background: radial-gradient(circle at 50% 50%, rgba(6,182,212,.12), #0b1220 74%); }
       .lo-radar-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-      .lo-blip { position: absolute; transform: translate(-50%,-50%); width: 38px; height: 38px; border-radius: 50%;
+      .lo-blip { position: absolute; transform: translate(-50%,-50%); width: 34px; height: 34px; border-radius: 50%;
         border: 2px solid var(--surface); background: var(--surface-alt); color: var(--text);
         display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;
-        font: 800 12px/1 inherit; font-family: inherit; overflow: hidden; z-index: 3;
-        box-shadow: 0 4px 12px rgba(15,23,42,.18); transition: transform .16s ease, box-shadow .2s ease; }
+        font: 800 11px/1 inherit; font-family: inherit; overflow: hidden; z-index: 3;
+        box-shadow: 0 4px 12px rgba(15,23,42,.18);
+        transition: left .5s cubic-bezier(.22,1,.36,1), top .5s cubic-bezier(.22,1,.36,1),
+                    transform .16s ease, box-shadow .2s ease, opacity .3s ease, filter .3s ease; }
       .lo-blip img { width: 100%; height: 100%; object-fit: cover; }
-      .lo-blip:hover { transform: translate(-50%,-50%) scale(1.14); z-index: 6; }
+      .lo-blip:hover, .lo-blip:focus-visible { transform: translate(-50%,-50%) scale(1.16); z-index: 8; }
       .lo-blip.online { border-color: var(--lo-emerald); }
-      .lo-blip.away { border-color: var(--lo-amber); opacity: .82; }
-      .lo-blip.off { border-color: var(--border); opacity: .5; filter: grayscale(.6); }
+      .lo-blip.away { border-color: var(--lo-amber); opacity: .85; }
+      .lo-blip.off { border-color: var(--border); opacity: .55; filter: grayscale(.6); }
       .lo-blip.me { border-color: var(--accent,#ff6b3d); box-shadow: 0 0 0 4px rgba(var(--accent-rgb,255,107,61),.22); }
       .lo-blip.ping::after { content: ""; position: absolute; inset: -2px; border-radius: 50%;
-        border: 2px solid rgba(6,182,212,.8); animation: loPing .9s ease-out forwards; }
-      @keyframes loPing { from { transform: scale(1); opacity: .9; } to { transform: scale(2.1); opacity: 0; } }
+        border: 2px solid rgba(6,182,212,.7); animation: loPing 1.1s ease-out forwards; }
+      @keyframes loPing { from { transform: scale(1); opacity: .8; } to { transform: scale(2); opacity: 0; } }
       .lo-radar-legend { position: absolute; left: 10px; bottom: 8px; display: flex; gap: 8px; flex-wrap: wrap; z-index: 4; }
       .lo-legend-chip { display: inline-flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 800;
         padding: 3px 8px; border-radius: 999px; background: rgba(var(--surface-rgb,255,255,255),.82);
@@ -150,9 +157,10 @@
         font-size: 11px; font-weight: 800; background: rgba(16,185,129,.13); border: 1px solid rgba(16,185,129,.34); color: #059669; }
       body.dark .lo-live-chip { color: #34d399; }
       .lo-live-chip.journal { background: rgba(245,158,11,.13); border-color: rgba(245,158,11,.34); color: #d97706; }
-      .lo-live-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: loLive 1.7s ease-in-out infinite; }
-      @keyframes loLive { 0%,100% { box-shadow: 0 0 0 0 rgba(16,185,129,.5); } 55% { box-shadow: 0 0 0 6px rgba(16,185,129,0); } }
-      .lo-feed-list { display: flex; flex-direction: column; gap: 7px; max-height: 340px; overflow-y: auto; padding-right: 6px; }
+      .lo-live-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: loLive 2.4s ease-in-out infinite; }
+      @keyframes loLive { 0%,100% { box-shadow: 0 0 0 0 rgba(16,185,129,.45); } 55% { box-shadow: 0 0 0 5px rgba(16,185,129,0); } }
+      .lo-feed-list { display: flex; flex-direction: column; gap: 7px; max-height: 340px; min-height: 0;
+        overflow-y: auto; overscroll-behavior: contain; padding-right: 6px; }
       .lo-feed-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px;
         background: var(--surface-alt); border: 1px solid var(--border); cursor: pointer;
         transition: border-color .15s ease, transform .15s ease; }
@@ -268,7 +276,7 @@
         padding: 3px 7px; border-radius: 8px; box-shadow: 0 3px 10px rgba(15,23,42,.14); }
       body.dark .lo-marker-label { background: rgba(15,23,42,.86); }
       @media (prefers-reduced-motion: reduce) {
-        .lo-blip, .lo-feed-row, .lo-switch .lo-sw-track::after, .lo-live-dot { transition: none !important; animation: none !important; }
+        .lo-blip, .lo-feed-row, .lo-switch .lo-sw-track::after, .lo-live-dot, .lo-blip.ping::after { transition: none !important; animation: none !important; }
       }
     `;
   }
@@ -402,7 +410,6 @@
   }
 
   function installCelebrateHooks() {
-    // Прямые хуки функций сохранения (если они объявлены глобально)
     const wrapPos = (fnName, posInputPrefix, kind) => {
       const orig = window[fnName];
       if (typeof orig !== "function" || orig.__loCelebWrapped) return;
@@ -444,7 +451,6 @@
       w.__loCelebWrapped = true;
       window[fn] = w;
     });
-    // Делегированный клик: ловим кнопки даже если функция не глобальная
     document.addEventListener("click", (e) => {
       const btn = e.target && e.target.closest ? e.target.closest("button, [onclick]") : null;
       if (!btn) return;
@@ -452,7 +458,6 @@
       if (/completeTask|toggleTask|markTask/i.test(oc)) setTimeout(() => celebrate.preset("task", btn), 120);
       else if (/kpi.{0,20}snapshot|snapshot.{0,20}kpi/i.test(oc)) setTimeout(() => celebrate.preset("kpi", btn), 140);
     }, true);
-    // 100% Data Health
     const origDH = window.renderDataHealthBar;
     if (typeof origDH === "function" && !origDH.__loCelebWrapped) {
       const w = function () {
@@ -465,11 +470,12 @@
     }
   }
 
-  // ---------- 3. TEAM RADAR ----------
+  // ---------- 3. TEAM RADAR (инкрементальный, без мерцания) ----------
   const radar = {
     presence: {}, mode: "journal", raf: 0, sweep: 0, lastTs: 0,
-    collapsed: false, hidden: false, visible: true, inView: true,
-    fbRef: null, fbDb: null, dust: [], blipAngles: new Map()
+    collapsed: false, hidden: false, inView: true,
+    fbRef: null, dust: [], blipAngles: new Map(),
+    feedSig: "", chipSig: "", layoutSig: ""
   };
   const RADAR_HIDE_KEY = "mytutors_lo_radar_hidden_v1_";
   const RADAR_COLLAPSE_KEY = "mytutors_lo_radar_collapsed_v1";
@@ -548,14 +554,6 @@
     return people.sort((a, b) => (a.me ? -1 : b.me ? 1 : b.ts - a.ts));
   }
 
-  function radarRadiusFactor(status, ts) {
-    const mins = (Date.now() - ts) / 60000;
-    if (status === "online" && mins < 5) return 0.24;
-    if (status === "online") return 0.44;
-    if (status === "away") return 0.66;
-    return 0.86;
-  }
-
   function ensureRadarHost() {
     const dash = document.getElementById("view-dashboard");
     if (!dash || !getMe()) return null;
@@ -572,16 +570,8 @@
     return host;
   }
 
-  function renderRadarWidget() {
-    const host = ensureRadarHost();
-    if (!host) return;
-    host.style.display = radar.hidden ? "none" : "";
-    if (radar.hidden) { stopRadarLoop(); return; }
-    const people = radarPeople();
-    const online = people.filter(p => p.status === "online").length;
-    const last = lastAuditByActor();
-    const feed = (getState().auditLog || []).slice().sort((a, b) => auditTs(b) - auditTs(a)).slice(0, 9);
-
+  // Каркас строится ОДИН раз на язык/состояние сворачивания.
+  function buildRadarShell(host) {
     host.innerHTML = `
       <div class="bento-card lo-radar-card">
         <div class="card-head" style="margin-bottom:${radar.collapsed ? 0 : 12}px; align-items:center;">
@@ -593,10 +583,7 @@
             <p class="card-sub">${tr("Кто сейчас в портале, в какой вкладке работает и что сделал последним", "Kim hozir portalda, qaysi bölimda işlayapti va oxirgi amali")}</p>
           </div>
           <div style="display:inline-flex; align-items:center; gap:7px; flex-shrink:0;">
-            <span class="lo-live-chip ${radar.mode === "journal" ? "journal" : ""}">
-              <span class="lo-live-dot"></span>
-              <span>${radar.mode === "journal" ? tr("по журналу", "jurnal böyiça") : "LIVE"} • ${online}</span>
-            </span>
+            <span class="lo-live-chip" id="loRadarLiveChip"><span class="lo-live-dot"></span><span id="loRadarLiveTxt"></span></span>
             <button type="button" class="icon-circle-btn sm" id="loRadarHideBtn" title="${tr("Скрыть виджет", "Vidjetni yashiriş")}">${LO_IC.eyeOff}</button>
             <button type="button" class="icon-circle-btn sm" id="loRadarCollapseBtn" title="${tr("Свернуть / развернуть", "Yiğish / oçiş")}">
               <span style="display:inline-flex; transform:rotate(${radar.collapsed ? -90 : 0}deg); transition:transform .25s ease;">${LO_IC.chev}</span>
@@ -616,28 +603,11 @@
           </div>
           <div style="min-width:0; display:flex; flex-direction:column; gap:9px;">
             <div class="form-label" style="margin:0;">${tr("Живая лента действий", "Jonli harakatlar lentasi")}</div>
-            <div class="lo-feed-list lo-scroll">
-              ${feed.length ? feed.map(e => {
-                const uid = e.actorId || e.userId || "";
-                const u = (getState().users || []).find(x => x.id === uid);
-                const av = u && (u.photo || u.photoUrl)
-                  ? `<img src="${esc(u.photo || u.photoUrl)}" alt="" />`
-                  : esc(initials(u ? u.name : (e.actorName || "?")));
-                return `<div class="lo-feed-row" data-lo-feed="${esc(e.id || "")}">
-                  <span class="lo-feed-av">${av}</span>
-                  <span class="lo-feed-main">
-                    <span class="lo-feed-title">${esc(u ? u.name : (e.actorName || "—"))} • ${esc(auditLabel(e))}</span>
-                    <span class="lo-feed-sub">${esc(e.studentName || e.subject || e.desc || "")}</span>
-                  </span>
-                  <span class="lo-feed-time">${esc(relTime(auditTs(e)))}</span>
-                </div>`;
-              }).join("") : `<div class="st-meta" style="padding:12px;">${tr("Действий пока нет.", "Hozirça harakatlar yöq.")}</div>`}
-            </div>
+            <div class="lo-feed-list lo-scroll" id="loRadarFeedList"></div>
           </div>
         </div>`}
       </div>
     `;
-
     const hideBtn = document.getElementById("loRadarHideBtn");
     if (hideBtn) hideBtn.onclick = () => { radar.hidden = true; radarSaveHidden(); renderRadarWidget(); syncRadarSettingsRow(); };
     const colBtn = document.getElementById("loRadarCollapseBtn");
@@ -646,43 +616,197 @@
       try { localStorage.setItem(RADAR_COLLAPSE_KEY, radar.collapsed ? "1" : "0"); } catch (_) {}
       renderRadarWidget();
     };
-    host.querySelectorAll("[data-lo-feed]").forEach(row => {
-      row.addEventListener("click", () => {
+    const feedList = document.getElementById("loRadarFeedList");
+    if (feedList) {
+      feedList.addEventListener("click", (e) => {
+        const row = e.target.closest("[data-lo-feed]");
+        if (!row) return;
         const id = row.getAttribute("data-lo-feed");
         if (id && typeof window.openActivityFeedItem === "function") window.openActivityFeedItem(id);
       });
-    });
-
-    if (!radar.collapsed) {
-      renderRadarBlips(people);
-      startRadarLoop();
-    } else stopRadarLoop();
+    }
+    radar.feedSig = "";
+    radar.chipSig = "";
+    radar.layoutSig = "";
   }
 
-  function renderRadarBlips(people) {
+  // Равномерная раскладка по кольцам + расталкивание коллизий (пузырьки не слипаются).
+  function computeBlipLayout(people, S) {
+    const me = getMe();
+    const meId = me ? me.id : "";
+    const c = S / 2, R = S * 0.46, blip = 34, minD = blip + 10;
+    const rings = { hot: [], online: [], away: [], off: [] };
+    people.forEach(p => {
+      if (p.me) return;
+      const mins = (Date.now() - p.ts) / 60000;
+      if (p.status === "online" && mins < 5) rings.hot.push(p);
+      else if (p.status === "online") rings.online.push(p);
+      else if (p.status === "away") rings.away.push(p);
+      else rings.off.push(p);
+    });
+    const pos = new Map();
+    if (meId) pos.set(meId, { x: c, y: c });
+    const ringDef = [["hot", 0.30, 0.0], ["online", 0.50, 0.6], ["away", 0.70, 1.2], ["off", 0.88, 1.8]];
+    ringDef.forEach(([key, f, off]) => {
+      const arr = rings[key].slice().sort((a, b) => hashStr(a.id) - hashStr(b.id));
+      if (!arr.length) return;
+      const baseR = R * f;
+      const cap = Math.max(4, Math.floor((2 * Math.PI * baseR) / minD));
+      const subCount = Math.max(1, Math.ceil(arr.length / cap));
+      arr.forEach((p, i) => {
+        const sub = Math.floor(i / cap), idx = i % cap;
+        const inSub = Math.min(cap, arr.length - sub * cap);
+        const ang = off + (idx / inSub) * Math.PI * 2 + sub * 0.35;
+        let r = baseR + (sub - (subCount - 1) / 2) * minD;
+        r = Math.max(R * 0.16, Math.min(R * 0.97, r));
+        pos.set(p.id, { x: c + Math.cos(ang) * r, y: c + Math.sin(ang) * r });
+      });
+    });
+    const ids = [...pos.keys()];
+    for (let it = 0; it < 26; it++) {
+      let moved = false;
+      for (let i = 0; i < ids.length; i++) {
+        for (let j = i + 1; j < ids.length; j++) {
+          const a = pos.get(ids[i]), b = pos.get(ids[j]);
+          let dx = b.x - a.x, dy = b.y - a.y;
+          let d = Math.hypot(dx, dy);
+          if (d < 1e-6) { dx = ((hashStr(ids[i]) % 7) - 3) || 1; dy = ((hashStr(ids[j]) % 7) - 3) || -1; d = Math.hypot(dx, dy); }
+          if (d < minD) {
+            const push = (minD - d) / 2, ux = dx / d, uy = dy / d;
+            const aMe = ids[i] === meId, bMe = ids[j] === meId;
+            if (!aMe) { a.x -= ux * push * (bMe ? 2 : 1); a.y -= uy * push * (bMe ? 2 : 1); moved = true; }
+            if (!bMe) { b.x += ux * push * (aMe ? 2 : 1); b.y += uy * push * (aMe ? 2 : 1); moved = true; }
+          }
+        }
+      }
+      ids.forEach(id => {
+        if (id === meId) return;
+        const p = pos.get(id);
+        p.x = Math.max(blip / 2 + 4, Math.min(S - blip / 2 - 4, p.x));
+        p.y = Math.max(blip / 2 + 4, Math.min(S - blip / 2 - 4, p.y));
+      });
+      if (!moved) break;
+    }
+    return pos;
+  }
+
+  function updateRadarBlips(people) {
     const wrap = document.getElementById("loRadarBlips");
     const stage = document.getElementById("loRadarStage");
     if (!wrap || !stage) return;
+    const S = Math.max(240, stage.clientWidth || 320);
     const shown = people.slice(0, 14);
-    wrap.innerHTML = shown.map(p => {
-      const ang = (hashStr(p.id) % 360) * Math.PI / 180;
-      radar.blipAngles.set(p.id, ang);
-      const f = p.me ? 0 : radarRadiusFactor(p.status, p.ts);
-      const x = 50 + Math.cos(ang) * f * 46;
-      const y = 50 + Math.sin(ang) * f * 46;
-      const inner = p.photo ? `<img src="${esc(p.photo)}" alt="" />` : esc(initials(p.name));
-      return `<button type="button" class="lo-blip ${p.status} ${p.me ? "me" : ""}" data-lo-blip="${esc(p.id)}"
-        style="left:${x.toFixed(2)}%; top:${y.toFixed(2)}%;" aria-label="${esc(p.name)}">${inner}</button>`;
-    }).join("");
-    wrap.querySelectorAll("[data-lo-blip]").forEach(btn => {
-      const uid = btn.getAttribute("data-lo-blip");
-      const p = people.find(x => x.id === uid);
-      btn.addEventListener("mouseenter", () => showRadarTip(btn, p));
-      btn.addEventListener("mouseleave", hideRadarTip);
-      btn.addEventListener("focus", () => showRadarTip(btn, p));
-      btn.addEventListener("blur", hideRadarTip);
-      btn.addEventListener("click", (e) => { e.stopPropagation(); hideRadarTip(); openRadarPop(btn, p); });
+    const layout = computeBlipLayout(shown, S);
+    const layoutSig = shown.map(p => `${p.id}:${p.status}`).join("|") + "@" + S;
+    const existing = new Map();
+    wrap.querySelectorAll("[data-lo-blip]").forEach(b => existing.set(b.getAttribute("data-lo-blip"), b));
+
+    withLoGuard(() => {
+      // удаляем исчезнувших
+      existing.forEach((btn, id) => {
+        if (!shown.some(p => p.id === id)) { btn.remove(); existing.delete(id); }
+      });
+      // создаём новых + обновляем статус/позицию существующих (без пересоздания)
+      shown.forEach(p => {
+        let btn = existing.get(p.id);
+        if (!btn) {
+          btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "lo-blip";
+          btn.setAttribute("data-lo-blip", p.id);
+          btn.setAttribute("aria-label", esc(p.name));
+          btn.innerHTML = p.photo ? `<img src="${esc(p.photo)}" alt="" />` : esc(initials(p.name));
+          btn.addEventListener("mouseenter", () => showRadarTip(btn, radarPeople().find(x => x.id === p.id)));
+          btn.addEventListener("mouseleave", hideRadarTip);
+          btn.addEventListener("focus", () => showRadarTip(btn, radarPeople().find(x => x.id === p.id)));
+          btn.addEventListener("blur", hideRadarTip);
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation(); hideRadarTip();
+            openRadarPop(btn, radarPeople().find(x => x.id === p.id));
+          });
+          wrap.appendChild(btn);
+          existing.set(p.id, btn);
+        }
+        btn.classList.toggle("online", p.status === "online");
+        btn.classList.toggle("away", p.status === "away");
+        btn.classList.toggle("off", p.status === "off");
+        btn.classList.toggle("me", !!p.me);
+        const pt = layout.get(p.id);
+        if (pt) {
+          const lx = (pt.x / S * 100).toFixed(2) + "%";
+          const ly = (pt.y / S * 100).toFixed(2) + "%";
+          if (btn.style.left !== lx) btn.style.left = lx;
+          if (btn.style.top !== ly) btn.style.top = ly;
+          radar.blipAngles.set(p.id, Math.atan2(pt.y - S / 2, pt.x - S / 2));
+        }
+      });
     });
+    radar.layoutSig = layoutSig;
+  }
+
+  function updateRadarFeed() {
+    const list = document.getElementById("loRadarFeedList");
+    if (!list) return;
+    const feed = (getState().auditLog || []).slice().sort((a, b) => auditTs(b) - auditTs(a)).slice(0, 9);
+    const sig = feed.map(e => `${e.id || ""}:${auditTs(e)}`).join("|") + "#" + (isOz() ? "oz" : "ru");
+    if (sig === radar.feedSig) return;
+    radar.feedSig = sig;
+    const scroll = list.scrollTop;
+    const html = feed.length ? feed.map(e => {
+      const uid = e.actorId || e.userId || "";
+      const u = (getState().users || []).find(x => x.id === uid);
+      const av = u && (u.photo || u.photoUrl)
+        ? `<img src="${esc(u.photo || u.photoUrl)}" alt="" />`
+        : esc(initials(u ? u.name : (e.actorName || "?")));
+      return `<div class="lo-feed-row" data-lo-feed="${esc(e.id || "")}">
+        <span class="lo-feed-av">${av}</span>
+        <span class="lo-feed-main">
+          <span class="lo-feed-title">${esc(u ? u.name : (e.actorName || "—"))} • ${esc(auditLabel(e))}</span>
+          <span class="lo-feed-sub">${esc(e.studentName || e.subject || e.desc || "")}</span>
+        </span>
+        <span class="lo-feed-time">${esc(relTime(auditTs(e)))}</span>
+      </div>`;
+    }).join("") : `<div class="st-meta" style="padding:12px;">${tr("Действий пока нет.", "Hozirça harakatlar yöq.")}</div>`;
+    withLoGuard(() => {
+      list.innerHTML = html;
+      list.scrollTop = scroll;
+    });
+  }
+
+  function renderRadarWidget() {
+    const host = ensureRadarHost();
+    if (!host) return;
+    host.style.display = radar.hidden ? "none" : "";
+    if (radar.hidden) { stopRadarLoop(); return; }
+    const langKey = isOz() ? "oz" : "ru";
+    const needShell = !host.querySelector(".lo-radar-card")
+      || host.dataset.lang !== langKey
+      || host.dataset.collapsed !== String(radar.collapsed);
+    if (needShell) {
+      withLoGuard(() => {
+        buildRadarShell(host);
+        host.dataset.lang = langKey;
+        host.dataset.collapsed = String(radar.collapsed);
+      });
+      stopRadarLoop();
+    }
+    if (radar.collapsed) { stopRadarLoop(); return; }
+
+    const people = radarPeople();
+    const online = people.filter(p => p.status === "online").length;
+    const chipTxt = `${radar.mode === "journal" ? tr("по журналу", "jurnal böyiça") : "LIVE"} • ${online}`;
+    if (chipTxt !== radar.chipSig) {
+      radar.chipSig = chipTxt;
+      const chip = document.getElementById("loRadarLiveChip");
+      const txt = document.getElementById("loRadarLiveTxt");
+      if (chip) chip.classList.toggle("journal", radar.mode === "journal");
+      if (txt) txt.textContent = chipTxt;
+    }
+    if (radar.layoutSig !== people.slice(0, 14).map(p => `${p.id}:${p.status}`).join("|") + "@" + Math.max(240, (document.getElementById("loRadarStage")?.clientWidth || 320))) {
+      updateRadarBlips(people);
+    }
+    updateRadarFeed();
+    startRadarLoop();
   }
 
   let _radarTip = null;
@@ -788,69 +912,71 @@
     const ctx = canvas.getContext("2d");
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (!radar.dust.length) {
-      for (let i = 0; i < 26; i++) radar.dust.push({ a: Math.random() * Math.PI * 2, r: 0.15 + Math.random() * 0.8, s: 0.00012 + Math.random() * 0.0003, z: 0.4 + Math.random() * 0.6 });
+      for (let i = 0; i < 22; i++) radar.dust.push({ a: Math.random() * Math.PI * 2, r: 0.15 + Math.random() * 0.8, s: 0.00010 + Math.random() * 0.00022, z: 0.4 + Math.random() * 0.6 });
     }
-    radar.lastTs = performance.now();
-    const frame = (ts) => {
-      radar.raf = 0;
-      if (radar.collapsed || radar.hidden || document.hidden || !radar.inView) return;
-      const dt = Math.min(64, ts - radar.lastTs); radar.lastTs = ts;
-      radar.sweep = (radar.sweep + dt * 0.00062) % (Math.PI * 2);
+    const drawFrame = (ts, animate) => {
+      const dt = animate ? Math.min(64, ts - radar.lastTs) : 0;
+      radar.lastTs = ts;
+      if (animate) radar.sweep = (radar.sweep + dt * 0.00042) % (Math.PI * 2);
       const c = size / 2, R = size * 0.46;
       ctx.clearRect(0, 0, size, size);
-      // кольца
-      [0.24, 0.44, 0.66, 0.86, 1].forEach((f, i) => {
+      [0.30, 0.50, 0.70, 0.88, 1].forEach((f, i) => {
         ctx.beginPath();
         ctx.arc(c, c, R * f, 0, Math.PI * 2);
-        ctx.strokeStyle = i === 4 ? "rgba(6,182,212,.34)" : "rgba(100,116,139,.18)";
+        ctx.strokeStyle = i === 4 ? "rgba(6,182,212,.30)" : "rgba(100,116,139,.16)";
         ctx.lineWidth = i === 4 ? 1.4 : 1;
         ctx.setLineDash(i === 4 ? [] : [3, 5]);
         ctx.stroke();
         ctx.setLineDash([]);
       });
-      // крест
-      ctx.strokeStyle = "rgba(100,116,139,.14)";
+      ctx.strokeStyle = "rgba(100,116,139,.12)";
       ctx.beginPath(); ctx.moveTo(c - R, c); ctx.lineTo(c + R, c); ctx.moveTo(c, c - R); ctx.lineTo(c, c + R); ctx.stroke();
-      // сектор сканирования
-      const grad = ctx.createConicGradient ? null : null;
-      ctx.save();
-      ctx.translate(c, c);
-      ctx.rotate(radar.sweep);
-      const wedge = ctx.createLinearGradient(0, 0, R, 0);
-      wedge.addColorStop(0, "rgba(6,182,212,0)");
-      wedge.addColorStop(1, "rgba(6,182,212,.20)");
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.arc(0, 0, R, -0.62, 0);
-      ctx.closePath();
-      ctx.fillStyle = wedge;
-      ctx.fill();
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(R, 0);
-      ctx.strokeStyle = "rgba(6,182,212,.75)"; ctx.lineWidth = 1.6; ctx.stroke();
-      ctx.restore();
-      // пылинки
-      radar.dust.forEach(d => {
-        d.a += d.s * dt;
-        const x = c + Math.cos(d.a) * R * d.r, y = c + Math.sin(d.a) * R * d.r;
-        ctx.beginPath(); ctx.arc(x, y, 1.1 * d.z, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(6,182,212,${0.10 + 0.16 * d.z})`;
+      if (animate) {
+        ctx.save();
+        ctx.translate(c, c);
+        ctx.rotate(radar.sweep);
+        const wedge = ctx.createLinearGradient(0, 0, R, 0);
+        wedge.addColorStop(0, "rgba(6,182,212,0)");
+        wedge.addColorStop(1, "rgba(6,182,212,.16)");
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, R, -0.55, 0);
+        ctx.closePath();
+        ctx.fillStyle = wedge;
         ctx.fill();
-      });
-      // центр
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(R, 0);
+        ctx.strokeStyle = "rgba(6,182,212,.6)"; ctx.lineWidth = 1.4; ctx.stroke();
+        ctx.restore();
+        radar.dust.forEach(d => {
+          d.a += d.s * dt;
+          const x = c + Math.cos(d.a) * R * d.r, y = c + Math.sin(d.a) * R * d.r;
+          ctx.beginPath(); ctx.arc(x, y, 1.1 * d.z, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(6,182,212,${0.08 + 0.13 * d.z})`;
+          ctx.fill();
+        });
+      }
       ctx.beginPath(); ctx.arc(c, c, 3.2, 0, Math.PI * 2);
       ctx.fillStyle = accentHex(); ctx.fill();
-      // ping при проходе луча
-      document.querySelectorAll("#loRadarBlips .lo-blip").forEach(b => {
-        const id = b.getAttribute("data-lo-blip");
-        const ang = radar.blipAngles.get(id);
-        if (ang === undefined) return;
-        let diff = (radar.sweep - ang) % (Math.PI * 2);
-        if (diff < 0) diff += Math.PI * 2;
-        if (diff < 0.05 && !b.classList.contains("ping")) {
-          b.classList.add("ping");
-          setTimeout(() => b.classList.remove("ping"), 900);
-        }
-      });
+      if (animate && !reduced()) {
+        document.querySelectorAll("#loRadarBlips .lo-blip").forEach(b => {
+          const id = b.getAttribute("data-lo-blip");
+          const ang = radar.blipAngles.get(id);
+          if (ang === undefined) return;
+          let diff = (radar.sweep - ang) % (Math.PI * 2);
+          if (diff < 0) diff += Math.PI * 2;
+          if (diff < 0.04 && !b.classList.contains("ping")) {
+            b.classList.add("ping");
+            setTimeout(() => b.classList.remove("ping"), 1100);
+          }
+        });
+      }
+    };
+    if (reduced()) { drawFrame(performance.now(), false); return; }
+    radar.lastTs = performance.now();
+    const frame = (ts) => {
+      radar.raf = 0;
+      if (radar.collapsed || radar.hidden || document.hidden || !radar.inView) return;
+      drawFrame(ts, true);
       radar.raf = requestAnimationFrame(frame);
     };
     radar.raf = requestAnimationFrame(frame);
@@ -863,12 +989,11 @@
     try {
       if (typeof window.firebase === "undefined" || !window.firebase.database) return;
       const db = window.firebase.database();
-      radar.fbDb = db;
       radar.fbRef = db.ref("presence");
       radar.fbRef.on("value", (snap) => {
-        const val = snap.val() || {};
-        radar.presence = val;
+        radar.presence = snap.val() || {};
         radar.mode = "live";
+        radar.layoutSig = "";
         clearTimeout(connectPresence._t);
         connectPresence._t = setTimeout(() => { if (document.getElementById("loRadarHost")) renderRadarWidget(); }, 250);
       });
@@ -953,7 +1078,6 @@
     const students = scoped();
     const now = Date.now(), day = 86400000;
     const stops = [];
-    // Комнаты ТТЖ
     const rooms = new Map();
     students.filter(s => s.housingType === "dorm" && s.room).forEach(s => {
       const r = String(s.room).trim();
@@ -972,7 +1096,6 @@
         coord: CAMPUS, days, rooms: [room]
       });
     });
-    // Съёмные квартиры
     (st.rentLogs || []).forEach(r => {
       const residents = (typeof getRentLogResidents === "function" ? getRentLogResidents(r) : (r.residents || [])) || [];
       const scopedIds = new Set(students.map(s => s.id));
@@ -1024,7 +1147,6 @@
         const next = remaining.splice(bi, 1)[0];
         seq.push(next); cur = next.coord;
       }
-      // 2-opt
       if (seq.length > 3) {
         const dist = (a, b) => haversine(a.coord, b.coord);
         const total = (arr) => {
@@ -1048,7 +1170,6 @@
       seq = withCoord;
     }
     const orderedIds = seq.map(s => s.id).concat(noCoord.map(s => s.id));
-    // сохраняем ручные перестановки: порядок = оптимизированный, но не-выбранные остаются в конце
     route.order = orderedIds.concat(route.order.filter(id => !orderedIds.includes(id)));
   }
   function routeOrigin() {
@@ -1111,7 +1232,7 @@
             <span class="lo-route-ico">${LO_IC.route.replace('width="16" height="16"', 'width="21" height="21"')}</span>
             <div>
               <div class="lo-route-title">${tr("Конструктор маршрута обхода", "Obxod marshruti konstruktori")}</div>
-              <div class="lo-route-sub">${tr("Комнаты ТТЖ и квартиры из план-графика: порядок, расстояние, время и导出", "TTJ xonalari va rejadagi xonadonlar: tartib, masofa, vaqt va eksport")}</div>
+              <div class="lo-route-sub">${tr("Комнаты ТТЖ и квартиры из план-графика: порядок, расстояние, время и экспорт", "TTJ xonalari va rejadagi xonadonlar: tartib, masofa, vaqt va eksport")}</div>
             </div>
           </div>
           <button type="button" class="icon-circle-btn sm" id="loRouteCloseBtn">✕</button>
@@ -1221,7 +1342,6 @@
     toggle("loCtlLabels", "labels", false);
     document.getElementById("loCtlMapStyle").onchange = e => { route.mapStyle = e.target.value; setRouteTiles(); };
     document.getElementById("loCtlGeoBtn").onclick = requestGeo;
-    // пересобираем список при смене фильтра просрочки
     const ov = document.getElementById("loCtlOverdue");
     ov.addEventListener("click", () => renderRouteStopsList());
   }
@@ -1572,11 +1692,11 @@
       const xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${parts.join("")}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="850" w:bottom="1134" w:left="1417"/></w:sectPr></w:body></w:document>`;
       blob = new Blob([xml], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
     }
-    try { if (typeof triggerDownload === "function") triggerDownload(URL.createObjectURL(blob), `Marshрут_${dateStr}.docx`.replace("Marshрут", "Marshrut")); }
-    catch (_) {
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob); a.download = `Marshrut_${dateStr}.docx`; a.click();
-    }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `Marshrut_${dateStr}.docx`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     celebrate.preset("kpi", document.getElementById("loRouteDocxBtn"));
     toast(tr("Маршрутный лист DOCX сформирован", "Marshrut varaqasi DOCX tayyorlandi"));
   }
@@ -1621,7 +1741,7 @@
   }
   function queueSync() {
     if (_syncT) return;
-    _syncT = setTimeout(() => { _syncT = null; syncLiveOps(); }, 140);
+    _syncT = setTimeout(() => { _syncT = null; syncLiveOps(); }, 160);
   }
 
   wrapFn("renderDashboard", queueSync);
@@ -1658,7 +1778,11 @@
   });
   window.addEventListener("resize", () => {
     if (route.open) { if (route.map) { try { route.map.invalidateSize(); } catch (_) {} } else drawFallbackMap(); }
-    if (!radar.collapsed && !radar.hidden) { stopRadarLoop(); startRadarLoop(); }
+    if (!radar.collapsed && !radar.hidden) {
+      radar.layoutSig = "";
+      stopRadarLoop();
+      renderRadarWidget();
+    }
   }, { passive: true });
 
   if (typeof IntersectionObserver !== "undefined") {
@@ -1670,8 +1794,6 @@
         }
       });
     }, { threshold: 0.05 });
-    const host = document.getElementById("loRadarHost");
-    if (host) io.observe(host);
     const mo = new MutationObserver(() => {
       const h = document.getElementById("loRadarHost");
       if (h && !h.__loObserved) { h.__loObserved = true; io.observe(h); }
@@ -1679,11 +1801,15 @@
     mo.observe(document.body, { childList: true, subtree: true });
   }
 
+  // Наблюдатель реагирует ТОЛЬКО на чужие изменения DOM (не на наши собственные),
+  // иначе радар перерисовывался бы по кругу и мерцал.
   if (typeof MutationObserver !== "undefined") {
     let t = null;
-    const obs = new MutationObserver(() => {
-      if (t) return;
-      t = setTimeout(() => { t = null; queueSync(); }, 200);
+    const obs = new MutationObserver((muts) => {
+      if (_loRendering || t) return;
+      const foreign = muts.some(m => !isLoOwnNode(m.target));
+      if (!foreign) return;
+      t = setTimeout(() => { t = null; queueSync(); }, 220);
     });
     obs.observe(document.body, { childList: true, subtree: true });
   }
