@@ -1,14 +1,24 @@
 // ==================== DASHBOARD LAYOUT PRO (js/dashboard-layout-pro.js) ====================
-// 1. «Индекс риска» + «Пульс групп» в одну строку (экономия места).
-// 2. Модаль «Тихие студенты»: современный заголовок, аккуратный скроллбар внутри окна.
-// 3. Кнопка «Настройка виджетов» рядом со сворачиванием: гибкое скрытие/показ виджетов
-//    дашборда в реальном времени, без перезагрузки (сохраняется per-user).
+// Единый модуль компоновки и кастомизации дашборда. Подключается после js/semester-ribbon-pro.js.
+// v3:
+//  1. «Индекс риска» + «Пульс групп» в одну строку; «Что нового» + «Дни рождения» в одну строку
+//     с одинаковой высотой карточек и пагинацией дней рождения.
+//  2. Ровный вертикальный ритм между ВСЕМИ блоками дашборда (ничего не липнет и не зияет).
+//  3. Кнопки виджетов («Свернуть виджеты» + «Настройка виджетов») вынесены в отдельный нижний ряд.
+//  4. Убрана кнопка «Отчёт DOCX / Oylik DOCX» из шапки.
+//  5. Плашки «Требует внимания» растянуты на всю ширину без пустого трека справа.
+//  6. Пустые категории ленты фото получают некликабельные ghost-плашки «Пока фото нет…».
+//  7. Модаль «Тихие студенты»: современная шапка + аккуратный скроллбар внутри окна.
+//  8. Гибкая настройка видимости виджетов per-user, мгновенно, без перезагрузки.
 (function initDashboardLayoutPro() {
   if (window.__dashboardLayoutProLoaded) return;
   window.__dashboardLayoutProLoaded = true;
 
   const HIDDEN_KEY_PREFIX = "mytutors_dash_hidden_widgets_v1_";
   const ROW_ID = "dashRiskPulseRow";
+  const FEED_ROW_ID = "dashFeedBdayRow";
+  const BTN_ROW_ID = "dlpWidgetBtnRow";
+  const BDAY_PAGE_SIZE = 6;
 
   // ---------- 0. ХЕЛПЕРЫ ----------
   function tr(ru, oz) {
@@ -23,6 +33,8 @@
   function sound(kind) { try { if (window.portalUiSounds) window.portalUiSounds.play(kind || "tap"); } catch (_) {} }
   function getDash() { return document.getElementById("view-dashboard"); }
 
+  const _dlp = { bdayPage: 0 };
+
   const IC = {
     sliders: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7"/><path d="M4 10v-7"/><path d="M12 21v-9"/><path d="M12 8v-5"/><path d="M20 21v-5"/><path d="M20 12v-9"/><path d="M1 14h6"/><path d="M9 8h6"/><path d="M17 16h6"/></svg>`,
     kpi: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4 -6l4 3l5 -7"/></svg>`,
@@ -35,14 +47,17 @@
     pulse: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3 8l4 -16l3 8h4"/></svg>`,
     plan: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2h-2"/><path d="M9 3m0 2a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v0a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2z"/><path d="M9 12l2 2l4 -4"/></svg>`,
     camera: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h1a2 2 0 0 0 2 -2a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1a2 2 0 0 0 2 2h1a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2"/><path d="M9 13a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/></svg>`,
+    photoOff: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 8h.01"/><path d="M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12z"/><path d="M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5"/><path d="M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3"/></svg>`,
     trophy: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10"/><path d="M17 4v8a5 5 0 0 1 -10 0v-8"/><path d="M5 9m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M19 9m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/></svg>`,
     history: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 3"/><path d="M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5"/></svg>`,
     gift: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8m0 1a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1z"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0 -5a4.8 8 0 0 1 4.5 5a4.8 8 0 0 1 4.5 -5a2.5 2.5 0 0 1 0 5"/></svg>`,
     feed: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16"/><path d="M4 12h10"/><path d="M4 18h7"/><path d="M18 15l3 3l-3 3"/></svg>`,
+    chevL: `<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6l6 6"/></svg>`,
+    chevR: `<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6l-6 6"/></svg>`,
     close: `<svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>`
   };
 
-  // ---------- 1. РЕЕСТР ВИДЖЕТОВ ДАШБОРДА ----------
+  // ---------- 1. РЕЕСТР ВИДЖЕТОВ ----------
   function findGroupPulseContainer() {
     const ids = ["clGroupPulseHost", "clGroupPulseWidget", "clGroupPulseContainer", "groupPulseContainer"];
     for (const id of ids) {
@@ -94,6 +109,11 @@
     { id: "activityFeed", sel: "#activityFeedContainer",          icon: IC.feed,    c: "#64748b", group: "rate",
       ru: "Что нового", oz: "Sönggi özgarişlar", dRu: "Лента действий сотрудников", dOz: "Xodimlar harakatlari lentasi" }
   ];
+  const CONTAINER_IDS = new Set([
+    "attentionAlertsContainer", "riskTrafficLightContainer", "inspectionPlanContainer",
+    "visitPhotosFeedContainer", "saDashboardRatingWidgetContainer", "tutorKpiRatingContainer",
+    "kpiHistoryChartContainer", "birthdaysWidgetContainer", "activityFeedContainer"
+  ]);
 
   function resolveWidgetEl(w) {
     if (w.find) { try { return w.find(); } catch (_) { return null; } }
@@ -105,7 +125,7 @@
     return null;
   }
 
-  // ---------- 2. СОСТОЯНИЕ СКРЫТЫХ ВИДЖЕТОВ (PER-USER) ----------
+  // ---------- 2. СОСТОЯНИЕ СКРЫТЫХ ВИДЖЕТОВ ----------
   let _stateUserId = "";
   let _hidden = new Set();
 
@@ -135,59 +155,128 @@
       document.head.appendChild(st);
     }
     st.textContent = `
-      /* ===== 1. ОБЩАЯ СТРОКА: ИНДЕКС РИСКА + ПУЛЬС ГРУПП ===== */
+      /* ===== 0. ЕДИНЫЙ ВЕРТИКАЛЬНЫЙ РИТМ ДАШБОРДА (20px между всеми блоками) ===== */
+      #view-dashboard > * { margin-top: 0 !important; margin-bottom: 0 !important; }
+      #view-dashboard > * + * { margin-top: 20px !important; }
+      @media (max-width: 760px) {
+        #view-dashboard > * + * { margin-top: 14px !important; }
+      }
+
+      /* ===== 1. КНОПКА «ОТЧЁТ DOCX / OYLIK DOCX» СКРЫТА ===== */
+      #view-dashboard [data-i18n="btn_monthly_docx"],
+      #view-dashboard button[onclick*="exportMonthlyTutorReportDocx"] { display: none !important; }
+
+      /* ===== 2. НИЖНИЙ РЯД КНОПОК ВИДЖЕТОВ ===== */
+      #${BTN_ROW_ID} {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        width: 100%;
+        flex: 0 0 100%;
+        padding-top: 2px;
+      }
+      #${BTN_ROW_ID} > button { flex: 0 0 auto; }
+
+      /* ===== 3. СТРОКА «ИНДЕКС РИСКА + ПУЛЬС ГРУПП» ===== */
       #${ROW_ID} {
         display: grid;
         grid-template-columns: minmax(300px, 0.72fr) minmax(0, 1.28fr);
         gap: 20px;
         align-items: stretch;
-        margin: 0 0 20px;
       }
       #${ROW_ID} > * { min-width: 0; margin: 0 !important; }
       #${ROW_ID} > * > .bento-card { height: 100%; box-sizing: border-box; }
       #${ROW_ID}.single { grid-template-columns: 1fr; }
-      @media (max-width: 1100px) {
-        #${ROW_ID} { grid-template-columns: 1fr; }
-      }
+      @media (max-width: 1100px) { #${ROW_ID} { grid-template-columns: 1fr; } }
       @media (min-width: 1101px) {
         #${ROW_ID}:not(.single) .risk-strip-card {
-          flex-direction: column;
-          align-items: stretch;
-          justify-content: flex-start;
-          gap: 16px;
+          flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 16px;
         }
         #${ROW_ID}:not(.single) .risk-strip-card .risk-pills-row {
-          flex-direction: column;
-          align-items: stretch;
-          gap: 10px;
-          margin-top: auto;
+          flex-direction: column; align-items: stretch; gap: 10px; margin-top: auto;
         }
         #${ROW_ID}:not(.single) .risk-stat-pill {
-          width: 100%;
-          height: 46px;
-          justify-content: flex-start;
-          padding: 0 15px;
-          font-size: 13.5px;
-          border-radius: 13px;
+          width: 100%; height: 46px; justify-content: flex-start; padding: 0 15px;
+          font-size: 13.5px; border-radius: 13px;
         }
         #${ROW_ID}:not(.single) .risk-stat-pill .risk-dot { width: 10px; height: 10px; }
       }
 
-      /* ===== 2. МОДАЛЬ «ТИХИЕ СТУДЕНТЫ»: ЗАГОЛОВОК + СКРОЛЛ ===== */
-      .clq-pro-box {
-        overflow: hidden !important;
-        border-radius: 22px !important;
-        display: flex;
-        flex-direction: column;
+      /* ===== 4. СТРОКА «ЧТО НОВОГО + ДНИ РОЖДЕНИЯ» (одинаковая высота) ===== */
+      #${FEED_ROW_ID} {
+        display: grid;
+        grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr);
+        gap: 20px;
+        align-items: stretch;
       }
+      #${FEED_ROW_ID} > * { min-width: 0; margin: 0 !important; }
+      #${FEED_ROW_ID} > * > .bento-card {
+        height: 100%; box-sizing: border-box;
+        display: flex; flex-direction: column;
+      }
+      #${FEED_ROW_ID}.single { grid-template-columns: 1fr; }
+      @media (max-width: 1100px) { #${FEED_ROW_ID} { grid-template-columns: 1fr; } }
+      #${FEED_ROW_ID} .activity-feed-list {
+        flex: 1 1 auto;
+        height: 420px;
+        min-height: 0;
+        max-height: none;
+      }
+      #${FEED_ROW_ID} .bday-list-row {
+        display: flex; flex-direction: column; gap: 8px;
+        margin-top: 10px; flex: 1 1 auto; min-height: 0;
+      }
+      #${FEED_ROW_ID} .bday-chip-card { width: 100%; min-width: 0; flex: 0 0 auto; }
+      .dlp-bday-pager {
+        display: flex; align-items: center; justify-content: flex-end; gap: 8px;
+        margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border);
+      }
+      .dlp-bday-page-info {
+        font-size: 12px; font-weight: 700; color: var(--text-muted);
+        min-width: 44px; text-align: center; font-variant-numeric: tabular-nums;
+      }
+      .dlp-bday-arrow {
+        width: 30px; height: 30px; border-radius: 999px;
+        border: 1px solid var(--border); background: var(--surface); color: var(--text);
+        display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+        transition: border-color .15s ease, color .15s ease, background .15s ease, opacity .15s ease;
+      }
+      .dlp-bday-arrow:hover:not(:disabled) { border-color: var(--accent, #ff6b3d); color: var(--accent, #ff6b3d); background: var(--surface-alt); }
+      .dlp-bday-arrow:disabled { opacity: .38; cursor: not-allowed; }
+
+      /* ===== 5. «ТРЕБУЕТ ВНИМАНИЯ»: плашки на всю ширину ===== */
+      @media (min-width: 901px) {
+        #attentionAlertsContainer .attention-grid {
+          grid-template-columns: repeat(var(--dlp-attn-cols, 4), minmax(0, 1fr)) !important;
+        }
+      }
+      #attentionAlertsContainer .attention-card { min-width: 0; }
+
+      /* ===== 6. GHOST-ПЛАШКИ ПУСТОЙ ЛЕНТЫ ФОТО ===== */
+      .dlp-photo-ghost-strip { cursor: default !important; }
+      .dlp-photo-ghost {
+        flex: 0 0 215px; width: 215px; height: 158px;
+        border-radius: 14px;
+        border: 1.5px dashed var(--border);
+        background:
+          repeating-linear-gradient(-45deg, rgba(148,163,184,0.05) 0 10px, transparent 10px 20px),
+          var(--surface-alt);
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 9px; color: var(--text-muted); text-align: center; padding: 12px;
+        cursor: default; user-select: none;
+      }
+      .dlp-photo-ghost svg { opacity: .55; }
+      .dlp-photo-ghost span { font-size: 12px; font-weight: 700; line-height: 1.35; opacity: .8; }
+      .dlp-photo-ghost small { font-size: 10.5px; font-weight: 600; opacity: .6; }
+
+      /* ===== 7. МОДАЛЬ «ТИХИЕ СТУДЕНТЫ» ===== */
+      .clq-pro-box { overflow: hidden !important; border-radius: 22px !important; display: flex; flex-direction: column; }
       .clq-pro-head {
         background: linear-gradient(120deg, rgba(16,185,129,0.10), rgba(56,189,248,0.07) 60%, transparent);
-        border-bottom: 1px solid var(--border) !important;
-        padding: 16px 20px !important;
+        border-bottom: 1px solid var(--border) !important; padding: 16px 20px !important;
       }
-      body.dark .clq-pro-head {
-        background: linear-gradient(120deg, rgba(16,185,129,0.16), rgba(56,189,248,0.10) 60%, transparent);
-      }
+      body.dark .clq-pro-head { background: linear-gradient(120deg, rgba(16,185,129,0.16), rgba(56,189,248,0.10) 60%, transparent); }
       .clq-pro-head-left { display: flex; align-items: center; gap: 13px; min-width: 0; }
       .clq-pro-ico {
         width: 44px; height: 44px; border-radius: 14px; flex-shrink: 0;
@@ -199,43 +288,22 @@
       .clq-pro-head .st-meta, .clq-pro-head .card-sub { font-size: 12px; }
       .clq-pro-head .icon-circle-btn { background: var(--surface); flex-shrink: 0; }
       .clq-pro-box .modal-body { min-height: 0; padding: 14px 16px 18px 20px !important; }
-      .clq-pro-list,
-      .clq-pro-box .modal-body {
+      .clq-pro-list, .clq-pro-box .modal-body {
         scrollbar-width: thin !important;
         scrollbar-color: rgba(100,116,139,0.38) transparent !important;
-        overscroll-behavior: contain;
-        scrollbar-gutter: stable;
+        overscroll-behavior: contain; scrollbar-gutter: stable;
       }
-      body.dark .clq-pro-list,
-      body.dark .clq-pro-box .modal-body {
-        scrollbar-color: rgba(148,163,184,0.30) transparent !important;
-      }
-      .clq-pro-list::-webkit-scrollbar,
-      .clq-pro-box .modal-body::-webkit-scrollbar { width: 6px !important; height: 6px !important; }
-      .clq-pro-list::-webkit-scrollbar-track,
-      .clq-pro-box .modal-body::-webkit-scrollbar-track { background: transparent !important; }
-      .clq-pro-list::-webkit-scrollbar-thumb,
-      .clq-pro-box .modal-body::-webkit-scrollbar-thumb {
-        background: rgba(100,116,139,0.34) !important;
-        border-radius: 999px !important;
-      }
-      .clq-pro-list::-webkit-scrollbar-thumb:hover,
-      .clq-pro-box .modal-body::-webkit-scrollbar-thumb:hover {
-        background: rgba(var(--accent-rgb,255,107,61),0.62) !important;
-      }
-      body.dark .clq-pro-list::-webkit-scrollbar-thumb,
-      body.dark .clq-pro-box .modal-body::-webkit-scrollbar-thumb {
-        background: rgba(148,163,184,0.28) !important;
-      }
+      body.dark .clq-pro-list, body.dark .clq-pro-box .modal-body { scrollbar-color: rgba(148,163,184,0.30) transparent !important; }
+      .clq-pro-list::-webkit-scrollbar, .clq-pro-box .modal-body::-webkit-scrollbar { width: 6px !important; height: 6px !important; }
+      .clq-pro-list::-webkit-scrollbar-track, .clq-pro-box .modal-body::-webkit-scrollbar-track { background: transparent !important; }
+      .clq-pro-list::-webkit-scrollbar-thumb, .clq-pro-box .modal-body::-webkit-scrollbar-thumb { background: rgba(100,116,139,0.34) !important; border-radius: 999px !important; }
+      .clq-pro-list::-webkit-scrollbar-thumb:hover, .clq-pro-box .modal-body::-webkit-scrollbar-thumb:hover { background: rgba(var(--accent-rgb,255,107,61),0.62) !important; }
+      body.dark .clq-pro-list::-webkit-scrollbar-thumb, body.dark .clq-pro-box .modal-body::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.28) !important; }
       .clq-pro-list { max-height: min(62vh, 560px); padding-right: 8px; }
       .clq-pro-row { border-radius: 12px !important; transition: border-color .15s ease, transform .15s ease, box-shadow .15s ease; }
-      .clq-pro-row:hover {
-        border-color: rgba(var(--accent-rgb,255,107,61),0.45) !important;
-        transform: translateY(-1px);
-        box-shadow: 0 6px 16px rgba(15,23,42,0.06);
-      }
+      .clq-pro-row:hover { border-color: rgba(var(--accent-rgb,255,107,61),0.45) !important; transform: translateY(-1px); box-shadow: 0 6px 16px rgba(15,23,42,0.06); }
 
-      /* ===== 3. НАСТРОЙКА ВИДЖЕТОВ ===== */
+      /* ===== 8. НАСТРОЙКА ВИДЖЕТОВ ===== */
       #dashWidgetSettingsModal { z-index: 1470 !important; }
       #dashWidgetSettingsModal .modal-box { max-width: 640px; width: min(95vw, 640px); overflow: hidden; }
       .dws-head {
@@ -262,16 +330,12 @@
       }
       .dws-quick-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 12px 20px 0; }
       .dws-body { padding: 12px 20px 18px; overflow-y: auto; max-height: min(62vh, 560px); scrollbar-width: thin; scrollbar-color: rgba(100,116,139,0.35) transparent; }
-      .dws-section-title {
-        font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em;
-        color: var(--text-muted); margin: 12px 2px 7px;
-      }
+      .dws-section-title { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); margin: 12px 2px 7px; }
       .dws-section-title:first-child { margin-top: 0; }
       .dws-row {
-        display: flex; align-items: center; gap: 12px;
-        padding: 10px 12px; border-radius: 14px;
-        background: var(--surface-alt); border: 1px solid var(--border);
-        margin-bottom: 7px; transition: border-color .16s ease, opacity .2s ease;
+        display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px;
+        background: var(--surface-alt); border: 1px solid var(--border); margin-bottom: 7px;
+        transition: border-color .16s ease, opacity .2s ease;
       }
       .dws-row:hover { border-color: rgba(var(--accent-rgb,255,107,61),0.4); }
       .dws-ico {
@@ -296,53 +360,69 @@
       }
       .dws-switch.on { background: var(--accent,#ff6b3d); }
       .dws-switch.on::after { transform: translateX(17px); }
-      .dws-foot {
-        display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
-        padding: 13px 20px; border-top: 1px solid var(--border);
-      }
+      .dws-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 13px 20px; border-top: 1px solid var(--border); }
       @media (prefers-reduced-motion: reduce) {
-        .dws-switch::after, .clq-pro-row, .dws-row { transition: none !important; }
+        .dws-switch::after, .clq-pro-row, .dws-row, .dlp-bday-arrow { transition: none !important; }
       }
     `;
   }
 
-  // ---------- 4. ОБЪЕДИНЕНИЕ «РИСК + ПУЛЬС» В ОДНУ СТРОКУ ----------
-  function ensureRiskPulseRow() {
+  // ---------- 4. ПАРНЫЕ СТРОКИ ВИДЖЕТОВ ----------
+  function ensurePairRow(rowId, firstId, secondEl, updateFn) {
     const dash = getDash();
-    const risk = document.getElementById("riskTrafficLightContainer");
-    if (!dash || !risk) return;
-    const pulse = findGroupPulseContainer();
-
-    let row = document.getElementById(ROW_ID);
+    const first = document.getElementById(firstId);
+    if (!dash || !first) return null;
+    let row = document.getElementById(rowId);
     if (!row) {
       row = document.createElement("div");
-      row.id = ROW_ID;
-      risk.parentNode.insertBefore(row, risk);
+      row.id = rowId;
+      first.parentNode.insertBefore(row, first);
     }
-    if (risk.parentElement !== row) row.appendChild(risk);
-    if (pulse && pulse.parentElement !== row) row.appendChild(pulse);
-    updateRowVisibility(row, pulse);
+    if (first.parentElement !== row) row.appendChild(first);
+    if (secondEl && secondEl.parentElement !== row) row.appendChild(secondEl);
+    if (updateFn) updateFn(row, secondEl);
+    return row;
   }
 
-  function updateRowVisibility(row, pulse) {
+  function ensureRiskPulseRow() {
+    ensurePairRow(ROW_ID, "riskTrafficLightContainer", findGroupPulseContainer(), updateRiskRowVisibility);
+  }
+  function updateRiskRowVisibility(row, pulse) {
     row = row || document.getElementById(ROW_ID);
     if (!row) return;
     pulse = pulse || findGroupPulseContainer();
     const riskVisible = !_hidden.has("risk");
     const pulseVisible = pulse && !_hidden.has("groupPulse");
-    const visibleCnt = (riskVisible ? 1 : 0) + (pulseVisible ? 1 : 0);
-    row.style.display = visibleCnt === 0 ? "none" : "";
-    row.classList.toggle("single", visibleCnt === 1);
+    const cnt = (riskVisible ? 1 : 0) + (pulseVisible ? 1 : 0);
+    row.style.display = cnt === 0 ? "none" : "";
+    row.classList.toggle("single", cnt === 1);
   }
 
-  // ---------- 5. ПРИМЕНЕНИЕ ВИДИМОСТИ ВИДЖЕТОВ ----------
+  function ensureFeedBdayRow() {
+    ensurePairRow(FEED_ROW_ID, "activityFeedContainer", document.getElementById("birthdaysWidgetContainer"), updateFeedRowVisibility);
+  }
+  function updateFeedRowVisibility(row, bday) {
+    row = row || document.getElementById(FEED_ROW_ID);
+    if (!row) return;
+    bday = bday || document.getElementById("birthdaysWidgetContainer");
+    const feedVisible = !_hidden.has("activityFeed");
+    const bdayVisible = bday && !_hidden.has("birthdays") && bday.innerHTML.trim() !== "";
+    const cnt = (feedVisible ? 1 : 0) + (bdayVisible ? 1 : 0);
+    row.style.display = cnt === 0 ? "none" : "";
+    row.classList.toggle("single", cnt === 1);
+  }
+
+  // ---------- 5. ВИДИМОСТЬ ВИДЖЕТОВ ----------
   function applyVisibility() {
     WIDGETS.forEach(w => {
       const el = resolveWidgetEl(w);
       if (!el) return;
-      el.style.display = _hidden.has(w.id) ? "none" : "";
+      const isContainer = el.id && CONTAINER_IDS.has(el.id);
+      const isEmpty = isContainer && el.innerHTML.trim() === "";
+      el.style.display = (_hidden.has(w.id) || isEmpty) ? "none" : "";
     });
-    updateRowVisibility();
+    updateRiskRowVisibility();
+    updateFeedRowVisibility();
   }
 
   function notifyChartsResize() {
@@ -352,7 +432,145 @@
     }, 80);
   }
 
-  // ---------- 6. МОДАЛЬ «ТИХИЕ СТУДЕНТЫ» ----------
+  // ---------- 6. НИЖНИЙ РЯД КНОПОК ВИДЖЕТОВ + СКРЫТИЕ «OYLIK DOCX» ----------
+  function getWidgetBtnRow() {
+    const bar = document.getElementById("dashboardFilters");
+    const collapseBtn = document.getElementById("dashToggleAllWidgetsBtn");
+    const host = bar || (collapseBtn ? collapseBtn.parentElement : null);
+    if (!host) return null;
+    let row = document.getElementById(BTN_ROW_ID);
+    if (!row) {
+      row = document.createElement("div");
+      row.id = BTN_ROW_ID;
+      host.appendChild(row);
+    } else if (row.parentElement !== host) {
+      host.appendChild(row);
+    }
+    return row;
+  }
+
+  function ensureWidgetButtonsRow() {
+    const row = getWidgetBtnRow();
+    if (!row) return;
+    const collapseBtn = document.getElementById("dashToggleAllWidgetsBtn");
+    const settingsBtn = document.getElementById("dashWidgetSettingsBtn");
+    if (collapseBtn && collapseBtn.parentElement !== row) row.appendChild(collapseBtn);
+    if (settingsBtn && settingsBtn.parentElement !== row) row.appendChild(settingsBtn);
+    if (collapseBtn && settingsBtn && collapseBtn.nextElementSibling !== settingsBtn) {
+      collapseBtn.insertAdjacentElement("afterend", settingsBtn);
+    }
+  }
+
+  function hideMonthlyDocxButton() {
+    const dash = getDash();
+    if (!dash) return;
+    dash.querySelectorAll('[data-i18n="btn_monthly_docx"], button[onclick*="exportMonthlyTutorReportDocx"]').forEach(btn => {
+      btn.classList.add("hidden");
+      btn.setAttribute("aria-hidden", "true");
+      btn.tabIndex = -1;
+    });
+  }
+
+  // ---------- 7. «ТРЕБУЕТ ВНИМАНИЯ»: равномерная ширина плашек ----------
+  function fixAttentionGridWidth() {
+    const grid = document.querySelector("#attentionAlertsContainer .attention-grid");
+    if (!grid) return;
+    const cards = grid.querySelectorAll(":scope > .attention-card");
+    const n = Math.max(1, Math.min(6, cards.length || 4));
+    grid.style.setProperty("--dlp-attn-cols", String(n));
+  }
+
+  // ---------- 8. ДНИ РОЖДЕНИЯ: ПАГИНАЦИЯ + ОДИНАКОВАЯ ВЫСОТА ----------
+  function applyBdayPage() {
+    const card = document.querySelector("#birthdaysWidgetContainer .bento-card");
+    if (!card) return;
+    const list = card.querySelector(".bday-list-row");
+    if (!list) return;
+    const chips = Array.from(list.querySelectorAll(".bday-chip-card"));
+    const total = chips.length;
+    const pages = Math.max(1, Math.ceil(total / BDAY_PAGE_SIZE));
+    if (_dlp.bdayPage >= pages) _dlp.bdayPage = pages - 1;
+    if (_dlp.bdayPage < 0) _dlp.bdayPage = 0;
+    const start = _dlp.bdayPage * BDAY_PAGE_SIZE;
+    chips.forEach((chip, i) => {
+      chip.style.display = (i >= start && i < start + BDAY_PAGE_SIZE) ? "" : "none";
+    });
+    let pager = card.querySelector(".dlp-bday-pager");
+    if (pages <= 1) {
+      if (pager) pager.remove();
+      return;
+    }
+    if (!pager) {
+      pager = document.createElement("div");
+      pager.className = "dlp-bday-pager";
+      pager.innerHTML = `
+        <button type="button" class="dlp-bday-arrow" data-dlp-bday="-1" title="${tr("Предыдущая страница", "Oldingi sahifa")}">${IC.chevL}</button>
+        <span class="dlp-bday-page-info"></span>
+        <button type="button" class="dlp-bday-arrow" data-dlp-bday="1" title="${tr("Следующая страница", "Keyingi sahifa")}">${IC.chevR}</button>
+      `;
+      list.insertAdjacentElement("afterend", pager);
+    }
+    const info = pager.querySelector(".dlp-bday-page-info");
+    if (info) info.textContent = `${_dlp.bdayPage + 1} / ${pages}`;
+    const prev = pager.querySelector('[data-dlp-bday="-1"]');
+    const next = pager.querySelector('[data-dlp-bday="1"]');
+    if (prev) prev.disabled = _dlp.bdayPage === 0;
+    if (next) next.disabled = _dlp.bdayPage >= pages - 1;
+  }
+
+  function decorateBirthdaysWidget() {
+    const container = document.getElementById("birthdaysWidgetContainer");
+    if (!container) return;
+    applyBdayPage();
+  }
+
+  document.addEventListener("click", (e) => {
+    const btn = e.target && e.target.closest ? e.target.closest("[data-dlp-bday]") : null;
+    if (!btn || btn.disabled) return;
+    e.stopPropagation();
+    _dlp.bdayPage += Number(btn.getAttribute("data-dlp-bday")) || 0;
+    sound("tap");
+    applyBdayPage();
+  });
+
+  // ---------- 9. ЛЕНТА ФОТО: GHOST-ПЛАШКИ ВМЕСТО ПУСТОТЫ ----------
+  function buildGhostStripHtml(count = 4) {
+    const label = tr("Пока фото нет…", "Hozirça foto yöq…");
+    const sub = tr("Обходы с фото появятся здесь", "Fotoli obxodlar shu yerda körinadi");
+    let tiles = "";
+    for (let i = 0; i < count; i++) {
+      tiles += `<div class="dlp-photo-ghost" aria-hidden="true">${IC.photoOff}<span>${esc(label)}</span><small>${esc(sub)}</small></div>`;
+    }
+    return `<div class="visit-photos-strip dlp-photo-ghost-strip">${tiles}</div>`;
+  }
+
+  function decorateVisitPhotosFeed() {
+    const container = document.getElementById("visitPhotosFeedContainer");
+    if (!container) return;
+    if (!container.innerHTML.trim()) {
+      container.innerHTML = `
+        <div class="bento-card">
+          <div class="card-head" style="margin-bottom:8px; align-items:center;">
+            <div>
+              <h3 class="card-title">${tr("Лента фотографий обходов", "Tekşiruv rasmlari lentasi")}</h3>
+              <p class="card-sub">${tr("Нажмите на фото для просмотра подробностей и перехода к карточке проверки", "Batafsil ma’lumot va tekşiruv kartasiga ötiş uçun rasm ustiga bosing")}</p>
+            </div>
+          </div>
+          <div class="visit-feed-carousel-wrap">${buildGhostStripHtml(4)}</div>
+        </div>
+      `;
+      return;
+    }
+    const wrap = container.querySelector(".visit-feed-carousel-wrap");
+    if (!wrap) return;
+    const strip = wrap.querySelector(".visit-photos-strip");
+    const hasItems = strip && strip.querySelector(".visit-feed-item");
+    if (!hasItems) {
+      wrap.innerHTML = buildGhostStripHtml(4);
+    }
+  }
+
+  // ---------- 10. МОДАЛЬ «ТИХИЕ СТУДЕНТЫ» ----------
   function findQuietModal() {
     const ids = ["clQuietStudentsModal", "clQuietModal", "clGroupPulseModal", "clPulseQuietModal"];
     for (const id of ids) {
@@ -373,7 +591,6 @@
     const box = modal.querySelector(".modal-box");
     if (!box) return;
     box.classList.add("clq-pro-box");
-
     const head = box.querySelector(".modal-head");
     if (head && !head.classList.contains("clq-pro-head")) {
       head.classList.add("clq-pro-head");
@@ -386,7 +603,6 @@
         left.insertBefore(ico, left.firstChild);
       }
     }
-
     const candidates = [box.querySelector(".modal-body"), ...box.querySelectorAll("div, ul, section")].filter(Boolean);
     candidates.forEach(el => {
       let cs;
@@ -400,10 +616,13 @@
     });
   }
 
-  // ---------- 7. КНОПКА И МОДАЛКА НАСТРОЙКИ ВИДЖЕТОВ ----------
+  // ---------- 11. КНОПКА И МОДАЛКА НАСТРОЙКИ ВИДЖЕТОВ ----------
   function ensureSettingsButton() {
+    if (!getMe()) return;
+    const row = getWidgetBtnRow();
     const bar = document.getElementById("dashboardFilters");
-    if (!bar || !getMe()) return;
+    const host = row || bar;
+    if (!host) return;
     let btn = document.getElementById("dashWidgetSettingsBtn");
     if (!btn) {
       btn = document.createElement("button");
@@ -412,11 +631,9 @@
       btn.className = "btn-export";
       btn.style.height = "40px";
       btn.onclick = () => window.openDashboardWidgetSettings();
-      bar.appendChild(btn);
-    }
-    const collapseBtn = document.getElementById("dashToggleAllWidgetsBtn");
-    if (collapseBtn && collapseBtn.parentElement === bar) {
-      if (btn.previousElementSibling !== collapseBtn) collapseBtn.insertAdjacentElement("afterend", btn);
+      host.appendChild(btn);
+    } else if (btn.parentElement !== host) {
+      host.appendChild(btn);
     }
     const lbl = tr("Настройка виджетов", "Vidjetlarni sozlaş");
     if (btn.dataset.lbl !== lbl) {
@@ -440,7 +657,6 @@
     if (!body) return;
     const visibleCnt = WIDGETS.length - _hidden.size;
     if (counter) counter.textContent = `${visibleCnt} / ${WIDGETS.length}`;
-
     let html = "";
     ["main", "mon", "rate"].forEach(g => {
       html += `<div class="dws-section-title">${esc(getGroupTitle(g))}</div>`;
@@ -459,7 +675,6 @@
       });
     });
     body.innerHTML = html;
-
     body.querySelectorAll("[data-dws-toggle]").forEach(sw => {
       sw.addEventListener("click", () => {
         const id = sw.getAttribute("data-dws-toggle");
@@ -535,7 +750,7 @@
     sound("tap");
   };
 
-  // ---------- 8. ХУКИ И СИНХРОНИЗАЦИЯ ----------
+  // ---------- 12. ХУКИ И СИНХРОНИЗАЦИЯ ----------
   let _busy = false;
   function syncAll() {
     if (_busy) return;
@@ -544,29 +759,40 @@
       if (!getMe()) return;
       loadHiddenState();
       ensureStyles();
+      hideMonthlyDocxButton();
       ensureRiskPulseRow();
+      ensureFeedBdayRow();
+      decorateVisitPhotosFeed();
+      decorateBirthdaysWidget();
+      fixAttentionGridWidth();
       applyVisibility();
       ensureSettingsButton();
+      ensureWidgetButtonsRow();
       enhanceQuietModal();
     } finally {
       requestAnimationFrame(() => { _busy = false; });
     }
   }
 
-  function wrap(fnName) {
+  function wrap(fnName, afterFn) {
     const orig = window[fnName];
     if (typeof orig !== "function" || orig.__dlpWrapped) return;
     const w = function() {
       const res = orig.apply(this, arguments);
+      try { if (afterFn) afterFn(); } catch (_) {}
       try { syncAll(); } catch (_) {}
       return res;
     };
     w.__dlpWrapped = true;
     window[fnName] = w;
   }
+
   wrap("renderDashboard");
   wrap("renderAllViews");
   wrap("setLanguage");
+  wrap("renderBirthdaysWidget", decorateBirthdaysWidget);
+  wrap("renderVisitPhotosFeed", decorateVisitPhotosFeed);
+  wrap("renderAttentionAlerts", fixAttentionGridWidth);
 
   if (typeof MutationObserver !== "undefined") {
     let t = null;
