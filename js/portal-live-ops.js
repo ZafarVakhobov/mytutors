@@ -2,9 +2,12 @@
 // Подключается после js/dashboard-layout-pro.js. Три независимых блока:
 // 1. CELEBRATE — лёгкий canvas-салют на позитивные события.
 // 2. TEAM RADAR — живой радар команды (Firebase presence + auditLog).
-//    v2: инкрементальный рендер без мерцания, скролл ленты сохраняется,
-//        пузырьки равномерно распределены по кольцам и расталкиваются при коллизиях.
 // 3. ROUTE BUILDER — конструктор маршрута обхода (карта, Google Maps, DOCX, календарь).
+// v3:
+//  • Плашка режима радара: цвет пульсации совпадает с цветом плашки (LIVE / по журналу),
+//    корректные цвета в светлой и тёмной теме.
+//  • Имя профиля в сторис «Итоги недели» больше не обрезается до «Z.» —
+//    подставляется полное короткое имя как в шапке дашборда («Z. Vaxobov»).
 (function initPortalLiveOps() {
   if (window.__portalLiveOpsLoaded) return;
   window.__portalLiveOpsLoaded = true;
@@ -27,10 +30,6 @@
   function toast(msg, opts) { try { if (typeof showToast === "function") showToast(msg, opts); } catch (_) {} }
   function sound(k) { try { if (window.portalUiSounds) window.portalUiSounds.play(k); } catch (_) {} }
   function reduced() { try { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (_) { return false; } }
-  function accentRgb() {
-    try { const v = getComputedStyle(document.body).getPropertyValue("--accent-rgb").trim(); if (v) return v; } catch (_) {}
-    return "255,107,61";
-  }
   function accentHex() {
     try { const v = getComputedStyle(document.body).getPropertyValue("--accent").trim(); if (v) return v; } catch (_) {}
     return "#ff6b3d";
@@ -99,8 +98,7 @@
     cal: `<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5m0 2a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z"/><path d="M16 3v4"/><path d="M8 3v4"/><path d="M4 11h16"/></svg>`,
     copy: `<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8m0 2a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2z"/><path d="M16 8v-2a2 2 0 0 0 -2 -2h-8a2 2 0 0 0 -2 2v8a2 2 0 0 0 2 2h2"/></svg>`,
     geo: `<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/></svg>`,
-    drag: `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 5h.01"/><path d="M9 12h.01"/><path d="M9 19h.01"/><path d="M15 5h.01"/><path d="M15 12h.01"/><path d="M15 19h.01"/></svg>`,
-    spark: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3l5.8 1.9l-5.8 1.9a2 2 0 0 0 -1.3 1.3l-1.9 5.8l-1.9 -5.8a2 2 0 0 0 -1.3 -1.3l-5.8 -1.9l5.8 -1.9a2 2 0 0 0 1.3 -1.3z"/></svg>`
+    drag: `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 5h.01"/><path d="M9 12h.01"/><path d="M9 19h.01"/><path d="M15 5h.01"/><path d="M15 12h.01"/><path d="M15 19h.01"/></svg>`
   };
 
   // ---------- 1. СТИЛИ ----------
@@ -153,12 +151,30 @@
         border: 1px solid var(--border); color: var(--text-muted); backdrop-filter: blur(6px); }
       body.dark .lo-legend-chip { background: rgba(15,23,42,.72); }
       .lo-legend-dot { width: 7px; height: 7px; border-radius: 50%; }
-      .lo-live-chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 11px; border-radius: 999px;
-        font-size: 11px; font-weight: 800; background: rgba(16,185,129,.13); border: 1px solid rgba(16,185,129,.34); color: #059669; }
-      body.dark .lo-live-chip { color: #34d399; }
-      .lo-live-chip.journal { background: rgba(245,158,11,.13); border-color: rgba(245,158,11,.34); color: #d97706; }
-      .lo-live-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: loLive 2.4s ease-in-out infinite; }
-      @keyframes loLive { 0%,100% { box-shadow: 0 0 0 0 rgba(16,185,129,.45); } 55% { box-shadow: 0 0 0 5px rgba(16,185,129,0); } }
+
+      /* Плашка режима: цвет текста, фона, точки и пульсации всегда согласованы */
+      .lo-live-chip {
+        --lo-live-glow: 16,185,129;
+        display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 11px; border-radius: 999px;
+        font-size: 11px; font-weight: 800; white-space: nowrap;
+        background: rgba(16,185,129,.13); border: 1px solid rgba(16,185,129,.34); color: #059669;
+      }
+      .lo-live-chip.journal {
+        --lo-live-glow: 245,158,11;
+        background: rgba(245,158,11,.13); border-color: rgba(245,158,11,.34); color: #d97706;
+      }
+      body.dark .lo-live-chip { color: #34d399; background: rgba(16,185,129,.16); border-color: rgba(16,185,129,.38); }
+      body.dark .lo-live-chip.journal {
+        --lo-live-glow: 251,191,36;
+        color: #fbbf24; background: rgba(245,158,11,.16); border-color: rgba(245,158,11,.42);
+      }
+      .lo-live-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex-shrink: 0;
+        animation: loLive 2.4s ease-in-out infinite; }
+      @keyframes loLive {
+        0%,100% { box-shadow: 0 0 0 0 rgba(var(--lo-live-glow),.45); }
+        55% { box-shadow: 0 0 0 5px rgba(var(--lo-live-glow),0); }
+      }
+
       .lo-feed-list { display: flex; flex-direction: column; gap: 7px; max-height: 340px; min-height: 0;
         overflow-y: auto; overscroll-behavior: contain; padding-right: 6px; }
       .lo-feed-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px;
@@ -440,7 +456,7 @@
       w.__loCelebWrapped = true;
       window[fn] = w;
     });
-    ["saveKpiSnapshot", "saveKpiHistorySnapshot", "addKpiSnapshot", "snapshotKpiMonth"].forEach(fn => {
+    ["saveKpiSnapshot", "captureMonthlyKpiSnapshot", "saveKpiHistorySnapshot", "addKpiSnapshot", "snapshotKpiMonth"].forEach(fn => {
       const orig = window[fn];
       if (typeof orig !== "function" || orig.__loCelebWrapped) return;
       const w = function () {
@@ -456,7 +472,7 @@
       if (!btn) return;
       const oc = String(btn.getAttribute("onclick") || "");
       if (/completeTask|toggleTask|markTask/i.test(oc)) setTimeout(() => celebrate.preset("task", btn), 120);
-      else if (/kpi.{0,20}snapshot|snapshot.{0,20}kpi/i.test(oc)) setTimeout(() => celebrate.preset("kpi", btn), 140);
+      else if (/kpi.{0,24}snapshot|snapshot.{0,24}kpi/i.test(oc)) setTimeout(() => celebrate.preset("kpi", btn), 140);
     }, true);
     const origDH = window.renderDataHealthBar;
     if (typeof origDH === "function" && !origDH.__loCelebWrapped) {
@@ -470,7 +486,7 @@
     }
   }
 
-  // ---------- 3. TEAM RADAR (инкрементальный, без мерцания) ----------
+  // ---------- 3. TEAM RADAR ----------
   const radar = {
     presence: {}, mode: "journal", raf: 0, sweep: 0, lastTs: 0,
     collapsed: false, hidden: false, inView: true,
@@ -570,7 +586,6 @@
     return host;
   }
 
-  // Каркас строится ОДИН раз на язык/состояние сворачивания.
   function buildRadarShell(host) {
     host.innerHTML = `
       <div class="bento-card lo-radar-card">
@@ -630,7 +645,6 @@
     radar.layoutSig = "";
   }
 
-  // Равномерная раскладка по кольцам + расталкивание коллизий (пузырьки не слипаются).
   function computeBlipLayout(people, S) {
     const me = getMe();
     const meId = me ? me.id : "";
@@ -697,16 +711,13 @@
     const S = Math.max(240, stage.clientWidth || 320);
     const shown = people.slice(0, 14);
     const layout = computeBlipLayout(shown, S);
-    const layoutSig = shown.map(p => `${p.id}:${p.status}`).join("|") + "@" + S;
     const existing = new Map();
     wrap.querySelectorAll("[data-lo-blip]").forEach(b => existing.set(b.getAttribute("data-lo-blip"), b));
 
     withLoGuard(() => {
-      // удаляем исчезнувших
       existing.forEach((btn, id) => {
         if (!shown.some(p => p.id === id)) { btn.remove(); existing.delete(id); }
       });
-      // создаём новых + обновляем статус/позицию существующих (без пересоздания)
       shown.forEach(p => {
         let btn = existing.get(p.id);
         if (!btn) {
@@ -741,7 +752,7 @@
         }
       });
     });
-    radar.layoutSig = layoutSig;
+    radar.layoutSig = shown.map(p => `${p.id}:${p.status}`).join("|") + "@" + S;
   }
 
   function updateRadarFeed() {
@@ -795,14 +806,15 @@
     const people = radarPeople();
     const online = people.filter(p => p.status === "online").length;
     const chipTxt = `${radar.mode === "journal" ? tr("по журналу", "jurnal böyiça") : "LIVE"} • ${online}`;
+    const chip = document.getElementById("loRadarLiveChip");
+    if (chip) chip.classList.toggle("journal", radar.mode === "journal");
     if (chipTxt !== radar.chipSig) {
       radar.chipSig = chipTxt;
-      const chip = document.getElementById("loRadarLiveChip");
       const txt = document.getElementById("loRadarLiveTxt");
-      if (chip) chip.classList.toggle("journal", radar.mode === "journal");
       if (txt) txt.textContent = chipTxt;
     }
-    if (radar.layoutSig !== people.slice(0, 14).map(p => `${p.id}:${p.status}`).join("|") + "@" + Math.max(240, (document.getElementById("loRadarStage")?.clientWidth || 320))) {
+    const stageW = Math.max(240, (document.getElementById("loRadarStage")?.clientWidth || 320));
+    if (radar.layoutSig !== people.slice(0, 14).map(p => `${p.id}:${p.status}`).join("|") + "@" + stageW) {
       updateRadarBlips(people);
     }
     updateRadarFeed();
@@ -1036,6 +1048,57 @@
     });
   }
 
+  // ---------- 3.5. ИМЯ ПРОФИЛЯ В СТОРИС «ИТОГИ НЕДЕЛИ» ----------
+  // Сторис обрезали ФИО до первого токена ("Z."). Подставляем то же короткое имя,
+  // что показывает шапка дашборда ("Z. Vaxobov").
+  function getPortalShortName() {
+    const me = getMe();
+    if (!me) return "";
+    // 1. Точное имя из приветствия дашборда
+    const head = document.querySelector("#view-dashboard .page-header");
+    if (head) {
+      const nodes = head.querySelectorAll("h1, h2, h3, .page-title, [class*='greeting'], [id*='reeting']");
+      for (const n of nodes) {
+        const txt = (n.textContent || "").trim();
+        const m = txt.match(/^(?:Добро пожаловать|Xuş kelibsiz|Xush kelibsiz|Добро пожаловать,)\s*,?\s*(.+)$/i);
+        if (m) {
+          const name = m[1].trim();
+          if (name && name.length <= 60 && !/tahlil|analiz|сводн|faoliyat|деятельност/i.test(name)) return name;
+        }
+      }
+    }
+    // 2. Штатные хелперы портала, если они объявлены глобально
+    for (const fn of ["getShortName", "formatShortName", "getShortFio", "formatFioShort", "shortFio", "getDisplayName"]) {
+      if (typeof window[fn] === "function") {
+        try {
+          const r = window[fn](me.name);
+          if (r && String(r).trim()) return String(r).trim();
+        } catch (_) {}
+      }
+    }
+    // 3. Собственный расчёт: «Фамилия Имя Отчество» → «И. Фамилия»
+    const parts = String(me.name || "").trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return "";
+    if (parts.length === 1) return parts[0];
+    return `${parts[1].charAt(0).toUpperCase()}. ${parts[0]}`;
+  }
+
+  function patchWrappedStoryName() {
+    const modal = document.getElementById("dlpWrappedModal");
+    if (!modal || modal.classList.contains("hidden")) return;
+    const short = getPortalShortName();
+    if (!short) return;
+    const walker = document.createTreeWalker(modal, NodeFilter.SHOW_TEXT, null);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(n => {
+      const v = n.nodeValue || "";
+      if (!/(Привет|Salom)\s*,/.test(v)) return;
+      const fixed = v.replace(/(Привет|Salom)\s*,\s*[^!]*!/, (m, g) => `${g}, ${short}!`);
+      if (fixed !== v) withLoGuard(() => { n.nodeValue = fixed; });
+    });
+  }
+
   // ---------- 4. ROUTE BUILDER ----------
   const CAMPUS = { lat: 39.6548, lng: 66.9597 };
   const route = {
@@ -1266,8 +1329,8 @@
     modal.classList.remove("hidden");
     document.getElementById("loRouteCloseBtn").onclick = closeRouteModal;
     document.getElementById("loRouteSearch").oninput = (e) => { route.search = e.target.value; renderRouteStopsList(); };
-    document.getElementById("loRouteSelAll").onclick = () => { routeVisibleStops().forEach(s => route.selected.add(s.id)); computeOrder(); refreshRoute(); sound("tap"); };
-    document.getElementById("loRouteSelNone").onclick = () => { route.selected.clear(); computeOrder(); refreshRoute(); sound("tap"); };
+    document.getElementById("loRouteSelAll").onclick = () => { routeVisibleStops().forEach(s => route.selected.add(s.id)); computeOrder(); refreshRoute(); renderRouteStopsList(); sound("tap"); };
+    document.getElementById("loRouteSelNone").onclick = () => { route.selected.clear(); computeOrder(); refreshRoute(); renderRouteStopsList(); sound("tap"); };
     document.getElementById("loRouteGmapsBtn").onclick = exportRouteGmaps;
     document.getElementById("loRouteDocxBtn").onclick = exportRouteDocx;
     document.getElementById("loRouteCalBtn").onclick = exportRouteCalendar;
@@ -1342,8 +1405,7 @@
     toggle("loCtlLabels", "labels", false);
     document.getElementById("loCtlMapStyle").onchange = e => { route.mapStyle = e.target.value; setRouteTiles(); };
     document.getElementById("loCtlGeoBtn").onclick = requestGeo;
-    const ov = document.getElementById("loCtlOverdue");
-    ov.addEventListener("click", () => renderRouteStopsList());
+    document.getElementById("loCtlOverdue").addEventListener("click", () => renderRouteStopsList());
   }
 
   function requestGeo() {
@@ -1738,6 +1800,7 @@
     renderRadarWidget();
     injectRouteEntryButton();
     syncRadarSettingsRow();
+    patchWrappedStoryName();
   }
   function queueSync() {
     if (_syncT) return;
@@ -1750,6 +1813,10 @@
   wrapFn("renderInspectionPlanWidget", injectRouteEntryButton);
   wrapFn("switchTab", () => { pushMyPresenceTab(); queueSync(); });
   wrapFn("openDashboardWidgetSettings", () => setTimeout(syncRadarSettingsRow, 60));
+  wrapFn("openPortalWrapped", () => {
+    setTimeout(patchWrappedStoryName, 30);
+    setTimeout(patchWrappedStoryName, 280);
+  });
 
   const origGS = window.renderGlobalSearchResults;
   if (typeof origGS === "function" && !origGS.__loWrapped) {
@@ -1799,6 +1866,23 @@
       if (h && !h.__loObserved) { h.__loObserved = true; io.observe(h); }
     });
     mo.observe(document.body, { childList: true, subtree: true });
+  }
+
+  // Сторис: имя правится при каждой смене слайда
+  if (typeof MutationObserver !== "undefined") {
+    let storyT = null;
+    const storyObs = new MutationObserver((muts) => {
+      if (_loRendering || storyT) return;
+      const inStory = muts.some(m => {
+        const n = m.target;
+        if (!n) return false;
+        const el = n.nodeType === 1 ? n : n.parentElement;
+        return !!(el && el.closest && el.closest("#dlpWrappedModal"));
+      });
+      if (!inStory) return;
+      storyT = requestAnimationFrame(() => { storyT = null; patchWrappedStoryName(); });
+    });
+    storyObs.observe(document.body, { childList: true, subtree: true, characterData: true });
   }
 
   // Наблюдатель реагирует ТОЛЬКО на чужие изменения DOM (не на наши собственные),
