@@ -1318,7 +1318,7 @@
       if (getComputedStyle(h).position === "static") h.style.position = "relative";
       const s = document.createElement("span");
       s.className = "pds-zen-hint";
-      s.textContent = tr("2×, "2×");
+      s.textContent = tr("2× клик", "2× bosiş");
       h.appendChild(s);
     });
   }
