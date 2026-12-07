@@ -1,6 +1,7 @@
 // ==================== SEMESTER RIBBON PRO (js/semester-ribbon-pro.js) ====================
 // Редизайн виджета «Лента учебного года» + перенос между графиками и «Требует внимания».
 // Подключается после js/portal-care-lab.js. Полностью автономен (работает и без Care Lab).
+// v2: отступ сверху, галочка не растягивается при hover, исправлена узбекская грамматика.
 (function initSemesterRibbonPro() {
   if (window.__semesterRibbonProLoaded) return;
   window.__semesterRibbonProLoaded = true;
@@ -50,14 +51,14 @@
       id: "adapt", ru: "Адаптация", oz: "Moslaşuv", from: [9, 1], to: [10, 31],
       c1: "#f59e0b", c2: "#d97706", rgb: "245,158,11", icon: IC.users,
       copyRu: "Первокурсники входят в ритм: расселение, знакомство с группой, первые пульс-опросы и мягкий мониторинг.",
-      copyOz: "Birinçi kurs talabalari ritmga kiradi: joylaşiş, guruh bilan tanışış, birinçi puls-sörovnomalar va yumşoq monitoring.",
+      copyOz: "Birinçi kurs talabalari ritmga kiradi: joylaşiş, guruh bilan tanışış, birinçi puls-sörovnomalar va ehtiyotkor monitoring.",
       actions: [["openDormPlacementWizardModal", "Мастер расселения", "Joylaştiriş ustasi"], ["openPulsePollModal", "Пульс-опрос", "Puls-sörovnoma"], ["goMonitoring", "Мониторинг", "Monitoring"]]
     },
     {
       id: "rhythm", ru: "Учебный ритм", oz: "Öqiş ritmi", from: [11, 1], to: [12, 14],
       c1: "#2563eb", c2: "#1d4ed8", rgb: "37,99,235", icon: IC.book,
       copyRu: "Время регулярных обходов и перекличек: держите температуру групп и не теряйте «тихих» студентов.",
-      copyOz: "Muntazam obxodlar va yöqlamalar vaqti: guruhlar haroratini ushlab turing va «tinch» talabalarni yoqotmang.",
+      copyOz: "Muntazam obxodlar va yöqlamalar vaqti: guruhlar holatini kuzatib boring, «tinch» talabalarni unutib qöymang.",
       actions: [["openAttendanceRollCallModal", "Перекличка", "Yöqlama"], ["goDorm", "Обходы ТТЖ", "TTJ obxodi"], ["goRent", "Обходы аренды", "Ijara obxodi"]]
     },
     {
@@ -107,11 +108,14 @@
 
   // ---------- 3. СТИЛИ ----------
   function ensureStyles() {
-    if (document.getElementById("srpRibbonStyles")) return;
-    const st = document.createElement("style");
-    st.id = "srpRibbonStyles";
+    let st = document.getElementById("srpRibbonStyles");
+    if (!st) {
+      st = document.createElement("style");
+      st.id = "srpRibbonStyles";
+      document.head.appendChild(st);
+    }
     st.textContent = `
-      #clSemesterRibbonHost { margin: 0 0 20px; }
+      #clSemesterRibbonHost { margin: 20px 0; }
       .srp-card {
         position: relative;
         border-radius: 22px;
@@ -183,7 +187,7 @@
         box-shadow: 0 6px 16px rgba(var(--srp-rgb), .32);
         white-space: nowrap;
       }
-      .srp-countdown .srp-live { width: 7px; height: 7px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 0 rgba(255,255,255,.7); animation: srpLive 1.8s ease-in-out infinite; }
+      .srp-countdown .srp-live { width: 7px; height: 7px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 0 rgba(255,255,255,.7); animation: srpLive 1.8s ease-in-out infinite; flex-shrink: 0; }
       @keyframes srpLive { 0%,100% { box-shadow: 0 0 0 0 rgba(255,255,255,.65); } 55% { box-shadow: 0 0 0 6px rgba(255,255,255,0); } }
       .srp-collapse-btn {
         width: 34px; height: 34px; border-radius: 11px; border: 1px solid var(--border);
@@ -215,16 +219,19 @@
       }
       @keyframes srpSegIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
       .srp-seg-bar {
-        position: relative; height: 13px; border-radius: 999px; overflow: hidden;
+        position: relative; height: 13px; border-radius: 999px;
+      }
+      .srp-seg-fill {
+        position: absolute; inset: 0; border-radius: inherit; overflow: hidden;
         background: linear-gradient(120deg, var(--c1), var(--c2));
         transition: transform .18s ease, box-shadow .25s ease, filter .25s ease, opacity .25s ease;
       }
-      .srp-seg:hover .srp-seg-bar { transform: scaleY(1.35); }
-      .srp-seg.is-future .srp-seg-bar { opacity: .38; filter: saturate(.55); }
-      .srp-seg.is-future:hover .srp-seg-bar { opacity: .8; filter: saturate(1); }
-      .srp-seg.is-current .srp-seg-bar { box-shadow: 0 4px 16px rgba(var(--rgb), .5); }
-      .srp-seg.is-selected .srp-seg-bar { box-shadow: 0 0 0 2.5px var(--surface), 0 0 0 4.5px var(--c1), 0 6px 18px rgba(var(--rgb), .4); }
-      .srp-seg-shine { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }
+      .srp-seg:hover .srp-seg-fill { transform: scaleY(1.35); }
+      .srp-seg.is-future .srp-seg-fill { opacity: .38; filter: saturate(.55); }
+      .srp-seg.is-future:hover .srp-seg-fill { opacity: .8; filter: saturate(1); }
+      .srp-seg.is-current .srp-seg-fill { box-shadow: 0 4px 16px rgba(var(--rgb), .5); }
+      .srp-seg.is-selected .srp-seg-fill { box-shadow: 0 0 0 2.5px var(--surface), 0 0 0 4.5px var(--c1), 0 6px 18px rgba(var(--rgb), .4); }
+      .srp-seg-shine { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
       .srp-seg.is-current .srp-seg-shine::after {
         content: ""; position: absolute; top: 0; bottom: 0; width: 46%;
         background: linear-gradient(100deg, transparent, rgba(255,255,255,.55), transparent);
@@ -233,8 +240,10 @@
       @keyframes srpShine { 0% { left: -50%; } 60%,100% { left: 110%; } }
       .srp-seg-check {
         position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
-        width: 15px; height: 15px; border-radius: 50%; background: rgba(255,255,255,.92); color: var(--c2);
+        width: 15px; height: 15px; border-radius: 50%; background: rgba(255,255,255,.94); color: var(--c2);
         display: none; align-items: center; justify-content: center;
+        box-shadow: 0 1px 4px rgba(15,23,42,.22);
+        pointer-events: none;
       }
       .srp-seg.is-done .srp-seg-check { display: inline-flex; }
       .srp-seg-name {
@@ -314,13 +323,13 @@
         .srp-panel { align-items: flex-start; }
         .srp-panel-actions { width: 100%; }
         .srp-act-btn { flex: 1 1 auto; justify-content: center; }
+        .srp-countdown { white-space: normal; height: auto; min-height: 34px; padding: 6px 13px; line-height: 1.3; text-align: center; }
       }
       @media (prefers-reduced-motion: reduce) {
         .srp-aura::after, .srp-seg, .srp-needle, .srp-needle-dot, .srp-countdown .srp-live,
         .srp-seg.is-current .srp-seg-shine::after { animation: none !important; }
       }
     `;
-    document.head.appendChild(st);
   }
 
   // ---------- 4. РАЗМЕЩЕНИЕ ХОСТА (между графиками и «Требует внимания») ----------
@@ -397,9 +406,27 @@
     const sel = phases.find(p => p.id === _state.selectedId) || cur;
 
     const next = phases[curIdx + 1] || null;
-    let nextStart = next ? next.start : new Date(y + 1, 8, 1);
-    let nextName = next ? tr(next.ru, next.oz) : tr("нового учебного года", "yangi öquv yili");
+    const nextStart = next ? next.start : new Date(y + 1, 8, 1);
+    const nextNameRaw = next ? tr(next.ru, next.oz) : tr("нового учебного года", "yangi öquv yili");
+    const nextNameCap = nextNameRaw.charAt(0).toUpperCase() + nextNameRaw.slice(1);
     const nextDays = Math.max(0, Math.ceil((nextStart.getTime() - now.getTime()) / dayMs()));
+    const countdownText = isOz()
+      ? `«${esc(nextNameCap)}»ga ${nextDays} kun qoldi`
+      : `до «${esc(nextNameRaw)}»: ${nextDays} дн.`;
+
+    const curDayNum = Math.max(1, Math.floor((now.getTime() - cur.start.getTime()) / dayMs()) + 1);
+    const curTotalDays = Math.round((cur.end.getTime() - cur.start.getTime()) / dayMs()) + 1;
+    const dayPart = isOz()
+      ? `<strong>${curDayNum}</strong>/${curTotalDays}-kun`
+      : `день <strong>${curDayNum}</strong> из ${curTotalDays}`;
+
+    const ringPct = Math.round(yearPct);
+    const ringTitle = isOz()
+      ? `Öquv yilining ${ringPct}%i ötdi`
+      : `Учебный год пройден на ${ringPct}%`;
+    const ringInner = isOz()
+      ? `<small>yilning</small><span>${ringPct}%i</span>`
+      : `<span>${ringPct}%</span><small>года</small>`;
 
     const ringR = 9, ringC = 2 * Math.PI * ringR;
     const ringOff = (ringC * (1 - yearPct / 100)).toFixed(2);
@@ -413,7 +440,7 @@
         <button type="button" class="srp-seg ${stateCls}${selCls}" data-srp-phase="${p.id}"
           style="flex-grow:${days}; --i:${i}; --c1:${p.c1}; --c2:${p.c2}; --rgb:${p.rgb};" title="${esc(tip)}">
           <span class="srp-seg-bar">
-            <span class="srp-seg-shine"></span>
+            <span class="srp-seg-fill"><span class="srp-seg-shine"></span></span>
             <span class="srp-seg-check">${IC.check}</span>
           </span>
           <span class="srp-seg-name">${p.icon}<span>${esc(tr(p.ru, p.oz))}</span></span>
@@ -426,6 +453,7 @@
     const selElapsed = Math.max(0, Math.min(selDays, Math.floor((now.getTime() - sel.start.getTime()) / dayMs()) + 1));
     const selIsCurrent = sel.id === cur.id;
     const selPct = selIsCurrent ? Math.round((selElapsed / selDays) * 100) : (now > sel.end ? 100 : 0);
+    const selDayCountText = isOz() ? `${selElapsed}/${selDays}-kun` : `день ${selElapsed}/${selDays}`;
     const actionsHtml = sel.actions.map(([fn, ru, oz]) => {
       const exists = typeof window[fn] === "function" || fn.startsWith("go");
       return `<button type="button" class="srp-act-btn" data-srp-act="${fn}" ${exists ? "" : "disabled"}>${IC.arrow}<span>${esc(tr(ru, oz))}</span></button>`;
@@ -446,19 +474,19 @@
                   <span>${tr("Лента учебного года", "Öquv yili lentasi")}</span>
                   <span class="srp-year">${y}/${y + 1}</span>
                 </div>
-                <div class="srp-sub">${tr("Сегодня", "Bugun")} <strong>${esc(fmtDay(now))}</strong> • ${tr(cur.ru, cur.oz)} — ${tr("день", "kun")} <strong>${Math.max(1, Math.floor((now.getTime() - cur.start.getTime()) / dayMs()) + 1)}</strong> ${tr("из", "dan")} ${Math.round((cur.end.getTime() - cur.start.getTime()) / dayMs()) + 1}</div>
+                <div class="srp-sub">${tr("Сегодня", "Bugun")} <strong>${esc(fmtDay(now))}</strong> • ${esc(tr(cur.ru, cur.oz))} — ${dayPart}</div>
               </div>
             </div>
             <div class="srp-head-right">
-              <span class="srp-ring-chip" title="${tr("Учебный год пройден на", "Öquv yili ötdi")} ${Math.round(yearPct)}%">
+              <span class="srp-ring-chip" title="${esc(ringTitle)}">
                 <svg width="24" height="24" viewBox="0 0 24 24">
                   <circle cx="12" cy="12" r="${ringR}" fill="none" stroke="var(--border)" stroke-width="3"></circle>
                   <circle cx="12" cy="12" r="${ringR}" fill="none" stroke="${sel.c1}" stroke-width="3" stroke-linecap="round"
                     stroke-dasharray="${ringC.toFixed(2)}" stroke-dashoffset="${ringOff}" transform="rotate(-90 12 12)"></circle>
                 </svg>
-                <span>${Math.round(yearPct)}%</span><small>${tr("года", "yil")}</small>
+                ${ringInner}
               </span>
-              <span class="srp-countdown"><span class="srp-live"></span>${tr("до", "gaça")} «${esc(nextName)}»: ${nextDays} ${tr("дн.", "kun")}</span>
+              <span class="srp-countdown"><span class="srp-live"></span>${countdownText}</span>
               <button type="button" class="srp-collapse-btn" id="srpCollapseBtn" title="${tr("Свернуть / развернуть", "Yiğish / oçiş")}">${IC.chev}</button>
             </div>
           </header>
@@ -480,7 +508,7 @@
                   <div class="srp-panel-top">
                     <span class="srp-panel-name">${esc(tr(sel.ru, sel.oz))}</span>
                     <span class="srp-panel-dates">${esc(fmtRange(sel.start, sel.end))}</span>
-                    ${selIsCurrent ? `<span class="srp-panel-daycount">${IC.clock}<span>${tr("день", "kun")} ${selElapsed}/${selDays}</span></span>` : ""}
+                    ${selIsCurrent ? `<span class="srp-panel-daycount">${IC.clock}<span>${selDayCountText}</span></span>` : ""}
                   </div>
                   <p class="srp-panel-copy">${esc(tr(sel.copyRu, sel.copyOz))}</p>
                   ${(selIsCurrent || now > sel.end) ? `<div class="srp-panel-progress"><div style="width:${selPct}%;"></div></div>` : ""}
@@ -494,7 +522,6 @@
     `;
     requestAnimationFrame(() => { _state.rendering = false; });
 
-    // Привязка событий
     host.querySelectorAll("[data-srp-phase]").forEach(btn => {
       btn.addEventListener("click", () => {
         _state.selectedId = btn.dataset.srpPhase;
@@ -555,7 +582,6 @@
     window[fnName] = w;
   }
 
-  // Совместимость со старым API Care Lab
   window.setClPhase = function (id) {
     _state.selectedId = id;
     render();
@@ -567,7 +593,6 @@
 
   window.addEventListener("resize", () => requestAnimationFrame(positionNeedle), { passive: true });
 
-  // Если Care Lab перерисует старый виджет внутри хоста — мгновенно возвращаем новый дизайн
   if (typeof MutationObserver !== "undefined") {
     let guardTimer = null;
     const obs = new MutationObserver(() => {
@@ -581,7 +606,6 @@
     obs.observe(document.body, { childList: true, subtree: true });
   }
 
-  // Первый рендер
   if (getMe()) render();
   else {
     const bootObs = new MutationObserver(() => {
