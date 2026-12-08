@@ -279,21 +279,21 @@
         </div>
         <div class="tgb-body">
           <div class="tgb-step">
-            <div class="tgb-step-title"><span class="tgb-step-num">1</span>${tr("Привязать Telegram-аккаунт", "Telegram akkauntni ulash")}</div>
+            <div class="tgb-step-title"><span class="tgb-step-num">1</span>${tr("Привязать Telegram-аккаунт", "Telegram akkauntni ulaş")}</div>
             <div class="tgb-step-text">
               ${linked
-                ? tr("Ваш Telegram уже привязан. Бот отправляет уведомления на ваш аккаунт.", "Sizning Telegram allaqachon ulangan. Bot bildirishnomalarni akkauntingizga yuboradi.")
-                : tr("Нажмите кнопку — откроется бот в Telegram. Нажмите «Start», и бот запомнит ваш аккаунт.", "Tugmani bosing — Telegram da bot açiladi. «Start» ni bosing, bot akkauntingizni eslab qoladi.")}
+                ? tr("Ваш Telegram уже привязан. Бот отправляет уведомления на ваш аккаунт.", "Sizning Telegram allaqaçon ulangan. Bot bildirişnomalarni akkauntingizga yuboradi.")
+                : tr("Нажмите кнопку — откроется бот в Telegram. Нажмите «Start», и бот запомнит ваш аккаунт.", "Tugmani bosing — Telegram da bot oçiladi. «Start» ni bosing, bot akkauntingizni eslab qoladi.")}
             </div>
             <a class="tgb-link-box" href="${esc(startLink)}" target="_blank" rel="noopener noreferrer" onclick="window.markTgBotLinkClicked && window.markTgBotLinkClicked()">
               ${TG_IC.link}<span>${esc(startLink.replace("https://", ""))}</span>
             </a>
-            ${linked ? `<button type="button" class="tgb-test-btn" style="margin-top:8px;" id="tgbTestMsgBtn">${TG_IC.bolt}<span>${tr("Отправить тестовое сообщение", "Sinov xabar yuborish")}</span></button>` : ""}
+            ${linked ? `<button type="button" class="tgb-test-btn" style="margin-top:8px;" id="tgbTestMsgBtn">${TG_IC.bolt}<span>${tr("Отправить тестовое сообщение", "Sinov xabar yuboriş")}</span></button>` : ""}
           </div>
 
           <div class="tgb-step">
-            <div class="tgb-step-title"><span class="tgb-step-num">2</span>${tr("Настроить уведомления", "Bildirishnomalarni sozlash")}</div>
-            <div class="tgb-step-text">${tr("Выберите, о чём бот будет уведомлять вас в Telegram.", "Bot sizga qaysi hodisalar haqida Telegram da bildirishi kerakligini tanlang.")}</div>
+            <div class="tgb-step-title"><span class="tgb-step-num">2</span>${tr("Настроить уведомления", "Bildirişnomalarni sozlaş")}</div>
+            <div class="tgb-step-text">${tr("Выберите, о чём бот будет уведомлять Вас в Telegram.", "Bot Sizga qaysi hodisalar haqida Telegram da bildirişi kerakligini tanlang.")}</div>
             <div class="tgb-prefs">
               ${prefRow("morningDigest", TG_IC.sun,
                 "Утренний дайджест", "Ertalabgi dayjest",
@@ -302,7 +302,7 @@
               ${prefRow("criticalAlerts", TG_IC.bolt,
                 "Критические события", "Kritik hodisalar",
                 "Конфликт в комнате, истёк дедлайн, снятие с мониторинга",
-                "Xonada mojaro, muddat tugadi, monitoringdan olish")}
+                "Xonada mojaro, muddatlar tugaşi, monitoringdan oliş")}
               ${prefRow("birthdays", TG_IC.gift,
                 "Дни рождения студентов", "Talabalar tuğilgan kunlari",
                 "Напоминание за день до дня рождения",
@@ -314,7 +314,7 @@
               ${prefRow("overdues", TG_IC.home,
                 "Просроченные обходы", "Muddati ötgan obxodlar",
                 "Раз в день: комнаты и квартиры без проверки >30 дней",
-                "Kuniga bir marta: >30 kun tekşirilmagan xona va xonadonlar")}
+                "Kuniga bir marta: >30 kun tekşirilmagan TTJdagi xonalar va xonadonlar")}
             </div>
                         <div style="margin-top:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
               <label style="font-size:12px;font-weight:700;color:var(--text);">${tr("Час дайджеста:", "Dayjest vaqti:")}</label>
@@ -329,12 +329,12 @@
               ${(isOz()
                 ? [
                     ["/obxod 304", "304-xona obxod şaklini oçiş"],
-                    ["/post", "yangi post yaratish"],
+                    ["/post", "yangi post yaratiş"],
                     ["/yöqlama 12-23", "guruh yöqlamasi"],
-                    ["/dayjest", "hozir svodkani olish"],
+                    ["/dayjest", "hozir svodkani oliş"],
                     ["/status", "muddati ötganlar va vazifalarim"],
-                    ["/lang", "tilni özgartirish"],
-                    ["/ajratiş", "akkauntni ajratish"]
+                    ["/lang", "tilni özgartiriş"],
+                    ["/ajratiş", "akkauntni BOTdan ajratiş"]
                   ]
                 : [
                     ["/обход 304", "открыть форму обхода комнаты 304"],
