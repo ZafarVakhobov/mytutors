@@ -192,9 +192,17 @@
       .dlp-bday-arrow:hover:not(:disabled){ border-color:var(--accent,#ff6b3d); color:var(--accent,#ff6b3d); background:var(--surface-alt); }
       .dlp-bday-arrow:disabled{ opacity:.38; cursor:not-allowed; }
 
-      /* ===== ВНИМАНИЕ / ФОТО ===== */
-      @media (min-width:901px){ #attentionAlertsContainer .attention-grid { grid-template-columns:repeat(var(--dlp-attn-cols,4),minmax(0,1fr)) !important; } }
-      #attentionAlertsContainer .attention-card { min-width:0; }
+         /* ===== ВНИМАНИЕ / ФОТО ===== */
+   /* Адаптивный ряд плашек: всегда занимает всю ширину виджета.
+      auto-fit сам подбирает число колонок под фактическое количество карточек,
+      поэтому «Faol vazifalar» больше не уедет узкой на вторую строку. */
+   #attentionAlertsContainer .attention-grid {
+     grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)) !important;
+   }
+   #attentionAlertsContainer .attention-card { min-width:0; }
+   /* Мобильная версия: плашки идут столбцом друг за другом */
+   @media (max-width:640px){ #attentionAlertsContainer .attention-grid { grid-template-columns:1fr !important; } }
+   
       .dlp-photo-ghost-strip { cursor:default !important; }
       .dlp-photo-ghost {
         flex:0 0 215px; width:215px; height:158px; border-radius:14px; border:1.5px dashed var(--border);
@@ -448,12 +456,12 @@
   }
 
   // ---------- 7. ВНИМАНИЕ / ДНИ РОЖДЕНИЯ / ФОТО ----------
-  function fixAttentionGridWidth() {
-    const grid = document.querySelector("#attentionAlertsContainer .attention-grid");
-    if (!grid) return;
-    const n = Math.max(1, Math.min(6, grid.querySelectorAll(":scope > .attention-card").length || 4));
-    grid.style.setProperty("--dlp-attn-cols", String(n));
-  }
+function fixAttentionGridWidth() {
+  // Ряд плашек теперь адаптивный на чистом CSS (auto-fit):
+  // число колонок считает браузер под фактическое количество карточек,
+  // поэтому JS-подсчёт больше не нужен. Функция оставлена как no-op
+  // ради совместимости всех существующих вызовов.
+}
   function applyBdayPage() {
     const card = document.querySelector("#birthdaysWidgetContainer .bento-card");
     if (!card) return;
