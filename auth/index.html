@@ -176,7 +176,6 @@
   var $ = function (id) { return document.getElementById(id); };
   function t(k) { return L[lang][k]; }
 
-  // ---------- Конфигурация: адрес Apps Script + ключи сессии прямо из app.js ----------
   function readCache() {
     try {
       var raw = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
@@ -190,15 +189,23 @@
     var tK = src.match(/(?:const|let|var)\s+SESSION_TOKEN_KEY\s*=\s*["'`]([^"'`]+)["'`]/);
     var cK = src.match(/(?:const|let|var)\s+CHAT_KEY_STORAGE\s*=\s*["'`]([^"'`]+)["'`]/);
     var uK = src.match(/(?:const|let|var)\s+SESSION_USER_KEY\s*=\s*["'`]([^"'`]+)["'`]/);
+    var sK = src.match(/(?:const|let|var)\s+STORAGE_KEY\s*=\s*["'`]([^"'`]+)["'`]/); // ⚡ ФИКС: ключ состояния базы
     if (!tK) tK = src.match(/["'`](mytutors[^"'`]*token[^"'`]*)["'`]/i);
-    return { url: u ? u[1] : "", token: tK ? tK[1] : "", chat: cK ? cK[1] : "", user: uK ? uK[1] : "", ts: Date.now() };
+    return {
+      url: u ? u[1] : "",
+      token: tK ? tK[1] : "",
+      chat: cK ? cK[1] : "",
+      user: uK ? uK[1] : "",
+      storage: sK ? sK[1] : "", // ⚡ ФИКС
+      ts: Date.now()
+    };
   }
   function loadCfg(cb) {
     var c = readCache();
     fetch(APP_JS, { cache: "no-cache" })
       .then(function (r) { return r.ok ? r.text() : ""; })
       .then(function (src) {
-        var cfg = src ? parseCfg(src) : { url: "", token: "", chat: "", user: "", ts: Date.now() };
+        var cfg = src ? parseCfg(src) : { url: "", token: "", chat: "", user: "", storage: "", ts: Date.now() };
         if (!cfg.url) cfg.url = (c && c.url) || FALLBACK_URL;
         if (!cfg.token && c) cfg.token = c.token || "";
         if (cfg.url && cfg.url.indexOf("script.google.com") === -1) cfg.url = (c && c.url) || FALLBACK_URL;
@@ -206,7 +213,7 @@
         cb(cfg);
       })
       .catch(function () {
-        cb(c && c.url ? c : { url: FALLBACK_URL, token: (c && c.token) || "", chat: "", user: "", ts: Date.now() });
+        cb(c && c.url ? c : { url: FALLBACK_URL, token: (c && c.token) || "", chat: "", user: "", storage: "", ts: Date.now() });
       });
   }
   function tokenKeys(cfg) {
@@ -223,7 +230,6 @@
     return false;
   }
 
-  // ---------- UI ----------
   function applyLang() {
     document.documentElement.lang = (lang === "oz") ? "uz" : "ru";
     $("aTitle").textContent = t("title");
@@ -257,7 +263,6 @@
       '<span id="aBtnTxt">' + t("btn") + "</span>";
   }
 
-  // Уже есть живая сессия — сразу на сайт
   loadCfg(function (cfgBoot) {
     if (hasAnyToken(cfgBoot)) { location.replace(ROOT); return; }
     if ((location.search || "").indexOf("expired=1") > -1) showErr(t("expired"));
@@ -277,7 +282,6 @@
   $("aLogin").addEventListener("input", checkCyr);
   $("aPass").addEventListener("input", checkCyr);
 
-  // ---------- Вход ----------
   $("aForm").addEventListener("submit", function (ev) {
     ev.preventDefault();
     $("aErr").classList.remove("show");
@@ -308,14 +312,46 @@
             showErr((json && json.message) ? json.message : t("errBad"));
             return;
           }
-          // Токен — под настоящий ключ app.js + страховочные ключи
-          tokenKeys(cfg).forEach(function (k) { try { localStorage.setItem(k, json.token); } catch (_) {} });
+
+          // 1. Токен — под все возможные ключи
+          tokenKeys(cfg).forEach(function (k) {
+            try { localStorage.setItem(k, json.token); } catch (_) {}
+          });
+
+          // 2. ⚡ ФИКС: под SESSION_USER_KEY пишем ID, а не объект!
+          var userKeys = cfg.user ? [cfg.user, "mytutors_uz_session_user_v1"] : ["mytutors_uz_session_user_v1"];
+          userKeys.forEach(function (k) {
+            try { localStorage.setItem(k, String(json.user.id || "")); } catch (_) {}
+          });
+
+          // 3. ⚡ ФИКС: кладём минимальный appState со списком пользователей,
+          //    чтобы app.js в restoreSession() нашёл currentUser.id в appState.users
+          var storageKeys = cfg.storage ? [cfg.storage, "mytutors_uz_state_v3"] : ["mytutors_uz_state_v3"];
+          if (Array.isArray(json.users) && json.users.length) {
+            var minState = { users: json.users };
+            // Если в localStorage уже есть состояние — сливаем users, не ломая остальное
+            storageKeys.forEach(function (k) {
+              try {
+                var existing = null;
+                try { existing = JSON.parse(localStorage.getItem(k) || "null"); } catch (_) {}
+                if (existing && typeof existing === "object") {
+                  existing.users = json.users;
+                  localStorage.setItem(k, JSON.stringify(existing));
+                } else {
+                  localStorage.setItem(k, JSON.stringify(minState));
+                }
+              } catch (_) {}
+            });
+          }
+
+          // 4. chatKey
           if (json.chatKey) {
             var chatKeys = cfg.chat ? [cfg.chat, "mytutors_uz_chat_key_v1"] : ["mytutors_uz_chat_key_v1"];
-            chatKeys.forEach(function (k) { try { localStorage.setItem(k, String(json.chatKey)); } catch (_) {} });
+            chatKeys.forEach(function (k) {
+              try { localStorage.setItem(k, String(json.chatKey)); } catch (_) {}
+            });
           }
-          var userKeys = cfg.user ? [cfg.user, "mytutors_uz_session_user_v1"] : ["mytutors_uz_session_user_v1"];
-          userKeys.forEach(function (k) { try { localStorage.setItem(k, JSON.stringify(json.user)); } catch (_) {} });
+
           try { sessionStorage.setItem("mytutors_just_logged_in_v1", "1"); } catch (_) {}
           location.replace(ROOT);
         })
@@ -325,7 +361,6 @@
           if (m === "NOT_JSON") showErr(t("errNet"));
           else if (m.indexOf("HTTP_") === 0) showErr(t("errNet") + " (" + m.slice(5) + ")");
           else showErr(t("errNet"));
-          // Конфиг мог устареть — сбрасываем кэш, следующая попытка перечитает app.js
           try { localStorage.removeItem(CACHE_KEY); } catch (_) {}
         });
     });
