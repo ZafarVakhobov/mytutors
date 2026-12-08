@@ -379,11 +379,15 @@
         ? `${String(h).padStart(2, "0")}:00 da kunlik svodka: muddati ötganlar, TK, yangi postlar`
         : `Сводка дня в ${String(h).padStart(2, "0")}:00: просрочки, ДР, новые посты`;
     };
-    if (typeof renderCustomSelect === "function") {
-      renderCustomSelect("tgbDigestHourWrap", hourOptions, String(settings.digestHour), (val) => {
-        setDigestHour(val);
-        sound("tap");
-      });
+        if (typeof renderCustomSelect === "function") {
+      const renderDigestHourSelect = () => {
+        renderCustomSelect("tgbDigestHourWrap", hourOptions, String(_botSettings.digestHour), (val) => {
+          setDigestHour(val);
+          renderDigestHourSelect(); // перерисовываем триггер с новым значением
+          sound("tap");
+        });
+      };
+      renderDigestHourSelect();
     } else {
       // страховка, если фирменный селект недоступен
       const wrap = document.getElementById("tgbDigestHourWrap");
