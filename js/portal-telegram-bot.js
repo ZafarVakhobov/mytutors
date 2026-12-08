@@ -149,8 +149,24 @@
     const st = document.createElement("style");
     st.id = "tgBotStyles";
     st.textContent = `
-      #tgBotModal{z-index:1580 !important}
-      #tgBotModal .modal-box{max-width:580px;width:min(95vw,580px)}
+            #tgBotModal{z-index:1580 !important; overflow-y:auto; padding:18px 0;}
+      #tgBotModal .modal-box{
+        max-width:580px; width:min(95vw,580px);
+        max-height:min(92vh,880px);
+        display:flex; flex-direction:column; overflow:hidden;
+        margin:auto;
+      }
+      #tgBotModal .tgb-head{flex:0 0 auto;}
+      #tgBotModal .tgb-body{
+        flex:1 1 auto; min-height:0;
+        overflow-y:auto; overscroll-behavior:contain;
+        scrollbar-width:thin; scrollbar-color:rgba(34,158,217,.45) var(--surface-alt);
+      }
+      #tgBotModal .tgb-body::-webkit-scrollbar{width:7px}
+      #tgBotModal .tgb-body::-webkit-scrollbar-track{background:var(--surface-alt);border-radius:99px}
+      #tgBotModal .tgb-body::-webkit-scrollbar-thumb{background:rgba(34,158,217,.4);border-radius:99px}
+      #tgBotModal .tgb-body::-webkit-scrollbar-thumb:hover{background:rgba(34,158,217,.65)}
+      #tgBotModal .tgb-foot{flex:0 0 auto;}
       .tgb-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 20px;border-bottom:1px solid var(--border);
         background:linear-gradient(120deg,rgba(34,158,217,.10),rgba(34,158,217,.03) 60%,transparent)}
       .tgb-head-left{display:flex;align-items:center;gap:12px;min-width:0}
