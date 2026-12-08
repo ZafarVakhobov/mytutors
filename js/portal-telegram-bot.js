@@ -167,6 +167,9 @@
       #tgBotModal .tgb-body::-webkit-scrollbar-thumb{background:rgba(34,158,217,.4);border-radius:99px}
       #tgBotModal .tgb-body::-webkit-scrollbar-thumb:hover{background:rgba(34,158,217,.65)}
       #tgBotModal .tgb-foot{flex:0 0 auto;}
+      #tgBotModal .custom-select .cs-trigger{height:34px;padding:0 12px;font-size:12.5px;font-weight:700;border-radius:10px;}
+      #tgBotModal .custom-select .cs-menu{max-height:240px;overflow-y:auto;border-radius:12px;}
+      #tgBotModal .custom-select .cs-option{font-size:12.5px;font-weight:600;}
       .tgb-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 20px;border-bottom:1px solid var(--border);
         background:linear-gradient(120deg,rgba(34,158,217,.10),rgba(34,158,217,.03) 60%,transparent)}
       .tgb-head-left{display:flex;align-items:center;gap:12px;min-width:0}
@@ -239,9 +242,10 @@
     }
     const linked = getUserTelegramChatId();
     const startLink = getStartLink();
-    const hourOpts = [6,7,8,9,10,11,12].map(h =>
-      `<option value="${h}" ${settings.digestHour === h ? "selected" : ""}>${String(h).padStart(2,"0")}:00</option>`
-    ).join("");
+        const hourOptions = [6, 7, 8, 9, 10, 11, 12].map(h => ({
+      value: String(h),
+      label: `${String(h).padStart(2, "0")}:00`
+    }));
 
     const prefRow = (key, icon, nameRu, nameOz, descRu, descOz) => `
       <div class="tgb-pref-row">
@@ -312,9 +316,9 @@
                 "Раз в день: комнаты и квартиры без проверки >30 дней",
                 "Kuniga bir marta: >30 kun tekşirilmagan xona va xonadonlar")}
             </div>
-            <div style="margin-top:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                        <div style="margin-top:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
               <label style="font-size:12px;font-weight:700;color:var(--text);">${tr("Час дайджеста:", "Dayjest vaqti:")}</label>
-              <select class="form-input" style="width:100px;height:32px;" id="tgbDigestHour">${hourOpts}</select>
+              <div class="custom-select" id="tgbDigestHourWrap" style="min-width:118px;flex:0 0 auto;"></div>
             </div>
           </div>
 
@@ -364,12 +368,31 @@
         sound("tap");
       };
     });
-    const hourSel = document.getElementById("tgbDigestHour");
-    if (hourSel) hourSel.onchange = () => {
-      _botSettings.digestHour = Number(hourSel.value);
+        const digestDescEl = modal.querySelector('[data-tgb-pref="morningDigest"]')
+      ?.closest(".tgb-pref-row")?.querySelector(".tgb-pref-desc");
+    if (digestDescEl) digestDescEl.id = "tgbDigestDesc";
+    const setDigestHour = (h) => {
+      _botSettings.digestHour = Number(h);
       saveBotSettings(_botSettings);
-      sound("tap");
+      const el = document.getElementById("tgbDigestDesc");
+      if (el) el.textContent = isOz()
+        ? `${String(h).padStart(2, "0")}:00 da kunlik svodka: muddati ötganlar, TK, yangi postlar`
+        : `Сводка дня в ${String(h).padStart(2, "0")}:00: просрочки, ДР, новые посты`;
     };
+    if (typeof renderCustomSelect === "function") {
+      renderCustomSelect("tgbDigestHourWrap", hourOptions, String(settings.digestHour), (val) => {
+        setDigestHour(val);
+        sound("tap");
+      });
+    } else {
+      // страховка, если фирменный селект недоступен
+      const wrap = document.getElementById("tgbDigestHourWrap");
+      if (wrap) {
+        wrap.innerHTML = `<select class="form-input" style="width:118px;height:34px;">${hourOptions.map(o =>
+          `<option value="${o.value}" ${Number(o.value) === settings.digestHour ? "selected" : ""}>${o.label}</option>`).join("")}</select>`;
+        wrap.querySelector("select").onchange = (e) => { setDigestHour(e.target.value); sound("tap"); };
+      }
+    }
     const testBtn = document.getElementById("tgbTestMsgBtn");
     if (testBtn) testBtn.onclick = () => {
       const me = getMe();
