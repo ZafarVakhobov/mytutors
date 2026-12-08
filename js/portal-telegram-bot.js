@@ -565,33 +565,36 @@
   }
 
   // Хук на назначение задания — уведомить исполнителей
+    // Хук на создание задания — уведомить исполнителей через бота
   function wrapTaskCreation() {
-    const orig = window.createTaskFromModal || window.saveTaskFromModal;
+    const orig = window.saveNewTask;
     if (typeof orig !== "function" || orig.__tgbWrappedTask) return;
     const w = function () {
+      const beforeTopId = (getState().tasks || [])[0] ? getState().tasks[0].id : "";
       const res = orig.apply(this, arguments);
       try {
         const me = getMe();
         const st = getState();
-        const latest = (st.tasks || []).find(t => t.authorId === me.id);
-        if (!latest) return;
-        (latest.assignees || []).forEach(uid => {
-          if (uid === me.id) return;
-          enqueueBotEvent({
-            kind: "task_assigned", targetUserId: uid, authorId: me.id,
-            taskId: latest.id, title: latest.title, deadline: latest.deadline,
-            textRu: `${me.name} назначил(а) вам задание: «${latest.title}»`,
-            textOz: `${me.name} sizga vazifa biriktirdi: «${latest.title}»`,
-            deepLink: `tasks:${latest.id}`
+        const top = (st.tasks || [])[0];
+        // Новая задача добавляется через unshift — если id первой изменился, это она
+        if (me && top && top.id !== beforeTopId && top.authorId === me.id) {
+          (top.assignees || []).forEach(uid => {
+            if (uid === me.id) return;
+            enqueueBotEvent({
+              kind: "task_assigned", targetUserId: uid, authorId: me.id,
+              taskId: top.id, title: top.title, deadline: top.deadline || "",
+              textRu: `📌 ${me.name} назначил(а) вам задание: «${top.title}»${top.deadline ? " — дедлайн " + String(top.deadline).replace("T", " ") : ""}`,
+              textOz: `📌 ${me.name} sizga vazifa biriktirdi: «${top.title}»${top.deadline ? " — muddat " + String(top.deadline).replace("T", " ") : ""}`,
+              deepLink: `tasks:${top.id}`
+            });
           });
-        });
-        flushBotQueue();
+          flushBotQueue();
+        }
       } catch (_) {}
       return res;
     };
     w.__tgbWrappedTask = true;
-    if (window.createTaskFromModal) window.createTaskFromModal = w;
-    else if (window.saveTaskFromModal) window.saveTaskFromModal = w;
+    window.saveNewTask = w;
   }
 
   // ---------- 5. УТРЕННИЙ ДАЙДЖЕСТ ----------
