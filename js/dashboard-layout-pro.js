@@ -192,10 +192,10 @@
       .dlp-bday-arrow:hover:not(:disabled){ border-color:var(--accent,#ff6b3d); color:var(--accent,#ff6b3d); background:var(--surface-alt); }
       .dlp-bday-arrow:disabled{ opacity:.38; cursor:not-allowed; }
 
-         /* ===== ВНИМАНИЕ / ФОТО ===== */
+   /* ===== ВНИМАНИЕ / ФОТО ===== */
    /* Адаптивный ряд плашек: всегда занимает всю ширину виджета.
-      auto-fit сам подбирает число колонок под фактическое количество карточек,
-      поэтому «Faol vazifalar» больше не уедет узкой на вторую строку. */
+      auto-fit подбирает число колонок под фактическое количество карточек,
+      поэтому «Faol vazifalar» не уедет узкой на вторую строку. */
    #attentionAlertsContainer .attention-grid {
      grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)) !important;
    }
@@ -457,10 +457,16 @@
 
   // ---------- 7. ВНИМАНИЕ / ДНИ РОЖДЕНИЯ / ФОТО ----------
 function fixAttentionGridWidth() {
-  // Ряд плашек теперь адаптивный на чистом CSS (auto-fit):
-  // число колонок считает браузер под фактическое количество карточек,
-  // поэтому JS-подсчёт больше не нужен. Функция оставлена как no-op
-  // ради совместимости всех существующих вызовов.
+  const grid = document.querySelector("#attentionAlertsContainer .attention-grid");
+  if (!grid) return;
+  // Inline !important перебивает ЛЮБОЙ внешний auto-fill/repeat !important
+  // (в т.ч. стиль самого виджета «требует внимания»). auto-fit схлопывает
+  // пустые колонки → ряд всегда на всю ширину; перенесённая плашка тоже
+  // тянется на весь ряд. Число карточек браузер считает сам.
+  const narrow = window.matchMedia("(max-width:640px)").matches;
+  grid.style.setProperty("grid-template-columns",
+    narrow ? "1fr" : "repeat(auto-fit,minmax(min(180px,100%),1fr))", "important");
+  grid.style.setProperty("gap", narrow ? "10px" : "12px", "important");
 }
   function applyBdayPage() {
     const card = document.querySelector("#birthdaysWidgetContainer .bento-card");
@@ -497,6 +503,12 @@ function fixAttentionGridWidth() {
     _dlp.bdayPage += Number(btn.getAttribute("data-dlp-bday")) || 0;
     sound("tap"); applyBdayPage();
   });
+let _attnResizeT = null;
+window.addEventListener("resize", () => {
+  if (_attnResizeT) clearTimeout(_attnResizeT);
+  _attnResizeT = setTimeout(fixAttentionGridWidth, 120);
+}, { passive: true });
+  
   function buildGhostStripHtml(count = 4) {
     const label = tr("Пока фото нет…", "Hozirça foto yöq…");
     const sub = tr("Обходы с фото появятся здесь", "Fotoli obxodlar shu yerda körinadi");
