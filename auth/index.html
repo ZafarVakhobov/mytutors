@@ -137,8 +137,8 @@
 <script>
 (function () {
   "use strict";
-  var APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyTLIm6lvnKEE2Ol1JlyHM3QCuhJu_-7Cz0eB_8xBhsFdOhBUQmQ8FrZR4b2hPUq4y/exec";
-  var KEYMAP_CACHE = "mytutors_auth_keys_map_v1";
+  var CACHE_KEY = "mytutors_auth_keys_map_v1";
+  var FALLBACK_URL = "https://script.google.com/macros/s/AKfycbyTLIm6lvnKEE2Ol1JlyHM3QCuhJu_-7Cz0eB_8xBhsFdOhBUQmQ8FrZR4b2hPUq4y/exec";
   var FALLBACK_TOKEN_KEYS = [
     "mytutors_uz_session_token_v1",
     "mytutors_session_token_v1",
@@ -148,6 +148,7 @@
   var LANG_KEY = "mytutors_lang_v1";
   var THEME_KEY = "mytutors_auth_theme_v1";
   var ROOT = location.origin + "/";
+  var APP_JS = location.origin + "/js/app.js";
 
   var L = {
     oz: {
@@ -156,6 +157,7 @@
       login: "Profil logini", pass: "Parol", btn: "Kiriş", wait: "Tekşirilmoqda…",
       errBad: "Login yoki parol notöğri kiritildi.",
       errNet: "Avtorizatsiya serveri bilan ulanişda xatolik.",
+      errCfg: "Portal sozlamalarini o‘qib bo‘lmadi. Sahifani yangilang yoki administratorga murojaat qiling.",
       cyr: "Kirill tartibi yoqilgan! Klaviaturani lotinçaga ötkazing.",
       expired: "Sessiya yakunlandi — qayta kiring."
     },
@@ -165,6 +167,7 @@
       login: "Логин профиля", pass: "Пароль", btn: "Войти", wait: "Проверка…",
       errBad: "Неверный логин или пароль профиля.",
       errNet: "Ошибка соединения с сервером авторизации.",
+      errCfg: "Не удалось прочитать конфигурацию портала. Обновите страницу или обратитесь к администратору.",
       cyr: "Включена кириллическая раскладка! Переключите клавиатуру на латиницу.",
       expired: "Сессия завершена — войдите снова."
     }
@@ -173,50 +176,61 @@
   var $ = function (id) { return document.getElementById(id); };
   function t(k) { return L[lang][k]; }
 
-  // ---------- обнаружение настоящих ключей app.js ----------
-  function readKeyMapCache() {
+  // ---------- Конфигурация: адрес Apps Script + ключи сессии прямо из app.js ----------
+  function readCache() {
     try {
-      var raw = JSON.parse(localStorage.getItem(KEYMAP_CACHE) || "null");
-      if (raw && raw.ts && (Date.now() - raw.ts) < 24 * 3600 * 1000 && raw.token) return raw;
+      var raw = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
+      if (raw && raw.ts && (Date.now() - raw.ts) < 24 * 3600 * 1000) return raw;
     } catch (_) {}
     return null;
   }
-  function parseKeysFromSource(src) {
-    var m = src.match(/(?:const|let|var)\s+SESSION_TOKEN_KEY\s*=\s*["'`]([^"'`]+)["'`]/);
-    var c = src.match(/(?:const|let|var)\s+CHAT_KEY_STORAGE\s*=\s*["'`]([^"'`]+)["'`]/);
-    var u = src.match(/(?:const|let|var)\s+SESSION_USER_KEY\s*=\s*["'`]([^"'`]+)["'`]/);
-    if (!m) m = src.match(/["'`](mytutors[^"'`_]*_[a-z0-9_]*token[a-z0-9_]*|mytutors[a-z0-9_]*session[a-z0-9_]*|session_token[a-z0-9_]*)["'`]/i);
-    return { token: m ? m[1] : "", chat: c ? c[1] : "", user: u ? u[1] : "", ts: Date.now() };
+  function parseCfg(src) {
+    var u = src.match(/(?:const|let|var)\s+APPS_SCRIPT_URL\s*=\s*["'`](https:\/\/[^"'`]+?)["'`]/)
+         || src.match(/APPS_SCRIPT_URL\s*=\s*["'`](https:\/\/[^"'`]+?)["'`]/);
+    var tK = src.match(/(?:const|let|var)\s+SESSION_TOKEN_KEY\s*=\s*["'`]([^"'`]+)["'`]/);
+    var cK = src.match(/(?:const|let|var)\s+CHAT_KEY_STORAGE\s*=\s*["'`]([^"'`]+)["'`]/);
+    var uK = src.match(/(?:const|let|var)\s+SESSION_USER_KEY\s*=\s*["'`]([^"'`]+)["'`]/);
+    if (!tK) tK = src.match(/["'`](mytutors[^"'`]*token[^"'`]*)["'`]/i);
+    return { url: u ? u[1] : "", token: tK ? tK[1] : "", chat: cK ? cK[1] : "", user: uK ? uK[1] : "", ts: Date.now() };
   }
-  function discoverKeys(cb) {
-    var cached = readKeyMapCache();
-    if (cached) { cb(cached); return; }
-    fetch("../js/app.js", { cache: "force-cache" })
+  function loadCfg(cb) {
+    var c = readCache();
+    fetch(APP_JS, { cache: "no-cache" })
       .then(function (r) { return r.ok ? r.text() : ""; })
       .then(function (src) {
-        var km = src ? parseKeysFromSource(src) : { token: "", chat: "", user: "", ts: Date.now() };
-        if (km.token) { try { localStorage.setItem(KEYMAP_CACHE, JSON.stringify(km)); } catch (_) {} }
-        cb(km);
+        var cfg = src ? parseCfg(src) : { url: "", token: "", chat: "", user: "", ts: Date.now() };
+        if (!cfg.url) cfg.url = (c && c.url) || FALLBACK_URL;
+        if (!cfg.token && c) cfg.token = c.token || "";
+        if (cfg.url && cfg.url.indexOf("script.google.com") === -1) cfg.url = (c && c.url) || FALLBACK_URL;
+        try { localStorage.setItem(CACHE_KEY, JSON.stringify(cfg)); } catch (_) {}
+        cb(cfg);
       })
-      .catch(function () { cb({ token: "", chat: "", user: "", ts: Date.now() }); });
+      .catch(function () {
+        cb(c && c.url ? c : { url: FALLBACK_URL, token: (c && c.token) || "", chat: "", user: "", ts: Date.now() });
+      });
   }
-  function hasAnyToken(km) {
+  function tokenKeys(cfg) {
     var keys = [];
-    if (km && km.token) keys.push(km.token);
+    if (cfg && cfg.token) keys.push(cfg.token);
     FALLBACK_TOKEN_KEYS.forEach(function (k) { if (keys.indexOf(k) === -1) keys.push(k); });
+    return keys;
+  }
+  function hasAnyToken(cfg) {
+    var keys = tokenKeys(cfg);
     for (var i = 0; i < keys.length; i++) {
       try { if (localStorage.getItem(keys[i])) return true; } catch (_) {}
     }
     return false;
   }
 
+  // ---------- UI ----------
   function applyLang() {
     document.documentElement.lang = (lang === "oz") ? "uz" : "ru";
     $("aTitle").textContent = t("title");
     $("aLead").textContent = t("lead");
     $("aLblLogin").textContent = t("login");
     $("aLblPass").textContent = t("pass");
-    $("aBtnTxt").textContent = t("btn");
+    var b = $("aBtnTxt"); if (b) b.textContent = t("btn");
     $("dkRu").classList.toggle("on", lang === "ru");
     $("dkOz").classList.toggle("on", lang === "oz");
     checkCyr();
@@ -230,13 +244,23 @@
   function applyTheme() {
     document.body.classList.toggle("dark", localStorage.getItem(THEME_KEY) === "dark");
   }
+  function showErr(msg) {
+    var e = $("aErr");
+    e.textContent = msg;
+    e.classList.add("show");
+  }
+  function setBtnIdle() {
+    var btn = $("aSubmit");
+    btn.disabled = false;
+    btn.innerHTML =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2"/><path d="M3 12h13"/><path d="M13 9l3 3l-3 3"/></svg>' +
+      '<span id="aBtnTxt">' + t("btn") + "</span>";
+  }
 
-  // Уже есть живая сессия — сразу на сайт (без повторного ввода)
-  discoverKeys(function (kmBoot) {
-    if (hasAnyToken(kmBoot)) { location.replace(ROOT); return; }
-    if ((location.search || "").indexOf("expired=1") > -1) {
-      var e = $("aErr"); e.textContent = L[lang].expired; e.classList.add("show");
-    }
+  // Уже есть живая сессия — сразу на сайт
+  loadCfg(function (cfgBoot) {
+    if (hasAnyToken(cfgBoot)) { location.replace(ROOT); return; }
+    if ((location.search || "").indexOf("expired=1") > -1) showErr(t("expired"));
   });
 
   $("dkRu").onclick = function () { lang = "ru"; localStorage.setItem(LANG_KEY, "ru"); applyLang(); };
@@ -253,51 +277,58 @@
   $("aLogin").addEventListener("input", checkCyr);
   $("aPass").addEventListener("input", checkCyr);
 
+  // ---------- Вход ----------
   $("aForm").addEventListener("submit", function (ev) {
     ev.preventDefault();
-    var err = $("aErr"); err.classList.remove("show");
+    $("aErr").classList.remove("show");
     var login = $("aLogin").value.trim();
     var pass = $("aPass").value;
-    if (!login || !pass) { err.textContent = t("errBad"); err.classList.add("show"); return; }
+    if (!login || !pass) { showErr(t("errBad")); return; }
     var btn = $("aSubmit");
     btn.disabled = true;
     btn.innerHTML = '<span class="spin"></span><span>' + t("wait") + "</span>";
-    fetch(APPS_SCRIPT_URL, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ action: "login", login: login, pass: pass })
-    })
-      .then(function (r) { return r.json(); })
-      .then(function (json) {
-        if (!json || json.status !== "ok" || !json.token || !json.user) {
-          btn.disabled = false;
-          btn.innerHTML = '<span id="aBtnTxt">' + t("btn") + "</span>";
-          err.textContent = (json && json.message) ? json.message : t("errBad");
-          err.classList.add("show");
-          return;
-        }
-        discoverKeys(function (km) {
-          // Пишем токен под НАСТОЯЩИЙ ключ app.js + страховочные ключи
-          var keys = [];
-          if (km.token) keys.push(km.token);
-          FALLBACK_TOKEN_KEYS.forEach(function (k) { if (keys.indexOf(k) === -1) keys.push(k); });
-          keys.forEach(function (k) { try { localStorage.setItem(k, json.token); } catch (_) {} });
+
+    loadCfg(function (cfg) {
+      if (!cfg || !cfg.url) { setBtnIdle(); showErr(t("errCfg")); return; }
+      fetch(cfg.url, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action: "login", login: login, pass: pass }),
+        redirect: "follow"
+      })
+        .then(function (r) {
+          if (!r.ok) throw new Error("HTTP_" + r.status);
+          return r.text();
+        })
+        .then(function (txt) {
+          var json = null;
+          try { json = JSON.parse(txt); } catch (_) { throw new Error("NOT_JSON"); }
+          if (!json || json.status !== "ok" || !json.token || !json.user) {
+            setBtnIdle();
+            showErr((json && json.message) ? json.message : t("errBad"));
+            return;
+          }
+          // Токен — под настоящий ключ app.js + страховочные ключи
+          tokenKeys(cfg).forEach(function (k) { try { localStorage.setItem(k, json.token); } catch (_) {} });
           if (json.chatKey) {
-            var chatKeys = km.chat ? [km.chat, "mytutors_uz_chat_key_v1"] : ["mytutors_uz_chat_key_v1"];
+            var chatKeys = cfg.chat ? [cfg.chat, "mytutors_uz_chat_key_v1"] : ["mytutors_uz_chat_key_v1"];
             chatKeys.forEach(function (k) { try { localStorage.setItem(k, String(json.chatKey)); } catch (_) {} });
           }
-          var userKeys = km.user ? [km.user, "mytutors_uz_session_user_v1"] : ["mytutors_uz_session_user_v1"];
+          var userKeys = cfg.user ? [cfg.user, "mytutors_uz_session_user_v1"] : ["mytutors_uz_session_user_v1"];
           userKeys.forEach(function (k) { try { localStorage.setItem(k, JSON.stringify(json.user)); } catch (_) {} });
           try { sessionStorage.setItem("mytutors_just_logged_in_v1", "1"); } catch (_) {}
           location.replace(ROOT);
+        })
+        .catch(function (err) {
+          setBtnIdle();
+          var m = (err && err.message) || "";
+          if (m === "NOT_JSON") showErr(t("errNet"));
+          else if (m.indexOf("HTTP_") === 0) showErr(t("errNet") + " (" + m.slice(5) + ")");
+          else showErr(t("errNet"));
+          // Конфиг мог устареть — сбрасываем кэш, следующая попытка перечитает app.js
+          try { localStorage.removeItem(CACHE_KEY); } catch (_) {}
         });
-      })
-      .catch(function () {
-        btn.disabled = false;
-        btn.innerHTML = '<span id="aBtnTxt">' + t("btn") + "</span>";
-        err.textContent = t("errNet");
-        err.classList.add("show");
-      });
+    });
   });
 
   applyTheme();
