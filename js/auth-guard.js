@@ -1,42 +1,45 @@
-// ==================== AUTH GUARD (js/auth-guard.js) ====================
-// Подключается ПЕРВЫМ тегом <script> внутри <body> index.html ВМЕСТО статичного списка скриптов.
-// Без валидного токена сессии боевые скрипты не загружаются и не выполняются,
-// пользователь уходит на /auth/. После проверки токена модули грузятся цепочкой.
+// ==================== AUTH GUARD v2 (js/auth-guard.js) ====================
+// Умный страж: не редиректит на /auth/, если токен в localStorage присутствует —
+// значит это штатное временное состояние app.js во время восстановления сессии.
 (function initAuthGuard() {
   if (window.__authGuardLoaded) return;
   window.__authGuardLoaded = true;
 
   var TOKEN_KEY = "mytutors_uz_session_token_v1";
+  var JUST_LOGGED_KEY = "mytutors_just_logged_in_v1";
   var ROOT = location.origin + "/";
   var AUTH_URL = ROOT + "auth/";
 
-  // Порядок загрузки модулей портала (совпадает с прежним порядком в index.html)
   var SCRIPTS = [
-  	"js/app.js",
-	"js/enhancements.js",
-	"js/portal-atmosphere.js",
-	"js/holidays.js",
-	"js/portal-ops-tools.js",
-	"js/portal-twin-xray.js",
-	"js/portal_new_features.js",
-	"js/gsheets-auto-import.js",
-	"js/execution-report-pro.js",
-	"js/portal-care-lab.js",
-	"js/semester-ribbon-pro.js",
-	"js/dashboard-layout-pro.js",
-	"js/portal-live-ops.js",
-	"js/portal-data-studio.js"
+    "js/app.js",
+    "js/enhancements.js",
+    "js/portal-atmosphere.js",
+    "js/holidays.js",
+    "js/portal-ops-tools.js",
+    "js/portal-twin-xray.js",
+    "js/portal_new_features.js",
+    "js/gsheets-auto-import.js",
+    "js/portal-care-lab.js",
+    "js/semester-ribbon-pro.js",
+    "js/dashboard-layout-pro.js",
+    "js/portal-live-ops.js",
+    "js/portal-data-studio.js",
+	"js/execution-report-pro.js"
   ];
 
+  function getToken() {
+    try { return localStorage.getItem(TOKEN_KEY) || ""; } catch (_) { return ""; }
+  }
+
   function goAuth(suffix) {
+    try { localStorage.removeItem(TOKEN_KEY); } catch (_) {}
     location.replace(AUTH_URL + (suffix || ""));
   }
 
-  var token = "";
-  try { token = localStorage.getItem(TOKEN_KEY) || ""; } catch (_) {}
-  if (!token) { goAuth(); return; }
+  // 1. Если токена НЕТ — сразу на /auth/
+  if (!getToken()) { goAuth(); return; }
 
-  // Минималистичный splash на время загрузки модулей
+  // 2. Минималистичный splash на время загрузки модулей
   var splash = document.createElement("div");
   splash.id = "authGuardSplash";
   splash.style.cssText = "position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;background:var(--bg,#f2f3f6);font:700 13px/1.4 system-ui,sans-serif;color:#6b7280;";
@@ -63,12 +66,7 @@
     sc.src = SCRIPTS[i];
     sc.onload = function () { loadChain(i + 1); };
     sc.onerror = function () {
-      // app.js критичен, остальные модули — опциональны
-      if (SCRIPTS[i] === "js/app.js") {
-        killSplash();
-        splashFail();
-        return;
-      }
+      if (SCRIPTS[i] === "js/app.js") { killSplash(); splashFail(); return; }
       loadChain(i + 1);
     };
     document.body.appendChild(sc);
@@ -81,24 +79,48 @@
     document.body.appendChild(d);
   }
 
-  // Если приложение само решило, что сессия невалидна (показало встроенный экран входа) —
-  // мгновенно уводим на независимую страницу входа.
   function installSessionWatchers() {
+    // Флаг «только что вошёл через /auth/» — даём app.js 30 секунд на полное восстановление,
+    // в течение которых НЕ редиректим даже при появлении #authScreen.
+    var justLogged = false;
+    try { justLogged = sessionStorage.getItem(JUST_LOGGED_KEY) === "1"; } catch (_) {}
+    var graceUntil = justLogged ? (Date.now() + 30000) : 0;
+    if (justLogged) {
+      setTimeout(function () {
+        try { sessionStorage.removeItem(JUST_LOGGED_KEY); } catch (_) {}
+      }, 31000);
+    }
+
+    // Длительная задержка перед первой проверкой — app.js нужно время
+    // на loadFromGoogleDrive() и синхронизацию чата.
+    var startWatchAt = Date.now() + 8000;
+
     var poll = setInterval(function () {
+      if (Date.now() < startWatchAt) return;
       var auth = document.getElementById("authScreen");
-      if (auth) {
+      if (!auth) return;
+
+      var check = function () {
+        // Если сейчас льготный период после логина — не трогаем
+        if (Date.now() < graceUntil) return;
+        // Если authScreen скрыт — всё в порядке
+        if (auth.classList.contains("hidden")) return;
+        // КЛЮЧЕВАЯ ПРОВЕРКА: если токен в localStorage ЕСТЬ — значит app.js
+        // ещё восстанавливает сессию (loadFromGoogleDrive), НЕ редиректим.
+        if (getToken()) return;
+        // Токена нет + форма видима — реально протухшая сессия
         clearInterval(poll);
-        var check = function () {
-          if (!auth.classList.contains("hidden")) goAuth("?expired=1");
-        };
-        check();
-        if (typeof MutationObserver !== "undefined") {
-          new MutationObserver(check).observe(auth, { attributes: true, attributeFilter: ["class"] });
-        } else {
-          setInterval(check, 500);
-        }
+        goAuth("?expired=1");
+      };
+
+      check();
+      if (typeof MutationObserver !== "undefined") {
+        new MutationObserver(check).observe(auth, { attributes: true, attributeFilter: ["class"] });
+      } else {
+        setInterval(check, 700);
       }
-    }, 300);
+      clearInterval(poll);
+    }, 400);
 
     // Выход из профиля всегда возвращает на /auth/
     var pollLogout = setInterval(function () {
