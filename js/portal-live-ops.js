@@ -1099,8 +1099,12 @@
     });
   }
 
-  // ---------- 4. ROUTE BUILDER ----------
-  const CAMPUS = { lat: 39.6548, lng: 66.9597 };
+    // ---------- 4. ROUTE BUILDER ----------
+  // Точная метка ТТЖ (студенческое общежитие SRIUTCH):
+  // https://maps.app.goo.gl/wWDj6ukJwVNexrQs6
+  // Место: "Turizm Universiteti Talabalar yotoqxonasi" (JWRC+759, Samarkand)
+  const CAMPUS_LINK = "https://maps.app.goo.gl/wWDj6ukJwVNexrQs6";
+  const CAMPUS = { lat: 39.640655, lng: 66.920481 };
   const route = {
     open: false, stops: [], selected: new Set(), order: [],
     transport: "walk", perStop: 12, startMode: "campus", origin: null,
@@ -1457,6 +1461,7 @@
             </span>
             <span class="lo-stop-sub">${esc(s.sub || "—")}</span>
           </span>
+                    ${s.kind === "dorm" ? `<a class="btn-export sm" style="display:inline-flex;align-items:center;gap:5px;text-decoration:none;" href="${CAMPUS_LINK}" target="_blank" rel="noopener noreferrer" title="${tr("ТТЖ на карте", "TTJ xaritada")}">${LO_IC.pin}</a>` : ""}
           ${!s.coord ? `<button type="button" class="btn-export sm" data-lo-pick="${esc(s.id)}" title="${tr("Указать точку на карте", "Xaritada nuqta belgilaş")}">${LO_IC.pin}</button>` : ""}
           <span class="lo-stop-drag" title="${tr("Перетащить для порядка", "Tartib uçun suring")}">${LO_IC.drag}</span>
         </div>`;
@@ -1734,7 +1739,8 @@
       : `<w:p><w:r><w:t xml:space="preserve">${esc(text)}</w:t></w:r></w:p>`;
     const parts = [];
     parts.push(P(tr("МАРШРУТНЫЙ ЛИСТ ОБХОДА", "OBXOD MARSHRUT VARAQASI"), { bold: true, sz: 28, align: "center", after: 80 }));
-    parts.push(P(`${tr("Дата", "Sana")}: ${dateStr} • ${tr("Тютор", "Tyutor")}: ${me ? me.name : "—"} • ${tr("Транспорт", "Transport")}: ${route.transport === "walk" ? tr("пешком", "piyoda") : route.transport === "bike" ? tr("велосипед", "velosiped") : tr("авто", "avto")}`, { sz: 21, color: "475569", align: "center", after: 160 }));
+        parts.push(P(`${tr("Дата", "Sana")}: ${dateStr} • ${tr("Тютор", "Tyutor")}: ${me ? me.name : "—"} • ${tr("Транспорт", "Transport")}: ${route.transport === "walk" ? tr("пешком", "piyoda") : route.transport === "bike" ? tr("велосипед", "velosiped") : tr("авто", "avto")}`, { sz: 21, color: "475569", align: "center", after: 60 }));
+    parts.push(P(`${tr("Старт (ТТЖ)", "Bosh (TTJ)")}: ${CAMPUS.lat}, ${CAMPUS.lng} — ${CAMPUS_LINK}`, { sz: 19, color: "64748B", align: "center", after: 160 }));
     parts.push(P(`${tr("Точек", "Nuqtalar")}: ${m.count} • ${tr("Путь", "Yöl")}: ${fmtKm(m.dist)} • ${tr("Общее время", "Umumiy vaqt")}: ${fmtMin(m.totalMin)} (${tr("в пути", "yölda")} ${fmtMin(m.moveMin)} + ${tr("осмотр", "korik")} ${fmtMin(m.count * route.perStop)})`, { bold: true, sz: 22, after: 140 }));
     let prev = routeOrigin();
     sel.forEach((s, i) => {
