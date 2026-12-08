@@ -139,8 +139,23 @@
     }
 
     // 4) Только перехват выхода: logout всегда уводит на /auth/ и чистит все ключи
-    function installLogoutHook(km2) {
+      function installLogoutHook(km2) {
       var keys = tokenKeyList(km2);
+
+      // ⚡ Подстраховка: если app.js по какой-то причине не скрыл authScreen,
+      // пробуем форсировать восстановление сессии вручную.
+      setTimeout(function () {
+        var auth = document.getElementById("authScreen");
+        var shell = document.getElementById("appShell");
+        if (!auth || !shell || auth.classList.contains("hidden")) return;
+        var token = null, savedId = null;
+        try { token = localStorage.getItem("mytutors_uz_session_token_v1"); } catch (_) {}
+        try { savedId = localStorage.getItem("mytutors_uz_session_user_v1"); } catch (_) {}
+        if (token && savedId && typeof window.restoreSession === "function") {
+          try { window.restoreSession(); } catch (_) {}
+        }
+      }, 1200);
+
       var poll = setInterval(function () {
         if (typeof window.logout === "function" && !window.logout.__agWrapped) {
           var orig = window.logout;
