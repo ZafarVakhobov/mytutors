@@ -321,13 +321,28 @@
           <div class="tgb-step">
             <div class="tgb-step-title"><span class="tgb-step-num">3</span>${tr("Быстрые команды в боте", "Botdagi tezkor buyruqlar")}</div>
             <div class="tgb-step-text">
-              <div style="font-family:monospace;font-size:11.5px;line-height:1.9;color:var(--text);">
-                <code>/обход 304</code> — ${tr("открыть форму обхода комнаты 304", "304-xona obxod şaklini oçiş")}<br>
-                <code>/пост</code> — ${tr("черновик нового поста", "yangi post çızmasi")}<br>
-                <code>/перекличка 12-23</code> — ${tr("запустить перекличку в группе", "guruhda yöqlamani boşlaş")}<br>
-                <code>/дайджест</code> — ${tr("получить сводку сейчас", "hozir svodkani olish")}<br>
-                <code>/статус</code> — ${tr("мои просрочки и задания", "muddati ötganlar va vazifalarim")}
-              </div>
+                          <div style="font-family:monospace;font-size:11.5px;line-height:1.9;color:var(--text);">
+              ${(isOz()
+                ? [
+                    ["/obxod 304", "304-xona obxod şaklini oçiş"],
+                    ["/post", "yangi post yaratish"],
+                    ["/yöqlama 12-23", "guruh yöqlamasi"],
+                    ["/dayjest", "hozir svodkani olish"],
+                    ["/status", "muddati ötganlar va vazifalarim"],
+                    ["/lang", "tilni özgartirish"],
+                    ["/ajratiş", "akkauntni ajratish"]
+                  ]
+                : [
+                    ["/обход 304", "открыть форму обхода комнаты 304"],
+                    ["/пост", "черновик нового поста"],
+                    ["/перекличка 12-23", "запустить перекличку группы"],
+                    ["/дайджест", "получить сводку сейчас"],
+                    ["/статус", "мои просрочки и задания"],
+                    ["/lang", "сменить язык"],
+                    ["/отвязать", "отвязать аккаунт"]
+                  ]
+              ).map(([cm, ds]) => `<code>${cm}</code> — ${esc(tr(ds, ds))}`).join("<br>")}
+            </div>
             </div>
           </div>
         </div>
