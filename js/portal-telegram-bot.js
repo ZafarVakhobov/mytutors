@@ -658,35 +658,68 @@
     }, 400);
   }
 
-  // ---------- 7. КНОПКА В ШАПКЕ ПРОФИЛЯ ----------
+  // ---------- 7. ПУНКТ «TELEGRAM-БОТ» В МЕНЮ ПРОФИЛЯ ----------
+  // Меню портала строится динамически вокруг кнопки «Редактировать профиль и CV»,
+  // поэтому ищем её эвристиками (как portal-atmosphere / portal-ops-tools), а не по id.
+  function isProfileEditBtn(el) {
+    if (!el || el.classList.contains("tgb-profile-menu-item")) return false;
+    const txt = String(el.textContent || "").trim();
+    const oc = String(el.getAttribute("onclick") || "");
+    if (/cv/i.test(txt) && /профил|profil/i.test(txt)) return true;
+    if (/openProfile|editProfile|openMyProfile|openProfileModal/i.test(oc)) return true;
+    return false;
+  }
+  function isProfileLogoutBtn(el) {
+    if (!el || el.classList.contains("tgb-profile-menu-item")) return false;
+    const oc = String(el.getAttribute("onclick") || "");
+    const txt = String(el.textContent || "").trim();
+    if (/logout/i.test(oc)) return true;
+    if (/выйти|chiqish|çiqish/i.test(txt)) return true;
+    return false;
+  }
   function injectBotButtonInProfileMenu() {
-    const menu = document.getElementById("profileDropdownMenu") || document.querySelector(".profile-dropdown-menu");
-    if (!menu || menu.querySelector("#tgbMenuBtn")) return;
+    if (!getMe()) return;
+    const scope = document.querySelector("header.topbar") || document.getElementById("appShell") || document.body;
+    const editBtn = Array.from(scope.querySelectorAll("button, a, [role='button']")).find(isProfileEditBtn);
+    if (!editBtn || !editBtn.parentElement) return;
+    const parent = editBtn.parentElement;
+    if (parent.querySelector("#tgbMenuBtn")) return;
+    const logoutBtn = Array.from(parent.querySelectorAll("button, a, [role='button']")).find(isProfileLogoutBtn);
     const btn = document.createElement("button");
     btn.type = "button";
     btn.id = "tgbMenuBtn";
-    btn.className = menu.querySelector("button") ? menu.querySelector("button").className : "";
-    btn.style.cssText = "display:flex;align-items:center;gap:8px;width:100%;padding:8px 12px;font:inherit;background:transparent;border:none;cursor:pointer;color:inherit;";
+    btn.className = String(editBtn.className || "") + " tgb-profile-menu-item";
+    btn.style.cssText = "display:flex;align-items:center;gap:8px;text-align:left;";
     btn.innerHTML = `${TG_IC.bot}<span>${tr("Telegram-бот", "Telegram-bot")}</span>`;
-    btn.onclick = () => {
-      if (typeof closeProfileMenu === "function") closeProfileMenu();
-      window.openTelegramBotSettingsModal();
-    };
-    // вставляем перед «Выйти»
-    const logoutBtn = Array.from(menu.querySelectorAll("button")).find(b => /logout|çiqish|выйти/i.test(b.textContent || ""));
-    if (logoutBtn) menu.insertBefore(btn, logoutBtn);
-    else menu.appendChild(btn);
+    btn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      try { document.body.click(); } catch (_) {}
+      setTimeout(() => window.openTelegramBotSettingsModal(), 30);
+    });
+    if (logoutBtn && logoutBtn.parentElement === parent) parent.insertBefore(btn, logoutBtn);
+    else parent.appendChild(btn);
   }
 
-  // ---------- 8. ПЕРИОДИЧЕСКАЯ ПРОВЕРКА ДАЙДЖЕСТА ----------
-  let _digestInterval = null;
-  function startDigestChecker() {
-    if (_digestInterval) return;
-    _digestInterval = setInterval(() => {
-      if (getMe()) trySendMorningDigest();
-    }, 60 * 1000); // каждую минуту
-    // первичная проверка через 5 секунд
-    setTimeout(() => { if (getMe()) trySendMorningDigest(); }, 5000);
+  // ---------- 8. КОМАНДА В ПАЛИТРЕ (Ctrl+K) ----------
+  const origGsCmd = window.renderGlobalSearchResults;
+  if (typeof origGsCmd === "function" && !origGsCmd.__tgbCmdWrapped) {
+    const w = function (q) {
+      const s = String(q || "").trim().toLowerCase();
+      const box = document.getElementById("globalSearchResults");
+      if (box && (s.startsWith("/бот") || s.startsWith("/bot") || s.startsWith("/telegram") || s.startsWith("/телеграм"))) {
+        box.innerHTML = `<div class="gs-group-title">${tr("Telegram-бот", "Telegram-bot")}</div>
+          <div class="gs-item" onclick="closeModal('globalSearchModal'); window.openTelegramBotSettingsModal();">
+            <div><div class="gs-item-title">${tr("Открыть настройки бота", "Bot sozlamalarini oçiş")}</div>
+            <div class="gs-item-sub">${tr("Привязка, уведомления, язык, быстрые команды", "Ulash, bildirishnomalar, til, tezkor buyruqlar")}</div></div>
+            <span class="badge-pill">${tr("Бот", "Bot")}</span>
+          </div>`;
+        return;
+      }
+      return origGsCmd.apply(this, arguments);
+    };
+    w.__tgbCmdWrapped = true;
+    window.renderGlobalSearchResults = w;
   }
 
   // ---------- 9. ХУКИ И ИНИЦИАЛИЗАЦИЯ ----------
@@ -704,6 +737,16 @@
 
   wrapForInject("renderAllViews", injectBotButtonInProfileMenu);
   wrapForInject("updateHeaderAndGreeting", injectBotButtonInProfileMenu);
+  wrapForInject("renderProfileSection", injectBotButtonInProfileMenu);
+  wrapForInject("setLanguage", injectBotButtonInProfileMenu);
+
+  // Меню может перестраиваться при каждом открытии — реинжект по клику в шапке
+  document.addEventListener("click", (e) => {
+    if (e.target && e.target.closest && e.target.closest("header.topbar, .topbar, #appShell header")) {
+      setTimeout(injectBotButtonInProfileMenu, 30);
+      setTimeout(injectBotButtonInProfileMenu, 260);
+    }
+  }, true);
 
   if (typeof MutationObserver !== "undefined") {
     let t = null;
