@@ -32,6 +32,62 @@
     return "https://mytutors-parser.lanigirodesigner.workers.dev";
   }
 
+    // Приватную таблицу читает ТОЛЬКО воркер (/sheets) с Bearer-токеном сессии портала.
+  function getPortalSessionToken() {
+    try {
+      if (typeof SESSION_TOKEN_KEY !== "undefined" && SESSION_TOKEN_KEY) {
+        const v = localStorage.getItem(SESSION_TOKEN_KEY);
+        if (v) return v;
+      }
+    } catch (_) {}
+    const keys = ["mytutors_uz_session_token_v1", "mytutors_session_token_v1", "session_token", "mytutors_token_v1"];
+    for (const k of keys) { try { const v = localStorage.getItem(k); if (v) return v; } catch (_) {} }
+    return "";
+  }
+  async function fetchSheetTabs(sheetId) {
+    const token = getPortalSessionToken();
+    if (!token) throw new Error("NO_SESSION");
+    const qs = new URLSearchParams({ meta: "1" });
+    if (sheetId) qs.set("id", sheetId);
+    const res = await fetch(getWorkerBase() + "/sheets?" + qs.toString(), {
+      headers: { "Accept": "application/json", "Authorization": "Bearer " + token }
+    });
+    const j = await res.json().catch(() => null);
+    if (!j || !j.ok) throw new Error((j && j.error) || "SHEETS_META_FAILED");
+    return j.tabs || [];
+  }
+  async function fetchSheetRowsViaWorker(sheetId, gid, sheetName) {
+    const token = getPortalSessionToken();
+    if (!token) throw new Error("NO_SESSION");
+    const qs = new URLSearchParams();
+    if (sheetId) qs.set("id", sheetId);
+    const g = String(gid || "").replace(/\D/g, "");
+    if (g && g !== "0") {
+      qs.set("gid", g);
+    } else if (sheetName) {
+      qs.set("sheet", sheetName);
+    } else {
+      // gid не задан → сами находим вкладку ответов формы по названию
+      const tabs = await fetchSheetTabs(sheetId);
+      const form = tabs.find(t => /ответ|form|javob|anketa/i.test(t.title)) || tabs[tabs.length - 1] || tabs[0];
+      if (form) qs.set("gid", form.gid);
+    }
+    const res = await fetch(getWorkerBase() + "/sheets?" + qs.toString(), {
+      headers: { "Accept": "application/json", "Authorization": "Bearer " + token }
+    });
+    const j = await res.json().catch(() => null);
+    if (!j || !j.ok) throw new Error((j && j.error) || ("SHEETS_HTTP_" + res.status));
+    return j.rows || [];
+  }
+  window.fetchGoogleSheetViaJsonp = async function (sheetId, gid, sheetName) {
+    return fetchSheetRowsViaWorker(sheetId, gid, sheetName);
+  };
+  window.fetchGoogleSheetRows = async function (rawUrl) {
+    const info = typeof parseGoogleSheetsUrlInfo === "function" ? parseGoogleSheetsUrlInfo(rawUrl) : null;
+    if (!info || !info.sheetId) throw new Error("INVALID_GSHEET_URL");
+    return fetchSheetRowsViaWorker(info.sheetId, info.gid || "", "");
+  };
+
   function getConfiguredSheetUrl() {
     try {
       const saved = (localStorage.getItem(URL_STORAGE_KEY) || "").trim();
