@@ -1,6 +1,6 @@
-// ==================== MYTUTORS PORTAL SKINS v3 (js/portal-skins.js) ====================
-// Только Aurora Glass (+ Classic). Визуальный слой; функционал не трогается.
-// v3: фиолетовый hover, пункт скина выше выхода, устранены «поле в поле» и двойные обводки.
+// ==================== MYTUTORS PORTAL SKINS v4 (js/portal-skins.js) ====================
+// Aurora Glass (+ Classic). v4: обёртка=поле (отступы/иконки как у умного поиска),
+// min-height поисковиков, фиолетовые tint-фоны вместо оранжевых.
 (function initPortalSkins() {
   if (window.__portalSkinsLoaded) return;
   window.__portalSkinsLoaded = true;
@@ -42,6 +42,8 @@
       --skin-btn-shadow:0 6px 16px rgba(124,92,255,.18);
       --skin-btn-solid:linear-gradient(135deg,#7c5cff,#b06bff);
       --skin-hover-glow:0 12px 26px rgba(124,92,255,.35);
+      --skin-tint:rgba(124,92,255,.12);
+      --skin-tint-strong:rgba(124,92,255,.18);
     }
     html[data-skin="aurora"] body{
       --accent:#7c5cff !important; --accent-rgb:124,92,255 !important;
@@ -66,6 +68,8 @@
       --skin-btn-border:1px solid rgba(255,255,255,.16);
       --skin-btn-shadow:0 6px 16px rgba(0,0,0,.35);
       --skin-hover-glow:0 12px 26px rgba(124,92,255,.45);
+      --skin-tint:rgba(167,139,250,.16);
+      --skin-tint-strong:rgba(167,139,250,.24);
     }
 
     html[data-skin="aurora"] h1, html[data-skin="aurora"] h2, html[data-skin="aurora"] h3,
@@ -92,7 +96,7 @@
       box-shadow:var(--skin-shadow) !important;
     }
 
-    /* Оверлеи: ТОЛЬКО контейнеры, не триггеры-кнопки */
+    /* Оверлеи: только контейнеры */
     html[data-skin="aurora"] .modal-box, html[data-skin="aurora"] .cs-menu,
     html[data-skin="aurora"] .dpd-pop,
     html[data-skin="aurora"] [class*="dropdown"]:not(button):not(a):not([role="button"]):not(.btn-export):not(.icon-circle-btn):not(.cs-trigger):not(.dpd-trigger),
@@ -118,7 +122,7 @@
       -webkit-backdrop-filter:blur(var(--skin-blur)); backdrop-filter:blur(var(--skin-blur));
     }
 
-    /* Убираем «поле в поле»: обёртки с контролом внутри — прозрачные */
+    /* ===== ПОЛЯ: обёртка = поле (как умный поиск), контроль внутри прозрачный ===== */
     html[data-skin="aurora"] .form-input:has(input),
     html[data-skin="aurora"] .form-input:has(textarea),
     html[data-skin="aurora"] .form-input:has(select),
@@ -126,22 +130,29 @@
     html[data-skin="aurora"] [class*="input-wrap"]:has(input),
     html[data-skin="aurora"] [class*="field-wrap"]:has(input),
     html[data-skin="aurora"] [class*="select-wrap"]:has(select) {
+      background:var(--skin-field-bg) !important;
+      border:1px solid var(--skin-field-border) !important;
+      border-radius:var(--skin-field-radius) !important;
+      box-shadow:none !important;
+      min-height:40px;
+      /* padding НЕ сбрасываем: сохраняем место под иконку лупы и воздух */
+    }
+    html[data-skin="aurora"] .form-input:has(input) input,
+    html[data-skin="aurora"] .form-input:has(textarea) textarea,
+    html[data-skin="aurora"] .form-input:has(select) select,
+    html[data-skin="aurora"] [class*="search"]:has(input) input,
+    html[data-skin="aurora"] [class*="input-wrap"]:has(input) input,
+    html[data-skin="aurora"] [class*="field-wrap"]:has(input) input,
+    html[data-skin="aurora"] [class*="select-wrap"]:has(select) select {
       background:transparent !important;
       border:none !important;
       box-shadow:none !important;
-      padding:0 !important;
       border-radius:0 !important;
+      padding-left:0 !important;
+      padding-right:0 !important;
+      width:100%;
     }
-    /* Профиль-чип: без нашей внешней обводки (остаётся родная пилюля) */
-    html[data-skin="aurora"] [class*="profile-chip"],
-    html[data-skin="aurora"] [class*="user-chip"],
-    html[data-skin="aurora"] [class*="profile-btn"] {
-      background:transparent !important;
-      border:none !important;
-      box-shadow:none !important;
-    }
-
-    /* Поля: один бордер, умеренный радиус */
+    /* Самостоятельные поля (без обёртки): свои отступы и высота */
     html[data-skin="aurora"] input[type="text"], html[data-skin="aurora"] input[type="password"],
     html[data-skin="aurora"] input[type="date"], html[data-skin="aurora"] input[type="number"],
     html[data-skin="aurora"] input[type="search"], html[data-skin="aurora"] select,
@@ -152,6 +163,8 @@
       border-radius:var(--skin-field-radius) !important;
       box-shadow:none !important;
       color:var(--text) !important;
+      min-height:40px;
+      padding:0 14px !important;
       transition:border-color .15s, box-shadow .15s, background .15s;
     }
     html[data-skin="aurora"] textarea {
@@ -160,16 +173,37 @@
       border-radius:14px !important;
       box-shadow:none !important;
       color:var(--text) !important;
+      padding:12px 14px !important;
     }
     html[data-skin="aurora"] input:focus, html[data-skin="aurora"] textarea:focus,
     html[data-skin="aurora"] select:focus, html[data-skin="aurora"] .cs-trigger.open,
-    html[data-skin="aurora"] .dpd-trigger.open {
+    html[data-skin="aurora"] .dpd-trigger.open,
+    html[data-skin="aurora"] .form-input:has(input:focus) {
       border-color:rgba(124,92,255,.55) !important;
       box-shadow:0 0 0 3px rgba(124,92,255,.16) !important;
       outline:none !important;
     }
 
-    /* Кнопки + hover в фиолетовой гамме */
+    /* ===== Фиолетовые tint-фоны вместо оранжевых ===== */
+    html[data-skin="aurora"] .cs-option.sel,
+    html[data-skin="aurora"] .cs-option.on,
+    html[data-skin="aurora"] .cs-option[aria-selected="true"],
+    html[data-skin="aurora"] .subtab-btn.active,
+    html[data-skin="aurora"] .pill-tabs-sm .on,
+    html[data-skin="aurora"] .badge-pill:not([style*="background"]):not(.green):not(.red):not(.blue):not(.amber):not(.success):not(.danger):not(.warn) {
+      background:var(--skin-tint) !important;
+      color:var(--accent) !important;
+      border-color:rgba(124,92,255,.30) !important;
+    }
+    html[data-skin="aurora"] .cs-option:hover,
+    html[data-skin="aurora"] [class*="dropdown"] button:hover,
+    html[data-skin="aurora"] [class*="dropdown"] a:hover,
+    html[data-skin="aurora"] .dpd-day:hover:not(:disabled) {
+      background:var(--skin-tint) !important;
+      color:var(--accent) !important;
+    }
+
+    /* Кнопки + hover */
     html[data-skin="aurora"] .btn-orange, html[data-skin="aurora"] .btn-blue,
     html[data-skin="aurora"] .btn-green, html[data-skin="aurora"] .btn-dark {
       background:var(--skin-btn-solid) !important;
@@ -199,7 +233,7 @@
       transform:translateY(-1px);
       border-color:rgba(124,92,255,.5) !important;
       color:var(--accent) !important;
-      background:rgba(124,92,255,.10) !important;
+      background:var(--skin-tint) !important;
       box-shadow:0 8px 18px rgba(124,92,255,.18) !important;
     }
     html[data-skin="aurora"] .icon-circle-btn {
@@ -214,19 +248,21 @@
     }
     html[data-skin="aurora"] .badge-pill { border-radius:999px !important; }
 
-    html[data-skin="aurora"] [class*="dropdown"] button:hover,
-    html[data-skin="aurora"] [class*="dropdown"] a:hover,
-    html[data-skin="aurora"] .cs-option:hover,
-    html[data-skin="aurora"] .dpd-day:hover:not(:disabled) {
-      background:rgba(124,92,255,.12) !important;
-      color:var(--accent) !important;
+    /* Профиль-чип: без внешней обводки */
+    html[data-skin="aurora"] [class*="profile-chip"],
+    html[data-skin="aurora"] [class*="user-chip"],
+    html[data-skin="aurora"] [class*="profile-btn"] {
+      background:transparent !important;
+      border:none !important;
+      box-shadow:none !important;
     }
+
     html[data-skin="aurora"] table, html[data-skin="aurora"] th, html[data-skin="aurora"] td { border-color:var(--border) !important; }
     html[data-skin="aurora"] #dashWrappedBtn { background:var(--skin-btn-solid) !important; box-shadow:var(--skin-btn-shadow) !important; }
   `;
 
   const SKINS = [
-    { id: "classic", ru: "Classic", oz: "Classic", dRu: "Текущий вид портала", dOz: "Portalning joriy körinişi", sw: ["#ff6b3d", "#ffffff"], css: "" },
+    { id: "classic", ru: "Classic", oz: "Classic", dRu: "Текущий вид портала", dOz: "Portalning joriy ko'rinishi", sw: ["#ff6b3d", "#ffffff"], css: "" },
     { id: "aurora", ru: "Aurora Glass", oz: "Aurora Glass", dRu: "Матовое стекло, мягкое свечение", dOz: "Mat şişa, yumşoq nur", sw: ["#7c5cff", "#e9e4ff"], css: AURORA_CSS }
   ];
 
@@ -309,7 +345,7 @@
         <div style="display:flex;align-items:center;gap:10px;">
           <span style="color:var(--accent,#ff6b3d);display:inline-flex;">${IC.palette}</span>
           <div>
-            <div style="font-size:16px;font-weight:800;color:var(--text);">${tr("Оформление портала", "Portal körinişi")}</div>
+            <div style="font-size:16px;font-weight:800;color:var(--text);">${tr("Оформление портала", "Portal ko'rinishi")}</div>
             <div style="font-size:12px;color:var(--text-muted);">${tr("Меняется только внешний вид — функционал полностью сохраняется", "Faqat taşqi köriniş özgaradi — funksional töliq saqlanadi")}</div>
           </div>
         </div>
@@ -359,7 +395,6 @@
       mi.style.cssText = "display:flex;align-items:center;gap:8px;width:100%;text-align:left;";
       mi.innerHTML = `${IC.palette}<span>${tr("Оформление (скины)", "Köriniş (skinlar)")}</span>`;
       mi.onclick = () => { try { document.body.click(); } catch (_) {} setTimeout(openSkinModal, 30); };
-      // ВСТАВЛЯЕМ ВЫШЕ КНОПКИ ВЫХОДА
       const logoutEl = Array.from(parent.querySelectorAll("button,a,[role='button']")).find(el => {
         const oc = String(el.getAttribute("onclick") || "");
         const t = String(el.textContent || "").trim();
