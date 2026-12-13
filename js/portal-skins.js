@@ -226,8 +226,8 @@
   `;
 
   const SKINS = [
-    { id: "classic", ru: "Classic", oz: "Classic", dRu: "Текущий вид портала", dOz: "Portalning joriy ko'rinishi", sw: ["#ff6b3d", "#ffffff"], css: "" },
-    { id: "aurora", ru: "Aurora Glass", oz: "Aurora Glass", dRu: "Матовое стекло, мягкое свечение", dOz: "Mat shisha, yumshoq nur", sw: ["#7c5cff", "#e9e4ff"], css: AURORA_CSS }
+    { id: "classic", ru: "Classic", oz: "Classic", dRu: "Текущий вид портала", dOz: "Portalning joriy körinişi", sw: ["#ff6b3d", "#ffffff"], css: "" },
+    { id: "aurora", ru: "Aurora Glass", oz: "Aurora Glass", dRu: "Матовое стекло, мягкое свечение", dOz: "Mat şişa, yumşoq nur", sw: ["#7c5cff", "#e9e4ff"], css: AURORA_CSS }
   ];
 
   let _moving = false;
@@ -263,7 +263,7 @@
     st.textContent = skin.css;
     keepLayerLast();
   }
-  window.setPortalSkin = function (id) { applySkin(id); if (typeof showToast === "function") showToast(tr("Скин применён", "Skin qo'llandi")); };
+  window.setPortalSkin = function (id) { applySkin(id); if (typeof showToast === "function") showToast(tr("Скин применён", "Skin qöllandi")); };
 
   if (typeof MutationObserver !== "undefined") {
     new MutationObserver(() => { if (!_moving) keepLayerLast(); }).observe(document.head, { childList: true });
@@ -309,8 +309,8 @@
         <div style="display:flex;align-items:center;gap:10px;">
           <span style="color:var(--accent,#ff6b3d);display:inline-flex;">${IC.palette}</span>
           <div>
-            <div style="font-size:16px;font-weight:800;color:var(--text);">${tr("Оформление портала", "Portal ko'rinishi")}</div>
-            <div style="font-size:12px;color:var(--text-muted);">${tr("Меняется только внешний вид — функционал полностью сохраняется", "Faqat tashqi ko'rinish o'zgaradi — funksional to'liq saqlanadi")}</div>
+            <div style="font-size:16px;font-weight:800;color:var(--text);">${tr("Оформление портала", "Portal körinişi")}</div>
+            <div style="font-size:12px;color:var(--text-muted);">${tr("Меняется только внешний вид — функционал полностью сохраняется", "Faqat taşqi köriniş özgaradi — funksional töliq saqlanadi")}</div>
           </div>
         </div>
         <button type="button" class="icon-circle-btn sm" onclick="document.getElementById('portalSkinModal').classList.add('hidden')">✕</button>
@@ -357,7 +357,7 @@
       mi.type = "button"; mi.id = "portalSkinMenuItem";
       mi.className = editBtn.className || "";
       mi.style.cssText = "display:flex;align-items:center;gap:8px;width:100%;text-align:left;";
-      mi.innerHTML = `${IC.palette}<span>${tr("Оформление (скины)", "Ko'rinish (skinlar)")}</span>`;
+      mi.innerHTML = `${IC.palette}<span>${tr("Оформление (скины)", "Köriniş (skinlar)")}</span>`;
       mi.onclick = () => { try { document.body.click(); } catch (_) {} setTimeout(openSkinModal, 30); };
       // ВСТАВЛЯЕМ ВЫШЕ КНОПКИ ВЫХОДА
       const logoutEl = Array.from(parent.querySelectorAll("button,a,[role='button']")).find(el => {
@@ -376,9 +376,9 @@
       const s = String(q || "").trim().toLowerCase();
       const box = document.getElementById("globalSearchResults");
       if (box && (s.startsWith("/skin") || s.startsWith("/скин") || s.startsWith("/оформление"))) {
-        box.innerHTML = `<div class="gs-group-title">${tr("Оформление", "Ko'rinish")}</div>
+        box.innerHTML = `<div class="gs-group-title">${tr("Оформление", "Köriniş")}</div>
           <div class="gs-item" onclick="closeModal('globalSearchModal'); window.openPortalSkinModal();">
-            <div><div class="gs-item-title">${tr("Выбрать скин портала", "Portal skinini tanlash")}</div>
+            <div><div class="gs-item-title">${tr("Выбрать скин портала", "Portal skinini tanlaş")}</div>
             <div class="gs-item-sub">${tr("Aurora Glass • Classic", "Aurora Glass • Classic")}</div></div>
             <span class="badge-pill">UI</span></div>`;
         return;
