@@ -1,6 +1,6 @@
-// ==================== MYTUTORS PORTAL SKINS v2 (js/portal-skins.js) ====================
-// Только Aurora Glass (+ Classic как базовый). Визуальный слой поверх существующего UI.
-// НЕ меняет ни одной функции портала. По умолчанию Classic.
+// ==================== MYTUTORS PORTAL SKINS v3 (js/portal-skins.js) ====================
+// Только Aurora Glass (+ Classic). Визуальный слой; функционал не трогается.
+// v3: фиолетовый hover, пункт скина выше выхода, устранены «поле в поле» и двойные обводки.
 (function initPortalSkins() {
   if (window.__portalSkinsLoaded) return;
   window.__portalSkinsLoaded = true;
@@ -24,7 +24,7 @@
       --surface-alt:rgba(255,255,255,.45);
       --border:rgba(124,92,255,.16);
       --text:#221d3d; --text-muted:#6f6a8c;
-      --accent:#7c5cff; --accent-rgb:124,92,255;
+      --accent:#7c5cff !important; --accent-rgb:124,92,255 !important;
       --skin-bg:radial-gradient(60% 70% at 12% 8%, rgba(124,92,255,.20), transparent 60%),
                 radial-gradient(50% 60% at 88% 20%, rgba(56,189,248,.18), transparent 60%),
                 radial-gradient(60% 60% at 50% 100%, rgba(244,114,182,.14), transparent 60%), #efeaff;
@@ -43,12 +43,17 @@
       --skin-btn-solid:linear-gradient(135deg,#7c5cff,#b06bff);
       --skin-hover-glow:0 12px 26px rgba(124,92,255,.35);
     }
+    html[data-skin="aurora"] body{
+      --accent:#7c5cff !important; --accent-rgb:124,92,255 !important;
+      font-family:var(--skin-font) !important; background:var(--skin-bg) !important;
+    }
     html[data-skin="aurora"] body.dark{
       --bg:#141127;
       --surface:rgba(32,28,58,.66);
       --surface-alt:rgba(255,255,255,.06);
       --border:rgba(255,255,255,.12);
       --text:#eceaff; --text-muted:#a09cc0;
+      --accent:#a78bfa !important; --accent-rgb:167,139,250 !important;
       --skin-bg:radial-gradient(60% 70% at 12% 8%, rgba(124,92,255,.28), transparent 60%),
                 radial-gradient(50% 60% at 88% 20%, rgba(56,189,248,.16), transparent 60%), #141127;
       --skin-overlay:rgba(24,20,45,.93);
@@ -63,11 +68,10 @@
       --skin-hover-glow:0 12px 26px rgba(124,92,255,.45);
     }
 
-    html[data-skin="aurora"] body { font-family:var(--skin-font) !important; background:var(--skin-bg) !important; }
     html[data-skin="aurora"] h1, html[data-skin="aurora"] h2, html[data-skin="aurora"] h3,
     html[data-skin="aurora"] .card-title { letter-spacing:var(--skin-tracking) !important; }
 
-    /* Карточки/плашки: стекло, но KPI-фон НЕ трогаем (сохраняем цветные градиенты и читаемость) */
+    /* Карточки/плашки: стекло; KPI-фон НЕ трогаем */
     html[data-skin="aurora"] .bento-card, html[data-skin="aurora"] .card,
     html[data-skin="aurora"] .attention-card, html[data-skin="aurora"] .risk-strip-card,
     html[data-skin="aurora"] .bday-chip-card, html[data-skin="aurora"] .lo-radar-card,
@@ -88,11 +92,13 @@
       box-shadow:var(--skin-shadow) !important;
     }
 
-    /* Окна, меню, выпадающие списки: почти непрозрачные + сильное размытие */
+    /* Оверлеи: ТОЛЬКО контейнеры, не триггеры-кнопки */
     html[data-skin="aurora"] .modal-box, html[data-skin="aurora"] .cs-menu,
-    html[data-skin="aurora"] .dpd-pop, html[data-skin="aurora"] [class*="dropdown"],
-    html[data-skin="aurora"] [class*="popover"], html[data-skin="aurora"] [class*="profile-menu"],
-    html[data-skin="aurora"] [class*="user-menu"] {
+    html[data-skin="aurora"] .dpd-pop,
+    html[data-skin="aurora"] [class*="dropdown"]:not(button):not(a):not([role="button"]):not(.btn-export):not(.icon-circle-btn):not(.cs-trigger):not(.dpd-trigger),
+    html[data-skin="aurora"] [class*="popover"]:not(button):not(a):not([role="button"]),
+    html[data-skin="aurora"] [class*="profile-menu"]:not(button):not(a),
+    html[data-skin="aurora"] [class*="user-menu"]:not(button):not(a):not([role="button"]) {
       background:var(--skin-overlay) !important;
       border:1px solid var(--skin-overlay-border) !important;
       border-radius:18px !important;
@@ -102,8 +108,9 @@
       color:var(--text) !important;
     }
     html[data-skin="aurora"] body.dark .modal-box, html[data-skin="aurora"] body.dark .cs-menu,
-    html[data-skin="aurora"] body.dark .dpd-pop, html[data-skin="aurora"] body.dark [class*="dropdown"],
-    html[data-skin="aurora"] body.dark [class*="popover"] { box-shadow:0 24px 60px rgba(0,0,0,.55) !important; }
+    html[data-skin="aurora"] body.dark .dpd-pop,
+    html[data-skin="aurora"] body.dark [class*="dropdown"]:not(button),
+    html[data-skin="aurora"] body.dark [class*="popover"]:not(button) { box-shadow:0 24px 60px rgba(0,0,0,.55) !important; }
 
     html[data-skin="aurora"] header.topbar, html[data-skin="aurora"] .topbar {
       background:var(--skin-topbar) !important;
@@ -111,7 +118,30 @@
       -webkit-backdrop-filter:blur(var(--skin-blur)); backdrop-filter:blur(var(--skin-blur));
     }
 
-    /* Поля ввода: умеренный радиус + полупрозрачная обводка */
+    /* Убираем «поле в поле»: обёртки с контролом внутри — прозрачные */
+    html[data-skin="aurora"] .form-input:has(input),
+    html[data-skin="aurora"] .form-input:has(textarea),
+    html[data-skin="aurora"] .form-input:has(select),
+    html[data-skin="aurora"] [class*="search"]:has(input),
+    html[data-skin="aurora"] [class*="input-wrap"]:has(input),
+    html[data-skin="aurora"] [class*="field-wrap"]:has(input),
+    html[data-skin="aurora"] [class*="select-wrap"]:has(select) {
+      background:transparent !important;
+      border:none !important;
+      box-shadow:none !important;
+      padding:0 !important;
+      border-radius:0 !important;
+    }
+    /* Профиль-чип: без нашей внешней обводки (остаётся родная пилюля) */
+    html[data-skin="aurora"] [class*="profile-chip"],
+    html[data-skin="aurora"] [class*="user-chip"],
+    html[data-skin="aurora"] [class*="profile-btn"] {
+      background:transparent !important;
+      border:none !important;
+      box-shadow:none !important;
+    }
+
+    /* Поля: один бордер, умеренный радиус */
     html[data-skin="aurora"] input[type="text"], html[data-skin="aurora"] input[type="password"],
     html[data-skin="aurora"] input[type="date"], html[data-skin="aurora"] input[type="number"],
     html[data-skin="aurora"] input[type="search"], html[data-skin="aurora"] select,
@@ -139,7 +169,7 @@
       outline:none !important;
     }
 
-    /* Кнопки: радиус 12 + hover/active */
+    /* Кнопки + hover в фиолетовой гамме */
     html[data-skin="aurora"] .btn-orange, html[data-skin="aurora"] .btn-blue,
     html[data-skin="aurora"] .btn-green, html[data-skin="aurora"] .btn-dark {
       background:var(--skin-btn-solid) !important;
@@ -184,7 +214,6 @@
     }
     html[data-skin="aurora"] .badge-pill { border-radius:999px !important; }
 
-    /* Hover в меню/списках */
     html[data-skin="aurora"] [class*="dropdown"] button:hover,
     html[data-skin="aurora"] [class*="dropdown"] a:hover,
     html[data-skin="aurora"] .cs-option:hover,
@@ -323,13 +352,21 @@
       return (/cv/i.test(t) && /профил|profil/i.test(t)) || /openProfile|editProfile|openMyProfile/i.test(oc);
     });
     if (editBtn && editBtn.parentElement && !editBtn.parentElement.querySelector("#portalSkinMenuItem")) {
+      const parent = editBtn.parentElement;
       const mi = document.createElement("button");
       mi.type = "button"; mi.id = "portalSkinMenuItem";
       mi.className = editBtn.className || "";
       mi.style.cssText = "display:flex;align-items:center;gap:8px;width:100%;text-align:left;";
       mi.innerHTML = `${IC.palette}<span>${tr("Оформление (скины)", "Ko'rinish (skinlar)")}</span>`;
       mi.onclick = () => { try { document.body.click(); } catch (_) {} setTimeout(openSkinModal, 30); };
-      editBtn.parentElement.appendChild(mi);
+      // ВСТАВЛЯЕМ ВЫШЕ КНОПКИ ВЫХОДА
+      const logoutEl = Array.from(parent.querySelectorAll("button,a,[role='button']")).find(el => {
+        const oc = String(el.getAttribute("onclick") || "");
+        const t = String(el.textContent || "").trim();
+        return /logout/i.test(oc) || /выйти|chiqish|çiqish|profildan/i.test(t);
+      });
+      if (logoutEl) parent.insertBefore(mi, logoutEl);
+      else parent.appendChild(mi);
     }
   }
 
