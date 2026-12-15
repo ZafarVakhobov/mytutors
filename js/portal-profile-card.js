@@ -1,7 +1,8 @@
-// ==================== MYTUTORS · MY PROFILE CARD v3 (js/portal-profile-card.js) ====================
+// ==================== MYTUTORS · MY PROFILE CARD v4 (js/portal-profile-card.js) ====================
 // Замените файл целиком. Подключение: <script src="js/portal-profile-card.js"></script>
-// v3: роли только с реальными пользователями (без дублей), полный рейтинг (все сотрудники),
-// тёплая палитра без зелёного в градиентах процентов и в нижней плашке-подсказке.
+// v4: убран фильтр по ролям, убрана сортировка по имени,
+// в списке сотрудников — все пользователи, кроме руководства (и S. Kulmuradov),
+// включая тюторов с частичными админ-правами. Тёплая палитра темы портала.
 (function initPortalProfileCard() {
   if (window.__ppcLoaded) return;
   window.__ppcLoaded = true;
@@ -42,20 +43,41 @@
     return p.length ? (p[0][0] + (p[1] ? p[1][0] : "")).toUpperCase() : "?";
   }
   function entriesOf(r) { if (!r) return []; if (Array.isArray(r.entries)) return r.entries; return r.date ? [r] : []; }
+  function personKey(s) { return String(s || "").toLowerCase().replace(/[\s.'’`\-]/g, ""); }
 
-  /* ---------------- роли ---------------- */
+  /* ---------------- роли и состав сотрудников ---------------- */
   const ROLE_CATALOG = [
     { key: "tutor", ru: "Тютор", oz: "Tyutor", re: /tutor|tyutor|тютор|тьютор/i },
     { key: "psychologist", ru: "Психолог", oz: "Psixolog", re: /psych|psix|психолог/i },
     { key: "inspector", ru: "Инспектор", oz: "Inspektor", re: /inspect|инспектор/i },
     { key: "sport", ru: "Спорт-клуб", oz: "Sport klubi", re: /sport|спорт|klub|club/i },
     { key: "dorm", ru: "Педагог общежития", oz: "Yotoqxona", re: /dorm|yotoq|ttj|tarbiya|hostel|общежит|педагог/i },
-    { key: "womens", ru: "Женский совет", oz: "Xotin-qizlar kengaşi", re: /women|womens|xotin|qizlar|женск/i }
+    { key: "womens", ru: "Женский совет", oz: "Xotin-qizlar kengashi", re: /women|womens|xotin|qizlar|женск/i }
   ];
-  function isAdminLike(u) {
+  // Руководство/админ — не попадают в список сотрудников.
+  // partialAdmin здесь НЕ учитывается: тютор с частичными правами остаётся в списке.
+  function isLeadershipRole(u) {
+    if (!u) return false;
+    const role = String(u.role || "").toLowerCase();
+    const title = String(u.roleTitle || "").toLowerCase();
+    if (role === "admin" || role === "leadership" || role === "rahbar" || role === "rahbariyat") return true;
+    return /rahbar|leadership|руковод|ректор|director|dekan/i.test(role + " " + title);
+  }
+  // Кто видит расширенные фильтры (админ, частичный админ, руководство).
+  function isViewerAdmin(u) {
     const x = u || me(); if (!x) return false;
-    if (x.role === "admin" || x.partialAdmin === true) return true;
-    return /admin|rahbar|leadership|руковод|ректор/i.test(String(x.role || "") + " " + String(x.roleTitle || ""));
+    return x.role === "admin" || x.partialAdmin === true || isLeadershipRole(x);
+  }
+  const EXCLUDED_PEOPLE = ["skulmuradov", "скулмурадов"];
+  function isExcludedPerson(u) {
+    if (!u) return true;
+    const nk = personKey(u.name);
+    if (EXCLUDED_PEOPLE.includes(nk)) return true;
+    const login = String(u.login || "").toLowerCase();
+    return login.includes("kulmuradov") || login.includes("kulmuradov");
+  }
+  function staffUsers() {
+    return users().filter(u => u && u.id && !isLeadershipRole(u) && !isExcludedPerson(u));
   }
   function canonRole(u) {
     if (!u) return "other";
@@ -69,50 +91,17 @@
   }
   function roleLabel(u) {
     if (!u) return "—";
-    if (isAdminLike(u)) return u.role === "admin" ? tr("Администратор", "Administrator") : tr("Руководство", "Rahbariyat");
+    if (isLeadershipRole(u)) return u.role === "admin" ? tr("Администратор", "Administrator") : tr("Руководство", "Rahbariyat");
     const hit = ROLE_CATALOG.find(r => r.key === canonRole(u));
     if (hit) return tr(hit.ru, hit.oz);
     const cr = (st().customRoles || []).find(r => r && r.value === u.role);
     if (cr && cr.name) return cr.name;
     return String(u.roleTitle || u.role || "—");
   }
-  // Группы ролей строятся ТОЛЬКО по реальным пользователям и склеиваются по названию —
-  // пустые и продублированные пункты больше не появляются.
-  function roleGroups() {
-    const byKey = new Map();
-    const all = [];
-    users().forEach(u => {
-      if (!u || isAdminLike(u)) return;
-      const k = canonRole(u);
-      const label = roleLabel(u);
-      const norm = String(label).trim().toLowerCase();
-      let g = byKey.get(k) || all.find(x => x.norm === norm);
-      if (!g) {
-        const ci = ROLE_CATALOG.findIndex(r => r.key === k);
-        g = { v: k, keys: new Set(), label, norm, n: 0, order: ci >= 0 ? ci : 90 };
-        all.push(g);
-      }
-      byKey.set(k, g);
-      g.keys.add(k); g.n++;
-    });
-    return all.sort((a, b) => a.order - b.order || a.label.localeCompare(b.label));
-  }
-  function groupFor(v) {
-    if (!v || v === "all") return null;
-    return roleGroups().find(g => g.v === v || g.keys.has(v)) || null;
-  }
-  function roleMatches(u, v) {
-    if (!v || v === "all") return true;
-    const g = groupFor(v);
-    return g ? g.keys.has(canonRole(u)) : canonRole(u) === v;
-  }
-  function roleOptions() {
-    return [{ v: "all", l: tr("Все роли", "Barça rollar") }].concat(roleGroups().map(g => ({ v: g.v, l: g.label })));
-  }
   function userName(id) { const u = users().find(x => x && x.id === id); return u ? u.name : ""; }
   function scopedStudents(u) {
     const who = u || me(); if (!who) return [];
-    if (!isAdminLike(who) && canonRole(who) === "tutor") return studentsAll().filter(s => s && s.tutorId === who.id);
+    if (canonRole(who) === "tutor") return studentsAll().filter(s => s && s.tutorId === who.id);
     if (who.id === (me() || {}).id && typeof getRoleScopedStudents === "function") {
       try { const r = getRoleScopedStudents(); if (Array.isArray(r)) return r; } catch (_) {}
     }
@@ -215,14 +204,14 @@
     let rentLate = 0;
     (Array.isArray(s.rentLogs) ? s.rentLogs : []).forEach(r => {
       const res = Array.isArray(r.residents) ? r.residents : [];
-      if (!isAdminLike(u) && !res.some(x => x && ids.has(x.id))) return;
+      if (!isViewerAdmin(u) && !res.some(x => x && ids.has(x.id))) return;
       let last = 0; entriesOf(r).forEach(e => { const t = Date.parse(e.date || ""); if (!isNaN(t)) last = Math.max(last, t); });
       if (!last || now - last > 30 * DAY) rentLate++;
     });
     let monStale = 0;
     (Array.isArray(s.monitoring) ? s.monitoring : []).forEach(m => {
       if (!m || m.status === "closed") return;
-      if (!isAdminLike(u) && m.studentId && !ids.has(m.studentId)) return;
+      if (!isViewerAdmin(u) && m.studentId && !ids.has(m.studentId)) return;
       let last = 0; entriesOf(m).forEach(e => { const t = Date.parse(e.date || ""); if (!isNaN(t)) last = Math.max(last, t); });
       if (!last || now - last > 14 * DAY) monStale++;
     });
@@ -332,12 +321,11 @@
     }
     return { defs, total: Math.max(0, Math.min(100, total)) };
   }
-  function kpiPeers(roleVal, period) {
-    return users().filter(x => x && !isAdminLike(x) && roleMatches(x, roleVal))
-      .map(x => ({ u: x, k: kpiFor(x, period) })).sort((a, b) => b.k.total - a.k.total);
+  function kpiPeers(period) {
+    return staffUsers().map(x => ({ u: x, k: kpiFor(x, period) })).sort((a, b) => b.k.total - a.k.total);
   }
-  function kpiAverage(roleVal, period) {
-    const peers = kpiPeers(roleVal, period); if (!peers.length) return null;
+  function kpiAverage(period) {
+    const peers = kpiPeers(period); if (!peers.length) return null;
     const avg = {};
     peers[0].k.defs.forEach(d => {
       let s = 0, n = 0;
@@ -456,7 +444,6 @@ body.dark #${ROOT_ID} .ppc-hint::after{border-top-color:#0d0a20}
 #${ROOT_ID} .ppc-chip{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;border:1px solid var(--ln);background:var(--sf);color:var(--ink2);font-family:inherit;font-size:11px;font-weight:700;cursor:pointer;transition:transform .16s,border-color .16s,box-shadow .18s}
 #${ROOT_ID} .ppc-chip:hover{transform:translateY(-1px);border-color:rgba(var(--ar),.45);box-shadow:0 5px 14px rgba(24,16,54,.09)}
 #${ROOT_ID} .ppc-chip b{font-variant-numeric:tabular-nums;font-weight:800}
-/* Нижняя плашка-подсказка: только тёплая оранжевая гамма, светлее к правому краю */
 #${ROOT_ID} .ppc-note{display:flex;gap:9px;align-items:flex-start;margin-top:16px;padding:12px 14px;border-radius:15px;background:linear-gradient(120deg,rgba(var(--ar),.14),rgba(var(--ar),.075) 55%,rgba(var(--ar),.035));border:1px solid rgba(var(--ar),.22);font-size:12px;line-height:1.5;color:var(--ink2);font-weight:600}
 #${ROOT_ID} .ppc-note b{color:var(--ink);font-weight:800}
 #${ROOT_ID} .ppc-note-ico{flex:0 0 auto;color:var(--a);margin-top:1px}
@@ -546,7 +533,6 @@ body.dark #${ROOT_ID} .ppc-due.soon{color:#93c5fd}
 #${ROOT_ID} .ppc-mbar{position:relative;height:7px;border-radius:99px;background:var(--ln);overflow:hidden;margin-top:8px}
 #${ROOT_ID} .ppc-mbar i{display:block;height:100%;width:0;border-radius:99px;background:var(--mc,var(--a));transition:width .75s cubic-bezier(.22,1,.36,1)}
 #${ROOT_ID} .ppc-avg{position:absolute;top:-3px;width:2px;height:13px;border-radius:2px;background:var(--ink);opacity:.5}
-/* Полный рейтинг: все сотрудники, тёплый градиент оранжевый → красноватый */
 #${ROOT_ID} .ppc-board{display:flex;flex-direction:column;gap:2px}
 #${ROOT_ID} .ppc-lb{display:flex;align-items:center;gap:10px;padding:8px 11px;border-radius:12px;border:1px solid transparent;cursor:pointer;transition:all .16s;background:transparent;width:100%;font-family:inherit;text-align:left}
 #${ROOT_ID} .ppc-lb:hover{background:var(--sf2);border-color:var(--ln)}
@@ -577,7 +563,7 @@ body.dark #${ROOT_ID} .ppc-due.soon{color:#93c5fd}
   }
 
   /* ---------------- состояние ---------------- */
-  const S = { tab: "profile", kpi: { role: "all", userId: "", sort: "total", period: "all", compare: false, q: "" } };
+  const S = { tab: "profile", kpi: { userId: "", sort: "total", period: "all", compare: false, q: "" } };
   let root = null, lastFocus = null, selApis = [], userSelApi = null;
 
   function closeAllSelects() { selApis.forEach(a => { try { a.close(); } catch (_) {} }); }
@@ -608,7 +594,7 @@ body.dark #${ROOT_ID} .ppc-due.soon{color:#93c5fd}
       root.appendChild(menu);
       const r = btn.getBoundingClientRect();
       const w = Math.max(r.width, 210);
-      const mh = Math.min(268, Math.max(56, list.length * 38 + 12));
+      const mh = Math.min(280, Math.max(56, list.length * 38 + 12));
       let top = r.bottom + 6;
       if (top + mh > window.innerHeight - 10) top = Math.max(10, r.top - mh - 6);
       menu.style.width = w + "px";
@@ -680,7 +666,7 @@ body.dark #${ROOT_ID} .ppc-due.soon{color:#93c5fd}
       <div class="ppc-statrow">
         <div>
           <div class="ppc-lbl">${esc(tr("Количество студентов", "Talabalar soni"))}</div>
-          <div class="ppc-big">${scoped.length}${isAdminLike(u) ? `<small>${esc(tr("все", "barçasi"))}</small>` : ""}</div>
+          <div class="ppc-big">${scoped.length}${isViewerAdmin(u) && canonRole(u) !== "tutor" ? `<small>${esc(tr("все", "barçasi"))}</small>` : ""}</div>
         </div>
         <div class="ppc-delta-wrap" id="ppcDeltaWrap">
           <button type="button" class="ppc-delta ${bd.total ? "" : "zero"}" id="ppcDelta">
@@ -777,15 +763,12 @@ body.dark #${ROOT_ID} .ppc-due.soon{color:#93c5fd}
   }
 
   function paneKpi(u) {
-    const admin = isAdminLike(u);
+    const admin = isViewerAdmin(u);
     if (!admin) S.kpi.userId = u.id;
-    const opts = roleOptions();
-    if (!opts.some(o => o.v === S.kpi.role)) S.kpi.role = "all";
     const f = (label, inner) => `<div class="ppc-f"><span class="ppc-f-l">${esc(label)}</span>${inner}</div>`;
     const filters = admin
       ? `<div class="ppc-filters">
           ${f(tr("Поиск сотрудника", "Xodimni qidiriş"), `<span class="ppc-search">${IC.search}<input class="ppc-inp" id="ppcQ" type="text" value="${esc(S.kpi.q)}" placeholder="${esc(tr("Имя или логин…", "Ism yoki login…"))}"></span>`)}
-          ${f(tr("Роль", "Rol"), `<span id="ppcRoleSel"></span>`)}
           ${f(tr("Сотрудник", "Xodim"), `<span id="ppcUserSel"></span>`)}
           ${f(tr("Период", "Davr"), `<span id="ppcPeriodSel"></span>`)}
           ${f(tr("Сортировка рейтинга", "Reyting saralovi"), `<span id="ppcSortSel"></span>`)}
@@ -809,14 +792,15 @@ body.dark #${ROOT_ID} .ppc-due.soon{color:#93c5fd}
 
   function kpiTarget() {
     const own = me();
-    if (!isAdminLike(own)) return own;
-    const list = users().filter(x => x && !isAdminLike(x));
+    if (!isViewerAdmin(own)) return own;
+    const list = staffUsers();
     return list.find(x => x.id === S.kpi.userId) || list[0] || own;
   }
   function filteredStaff() {
     const q = S.kpi.q.trim().toLowerCase();
-    return users().filter(x => x && !isAdminLike(x) && roleMatches(x, S.kpi.role) &&
-      (!q || String(x.name || "").toLowerCase().includes(q) || String(x.login || "").toLowerCase().includes(q)));
+    return staffUsers().filter(x => !q ||
+      String(x.name || "").toLowerCase().includes(q) ||
+      String(x.login || "").toLowerCase().includes(q));
   }
   function refreshUserSelect() {
     if (!userSelApi) return;
@@ -836,11 +820,10 @@ body.dark #${ROOT_ID} .ppc-due.soon{color:#93c5fd}
         <div class="ppc-empty-s">${esc(tr("Измените фильтры, чтобы увидеть KPI сотрудников.", "Xodimlar KPI sini köriş uçun filtrlarni özgartiring."))}</div></div>`;
       return;
     }
-    const roleVal = canonRole(target);
     const k = kpiFor(target, S.kpi.period);
-    const peers = kpiPeers(roleVal, S.kpi.period);
+    const peers = kpiPeers(S.kpi.period);
     const rank = peers.findIndex(p => p.u.id === target.id) + 1;
-    const avg = S.kpi.compare ? kpiAverage(roleVal, S.kpi.period) : null;
+    const avg = S.kpi.compare ? kpiAverage(S.kpi.period) : null;
     const pl = S.kpi.period === "week" ? tr("за 7 дней", "7 kun içida") : S.kpi.period === "month" ? tr("за 30 дней", "30 kun içida") : tr("за всё время", "barça vaqt");
     const metrics = k.defs.map(d => {
       const pct = Math.round(d.p / d.max * 100);
@@ -855,12 +838,10 @@ body.dark #${ROOT_ID} .ppc-due.soon{color:#93c5fd}
       </div>`;
     }).join("");
 
-    // Полный список: показываем ВСЕХ сотрудников роли, без обрезки до 8.
     let board = "";
-    if (isAdminLike(own)) {
+    if (isViewerAdmin(own)) {
       let list = peers.slice();
-      if (S.kpi.sort === "name") list.sort((a, b) => String(a.u.name).localeCompare(String(b.u.name)));
-      else if (S.kpi.sort === "students" || S.kpi.sort === "posts") {
+      if (S.kpi.sort === "students" || S.kpi.sort === "posts") {
         const val = p => { const d = p.k.defs.find(x => x.k === S.kpi.sort); return d ? Number(d.v) || 0 : 0; };
         list.sort((a, b) => val(b) - val(a));
       }
@@ -882,13 +863,13 @@ body.dark #${ROOT_ID} .ppc-due.soon{color:#93c5fd}
     out.innerHTML = `<div class="ppc-score">${gaugeHtml(k.total)}
         <div style="min-width:0">
           <div class="ppc-score-t">${esc(target.name)}</div>
-          <div class="ppc-score-s">${esc(roleLabel(target))} · ${esc(pl)}${avg ? `<br>${esc(tr("Средний по роли", "Rol böyiça örtacha"))}: <b>${Math.round(avg.total)}</b>` : ""}</div>
+          <div class="ppc-score-s">${esc(roleLabel(target))} · ${esc(pl)}${avg ? `<br>${esc(tr("Средний по сотрудникам", "Xodimlar böyiça örtacha"))}: <b>${Math.round(avg.total)}</b>` : ""}</div>
           ${rank ? `<span class="ppc-rank">${IC.chart}${esc(tr("Место", "Örin"))} ${rank} ${esc(tr("из", "/"))} ${peers.length}</span>` : ""}
         </div>
       </div>${metrics}${board}
       <div class="ppc-note"><span class="ppc-note-ico">${IC.spark}</span><span>${
         k.total >= 75
-          ? tr(`Показатель <b>${k.total}/100</b> — вы в зелёной зоне. Удерживайте темп по дневнику и обходам.`, `Körsatkiç <b>${k.total}/100</b> — siz yuqori zonada. Kundalik va obxodlar sur’atini saqlang.`)
+          ? tr(`Показатель <b>${k.total}/100</b> — вы в верхней зоне. Удерживайте темп по дневнику и обходам.`, `Körsatkiç <b>${k.total}/100</b> — siz yuqori zonada. Kundalik va obxodlar sur’atini saqlang.`)
           : tr(`До верхней зоны (<b>75</b>) не хватает <b>${Math.max(0, 75 - k.total)}</b> баллов. Быстрее всего их дают обходы жилья и записи дневника.`, `Yuqori zonaga (<b>75</b>) <b>${Math.max(0, 75 - k.total)}</b> ball yetmaydi. Eng tez ballni turar joy obxodlari va kundalik yozuvlari beradi.`)
       }</span></div>`;
     animateBars(out);
@@ -905,22 +886,19 @@ body.dark #${ROOT_ID} .ppc-due.soon{color:#93c5fd}
     if (cmp) cmp.onclick = () => { S.kpi.compare = !S.kpi.compare; cmp.classList.toggle("on", S.kpi.compare); refreshKpiOut(); sound("tap"); };
     const csv = root.querySelector("#ppcCsv");
     if (csv) csv.onclick = exportCsv;
-    if (!isAdminLike(me())) return;
+    if (!isViewerAdmin(me())) return;
     const q = root.querySelector("#ppcQ");
     if (q) q.addEventListener("input", () => { S.kpi.q = q.value; refreshUserSelect(); refreshKpiOut(); });
-    const roleHost = root.querySelector("#ppcRoleSel");
-    if (roleHost) makeSelect(roleHost, roleOptions(), S.kpi.role, v => { S.kpi.role = v; S.kpi.userId = ""; refreshUserSelect(); refreshKpiOut(); });
     const userHost = root.querySelector("#ppcUserSel");
     if (userHost) { userSelApi = makeSelect(userHost, [], S.kpi.userId, v => { S.kpi.userId = v; refreshKpiOut(); }, tr("Никого не найдено", "Heç kim topilmadi")); refreshUserSelect(); }
     const sortHost = root.querySelector("#ppcSortSel");
     if (sortHost) makeSelect(sortHost, [
       { v: "total", l: tr("По итоговому KPI", "Yakuniy KPI böyiça") },
-      { v: "name", l: tr("По имени", "Ism böyiça") },
       { v: "students", l: tr("По студентам", "Talabalar böyiça") },
       { v: "posts", l: tr("По постам", "Postlar böyiça") }
     ], S.kpi.sort, v => { S.kpi.sort = v; refreshKpiOut(); });
     const rst = root.querySelector("#ppcReset");
-    if (rst) rst.onclick = () => { S.kpi = { role: "all", userId: "", sort: "total", period: "all", compare: false, q: "" }; renderPane(); sound("tap"); };
+    if (rst) rst.onclick = () => { S.kpi = { userId: "", sort: "total", period: "all", compare: false, q: "" }; renderPane(); sound("tap"); };
   }
 
   function animateBars(scope) {
@@ -997,9 +975,9 @@ body.dark #${ROOT_ID} .ppc-due.soon{color:#93c5fd}
   }
   function exportCsv() {
     const own = me(), rows = [];
-    if (isAdminLike(own)) {
+    if (isViewerAdmin(own)) {
       rows.push([tr("Сотрудник", "Xodim"), tr("Логин", "Login"), tr("Роль", "Rol"), tr("Период", "Davr"), tr("Итоговый KPI", "Yakuniy KPI")]);
-      kpiPeers(S.kpi.role, S.kpi.period).forEach(p => rows.push([p.u.name, p.u.login || p.u.id, roleLabel(p.u), S.kpi.period, p.k.total]));
+      kpiPeers(S.kpi.period).forEach(p => rows.push([p.u.name, p.u.login || p.u.id, roleLabel(p.u), S.kpi.period, p.k.total]));
     } else {
       const k = kpiFor(own, S.kpi.period);
       rows.push([tr("Метрика", "Metrika"), tr("Значение", "Qiymat"), tr("Баллы", "Ball"), tr("Максимум", "Maksimum")]);
@@ -1030,7 +1008,7 @@ body.dark #${ROOT_ID} .ppc-due.soon{color:#93c5fd}
     buildRoot();
     lastFocus = document.activeElement;
     S.tab = tab || "profile";
-    if (!isAdminLike(u)) S.kpi.userId = u.id;
+    if (!isViewerAdmin(u)) S.kpi.userId = u.id;
     root.setAttribute("aria-label", tr("Мой профиль", "Mening profilim"));
     root.innerHTML = `<div class="ppc-card">
       <div class="ppc-head">
