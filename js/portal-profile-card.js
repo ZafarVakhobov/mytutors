@@ -1,7 +1,7 @@
-// ==================== MYTUTORS · MY PROFILE CARD v2 (js/portal-profile-card.js) ====================
+// ==================== MYTUTORS · MY PROFILE CARD v3 (js/portal-profile-card.js) ====================
 // Замените файл целиком. Подключение: <script src="js/portal-profile-card.js"></script>
-// Вход: клик по имени в приветственной панели дашборда (и по имени в шапке).
-// Акцент наследуется от темы портала: оранжевый по умолчанию, фиолетовый в Aurora Glass.
+// v3: роли только с реальными пользователями (без дублей), полный рейтинг (все сотрудники),
+// тёплая палитра без зелёного в градиентах процентов и в нижней плашке-подсказке.
 (function initPortalProfileCard() {
   if (window.__ppcLoaded) return;
   window.__ppcLoaded = true;
@@ -45,12 +45,12 @@
 
   /* ---------------- роли ---------------- */
   const ROLE_CATALOG = [
-    { key: "tutor", ru: "Тютор", oz: "Tyutor", re: /^(tutor|tyutor|тютор|тьютор)$/i },
+    { key: "tutor", ru: "Тютор", oz: "Tyutor", re: /tutor|tyutor|тютор|тьютор/i },
     { key: "psychologist", ru: "Психолог", oz: "Psixolog", re: /psych|psix|психолог/i },
     { key: "inspector", ru: "Инспектор", oz: "Inspektor", re: /inspect|инспектор/i },
-    { key: "sport", ru: "Спорт-клуб", oz: "Sport klubi", re: /sport|спорт/i },
-    { key: "dorm", ru: "Педагог общежития", oz: "Yotoqxona", re: /dorm|yotoq|tarbiya|общежит|педагог/i },
-    { key: "womens", ru: "Женский совет", oz: "Xotin-qizlar kengashi", re: /women|womens|xotin|qizlar|женск/i }
+    { key: "sport", ru: "Спорт-клуб", oz: "Sport klubi", re: /sport|спорт|klub|club/i },
+    { key: "dorm", ru: "Педагог общежития", oz: "Yotoqxona", re: /dorm|yotoq|ttj|tarbiya|hostel|общежит|педагог/i },
+    { key: "womens", ru: "Женский совет", oz: "Xotin-qizlar kengaşi", re: /women|womens|xotin|qizlar|женск/i }
   ];
   function isAdminLike(u) {
     const x = u || me(); if (!x) return false;
@@ -58,10 +58,13 @@
     return /admin|rahbar|leadership|руковод|ректор/i.test(String(x.role || "") + " " + String(x.roleTitle || ""));
   }
   function canonRole(u) {
-    if (!u) return "";
+    if (!u) return "other";
     const raw = String(u.role || "");
     const hit = ROLE_CATALOG.find(r => r.re.test(raw));
     if (hit) return hit.key;
+    const title = String(u.roleTitle || "");
+    const hit2 = ROLE_CATALOG.find(r => r.re.test(title));
+    if (hit2) return hit2.key;
     return raw || "other";
   }
   function roleLabel(u) {
@@ -73,18 +76,38 @@
     if (cr && cr.name) return cr.name;
     return String(u.roleTitle || u.role || "—");
   }
-  function roleOptions() {
-    const opts = [{ v: "all", l: tr("Все роли", "Barça rollar") }];
-    ROLE_CATALOG.forEach(r => opts.push({ v: r.key, l: tr(r.ru, r.oz) }));
-    const extra = new Map();
+  // Группы ролей строятся ТОЛЬКО по реальным пользователям и склеиваются по названию —
+  // пустые и продублированные пункты больше не появляются.
+  function roleGroups() {
+    const byKey = new Map();
+    const all = [];
     users().forEach(u => {
       if (!u || isAdminLike(u)) return;
-      const c = canonRole(u);
-      if (ROLE_CATALOG.some(r => r.key === c)) return;
-      if (!extra.has(c)) extra.set(c, roleLabel(u));
+      const k = canonRole(u);
+      const label = roleLabel(u);
+      const norm = String(label).trim().toLowerCase();
+      let g = byKey.get(k) || all.find(x => x.norm === norm);
+      if (!g) {
+        const ci = ROLE_CATALOG.findIndex(r => r.key === k);
+        g = { v: k, keys: new Set(), label, norm, n: 0, order: ci >= 0 ? ci : 90 };
+        all.push(g);
+      }
+      byKey.set(k, g);
+      g.keys.add(k); g.n++;
     });
-    extra.forEach((l, v) => opts.push({ v, l }));
-    return opts;
+    return all.sort((a, b) => a.order - b.order || a.label.localeCompare(b.label));
+  }
+  function groupFor(v) {
+    if (!v || v === "all") return null;
+    return roleGroups().find(g => g.v === v || g.keys.has(v)) || null;
+  }
+  function roleMatches(u, v) {
+    if (!v || v === "all") return true;
+    const g = groupFor(v);
+    return g ? g.keys.has(canonRole(u)) : canonRole(u) === v;
+  }
+  function roleOptions() {
+    return [{ v: "all", l: tr("Все роли", "Barça rollar") }].concat(roleGroups().map(g => ({ v: g.v, l: g.label })));
   }
   function userName(id) { const u = users().find(x => x && x.id === id); return u ? u.name : ""; }
   function scopedStudents(u) {
@@ -223,7 +246,7 @@
   }
 
   /* ---------------- KPI ---------------- */
-  const MC = { students: "#7c3aed", posts: "#2563eb", housing: "#f59e0b", diary: "#10b981", tasks: "#ec4899", mon: "#06b6d4", prev: "#8b5cf6" };
+  const MC = { students: "#7c3aed", posts: "#2563eb", housing: "#f59e0b", diary: "#0ea5e9", tasks: "#ec4899", mon: "#06b6d4", prev: "#8b5cf6" };
   function metricDefs(u, period) {
     const from = cutoffIso(period), scoped = scopedStudents(u), h = healthOf(scoped);
     const posts = countPosts(u.id, from), visits = countAuthored(HOUSING_KEYS, u.id, from);
@@ -309,12 +332,12 @@
     }
     return { defs, total: Math.max(0, Math.min(100, total)) };
   }
-  function kpiPeers(roleKey, period) {
-    return users().filter(x => x && !isAdminLike(x) && (roleKey === "all" || canonRole(x) === roleKey))
+  function kpiPeers(roleVal, period) {
+    return users().filter(x => x && !isAdminLike(x) && roleMatches(x, roleVal))
       .map(x => ({ u: x, k: kpiFor(x, period) })).sort((a, b) => b.k.total - a.k.total);
   }
-  function kpiAverage(roleKey, period) {
-    const peers = kpiPeers(roleKey, period); if (!peers.length) return null;
+  function kpiAverage(roleVal, period) {
+    const peers = kpiPeers(roleVal, period); if (!peers.length) return null;
     const avg = {};
     peers[0].k.defs.forEach(d => {
       let s = 0, n = 0;
@@ -333,8 +356,9 @@
 #${ROOT_ID}{
   --a:var(--accent,#ff6b3d);
   --ar:var(--accent-rgb,255,107,61);
-  --a2:var(--a); --a2:color-mix(in srgb, var(--a) 58%, #d946ef);
-  --a3:var(--a); --a3:color-mix(in srgb, var(--a) 42%, #06b6d4);
+  --a2:var(--a); --a2:color-mix(in srgb, var(--a) 62%, #d946ef);
+  --a3:var(--a); --a3:color-mix(in srgb, var(--a) 52%, #ef4444);
+  --a-soft:var(--a); --a-soft:color-mix(in srgb, var(--a) 62%, #ffd8a8);
   --ok:#10b981; --ok-ink:#059669; --warn:#f59e0b; --bad:#ef4444; --info:#2563eb;
   --ink:var(--text,#171432); --ink2:var(--text-muted,#6b7280);
   --sf:var(--surface,#ffffff); --sf2:var(--surface-alt,#f5f6fa); --ln:var(--border,#e8eaf0);
@@ -347,7 +371,7 @@
 }
 #${ROOT_ID}.ppc-open{opacity:1}
 #${ROOT_ID}.ppc-hide{display:none !important}
-body.dark #${ROOT_ID}{background:rgba(5,3,14,.64) !important; --ok-ink:#34d399}
+body.dark #${ROOT_ID}{background:rgba(5,3,14,.64) !important; --ok-ink:#34d399; --a-soft:color-mix(in srgb, var(--a) 70%, #ffe6c7)}
 #${ROOT_ID} .ppc-card{
   position:relative; width:min(96vw,560px); max-height:min(90vh,880px);
   background:var(--sf); color:var(--ink); border:1px solid var(--ln); border-radius:26px;
@@ -362,7 +386,7 @@ body.dark #${ROOT_ID}{background:rgba(5,3,14,.64) !important; --ok-ink:#34d399}
   content:""; position:absolute; inset:0 0 auto 0; height:220px; pointer-events:none;
   background:
     radial-gradient(70% 100% at 88% -18%, rgba(var(--ar),.20), transparent 62%),
-    radial-gradient(58% 92% at 6% -12%, color-mix(in srgb, var(--a3) 22%, transparent), transparent 60%),
+    radial-gradient(58% 92% at 6% -12%, color-mix(in srgb, var(--a-soft) 24%, transparent), transparent 60%),
     radial-gradient(46% 80% at 52% -30%, color-mix(in srgb, var(--a2) 16%, transparent), transparent 62%);
 }
 #${ROOT_ID} .ppc-head{position:relative; z-index:2; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:20px 22px 12px}
@@ -385,7 +409,7 @@ body.dark #${ROOT_ID}{background:rgba(5,3,14,.64) !important; --ok-ink:#34d399}
 #${ROOT_ID} .ppc-pane{animation:ppcIn .32s cubic-bezier(.22,1,.36,1) both}
 @keyframes ppcIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 #${ROOT_ID} .ppc-idrow{display:flex;align-items:center;gap:16px}
-#${ROOT_ID} .ppc-ava{position:relative;width:88px;height:88px;flex:0 0 auto;border-radius:50%;padding:3px;background:conic-gradient(from 210deg,var(--a),var(--a3),var(--a2),var(--a));box-shadow:0 10px 26px rgba(var(--ar),.26)}
+#${ROOT_ID} .ppc-ava{position:relative;width:88px;height:88px;flex:0 0 auto;border-radius:50%;padding:3px;background:conic-gradient(from 210deg,var(--a),var(--a-soft),var(--a2),var(--a));box-shadow:0 10px 26px rgba(var(--ar),.26)}
 #${ROOT_ID} .ppc-ava-in{width:100%;height:100%;border-radius:50%;overflow:hidden;background:var(--sf2);border:3px solid var(--sf);display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:800;color:var(--a);letter-spacing:-.02em}
 #${ROOT_ID} .ppc-ava-in img{width:100%;height:100%;object-fit:cover;display:block}
 #${ROOT_ID} .ppc-ava-dot{position:absolute;right:5px;bottom:5px;width:15px;height:15px;border-radius:50%;background:var(--ok);border:3px solid var(--sf);animation:ppcLive 2.4s infinite}
@@ -432,7 +456,8 @@ body.dark #${ROOT_ID} .ppc-hint::after{border-top-color:#0d0a20}
 #${ROOT_ID} .ppc-chip{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;border:1px solid var(--ln);background:var(--sf);color:var(--ink2);font-family:inherit;font-size:11px;font-weight:700;cursor:pointer;transition:transform .16s,border-color .16s,box-shadow .18s}
 #${ROOT_ID} .ppc-chip:hover{transform:translateY(-1px);border-color:rgba(var(--ar),.45);box-shadow:0 5px 14px rgba(24,16,54,.09)}
 #${ROOT_ID} .ppc-chip b{font-variant-numeric:tabular-nums;font-weight:800}
-#${ROOT_ID} .ppc-note{display:flex;gap:9px;align-items:flex-start;margin-top:16px;padding:12px 14px;border-radius:15px;background:linear-gradient(120deg,rgba(var(--ar),.10),color-mix(in srgb,var(--a3) 9%,transparent) 62%,rgba(16,185,129,.07));border:1px solid rgba(var(--ar),.2);font-size:12px;line-height:1.5;color:var(--ink2);font-weight:600}
+/* Нижняя плашка-подсказка: только тёплая оранжевая гамма, светлее к правому краю */
+#${ROOT_ID} .ppc-note{display:flex;gap:9px;align-items:flex-start;margin-top:16px;padding:12px 14px;border-radius:15px;background:linear-gradient(120deg,rgba(var(--ar),.14),rgba(var(--ar),.075) 55%,rgba(var(--ar),.035));border:1px solid rgba(var(--ar),.22);font-size:12px;line-height:1.5;color:var(--ink2);font-weight:600}
 #${ROOT_ID} .ppc-note b{color:var(--ink);font-weight:800}
 #${ROOT_ID} .ppc-note-ico{flex:0 0 auto;color:var(--a);margin-top:1px}
 #${ROOT_ID} .ppc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:10px}
@@ -464,7 +489,7 @@ body.dark #${ROOT_ID} .ppc-due.soon{color:#93c5fd}
 #${ROOT_ID} .ppc-open-btn{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border-radius:999px;border:1px solid rgba(var(--ar),.3);background:rgba(var(--ar),.09);color:var(--a);font-family:inherit;font-size:11.5px;font-weight:800;cursor:pointer;transition:all .16s}
 #${ROOT_ID} .ppc-open-btn:hover{background:var(--a);border-color:var(--a);color:#fff;transform:translateY(-1px)}
 #${ROOT_ID} .ppc-empty{text-align:center;padding:26px 16px;border-radius:18px;border:1.5px dashed var(--ln);background:var(--sf2)}
-#${ROOT_ID} .ppc-empty-ico{width:52px;height:52px;margin:0 auto 12px;border-radius:17px;display:flex;align-items:center;justify-content:center;color:#fff;background:linear-gradient(140deg,var(--ok),#22d3ee);box-shadow:0 10px 24px rgba(16,185,129,.28)}
+#${ROOT_ID} .ppc-empty-ico{width:52px;height:52px;margin:0 auto 12px;border-radius:17px;display:flex;align-items:center;justify-content:center;color:#fff;background:linear-gradient(140deg,var(--a),var(--a-soft));box-shadow:0 10px 24px rgba(var(--ar),.28)}
 #${ROOT_ID} .ppc-empty-t{font-size:14px;font-weight:800;color:var(--ink)}
 #${ROOT_ID} .ppc-empty-s{font-size:12px;color:var(--ink2);font-weight:600;margin-top:5px;line-height:1.45}
 #${ROOT_ID} .ppc-filters{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:12px;border-radius:16px;background:var(--sf2);border:1px solid var(--ln);margin-bottom:14px}
@@ -504,7 +529,7 @@ body.dark #${ROOT_ID} .ppc-due.soon{color:#93c5fd}
 #${ROOT_ID} .ppc-fbtn:hover{border-color:rgba(var(--ar),.45);color:var(--a);transform:translateY(-1px)}
 #${ROOT_ID} .ppc-fbtn.pri{background:linear-gradient(135deg,var(--a),var(--a2));border-color:transparent;color:#fff;box-shadow:0 6px 16px rgba(var(--ar),.28)}
 #${ROOT_ID} .ppc-fbtn.pri:hover{color:#fff;filter:brightness(1.07)}
-#${ROOT_ID} .ppc-score{display:flex;align-items:center;gap:16px;padding:15px;border-radius:18px;margin-bottom:12px;background:linear-gradient(125deg,rgba(var(--ar),.13),color-mix(in srgb,var(--a3) 10%,transparent) 60%,color-mix(in srgb,var(--a2) 9%,transparent));border:1px solid rgba(var(--ar),.22)}
+#${ROOT_ID} .ppc-score{display:flex;align-items:center;gap:16px;padding:15px;border-radius:18px;margin-bottom:12px;background:linear-gradient(125deg,rgba(var(--ar),.15),rgba(var(--ar),.08) 58%,rgba(var(--ar),.04));border:1px solid rgba(var(--ar),.22)}
 #${ROOT_ID} .ppc-gauge{position:relative;width:82px;height:82px;flex:0 0 auto}
 #${ROOT_ID} .ppc-gauge svg{transform:rotate(-90deg)}
 #${ROOT_ID} .ppc-gauge-v{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:23px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:var(--ink)}
@@ -521,10 +546,12 @@ body.dark #${ROOT_ID} .ppc-due.soon{color:#93c5fd}
 #${ROOT_ID} .ppc-mbar{position:relative;height:7px;border-radius:99px;background:var(--ln);overflow:hidden;margin-top:8px}
 #${ROOT_ID} .ppc-mbar i{display:block;height:100%;width:0;border-radius:99px;background:var(--mc,var(--a));transition:width .75s cubic-bezier(.22,1,.36,1)}
 #${ROOT_ID} .ppc-avg{position:absolute;top:-3px;width:2px;height:13px;border-radius:2px;background:var(--ink);opacity:.5}
+/* Полный рейтинг: все сотрудники, тёплый градиент оранжевый → красноватый */
+#${ROOT_ID} .ppc-board{display:flex;flex-direction:column;gap:2px}
 #${ROOT_ID} .ppc-lb{display:flex;align-items:center;gap:10px;padding:8px 11px;border-radius:12px;border:1px solid transparent;cursor:pointer;transition:all .16s;background:transparent;width:100%;font-family:inherit;text-align:left}
 #${ROOT_ID} .ppc-lb:hover{background:var(--sf2);border-color:var(--ln)}
 #${ROOT_ID} .ppc-lb.on{background:rgba(var(--ar),.1);border-color:rgba(var(--ar),.3)}
-#${ROOT_ID} .ppc-lb-n{width:20px;font-size:11px;font-weight:800;color:var(--ink2);font-variant-numeric:tabular-nums;flex:0 0 auto}
+#${ROOT_ID} .ppc-lb-n{width:22px;font-size:11px;font-weight:800;color:var(--ink2);font-variant-numeric:tabular-nums;flex:0 0 auto}
 #${ROOT_ID} .ppc-lb-name{flex:1;min-width:0;font-size:12px;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #${ROOT_ID} .ppc-lb-bar{width:74px;height:6px;border-radius:99px;background:var(--ln);overflow:hidden;flex:0 0 auto}
 #${ROOT_ID} .ppc-lb-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--a),var(--a3))}
@@ -551,7 +578,7 @@ body.dark #${ROOT_ID} .ppc-due.soon{color:#93c5fd}
 
   /* ---------------- состояние ---------------- */
   const S = { tab: "profile", kpi: { role: "all", userId: "", sort: "total", period: "all", compare: false, q: "" } };
-  let root = null, lastFocus = null, selApis = [];
+  let root = null, lastFocus = null, selApis = [], userSelApi = null;
 
   function closeAllSelects() { selApis.forEach(a => { try { a.close(); } catch (_) {} }); }
   function destroySelects() { closeAllSelects(); selApis = []; }
@@ -581,7 +608,7 @@ body.dark #${ROOT_ID} .ppc-due.soon{color:#93c5fd}
       root.appendChild(menu);
       const r = btn.getBoundingClientRect();
       const w = Math.max(r.width, 210);
-      const mh = Math.min(264, Math.max(56, list.length * 38 + 12));
+      const mh = Math.min(268, Math.max(56, list.length * 38 + 12));
       let top = r.bottom + 6;
       if (top + mh > window.innerHeight - 10) top = Math.max(10, r.top - mh - 6);
       menu.style.width = w + "px";
@@ -622,7 +649,11 @@ body.dark #${ROOT_ID} .ppc-due.soon{color:#93c5fd}
     const scoped = scopedStudents(u), h = healthOf(scoped), bd = todayBreakdown(u);
     const recent = scoped.slice().sort((a, b) => stamp(b) - stamp(a)).slice(0, 4);
     const rest = Math.max(0, scoped.length - recent.length);
-    const bar = h.pct < 60 ? "linear-gradient(90deg,#ef4444,#f97316)" : h.pct < 80 ? "linear-gradient(90deg,#f59e0b,#fbbf24)" : "linear-gradient(90deg,#10b981,#22d3ee)";
+    const bar = h.pct < 60
+      ? "linear-gradient(90deg,#ef4444,#f97316)"
+      : h.pct < 80
+        ? "linear-gradient(90deg,#f59e0b,#fbbf24)"
+        : "linear-gradient(90deg,var(--a),var(--a-soft))";
     const need = Math.max(0, Math.ceil(h.total * 0.8) - h.complete);
     const note = h.total === 0
       ? tr("Пока нет закреплённых студентов. Добавьте первую анкету — и здесь появится живая аналитика полноты базы.",
@@ -733,7 +764,7 @@ body.dark #${ROOT_ID} .ppc-due.soon{color:#93c5fd}
 
   function gaugeHtml(total) {
     const R = 34, C = 2 * Math.PI * R;
-    const col = total >= 75 ? "#10b981" : total >= 50 ? "#f59e0b" : "#ef4444";
+    const col = total >= 75 ? "var(--a)" : total >= 50 ? "#f59e0b" : "#ef4444";
     return `<div class="ppc-gauge">
       <svg width="82" height="82" viewBox="0 0 82 82">
         <circle cx="41" cy="41" r="${R}" fill="none" stroke="var(--ln)" stroke-width="8"/>
@@ -748,6 +779,8 @@ body.dark #${ROOT_ID} .ppc-due.soon{color:#93c5fd}
   function paneKpi(u) {
     const admin = isAdminLike(u);
     if (!admin) S.kpi.userId = u.id;
+    const opts = roleOptions();
+    if (!opts.some(o => o.v === S.kpi.role)) S.kpi.role = "all";
     const f = (label, inner) => `<div class="ppc-f"><span class="ppc-f-l">${esc(label)}</span>${inner}</div>`;
     const filters = admin
       ? `<div class="ppc-filters">
@@ -782,12 +815,9 @@ body.dark #${ROOT_ID} .ppc-due.soon{color:#93c5fd}
   }
   function filteredStaff() {
     const q = S.kpi.q.trim().toLowerCase();
-    return users().filter(x => x && !isAdminLike(x) &&
-      (S.kpi.role === "all" || canonRole(x) === S.kpi.role) &&
+    return users().filter(x => x && !isAdminLike(x) && roleMatches(x, S.kpi.role) &&
       (!q || String(x.name || "").toLowerCase().includes(q) || String(x.login || "").toLowerCase().includes(q)));
   }
-
-  let userSelApi = null;
   function refreshUserSelect() {
     if (!userSelApi) return;
     const list = filteredStaff();
@@ -806,10 +836,11 @@ body.dark #${ROOT_ID} .ppc-due.soon{color:#93c5fd}
         <div class="ppc-empty-s">${esc(tr("Измените фильтры, чтобы увидеть KPI сотрудников.", "Xodimlar KPI sini köriş uçun filtrlarni özgartiring."))}</div></div>`;
       return;
     }
+    const roleVal = canonRole(target);
     const k = kpiFor(target, S.kpi.period);
-    const peers = kpiPeers(canonRole(target), S.kpi.period);
+    const peers = kpiPeers(roleVal, S.kpi.period);
     const rank = peers.findIndex(p => p.u.id === target.id) + 1;
-    const avg = S.kpi.compare ? kpiAverage(canonRole(target), S.kpi.period) : null;
+    const avg = S.kpi.compare ? kpiAverage(roleVal, S.kpi.period) : null;
     const pl = S.kpi.period === "week" ? tr("за 7 дней", "7 kun içida") : S.kpi.period === "month" ? tr("за 30 дней", "30 kun içida") : tr("за всё время", "barça vaqt");
     const metrics = k.defs.map(d => {
       const pct = Math.round(d.p / d.max * 100);
@@ -823,6 +854,8 @@ body.dark #${ROOT_ID} .ppc-due.soon{color:#93c5fd}
         <div class="ppc-mini" style="margin-top:6px">${esc(d.hint)}</div>
       </div>`;
     }).join("");
+
+    // Полный список: показываем ВСЕХ сотрудников роли, без обрезки до 8.
     let board = "";
     if (isAdminLike(own)) {
       let list = peers.slice();
@@ -834,17 +867,18 @@ body.dark #${ROOT_ID} .ppc-due.soon{color:#93c5fd}
       const q = S.kpi.q.trim().toLowerCase();
       if (q) list = list.filter(p => String(p.u.name).toLowerCase().includes(q) || String(p.u.login || "").toLowerCase().includes(q));
       board = `<div class="ppc-sect"><span class="ppc-sect-t">${esc(tr("Рейтинг сотрудников", "Xodimlar reytingi"))}</span><span class="ppc-count">${list.length}</span></div>
-        ${list.slice(0, 8).map((p, i) => `<button type="button" class="ppc-lb ${p.u.id === target.id ? "on" : ""}" data-ppc-pick="${esc(p.u.id)}">
+        <div class="ppc-board">${list.map((p, i) => `<button type="button" class="ppc-lb ${p.u.id === target.id ? "on" : ""}" data-ppc-pick="${esc(p.u.id)}">
           <span class="ppc-lb-n">${i + 1}</span><span class="ppc-lb-name">${esc(p.u.name)}</span>
           <span class="ppc-lb-bar"><i style="width:${p.k.total}%"></i></span><span class="ppc-lb-v">${p.k.total}</span>
-        </button>`).join("") || `<div class="ppc-mini" style="padding:8px 2px">${esc(tr("Ничего не найдено", "Heç narsa topilmadi"))}</div>`}`;
+        </button>`).join("") || `<div class="ppc-mini" style="padding:8px 2px">${esc(tr("Ничего не найдено", "Heç narsa topilmadi"))}</div>`}</div>`;
     } else if (peers.length > 1) {
       board = `<div class="ppc-sect"><span class="ppc-sect-t">${esc(tr("Ваша позиция среди коллег", "Hamkasblar orasidagi örningiz"))}</span><span class="ppc-count">${rank} / ${peers.length}</span></div>
-        ${peers.slice(0, 5).map((p, i) => `<div class="ppc-lb ${p.u.id === target.id ? "on" : ""}" style="cursor:default">
+        <div class="ppc-board">${peers.map((p, i) => `<div class="ppc-lb ${p.u.id === target.id ? "on" : ""}" style="cursor:default">
           <span class="ppc-lb-n">${i + 1}</span><span class="ppc-lb-name">${esc(p.u.id === own.id ? tr("Вы", "Siz") : p.u.name)}</span>
           <span class="ppc-lb-bar"><i style="width:${p.k.total}%"></i></span><span class="ppc-lb-v">${p.k.total}</span>
-        </div>`).join("")}`;
+        </div>`).join("")}</div>`;
     }
+
     out.innerHTML = `<div class="ppc-score">${gaugeHtml(k.total)}
         <div style="min-width:0">
           <div class="ppc-score-t">${esc(target.name)}</div>
@@ -854,20 +888,19 @@ body.dark #${ROOT_ID} .ppc-due.soon{color:#93c5fd}
       </div>${metrics}${board}
       <div class="ppc-note"><span class="ppc-note-ico">${IC.spark}</span><span>${
         k.total >= 75
-          ? tr(`Показатель <b>${k.total}/100</b> — вы в зелёной зоне. Удерживайте темп по дневнику и обходам.`, `Körsatkiç <b>${k.total}/100</b> — siz yaşil zonada. Kundalik va obxodlar sur’atini saqlang.`)
-          : tr(`До зелёной зоны (<b>75</b>) не хватает <b>${Math.max(0, 75 - k.total)}</b> баллов. Быстрее всего их дают обходы жилья и записи дневника.`, `Yaşil zonaga (<b>75</b>) <b>${Math.max(0, 75 - k.total)}</b> ball yetmaydi. Eng tez ballni turar joy obxodlari va kundalik yozuvlari beradi.`)
+          ? tr(`Показатель <b>${k.total}/100</b> — вы в зелёной зоне. Удерживайте темп по дневнику и обходам.`, `Körsatkiç <b>${k.total}/100</b> — siz yuqori zonada. Kundalik va obxodlar sur’atini saqlang.`)
+          : tr(`До верхней зоны (<b>75</b>) не хватает <b>${Math.max(0, 75 - k.total)}</b> баллов. Быстрее всего их дают обходы жилья и записи дневника.`, `Yuqori zonaga (<b>75</b>) <b>${Math.max(0, 75 - k.total)}</b> ball yetmaydi. Eng tez ballni turar joy obxodlari va kundalik yozuvlari beradi.`)
       }</span></div>`;
     animateBars(out);
   }
 
   function bindKpiControls() {
-    const periodOpts = [
+    const perHost = root.querySelector("#ppcPeriodSel");
+    if (perHost) makeSelect(perHost, [
       { v: "all", l: tr("Всё время", "Barça vaqt") },
       { v: "month", l: tr("30 дней", "30 kun") },
       { v: "week", l: tr("7 дней", "7 kun") }
-    ];
-    const perHost = root.querySelector("#ppcPeriodSel");
-    if (perHost) makeSelect(perHost, periodOpts, S.kpi.period, v => { S.kpi.period = v; refreshKpiOut(); });
+    ], S.kpi.period, v => { S.kpi.period = v; refreshKpiOut(); });
     const cmp = root.querySelector("#ppcCmp");
     if (cmp) cmp.onclick = () => { S.kpi.compare = !S.kpi.compare; cmp.classList.toggle("on", S.kpi.compare); refreshKpiOut(); sound("tap"); };
     const csv = root.querySelector("#ppcCsv");
@@ -896,7 +929,6 @@ body.dark #${ROOT_ID} .ppc-due.soon{color:#93c5fd}
       (scope || root).querySelectorAll("[data-ring]").forEach(el => { el.style.strokeDashoffset = el.dataset.ring; });
     });
   }
-
   function moveIndicator() {
     if (!root) return;
     const ind = root.querySelector(".ppc-tab-ind");
@@ -905,7 +937,6 @@ body.dark #${ROOT_ID} .ppc-due.soon{color:#93c5fd}
     ind.style.left = act.offsetLeft + "px";
     ind.style.width = act.offsetWidth + "px";
   }
-
   function renderPane() {
     const u = me(); if (!u || !root) return;
     destroySelects(); userSelApi = null;
@@ -917,7 +948,6 @@ body.dark #${ROOT_ID} .ppc-due.soon{color:#93c5fd}
     requestAnimationFrame(moveIndicator);
     setTimeout(moveIndicator, 360);
   }
-
   function setTab(id) {
     if (S.tab === id) return;
     S.tab = id;
@@ -1105,9 +1135,8 @@ body.dark #${ROOT_ID} .ppc-due.soon{color:#93c5fd}
     const u = me(); if (!u || !u.name) return;
     const dash = document.getElementById("view-dashboard");
     if (dash) {
-      const nodes = Array.from(dash.querySelectorAll("h1,h2,h3,.dash-title,.page-title,.welcome-title,div,span,p"));
       let host = null;
-      nodes.forEach(el => {
+      Array.from(dash.querySelectorAll("h1,h2,h3,.dash-title,.page-title,.welcome-title,div,span,p")).forEach(el => {
         if (el.closest("#" + ROOT_ID)) return;
         if (el.closest('[class*="dropdown"],[class*="menu"],.modal-backdrop')) return;
         const txt = (el.textContent || "").trim();
