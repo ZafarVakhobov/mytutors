@@ -1,11 +1,10 @@
-// ==================== MYTUTORS · FORUM v4 (js/portal-forum.js) ====================
+// ==================== MYTUTORS · FORUM v5 (js/portal-forum.js) ====================
 // Замените файл целиком. Apps Script менять НЕ нужно.
-// v4 — максимальная синхронизация форум ⇄ чат задач:
-//  • автор каждого сообщения виден и в чате, и в форуме (аватар, имя, время);
-//  • вложения передаются как реальные файлы/картинки, а не ссылки;
-//  • правки и удаления распространяются в обе стороны;
-//  • название, срок, исполнители, статус и пункты чек-листа синхронны;
-//  • если чат рендерит сообщения по-своему — включается зеркало ветки прямо в чате.
+// v5 — единое хранилище вложений:
+//  • SHA-256 реестр ассетов + перехват fetch на /upload и /upload-file → дубликаты не создаются;
+//  • вложения чата задачи ⇄ вложения ветки форума передаются одним и тем же объектом (id+url);
+//  • base64 из чата один раз повышается до R2 и переиспользуется обеими сторонами;
+//  • авторы, правки, удаления, чек-лист, срок и исполнители синхронны.
 (function initPortalForum() {
   if (window.__pfLoaded) return;
   window.__pfLoaded = true;
@@ -16,11 +15,13 @@
   const LS_KEY = "mytutors_forum_local_v1_";
   const LINK_KEY = "mytutors_forum_chat_links_v1";
   const SIG_KEY = "mytutors_forum_sync_sig_v1";
+  const LEDGER_KEY = "mytutors_r2_asset_ledger_v1";
   const API_CACHE = "mytutors_auth_keys_map_v1";
   const Z = 1840;
   const MAX_ATT = 6;
   const IMG_MAX = 5 * 1024 * 1024;
   const DOC_MAX = 15 * 1024 * 1024;
+  const LEDGER_MAX = 500;
 
   /* ---------------- helpers ---------------- */
   function me() { try { return typeof currentUser !== "undefined" ? currentUser : null; } catch (_) { return null; } }
@@ -81,7 +82,110 @@
     try { if (typeof saveState === "function") saveState(); } catch (_) {}
     try { if (typeof syncChatHubToCloud === "function") syncChatHubToCloud(); } catch (_) {}
   }
+  function isDataUrl(s) { return /^data:[^;]+;base64,/i.test(String(s || "")); }
+  function isHttpUrl(s) { return /^https?:\/\//i.test(String(s || "")); }
 
+  /* ================================================================ *
+   * ЕДИНЫЙ РЕЕСТР АССЕТОВ (без дублей на сервере)
+   * ================================================================ */
+  let LEDGER = {};
+  let REUSE_COUNT = 0;
+  try {
+    const raw = JSON.parse(localStorage.getItem(LEDGER_KEY) || "null");
+    if (raw && typeof raw === "object") { LEDGER = raw.map || {}; REUSE_COUNT = Number(raw.reuse) || 0; }
+  } catch (_) {}
+  function saveLedger() {
+    try {
+      const keys = Object.keys(LEDGER);
+      if (keys.length > LEDGER_MAX) {
+        keys.sort((a, b) => (LEDGER[a].ts || 0) - (LEDGER[b].ts || 0));
+        keys.slice(0, keys.length - LEDGER_MAX).forEach(k => { delete LEDGER[k]; });
+      }
+      localStorage.setItem(LEDGER_KEY, JSON.stringify({ map: LEDGER, reuse: REUSE_COUNT }));
+    } catch (_) {}
+  }
+  function fnv(str) {
+    let h = 0x811c9dc5;
+    const step = Math.max(1, Math.floor(str.length / 200000));
+    for (let i = 0; i < str.length; i += step) {
+      h ^= str.charCodeAt(i);
+      h = (h + ((h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24))) >>> 0;
+    }
+    return ("00000000" + h.toString(16)).slice(-8) + "_" + str.length.toString(16);
+  }
+  async function hashOf(str) {
+    const s = String(str || "");
+    try {
+      if (window.crypto && crypto.subtle && window.TextEncoder) {
+        const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+        return Array.from(new Uint8Array(buf)).map(b => ("0" + b.toString(16)).slice(-2)).join("");
+      }
+    } catch (_) {}
+    return fnv(s);
+  }
+  function ledgerGet(hash) { const e = LEDGER[hash]; return e && isHttpUrl(e.url) ? e : null; }
+  function ledgerPut(hash, entry) {
+    LEDGER[hash] = Object.assign({ ts: Date.now() }, entry);
+    saveLedger();
+  }
+  function markReuse(entry) {
+    REUSE_COUNT++;
+    saveLedger();
+    updateReuseChip();
+    toast(tr(`♻︎ «${entry.name}» уже в хранилище — повторная загрузка не потребовалась`, `♻︎ «${entry.name}» allaqachon omborda — qayta yuklanmadi`));
+  }
+  function attIdFor(hash) { return "a_" + String(hash).slice(0, 16); }
+
+  function uploadEndpointOf(u) {
+    const s = String(u || "");
+    if (!/\/upload(-file)?(\?|$)/i.test(s)) return null;
+    return /\/upload-file(\?|$)/i.test(s) ? "file" : "image";
+  }
+  function installFetchDedupe() {
+    if (window.__pfFetchPatched || typeof window.fetch !== "function") return;
+    const orig = window.fetch.bind(window);
+    window.__pfFetchPatched = true;
+    window.fetch = async function (input, init) {
+      try {
+        const url = typeof input === "string" ? input : (input && input.url) || "";
+        const kind = uploadEndpointOf(url);
+        const method = String((init && init.method) || (input && input.method) || "GET").toUpperCase();
+        const body = init && typeof init.body === "string" ? init.body : null;
+        if (kind && method === "POST" && body && body.indexOf("dataUrl") >= 0) {
+          let parsed = null;
+          try { parsed = JSON.parse(body); } catch (_) {}
+          const dataUrl = parsed && parsed.dataUrl;
+          if (dataUrl && isDataUrl(dataUrl)) {
+            const hash = await hashOf(dataUrl);
+            const hit = ledgerGet(hash);
+            if (hit) {
+              markReuse(hit);
+              return new Response(JSON.stringify({
+                ok: true, url: hit.url, key: hit.key || "", name: hit.name,
+                mime: hit.mime, size: hit.size, reused: true
+              }), { status: 200, headers: { "Content-Type": "application/json" } });
+            }
+            const res = await orig(input, init);
+            try {
+              const clone = res.clone();
+              const j = await clone.json();
+              if (j && j.ok && j.url) {
+                ledgerPut(hash, {
+                  url: j.url, key: j.key || "", name: j.name || (parsed && parsed.fileName) || (kind === "image" ? "image.jpg" : "file"),
+                  mime: j.mime || (dataUrl.match(/^data:([^;]+)/) || [])[1] || "", size: Number(j.size) || 0,
+                  kind: kind === "image" ? "image" : "file"
+                });
+              }
+            } catch (_) {}
+            return res;
+          }
+        }
+      } catch (_) {}
+      return orig(input, init);
+    };
+  }
+
+  /* ---------------- catalog ---------------- */
   const CATS = [
     { id: "general", ru: "Общий", oz: "Umumiy", c: "#ff6b3d", i: "chat" },
     { id: "study", ru: "Учёба", oz: "Öquv", c: "#2563eb", i: "book" },
@@ -129,7 +233,8 @@
     file: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z"/></svg>`,
     dl: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 11l5 5l5 -5"/><path d="M12 4v12"/></svg>`,
     zoom: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/><path d="M10 7v6"/><path d="M7 10h6"/></svg>`,
-    sync: `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14l-4 -4l4 -4"/><path d="M5 10h11a4 4 0 1 1 0 8h-1"/></svg>`
+    sync: `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14l-4 -4l4 -4"/><path d="M5 10h11a4 4 0 1 1 0 8h-1"/></svg>`,
+    recycle: `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M7 19h-2a2 2 0 0 1 -1.7 -3l2.3 -4"/><path d="M14 19h5a2 2 0 0 0 1.7 -3l-2.3 -4"/><path d="M9.5 8l2.5 -4l2.5 4"/><path d="M5.6 12l2.4 -4"/><path d="M18.4 12l-2.4 -4"/><path d="M9 19l2 -2l-2 -2"/><path d="M16.5 8l-2.5 .5l.5 -2.5"/></svg>`
   };
 
   /* ---------------- state ---------------- */
@@ -210,8 +315,8 @@
     const T = o => Object.assign({ id: uid("t"), kind: "discussion", pinned: false, locked: false, likes: [], views: 0, deleted: false, tags: [], answerPostId: "", attachments: [] }, o);
     const P = o => Object.assign({ id: uid("p"), likes: [], deleted: false, editedAt: 0, replyTo: "", attachments: [] }, o);
     DB.threads = [
-      T({ catId: "general", title: tr("Добро пожаловать на форум портала", "Portal forumiga xuş kelibsiz"), body: tr("Здесь обсуждаем всё, что не помещается в чат. Ветки-задания полностью синхронизированы с разделом «Задачи»: авторы, файлы и правки.", "Bu yerda çatga siğmaydigan hamma narsani muhokama qilamiz. Vazifa-mavzular «Vazifalar» bölimi bilan töliq sinxronlangan: mualliflar, fayllar va tahrirlar."), authorId: pick(0), createdAt: now - 72 * H, updatedAt: now - 2 * H, pinned: true, views: 148, likes: [pick(1), pick(2)] }),
-      T({ catId: "tasks", kind: "task", title: tr("Сверка паспортов группы BM-124", "BM-124 guruhi pasportlarini soluştiriş"), body: tr("Проверить сроки паспортов и внести данные в карточки.", "Pasport muddatlarini tekşiriş va kartalarga kiritiş."), authorId: pick(1), createdAt: now - 30 * H, updatedAt: now - 3 * H, views: 64, task: { assignees: [pick(2)], deadline: new Date(now + 3 * 86400000).toISOString().slice(0, 10), status: "active", items: [{ id: uid("i"), text: tr("Выгрузить список группы", "Guruh röyxatini yuklab oliş"), done: true, doneBy: pick(2), doneAt: now - 10 * H }, { id: uid("i"), text: tr("Проверить сроки", "Muddatlarni tekşiriş"), done: false, doneBy: "", doneAt: 0 }] } }),
+      T({ catId: "general", title: tr("Добро пожаловать на форум портала", "Portal forumiga xuş kelibsiz"), body: tr("Ветки-задания полностью синхронизированы с чатом: авторы, текст, файлы и картинки. Один файл хранится один раз.", "Vazifa-mavzular çat bilan töliq sinxron: mualliflar, matn, fayllar va rasmlar. Bitta fayl bir marta saqlanadi."), authorId: pick(0), createdAt: now - 72 * H, updatedAt: now - 2 * H, pinned: true, views: 148, likes: [pick(1), pick(2)] }),
+      T({ catId: "tasks", kind: "task", title: tr("Сверка паспортов группы BM-124", "BM-124 guruhi pasportlarini soluştiriş"), body: tr("Проверить сроки паспортов и внести данные в карточки. Отчёт прикрепите прямо в ветку или в чат задачи.", "Pasport muddatlarini tekşiriş va kartalarga kiritiş. Hisobotni mavzuga yoki vazifa çatiga biriktiring."), authorId: pick(1), createdAt: now - 30 * H, updatedAt: now - 3 * H, views: 64, task: { assignees: [pick(2)], deadline: new Date(now + 3 * 86400000).toISOString().slice(0, 10), status: "active", items: [{ id: uid("i"), text: tr("Выгрузить список группы", "Guruh röyxatini yuklab oliş"), done: true, doneBy: pick(2), doneAt: now - 10 * H }, { id: uid("i"), text: tr("Проверить сроки", "Muddatlarni tekşiriş"), done: false, doneBy: "", doneAt: 0 }] } }),
       T({ catId: "dorm", title: tr("Комната 304: график уборки", "304-xona: tozalaş jadvali"), body: tr("Предлагаю закрепить график за каждой комнатой и повесить QR на дверь.", "Har bir xona uçun jadvalni biriktiriş va eshikka QR ilişni taklif qilaman."), authorId: pick(3), createdAt: now - 26 * H, updatedAt: now - 40 * 60000, views: 91, likes: [pick(0)] }),
       T({ catId: "study", title: tr("Как быстро закрывать пробелы в анкетах", "Anketalardagi böşliqlarni tez yopiş"), body: tr("Фильтр «без фото» + массовое редактирование: 20 карточек за 15 минут.", "«Rasmsiz» filtri + ommaviy tahrirlaş: 15 daqiqada 20 karta."), authorId: pick(2), createdAt: now - 50 * H, updatedAt: now - 6 * H, views: 133, likes: [pick(0), pick(1)] })
     ];
@@ -239,7 +344,8 @@
     const done = it.filter(x => x && x.done).length;
     return { total: it.length, done, pct: it.length ? Math.round(done / it.length * 100) : 0 };
   }
-  function attsOf(o) { return (o && Array.isArray(o.attachments)) ? o.attachments.filter(a => a && a.url) : []; }
+  function attsOf(o) { return (o && Array.isArray(o.attachments)) ? o.attachments.filter(a => a && isHttpUrl(a.url)) : []; }
+  function attSig(list) { return list.map(a => `${a.url}|${a.name}|${a.size}`).sort().join("~"); }
   function filtered() {
     const u = me(); const q = S.q.trim().toLowerCase();
     let list = liveThreads();
@@ -295,7 +401,7 @@
   }
 
   /* ================================================================ *
-   * МОСТ СИНХРОНИЗАЦИИ: форум-задания ⇄ задачи чата
+   * МОСТ СИНХРОНИЗАЦИИ + ОБЩИЕ ВЛОЖЕНИЯ
    * ================================================================ */
   let _syncBusy = false, _syncT = null;
   const _decoHits = new Map();
@@ -339,36 +445,40 @@
     const id = msgAuthorId(m);
     return id ? uname(id) : tr("Участник", "A’zo");
   }
+  function guessKind(url, mime) {
+    if (String(mime || "").startsWith("image/")) return "image";
+    if (/\.(png|jpe?g|webp|gif|bmp|avif|heic)(\?|#|$)/i.test(String(url || ""))) return "image";
+    if (/\/media\/|\/img\?|googleusercontent|drive\.google/i.test(String(url || "")) && !/\.(pdf|docx?|xlsx?|pptx?|txt|csv)(\?|#|$)/i.test(String(url || ""))) return "image";
+    return "file";
+  }
   function normAtt(a, fallbackKind) {
     if (!a) return null;
-    const url = typeof a === "string" ? a : a.url;
-    if (!url || !/^https?:\/\//i.test(String(url))) return null;
-    const mime = String((typeof a === "object" && a.mime) || "");
-    const kind = (typeof a === "object" && a.kind) || fallbackKind || (mime.startsWith("image/") ? "image" : "file");
-    return {
-      id: String((typeof a === "object" && a.id) || uid("a")),
-      name: String((typeof a === "object" && a.name) || (kind === "image" ? tr("Изображение", "Rasm") : tr("Файл", "Fayl"))).slice(0, 180),
-      mime: mime.slice(0, 120),
-      size: Number((typeof a === "object" && a.size) || 0),
-      url: String(url),
-      kind: kind === "image" ? "image" : "file"
-    };
+    const url = typeof a === "string" ? a : (a.url || a.href || a.link);
+    if (!url || !isHttpUrl(url)) return null;
+    const mime = String((typeof a === "object" && (a.mime || a.type)) || "");
+    const kind = (typeof a === "object" && a.kind === "image") ? "image" : (fallbackKind || guessKind(url, mime));
+    const name = String((typeof a === "object" && (a.name || a.fileName || a.title)) || (kind === "image" ? tr("Изображение", "Rasm") : tr("Файл", "Fayl"))).slice(0, 180);
+    const size = Number((typeof a === "object" && (a.size || a.bytes)) || 0);
+    const id = String((typeof a === "object" && a.id) || "") || ("a_" + fnv(String(url)).slice(0, 16));
+    return { id, name, mime: mime.slice(0, 120), size, url: String(url), kind: kind === "image" ? "image" : "file" };
   }
   function attsFromChatMsg(m) {
+    if (!m) return [];
     const out = [];
     const add = (a, kind) => { const n = normAtt(a, kind); if (n && !out.some(x => x.url === n.url)) out.push(n); };
-    if (Array.isArray(m.attachments)) m.attachments.forEach(a => add(a));
+    ["attachments", "files", "media", "uploads", "uploadedFiles"].forEach(k => { if (Array.isArray(m[k])) m[k].forEach(a => add(a)); });
     if (Array.isArray(m.images)) m.images.forEach(a => add(a, "image"));
-    if (Array.isArray(m.files)) m.files.forEach(a => add(a, "file"));
-    if (m.image) add(m.image, "image");
-    if (m.file) add(m.file, "file");
+    ["attachment", "file", "upload"].forEach(k => { if (m[k]) add(m[k]); });
+    ["image", "photo", "imageUrl", "photoUrl", "imageSrc"].forEach(k => { if (m[k]) add(m[k], "image"); });
+    ["fileUrl", "fileLink", "documentUrl"].forEach(k => { if (m[k]) add(m[k], "file"); });
     return out.slice(0, MAX_ATT);
   }
   function setMsgAtts(m, list) {
     const atts = list.map(a => Object.assign({}, a));
     m.attachments = atts;
     m.images = atts.filter(a => a.kind === "image").map(a => a.url);
-    m.files = atts.filter(a => a.kind !== "image").map(a => ({ name: a.name, url: a.url, size: a.size, mime: a.mime }));
+    m.files = atts.filter(a => a.kind !== "image").map(a => ({ id: a.id, name: a.name, url: a.url, size: a.size, mime: a.mime }));
+    if (atts.length) { m.image = atts.find(a => a.kind === "image") ? atts.find(a => a.kind === "image").url : ""; }
   }
   function fillAuthorFields(m, authorId) {
     const u = userById(authorId) || {};
@@ -389,6 +499,77 @@
     fillAuthorFields(m, p.authorId);
     setMsgAtts(m, attsOf(p));
     return m;
+  }
+  function collectDataUrlAtts(m) {
+    const out = [];
+    const push = (v, kind, name) => { if (isDataUrl(v)) out.push({ dataUrl: v, kind: kind || guessKind("", (String(v).match(/^data:([^;]+)/) || [])[1]), name: name || "" }); };
+    ["attachments", "files", "media", "images", "uploads"].forEach(k => {
+      if (Array.isArray(m[k])) m[k].forEach(a => {
+        if (typeof a === "string") push(a, k === "images" ? "image" : "");
+        else if (a && typeof a === "object") push(a.dataUrl || a.data || a.base64, a.kind, a.name || a.fileName);
+      });
+    });
+    ["attachment", "file", "image", "photo"].forEach(k => {
+      const a = m[k];
+      if (typeof a === "string") push(a, (k === "image" || k === "photo") ? "image" : "");
+      else if (a && typeof a === "object") push(a.dataUrl || a.data || a.base64, a.kind, a.name || a.fileName);
+    });
+    if (isDataUrl(m.dataUrl)) push(m.dataUrl, "");
+    return out;
+  }
+  async function promoteDataUrl(entry) {
+    const hash = await hashOf(entry.dataUrl);
+    const hit = ledgerGet(hash);
+    if (hit) { markReuse(hit); return { id: attIdFor(hash), name: hit.name, mime: hit.mime, size: hit.size, url: hit.url, kind: hit.kind }; }
+    const mime = (entry.dataUrl.match(/^data:([^;]+)/) || [])[1] || "";
+    const isImg = entry.kind === "image" || mime.startsWith("image/");
+    const size = Math.round((entry.dataUrl.length - entry.dataUrl.indexOf(",") - 1) * 0.75);
+    const name = entry.name || (isImg ? "photo.jpg" : "file.bin");
+    const endpoint = isImg ? "/upload" : "/upload-file";
+    const body = isImg ? { dataUrl: entry.dataUrl, folder: "forum" } : { dataUrl: entry.dataUrl, folder: "forum", fileName: name };
+    const res = await fetch(workerBase() + endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const j = await res.json();
+    if (!j || !j.ok || !j.url) throw new Error("UPLOAD_FAILED");
+    const rec = { url: j.url, key: j.key || "", name: j.name || name, mime: j.mime || mime, size: Number(j.size) || size, kind: isImg ? "image" : "file" };
+    ledgerPut(hash, rec);
+    return { id: attIdFor(hash), name: rec.name, mime: rec.mime, size: rec.size, url: rec.url, kind: rec.kind };
+  }
+  async function promoteChatDataUrls(limit) {
+    let changed = false, done = 0;
+    const cap = limit || 4;
+    for (const ct of chatTasks()) {
+      if (!ct || done >= cap) continue;
+      const box = chatBox(ct);
+      for (const m of box.arr) {
+        if (!m || done >= cap) continue;
+        const pending = collectDataUrlAtts(m);
+        if (!pending.length) continue;
+        const current = attsFromChatMsg(m);
+        for (const p of pending) {
+          if (done >= cap) break;
+          try {
+            const att = await promoteDataUrl(p);
+            if (!current.some(x => x.url === att.url)) current.push(att);
+            done++; changed = true;
+          } catch (_) {}
+        }
+        setMsgAtts(m, current.slice(0, MAX_ATT));
+        ["attachments", "files", "media", "images", "uploads"].forEach(k => {
+          if (Array.isArray(m[k])) m[k] = m[k].filter(a => {
+            const v = typeof a === "string" ? a : (a && (a.dataUrl || a.data || a.base64));
+            return !isDataUrl(v);
+          });
+        });
+        ["attachment", "file", "image", "photo", "dataUrl"].forEach(k => {
+          const a = m[k];
+          const v = typeof a === "string" ? a : (a && (a.dataUrl || a.data || a.base64));
+          if (isDataUrl(v)) delete m[k];
+        });
+        m.editedAt = Date.now();
+      }
+    }
+    if (changed) saveChat();
+    return changed;
   }
   function forumSig(t) {
     const k = t.task || {};
@@ -441,7 +622,6 @@
     }
     return { ct, created: false };
   }
-
   function scheduleSync(delay) {
     if (_syncT) clearTimeout(_syncT);
     _syncT = setTimeout(() => { _syncT = null; syncWithChat(); }, delay || 700);
@@ -455,7 +635,8 @@
     let chatDirty = false;
     const ops = [];
     try {
-      /* ---- 1._forum → chat + двусторонние сообщения/правки ---- */
+      try { if (await promoteChatDataUrls(4)) chatDirty = true; } catch (_) {}
+
       liveThreads().filter(t => t.kind === "task" && t.task).forEach(t => {
         const { ct, created } = ensureChatTask(t);
         if (created) chatDirty = true;
@@ -467,18 +648,15 @@
         if (source === "forum") { if (applyForumToChat(t, ct)) chatDirty = true; }
         else if (source === "chat") {
           const patch = { title: ct.title, task: taskFromChat(ct) };
-          ops.push({
-            op: "updateThread", payload: { id: t.id, patch },
-            opt: () => { t.title = patch.title; t.task = patch.task; t.updatedAt = Number(ct.updatedAt || Date.now()); }
-          });
+          ops.push({ op: "updateThread", payload: { id: t.id, patch }, opt: () => { t.title = patch.title; t.task = patch.task; t.updatedAt = Number(ct.updatedAt || Date.now()); } });
         }
-        SIGS[t.id] = { fs: source === "chat" ? chatSig({ title: ct.title, task: taskFromChat(ct), updatedAt: t.updatedAt }) : fs, cs: source === "forum" ? forumSig({ title: t.title, task: t.task }) : cs };
+        SIGS[t.id] = { fs: source === "chat" ? forumSig({ title: ct.title, task: taskFromChat(ct), updatedAt: t.updatedAt }) : fs, cs: source === "forum" ? chatSig(ct) : cs };
 
         const box = chatBox(ct);
         const arr = box.arr;
-        const posts = postsOf(t.id);
 
-        posts.forEach(p => {
+        /* ветка → чат: те же объекты вложений, без повторной загрузки */
+        postsOf(t.id).forEach(p => {
           let m = arr.find(x => x && x.forumPostId === p.id);
           if (!m && LINKS.p2c[p.id]) m = arr.find(x => x && x.id === LINKS.p2c[p.id]);
           if (!m) { m = makeChatMsg(p, t, ct); box.push(m); chatDirty = true; }
@@ -490,13 +668,13 @@
             if (pEdited >= mEdited && normTxt(msgText(m)) !== normTxt(p.body)) {
               m.text = p.body || ""; m.body = p.body || ""; m.message = p.body || ""; m.editedAt = pEdited; chatDirty = true;
             }
-            if (pEdited >= mEdited && JSON.stringify(attsOf(p)) !== JSON.stringify(attsFromChatMsg(m))) {
-              setMsgAtts(m, attsOf(p)); chatDirty = true;
-            }
+            if (pEdited >= mEdited && attSig(attsOf(p)) !== attSig(attsFromChatMsg(m))) { setMsgAtts(m, attsOf(p)); chatDirty = true; }
+            else if (!attsFromChatMsg(m).length && attsOf(p).length) { setMsgAtts(m, attsOf(p)); chatDirty = true; }
           }
           LINKS.p2c[p.id] = m.id; LINKS.c2p[m.id] = p.id;
         });
 
+        /* чат → ветка */
         arr.slice().forEach(m => {
           if (!m) return;
           if (m.deleted) { box.remove(m.id); chatDirty = true; return; }
@@ -512,7 +690,7 @@
             };
             ops.push({ op: "createPost", payload: { post }, opt: () => { DB.posts.push(post); t.updatedAt = Math.max(Number(t.updatedAt || 0), post.createdAt); } });
             m.forumPostId = id;
-            if (!m.authorName) { fillAuthorFields(m, post.authorId); }
+            if (!m.authorName) fillAuthorFields(m, post.authorId);
             LINKS.c2p[m.id] = id; LINKS.p2c[id] = m.id; chatDirty = true;
             return;
           }
@@ -522,8 +700,12 @@
           if (p.deleted) { box.remove(m.id); chatDirty = true; return; }
           const mEdited = Number(m.editedAt || 0), pEdited = Number(p.editedAt || 0);
           const mt = msgText(m).trim(), ma = attsFromChatMsg(m);
-          if (mEdited > pEdited && (normTxt(mt) !== normTxt(p.body) || JSON.stringify(ma) !== JSON.stringify(attsOf(p)))) {
-            ops.push({ op: "updatePost", payload: { id: p.id, body: mt, attachments: ma }, opt: () => { p.body = mt; p.attachments = ma; p.editedAt = mEdited; } });
+          const textDiff = normTxt(mt) !== normTxt(p.body);
+          const attDiff = attSig(ma) !== attSig(attsOf(p));
+          if ((mEdited > pEdited && (textDiff || attDiff)) || (attDiff && ma.length > attsOf(p).length)) {
+            ops.push({ op: "updatePost", payload: { id: p.id, body: mt, attachments: ma }, opt: () => { p.body = mt; p.attachments = ma; p.editedAt = Math.max(mEdited, Date.now()); } });
+          } else if (attDiff && attsOf(p).length > ma.length && pEdited > mEdited) {
+            setMsgAtts(m, attsOf(p)); chatDirty = true;
           }
         });
 
@@ -535,13 +717,10 @@
           const p = DB.posts.find(x => x && x.id === pid && x.threadId === t.id);
           if (!p || p.deleted) return;
           const mid = LINKS.p2c[pid];
-          if (!arr.some(x => x && x.id === mid)) {
-            ops.push({ op: "deletePost", payload: { id: pid }, opt: () => { p.deleted = true; p.deletedAt = Date.now(); } });
-          }
+          if (!arr.some(x => x && x.id === mid)) ops.push({ op: "deletePost", payload: { id: pid }, opt: () => { p.deleted = true; p.deletedAt = Date.now(); } });
         });
       });
 
-      /* ---- 2. задачи, созданные в чате → ветки форума ---- */
       let created = 0;
       chatTasks().forEach(ct => {
         if (!ct || !ct.id || ct.deleted) return;
@@ -552,7 +731,8 @@
           id: tid, catId: "tasks", kind: "task", title: ct.title || tr("Задача из чата", "Çatdan vazifa"),
           body: String(ct.description || ct.body || ct.title || ""), authorId: ct.authorId || u.id,
           createdAt: Number(ct.createdAt || Date.now()), updatedAt: Number(ct.updatedAt || ct.createdAt || Date.now()),
-          pinned: false, locked: false, likes: [], views: 0, tags: [], answerPostId: "", deleted: false, attachments: [],
+          pinned: false, locked: false, likes: [], views: 0, tags: [], answerPostId: "", deleted: false,
+          attachments: attsFromChatMsg(ct),
           task: taskFromChat(ct)
         };
         ops.push({ op: "createThread", payload: { thread: th }, opt: () => { DB.threads.unshift(th); } });
@@ -569,7 +749,7 @@
     } finally { _syncBusy = false; }
   }
 
-  /* ---------------- декорирование чата: автор + медиа ---------------- */
+  /* ---------------- декорирование чата ---------------- */
   function ensureChatStyles() {
     if (document.getElementById(CHAT_STYLE_ID)) return;
     const s = document.createElement("style");
@@ -604,7 +784,6 @@
 .pf-cm-t{font-size:10.5px;font-weight:600;color:var(--text-muted,#6b7280)}
 .pf-cm-tag{display:inline-flex;align-items:center;height:17px;padding:0 6px;border-radius:999px;font-size:9px;font-weight:800;background:rgba(var(--accent-rgb,255,107,61),.12);color:var(--accent,#ff6b3d)}
 .pf-cm-x{font-size:12.5px;line-height:1.5;color:var(--text,#171432);white-space:pre-wrap;word-break:break-word}
-.pf-cm-empty{font-size:12px;font-weight:600;color:var(--text-muted,#6b7280);text-align:center;padding:10px}
 .pf-lightbox-lite{position:fixed;inset:0;z-index:2500;display:none;align-items:center;justify-content:center;background:rgba(6,4,16,.92);padding:24px}
 .pf-lightbox-lite.on{display:flex}
 .pf-lightbox-lite img{max-width:92%;max-height:84%;object-fit:contain;border-radius:12px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
@@ -672,18 +851,20 @@
       const name = msgAuthorName(hit.m);
       const atts = attsFromChatMsg(hit.m);
       if (!node.querySelector(".pf-msg-author") && !normTxt(node.textContent).includes(name)) {
-        const uid0 = msgAuthorId(hit.m);
+        const aid = msgAuthorId(hit.m);
         const head = document.createElement("div");
         head.className = "pf-msg-author";
-        head.innerHTML = `<span class="pf-ma-av">${uphoto(uid0) ? `<img src="${esc(uphoto(uid0))}" alt="">` : esc(initials(name))}</span>
+        head.innerHTML = `<span class="pf-ma-av">${uphoto(aid) ? `<img src="${esc(uphoto(aid))}" alt="">` : esc(initials(name))}</span>
           <span class="pf-ma-n">${esc(name)}</span>
           <span class="pf-ma-t">${esc(ago(msgTs(hit.m)))}</span>
-          ${hit.m.origin === "forum" || hit.m.forumPostId ? `<span class="pf-ma-b">${IC.forum}${esc(tr("форум", "forum"))}</span>` : ""}`;
+          ${hit.m.forumPostId ? `<span class="pf-ma-b">${IC.forum}${esc(tr("форум", "forum"))}</span>` : ""}`;
         node.insertBefore(head, node.firstChild);
       }
-      if (atts.length && !node.querySelector(".pf-msg-media")) {
+      const already = Array.from(node.querySelectorAll("img")).map(i => i.src);
+      const missing = atts.filter(a => a.kind === "image" ? !already.some(s => s === a.url) : !node.querySelector(`a[href="${a.url}"]`));
+      if (missing.length && !node.querySelector(".pf-msg-media")) {
         const wrap = document.createElement("div");
-        wrap.innerHTML = mediaHtml(atts, "pf-msg-media");
+        wrap.innerHTML = mediaHtml(missing, "pf-msg-media");
         const gal = wrap.firstElementChild;
         if (gal) {
           node.appendChild(gal);
@@ -695,10 +876,7 @@
         const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT, null);
         const kill = [];
         let n;
-        while ((n = walker.nextNode())) {
-          const v = String(n.nodeValue || "");
-          if (urls.some(u => v.includes(u))) kill.push(n);
-        }
+        while ((n = walker.nextNode())) { const v = String(n.nodeValue || ""); if (urls.some(u => v.includes(u))) kill.push(n); }
         kill.forEach(n => {
           let v = String(n.nodeValue || "");
           urls.forEach(u => { v = v.split(u).join(""); });
@@ -727,12 +905,9 @@
     if (!arr.length) { if (old) old.remove(); return; }
     if ((_decoHits.get(ct.id) || 0) >= arr.length) { if (old) old.remove(); return; }
     let panel = old;
-    if (!panel) {
-      panel = document.createElement("div");
-      panel.id = "pfChatMirror"; panel.className = "pf-cmirror";
-      host.appendChild(panel);
-    } else if (panel.parentElement !== host) host.appendChild(panel);
-    const sig = arr.map(m => `${m.id}:${msgText(m).length}:${m.editedAt || 0}:${attsFromChatMsg(m).length}`).join("|") + "|" + (isOz() ? "oz" : "ru");
+    if (!panel) { panel = document.createElement("div"); panel.id = "pfChatMirror"; panel.className = "pf-cmirror"; host.appendChild(panel); }
+    else if (panel.parentElement !== host) host.appendChild(panel);
+    const sig = arr.map(m => `${m.id}:${msgText(m).length}:${m.editedAt || 0}:${attsFromChatMsg(m).map(a => a.url).join(",")}`).join("|") + "|" + (isOz() ? "oz" : "ru");
     if (panel.dataset.sig === sig) return;
     panel.dataset.sig = sig;
     panel.innerHTML = `<div class="pf-cmirror-h">
@@ -761,7 +936,7 @@
     decoT = setTimeout(() => { decoT = null; try { decorateChatDom(); } catch (_) {} }, delay || 200);
   }
 
-  /* ---------------- attachments ---------------- */
+  /* ---------------- attachments (forum side) ---------------- */
   function fileToDataUrl(file) {
     return new Promise((res, rej) => {
       const r = new FileReader();
@@ -802,10 +977,10 @@
         mime = "image/jpeg"; name = name.replace(/\.[^.]+$/, "") + ".jpg";
         size = Math.round((dataUrl.length - dataUrl.indexOf(",") - 1) * 0.75);
       }
-      if (typeof window.uploadImageToR2 === "function") {
-        try { const u2 = await window.uploadImageToR2(dataUrl, "forum"); if (u2) return { id: uid("a"), name, mime, size, url: u2, kind: "image" }; } catch (_) {}
-      }
     }
+    const hash = await hashOf(dataUrl);
+    const hit = ledgerGet(hash);
+    if (hit) { markReuse(hit); return { id: attIdFor(hash), name: hit.name, mime: hit.mime, size: hit.size, url: hit.url, kind: hit.kind }; }
     const endpoint = isImg ? "/upload" : "/upload-file";
     const body = isImg ? { dataUrl, folder: "forum" } : { dataUrl, folder: "forum", fileName: name };
     const ctrl = new AbortController();
@@ -816,7 +991,9 @@
       j = await res.json();
     } finally { clearTimeout(timer); }
     if (!j || !j.ok || !j.url) throw new Error((j && j.error) || tr("Не удалось загрузить файл", "Faylni yuklab bölmadi"));
-    return { id: uid("a"), name: j.name || name, mime: j.mime || mime, size: j.size || size, url: j.url, kind: isImg ? "image" : "file" };
+    const rec = { url: j.url, key: j.key || "", name: j.name || name, mime: j.mime || mime, size: Number(j.size) || size, kind: isImg ? "image" : "file" };
+    ledgerPut(hash, rec);
+    return { id: attIdFor(hash), name: rec.name, mime: rec.mime, size: rec.size, url: rec.url, kind: rec.kind };
   }
   async function addFiles(files, list, rerender) {
     const arr = Array.from(files || []).filter(Boolean);
@@ -825,8 +1002,11 @@
     if (room <= 0) { toast(tr(`Максимум ${MAX_ATT} вложений`, `Eng köpi ${MAX_ATT} fayl`)); return; }
     for (const f of arr.slice(0, room)) {
       S.uploading++; rerender();
-      try { list.push(await uploadOne(f)); sound("save"); }
-      catch (e) { toast(`${esc(f.name)}: ${esc(e && e.message || "error")}`); }
+      try {
+        const att = await uploadOne(f);
+        if (!list.some(x => x.url === att.url)) list.push(att);
+        sound("save");
+      } catch (e) { toast(`${esc(f.name)}: ${esc(e && e.message || "error")}`); }
       finally { S.uploading--; rerender(); }
     }
   }
@@ -941,7 +1121,7 @@
     return api;
   }
 
-  /* ---------------- cursor tooltip ---------------- */
+  /* ---------------- tooltip ---------------- */
   function tipEl() {
     let t = document.getElementById("pfTip");
     if (!t) { t = document.createElement("div"); t.id = "pfTip"; t.className = "pf-tip"; document.body.appendChild(t); }
@@ -991,7 +1171,7 @@ body.dark #${ROOT_ID}{background:rgba(5,3,14,.68)!important}
 #${ROOT_ID} .pf-mode.cloud{background:rgba(16,185,129,.13);color:#059669;border:1px solid rgba(16,185,129,.28)}
 #${ROOT_ID} .pf-mode.local{background:rgba(245,158,11,.15);color:#b45309;border:1px solid rgba(245,158,11,.3)}
 body.dark #${ROOT_ID} .pf-mode.cloud{color:#34d399} body.dark #${ROOT_ID} .pf-mode.local{color:#fcd34d}
-#${ROOT_ID} .pf-sync{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 8px;border-radius:999px;font-size:10px;font-weight:800;background:rgba(var(--ar),.1);color:var(--a);border:1px solid rgba(var(--ar),.24)}
+#${ROOT_ID} .pf-sync,#${ROOT_ID} .pf-reuse{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 8px;border-radius:999px;font-size:10px;font-weight:800;background:rgba(var(--ar),.1);color:var(--a);border:1px solid rgba(var(--ar),.24);font-variant-numeric:tabular-nums}
 #${ROOT_ID} .pf-hstat{margin-left:auto;display:flex;align-items:center;gap:8px}
 #${ROOT_ID} .pf-stat{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border-radius:999px;background:var(--sf2);border:1px solid var(--ln);font-size:11.5px;font-weight:800;color:var(--ink2);font-variant-numeric:tabular-nums}
 #${ROOT_ID} .pf-stat b{color:var(--ink)}
@@ -1185,15 +1365,11 @@ body.dark #${ROOT_ID} .pf-err{color:#fca5a5}
 }
 @media (prefers-reduced-motion:reduce){#${ROOT_ID} *{animation:none!important;transition:none!important}}
 .pf-top-btn{position:relative!important}
-.pf-top-btn.pf-standalone{width:40px;height:40px;flex:0 0 auto;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
-  border:1px solid var(--border,#e8eaf0);background:var(--surface,#fff);color:var(--text,#171432);cursor:pointer;padding:0;
-  transition:transform .16s,border-color .16s,box-shadow .2s,color .16s,background .16s}
+.pf-top-btn.pf-standalone{width:40px;height:40px;flex:0 0 auto;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--border,#e8eaf0);background:var(--surface,#fff);color:var(--text,#171432);cursor:pointer;padding:0;transition:transform .16s,border-color .16s,box-shadow .2s,color .16s,background .16s}
 .pf-top-btn.pf-standalone:hover{transform:translateY(-1px);border-color:rgba(var(--accent-rgb,255,107,61),.5);color:var(--accent,#ff6b3d);background:var(--surface-alt,#f5f6fa);box-shadow:0 8px 18px rgba(var(--accent-rgb,255,107,61),.18)}
 .pf-top-btn .pf-badge{position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--accent,#ff6b3d);color:#fff;font-size:9.5px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;border:2px solid var(--surface,#fff);font-variant-numeric:tabular-nums;pointer-events:none}
 .pf-top-btn .pf-badge.off{display:none}
-.pf-tip{position:fixed;z-index:2400;pointer-events:none;padding:6px 10px;border-radius:9px;background:var(--text,#171432);color:var(--surface,#fff);
-  font-family:'Onest','Manrope',system-ui,sans-serif;font-size:11.5px;font-weight:700;white-space:nowrap;box-shadow:0 10px 26px rgba(10,6,26,.32);
-  opacity:0;transform:translateY(4px);transition:opacity .14s ease,transform .14s ease;left:0;top:0}
+.pf-tip{position:fixed;z-index:2400;pointer-events:none;padding:6px 10px;border-radius:9px;background:var(--text,#171432);color:var(--surface,#fff);font-family:'Onest','Manrope',system-ui,sans-serif;font-size:11.5px;font-weight:700;white-space:nowrap;box-shadow:0 10px 26px rgba(10,6,26,.32);opacity:0;transform:translateY(4px);transition:opacity .14s ease,transform .14s ease;left:0;top:0}
 .pf-tip.on{opacity:1;transform:none}
 body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border,#332b5c)}
 `;
@@ -1233,7 +1409,7 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
       const cls = String(info.donor.className || "").replace(/\bpf-top-btn\b|\bpf-standalone\b/g, "").trim();
       btn.className = (cls ? cls + " " : "") + "pf-top-btn";
       if (btn.parentElement !== info.row) {
-        const chip = Array.from(info.row.children).find(el => el !== btn && (el.textContent || "").includes(me().name || ""));
+        const chip = Array.from(info.row.children).find(el => el !== btn && (el.textContent || "").includes(me().name || "\u0000"));
         if (chip) info.row.insertBefore(btn, chip); else info.row.appendChild(btn);
       }
     } else {
@@ -1248,6 +1424,10 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
     const n = unreadCount();
     b.textContent = n > 99 ? "99+" : String(n);
     b.classList.toggle("off", n === 0);
+  }
+  function updateReuseChip() {
+    const el = root && root.querySelector("#pfReuse");
+    if (el) el.innerHTML = `${IC.recycle}<span>${REUSE_COUNT}</span>`;
   }
 
   /* ---------------- render ---------------- */
@@ -1397,7 +1577,6 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
     if (stBtn) stBtn.onclick = async () => {
       const next = t.task.status === "done" ? "active" : "done";
       await mutate("taskStatus", { id: t.id, status: next }, () => { t.task.status = next; t.updatedAt = Date.now(); });
-      SIGS[t.id] = { fs: forumSig(t), cs: chatSig(chatTaskById("task_" + t.id) || {}) }; saveSigs();
       scheduleSync(150); sound(next === "done" ? "save" : "tap");
     };
     box.querySelectorAll("[data-item]").forEach(b => b.onclick = async () => {
@@ -1435,7 +1614,7 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
       const liked = u && (p.likes || []).includes(u.id);
       const isAns = t.answerPostId === p.id;
       const q = p.replyTo ? DB.posts.find(x => x.id === p.replyTo) : null;
-      const fromChat = t.kind === "task" && !!LINKS.c2p && Object.keys(LINKS.c2p).some(k => LINKS.c2p[k] === p.id);
+      const fromChat = t.kind === "task" && Object.keys(LINKS.c2p).some(k => LINKS.c2p[k] === p.id);
       return `<div class="pf-post ${isAns ? "answer" : ""}" data-post="${esc(p.id)}">
         <div class="pf-av sm">${uphoto(p.authorId) ? `<img src="${esc(uphoto(p.authorId))}" alt="">` : esc(initials(uname(p.authorId)))}</div>
         <div style="flex:1;min-width:0">
@@ -1480,7 +1659,7 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
         <div class="pf-compose-l">
           <button type="button" class="pf-btn icon" id="pfAttach" title="${esc(tr("Прикрепить файл или изображение", "Fayl yoki rasm biriktiriş"))}">${IC.clip}</button>
           <input type="file" id="pfFile" multiple hidden accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv">
-          <span class="pf-hint">${esc(tr(`До ${MAX_ATT} файлов · фото 5 МБ · документы 15 МБ`, `${MAX_ATT} tagacha fayl · rasm 5 MB · hujjat 15 MB`))}</span>
+          <span class="pf-hint">${esc(tr("Один файл — одно хранение: дубликаты не загружаются", "Bitta fayl — bitta saqlaş: dublikatlar yuklanmaydi"))}</span>
         </div>
         <button type="button" class="pf-btn pri" id="pfSend" ${S.uploading ? "disabled" : ""}>${IC.send}${esc(tr("Отправить", "Yuboriş"))}</button>
       </div>`;
@@ -1513,8 +1692,7 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
       S.replyTo = null; S.postAtt = [];
       await mutate("createPost", { post: p }, () => { DB.posts.push(p); t.updatedAt = p.createdAt; });
       await syncWithChat();
-      render();
-      sound("save");
+      render(); sound("save");
       setTimeout(() => { const sc = root.querySelector("#pfThreadScroll"); if (sc) sc.scrollTop = sc.scrollHeight; }, 60);
     };
     box.querySelector("#pfSend").onclick = send;
@@ -1575,7 +1753,7 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
               <button type="button" data-kind="discussion" class="${draft.kind === "discussion" ? "on" : ""}">${IC.chat}${esc(tr("Обсуждение", "Muhokama"))}</button>
               <button type="button" data-kind="task" class="${draft.kind === "task" ? "on" : ""}">${IC.check}${esc(tr("Задание", "Vazifa"))}</button>
             </div>
-            ${draft.kind === "task" ? `<div class="pf-hint" style="margin-top:7px;display:flex;align-items:center;gap:6px">${IC.sync}${esc(tr("Авторы, сообщения, файлы и чек-лист синхронизируются с чатом задач в обе стороны", "Mualliflar, xabarlar, fayllar va çek-list vazifalar çati bilan ikki tomonlama sinxronlanadi"))}</div>` : ""}
+            ${draft.kind === "task" ? `<div class="pf-hint" style="margin-top:7px;display:flex;align-items:center;gap:6px">${IC.sync}${esc(tr("Файлы и картинки общие с чатом задачи — повторно не загружаются", "Fayl va rasmlar vazifa çati bilan umumiy — qayta yuklanmaydi"))}</div>` : ""}
           </div>
           <div class="pf-grid2">
             <div><span class="pf-lbl">${esc(tr("Раздел", "Bölim"))}</span><span id="pfCmCat"></span></div>
@@ -1726,13 +1904,8 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
     if (!root || root.classList.contains("off")) return;
     renderRail();
     const listWrap = root.querySelector("#pfListWrap"), threadWrap = root.querySelector("#pfThreadWrap");
-    if (S.view === "list") {
-      listWrap.style.display = "flex"; threadWrap.style.display = "none";
-      renderList();
-    } else {
-      listWrap.style.display = "none"; threadWrap.style.display = "flex";
-      renderThreadHead(); renderTaskPanel(); renderPosts(); renderCompose();
-    }
+    if (S.view === "list") { listWrap.style.display = "flex"; threadWrap.style.display = "none"; renderList(); }
+    else { listWrap.style.display = "none"; threadWrap.style.display = "flex"; renderThreadHead(); renderTaskPanel(); renderPosts(); renderCompose(); }
     const st1 = root.querySelector("#pfStatT"), st2 = root.querySelector("#pfStatP"), mode = root.querySelector("#pfMode"), sub = root.querySelector("#pfSub");
     if (st1) st1.textContent = liveThreads().length;
     if (st2) st2.textContent = DB.posts.filter(p => !p.deleted).length;
@@ -1740,8 +1913,8 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
       mode.className = "pf-mode " + (S.mode === "cloud" ? "cloud" : "local");
       mode.innerHTML = (S.mode === "cloud" ? IC.cloud : IC.disk) + esc(S.mode === "cloud" ? "Google Drive" : tr("Локально", "Mahalliy"));
     }
-    if (sub) sub.textContent = S.error || tr("Авторы, файлы и правки синхронны с чатом задач", "Mualliflar, fayllar va tahrirlar vazifalar çati bilan sinxron");
-    renderUndo(); updateBadge();
+    if (sub) sub.textContent = S.error || tr("Файлы общие для форума и чата — без дублей на сервере", "Fayllar forum va çat uçun umumiy — serversiz dublikatlarsiz");
+    updateReuseChip(); renderUndo(); updateBadge();
   }
   async function refresh(soft) {
     if (!soft) { S.loading = true; render(); }
@@ -1773,7 +1946,7 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
         <span class="pf-logo">${IC.forum}</span>
         <div style="min-width:0">
           <div class="pf-h1">${esc(tr("Форум портала", "Portal forumi"))}</div>
-          <div class="pf-h2"><span class="pf-mode cloud" id="pfMode"></span><span class="pf-sync">${IC.sync}${esc(tr("Полная синхронизация с чатом", "Çat bilan töliq sinxronizatsiya"))}</span><span id="pfSub"></span></div>
+          <div class="pf-h2"><span class="pf-mode cloud" id="pfMode"></span><span class="pf-sync">${IC.sync}${esc(tr("Синхронизация с чатом", "Çat bilan sinxronizatsiya"))}</span><span class="pf-reuse" id="pfReuse" title="${esc(tr("Файлов переиспользовано без повторной загрузки", "Qayta yuklamasdan qayta işlatilgan fayllar"))}"></span><span id="pfSub"></span></div>
         </div>
         <div class="pf-hstat">
           <span class="pf-stat">${IC.chat}<b id="pfStatT">0</b> ${esc(tr("тем", "mavzu"))}</span>
@@ -1861,21 +2034,20 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
   });
   window.addEventListener("resize", () => { closeSelects(); }, { passive: true });
 
-  /* ---------------- хуки ---------------- */
+  /* ---------------- hooks ---------------- */
   let bindT = null;
   function scheduleBind() { if (bindT) return; bindT = setTimeout(() => { bindT = null; try { injectTopButton(); } catch (_) {} }, 200); }
   if (typeof MutationObserver !== "undefined") {
     new MutationObserver(() => { scheduleBind(); scheduleDeco(260); }).observe(document.body, { childList: true, subtree: true });
   }
-
-  ["renderAllViews", "updateHeaderAndGreeting", "setLanguage", "renderDashboard", "renderChatDrawerBody", "renderTasksList", "renderTaskDiscussion", "openTaskDiscussion", "toggleChatDrawer"].forEach(fn => {
+  ["renderAllViews", "updateHeaderAndGreeting", "setLanguage", "renderDashboard", "renderChatDrawerBody", "renderTasksList", "renderTaskDiscussion", "openTaskDiscussion", "toggleChatDrawer", "sendTaskMessage", "sendTaskComment", "addTaskMessage"].forEach(fn => {
     const orig = window[fn];
     if (typeof orig !== "function" || orig.__pfWrapped) return;
     const w = function () {
       const r = orig.apply(this, arguments);
       try {
         scheduleBind();
-        if (!_syncBusy) scheduleSync(800);
+        if (!_syncBusy) scheduleSync(600);
         scheduleDeco(220);
         const b = document.getElementById("pfTopBtn");
         if (b) b.setAttribute("aria-label", tr("Форум портала", "Portal forumi"));
@@ -1889,13 +2061,11 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
     };
     w.__pfWrapped = true; window[fn] = w;
   });
-
   const origSave = window.saveState;
   if (typeof origSave === "function" && !origSave.__pfWrapped) {
-    const w = function () { const r = origSave.apply(this, arguments); try { if (!_syncBusy) scheduleSync(1000); } catch (_) {} return r; };
+    const w = function () { const r = origSave.apply(this, arguments); try { if (!_syncBusy) scheduleSync(900); } catch (_) {} return r; };
     w.__pfWrapped = true; window.saveState = w;
   }
-
   const origGS = window.renderGlobalSearchResults;
   if (typeof origGS === "function" && !origGS.__pfWrapped) {
     const w = function (q) {
@@ -1905,7 +2075,7 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
         box.innerHTML = `<div class="gs-group-title">${esc(tr("Форум", "Forum"))}</div>
           <div class="gs-item" onclick="closeModal('globalSearchModal'); window.openPortalForum();">
             <div><div class="gs-item-title">${esc(tr("Открыть форум портала", "Portal forumini oçiş"))}</div>
-            <div class="gs-item-sub">${esc(tr("Авторы, файлы и правки синхронны с чатом задач", "Mualliflar, fayllar va tahrirlar vazifalar çati bilan sinxron"))}</div></div>
+            <div class="gs-item-sub">${esc(tr("Общие файлы с чатом задач, без дублей", "Vazifalar çati bilan umumiy fayllar, dublikatlarsiz"))}</div></div>
             <span class="badge-pill">${esc(tr("Форум", "Forum"))}</span></div>`;
         return;
       }
@@ -1918,6 +2088,7 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
   window.closePortalForum = closeForum;
   window.syncForumWithChat = syncWithChat;
 
+  installFetchDedupe();
   ensureStyles();
   ensureChatStyles();
   loadLocal();
@@ -1929,6 +2100,6 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
     });
   }
   if (syncPollT) clearInterval(syncPollT);
-  syncPollT = setInterval(() => { if (!document.hidden && me()) { syncWithChat(); scheduleDeco(200); } }, 20000);
+  syncPollT = setInterval(() => { if (!document.hidden && me()) { syncWithChat(); scheduleDeco(200); } }, 15000);
   scheduleDeco(600);
 })();
