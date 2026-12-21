@@ -1,8 +1,10 @@
-// ==================== MYTUTORS · FORUM v2 (js/portal-forum.js) ====================
+// ==================== MYTUTORS · FORUM v3 (js/portal-forum.js) ====================
 // Замените файл целиком.
-// v2: круглая кнопка в шапке + подсказка у курсора; фирменные выпадающие списки;
-// вложения (изображения + документы) в темах и ответах: drag&drop, вставка из буфера,
-// превью, лайтбокс, загрузка в Cloudflare R2 через воркер портала.
+// v3:
+//  • исправлен скролл ветки (контейнер ветки теперь flex, а не block);
+//  • кнопка форума встаёт в тот же ряд, что и «поиск»/«обновить», и наследует их стиль;
+//  • двусторонняя синхронизация: ветки-задания ⇄ задачи чата (статус, чек-лист,
+//    исполнители, срок, сообщения), включая создание задач из чата в форуме.
 (function initPortalForum() {
   if (window.__pfLoaded) return;
   window.__pfLoaded = true;
@@ -10,6 +12,7 @@
   const ROOT_ID = "pfRoot";
   const STYLE_ID = "pfStyles";
   const LS_KEY = "mytutors_forum_local_v1_";
+  const LINK_KEY = "mytutors_forum_chat_links_v1";
   const API_CACHE = "mytutors_auth_keys_map_v1";
   const Z = 1840;
   const MAX_ATT = 6;
@@ -69,6 +72,10 @@
     try { if (typeof TELEGRAM_WORKER_URL === "string" && TELEGRAM_WORKER_URL.trim()) return TELEGRAM_WORKER_URL.trim().replace(/\/+$/, ""); } catch (_) {}
     return "https://mytutors-parser.lanigirodesigner.workers.dev";
   }
+  function saveChat() {
+    try { if (typeof saveState === "function") saveState(); } catch (_) {}
+    try { if (typeof syncChatHubToCloud === "function") syncChatHubToCloud(); } catch (_) {}
+  }
 
   const CATS = [
     { id: "general", ru: "Общий", oz: "Umumiy", c: "#ff6b3d", i: "chat" },
@@ -114,16 +121,19 @@
     refresh: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg>`,
     eye: `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6"/></svg>`,
     clip: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7l-6.5 6.5a1.5 1.5 0 0 0 3 3l6.5 -6.5a3 3 0 0 0 -6 -6l-6.5 6.5a4.5 4.5 0 0 0 9 9l6.5 -6.5"/></svg>`,
-    image: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M15 8h.01"/><path d="M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3z"/><path d="M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5"/><path d="M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3"/></svg>`,
     file: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z"/></svg>`,
     dl: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 11l5 5l5 -5"/><path d="M12 4v12"/></svg>`,
-    zoom: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/><path d="M10 7v6"/><path d="M7 10h6"/></svg>`
+    zoom: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/><path d="M10 7v6"/><path d="M7 10h6"/></svg>`,
+    sync: `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14l-4 -4l4 -4"/><path d="M5 10h11a4 4 0 1 1 0 8h-1"/></svg>`
   };
 
   /* ---------------- state ---------------- */
   const DB = { threads: [], posts: [], reads: {}, users: [], seq: 0 };
   const S = { view: "list", cat: "all", q: "", sort: "active", threadId: null, mode: "cloud", loading: false, error: "", replyTo: null, undo: null, postAtt: [], uploading: 0 };
-  let root = null, pollT = null, lastFocus = null, apiPromise = null, selApis = [], lbState = null;
+  let root = null, pollT = null, syncPollT = null, lastFocus = null, apiPromise = null, selApis = [], lbState = null, sortSel = null;
+  let LINKS = { p2c: {}, c2p: {} };
+  try { const l = JSON.parse(localStorage.getItem(LINK_KEY) || "null"); if (l && typeof l === "object") LINKS = { p2c: l.p2c || {}, c2p: l.c2p || {} }; } catch (_) {}
+  function saveLinks() { try { localStorage.setItem(LINK_KEY, JSON.stringify(LINKS)); } catch (_) {} }
 
   /* ---------------- API ---------------- */
   function token() {
@@ -193,26 +203,19 @@
     const T = o => Object.assign({ id: uid("t"), kind: "discussion", pinned: false, locked: false, likes: [], views: 0, deleted: false, tags: [], answerPostId: "", attachments: [] }, o);
     const P = o => Object.assign({ id: uid("p"), likes: [], deleted: false, editedAt: 0, replyTo: "", attachments: [] }, o);
     DB.threads = [
-      T({ catId: "general", title: tr("Добро пожаловать на форум портала", "Portal forumiga xuş kelibsiz"), body: tr("Здесь обсуждаем всё, что не помещается в чат: длинные разборы, инструкции, идеи. Ветки-задания дублируются в раздел «Задачи», поэтому ничего не теряется.", "Bu yerda çatga siğmaydigan hamma narsani muhokama qilamiz: uzun tahlillar, yöriqnomalar, ğoyalar. Vazifa-mavzular «Vazifalar» bölimida takrorlanadi."), authorId: pick(0), createdAt: now - 72 * H, updatedAt: now - 2 * H, pinned: true, views: 148, likes: [pick(1), pick(2), pick(3)] }),
-      T({ catId: "tasks", kind: "task", title: tr("Сверка паспортов группы BM-124", "BM-124 guruhi pasportlarini soluştiriş"), body: tr("Нужно проверить срок действия паспортов и внести данные в карточки. Дедлайн — конец недели.", "Pasportlarning amal qiliş muddatini tekşiriş va ma’lumotlarni kartalarga kiritiş kerak."), authorId: pick(1), createdAt: now - 30 * H, updatedAt: now - 3 * H, views: 64, task: { assignees: [pick(2), pick(3)], deadline: new Date(now + 3 * 86400000).toISOString().slice(0, 10), status: "active", items: [{ id: uid("i"), text: tr("Выгрузить список группы", "Guruh röyxatini yuklab oliş"), done: true, doneBy: pick(2), doneAt: now - 10 * H }, { id: uid("i"), text: tr("Проверить сроки паспортов", "Pasport muddatlarini tekşiriş"), done: false, doneBy: "", doneAt: 0 }, { id: uid("i"), text: tr("Обновить карточки", "Kartalarni yangilaş"), done: false, doneBy: "", doneAt: 0 }] } }),
-      T({ catId: "dorm", title: tr("Комната 304: график уборки на месяц", "304-xona: bir oylik tozalaş jadvali"), body: tr("Предлагаю закрепить график за каждой комнатой и повесить QR на дверь — студент отмечает уборку сам.", "Har bir xona uçun jadvalni biriktirişni va eshikka QR ilişni taklif qilaman."), authorId: pick(3), createdAt: now - 26 * H, updatedAt: now - 40 * 60000, views: 91, likes: [pick(0), pick(4)] }),
-      T({ catId: "study", title: tr("Как быстро закрывать пробелы в анкетах", "Anketalardagi böşliqlarni tez yopiş"), body: tr("Делюсь приёмом: фильтр «без фото» + массовое редактирование. 20 карточек за 15 минут.", "Usul bilan bölüşaman: «rasmsiz» filtri + ommaviy tahrirlaş. 15 daqiqada 20 karta."), authorId: pick(2), createdAt: now - 50 * H, updatedAt: now - 6 * H, views: 133, likes: [pick(0), pick(1), pick(4), pick(5)] }),
-      T({ catId: "tasks", kind: "task", title: tr("Подготовить отчёт по обходам за неделю", "Haftalik obxodlar hisobotini tayyorlaş"), body: tr("Собрать фото и заметки, выгрузить DOCX и приложить ссылку в эту ветку.", "Foto va qaydlarni yiğiş, DOCX yuklab oliş va havolani şu mavzuga qöşiş."), authorId: pick(0), createdAt: now - 20 * H, updatedAt: now - 20 * H, views: 37, task: { assignees: [pick(4)], deadline: new Date(now + 86400000).toISOString().slice(0, 10), status: "active", items: [{ id: uid("i"), text: tr("Собрать фото обходов", "Obxod rasmlarini yiğiş"), done: false, doneBy: "", doneAt: 0 }, { id: uid("i"), text: tr("Выгрузить DOCX", "DOCX yuklab oliş"), done: false, doneBy: "", doneAt: 0 }] } }),
-      T({ catId: "ideas", title: tr("Идея: доска «спасибо» между тюторами", "Ğoya: tyutorlar orasida «rahmat» taxtasi"), body: tr("Короткие благодарности коллегам прямо на дашборде.", "Hamkasblarga qisqa minnatdorçiliklar toğridan-toğri boshqaruv panelida."), authorId: pick(5), createdAt: now - 12 * H, updatedAt: now - 5 * H, views: 58, likes: [pick(1)] })
+      T({ catId: "general", title: tr("Добро пожаловать на форум портала", "Portal forumiga xuş kelibsiz"), body: tr("Здесь обсуждаем всё, что не помещается в чат. Ветки-задания синхронизированы с разделом «Задачи».", "Bu yerda çatga siğmaydigan hamma narsani muhokama qilamiz. Vazifa-mavzular «Vazifalar» bölimi bilan sinxronlangan."), authorId: pick(0), createdAt: now - 72 * H, updatedAt: now - 2 * H, pinned: true, views: 148, likes: [pick(1), pick(2)] }),
+      T({ catId: "tasks", kind: "task", title: tr("Сверка паспортов группы BM-124", "BM-124 guruhi pasportlarini soluştiriş"), body: tr("Проверить сроки паспортов и внести данные в карточки.", "Pasport muddatlarini tekşiriş va kartalarga kiritiş."), authorId: pick(1), createdAt: now - 30 * H, updatedAt: now - 3 * H, views: 64, task: { assignees: [pick(2)], deadline: new Date(now + 3 * 86400000).toISOString().slice(0, 10), status: "active", items: [{ id: uid("i"), text: tr("Выгрузить список группы", "Guruh röyxatini yuklab oliş"), done: true, doneBy: pick(2), doneAt: now - 10 * H }, { id: uid("i"), text: tr("Проверить сроки", "Muddatlarni tekşiriş"), done: false, doneBy: "", doneAt: 0 }] } }),
+      T({ catId: "dorm", title: tr("Комната 304: график уборки", "304-xona: tozalaş jadvali"), body: tr("Предлагаю закрепить график за каждой комнатой и повесить QR на дверь.", "Har bir xona uçun jadvalni biriktiriş va eshikka QR ilişni taklif qilaman."), authorId: pick(3), createdAt: now - 26 * H, updatedAt: now - 40 * 60000, views: 91, likes: [pick(0)] }),
+      T({ catId: "study", title: tr("Как быстро закрывать пробелы в анкетах", "Anketalardagi böşliqlarni tez yopiş"), body: tr("Фильтр «без фото» + массовое редактирование: 20 карточек за 15 минут.", "«Rasmsiz» filtri + ommaviy tahrirlaş: 15 daqiqada 20 karta."), authorId: pick(2), createdAt: now - 50 * H, updatedAt: now - 6 * H, views: 133, likes: [pick(0), pick(1)] })
     ];
-    const t0 = DB.threads[0].id, t2 = DB.threads[2].id, t3 = DB.threads[3].id, t1 = DB.threads[1].id;
+    const t0 = DB.threads[0].id, t2 = DB.threads[2].id, t3 = DB.threads[3].id;
     DB.posts = [
-      P({ threadId: t0, authorId: pick(1), body: tr("Отлично! Наконец-то место для длинных обсуждений.", "Ajoyib! Nihoyat uzun muhokamalar uçun joy paydo böldi."), createdAt: now - 60 * H, likes: [pick(0), pick(2)] }),
-      P({ threadId: t0, authorId: pick(4), body: tr("Подсказка: ветку-задание можно закрыть, когда чек-лист выполнен полностью.", "Maslahat: çek-list töliq bajarilganda vazifa-mavzuni yopiş mumkin."), createdAt: now - 2 * H, likes: [pick(0)] }),
-      P({ threadId: t2, authorId: pick(0), body: tr("QR — хорошая идея. Начнём с третьего этажа как пилот.", "QR — yaxşi ğoya. Uçinçi qavatdan pilot sifatida boşlaymiz."), createdAt: now - 20 * H, likes: [pick(3)] }),
-      P({ threadId: t2, authorId: pick(5), body: tr("Могу подготовить шаблон графика на неделю.", "Haftalik jadval şablonini tayyorlab bera olaman."), createdAt: now - 40 * 60000 }),
-      P({ threadId: t3, authorId: pick(1), body: tr("Подтверждаю: фильтр + массовое редактирование экономят часы.", "Tasdiqlayman: filtr + ommaviy tahrirlaş soatlarni tejaydi."), createdAt: now - 44 * H, likes: [pick(2), pick(0)] }),
-      P({ threadId: t3, authorId: pick(3), body: tr("А как быть с фото 3×4? Обрезка автоматом?", "3×4 rasmlar bilan nima qiliş kerak? Avtomatik kesiladimi?"), createdAt: now - 10 * H }),
-      P({ threadId: t3, authorId: pick(2), body: tr("Да, при импорте из Google Forms фото режется 3×4 и уходит в R2.", "Ha, Google Forms dan importda rasm 3×4 kesilib R2 ga boradi."), createdAt: now - 6 * H, likes: [pick(3), pick(1), pick(0)] }),
-      P({ threadId: t1, authorId: pick(2), body: tr("Список группы выгрузил, приступаю к срокам.", "Guruh röyxatini yukladim, muddatlarga ötyapman."), createdAt: now - 9 * H }),
-      P({ threadId: t1, authorId: pick(1), body: tr("Спасибо! Отметь пункт в чек-листе, чтобы прогресс был виден.", "Rahmat! Progress körinişi uçun çek-listdagi bandni belgilang."), createdAt: now - 3 * H })
+      P({ threadId: t0, authorId: pick(1), body: tr("Отлично! Наконец-то место для длинных обсуждений.", "Ajoyib! Nihoyat uzun muhokamalar uçun joy."), createdAt: now - 60 * H, likes: [pick(0)] }),
+      P({ threadId: t2, authorId: pick(0), body: tr("QR — хорошая идея. Начнём с третьего этажа.", "QR — yaxşi ğoya. Uçinçi qavatdan boşlaymiz."), createdAt: now - 20 * H }),
+      P({ threadId: t3, authorId: pick(3), body: tr("А как быть с фото 3×4?", "3×4 rasmlar bilan nima qiliş kerak?"), createdAt: now - 10 * H }),
+      P({ threadId: t3, authorId: pick(2), body: tr("При импорте фото режется 3×4 и уходит в R2.", "Importda rasm 3×4 kesilib R2 ga boradi."), createdAt: now - 6 * H, likes: [pick(3)] })
     ];
-    DB.threads[3].answerPostId = DB.posts[6].id;
+    DB.threads[3].answerPostId = DB.posts[3].id;
     DB.reads = {}; DB.seq = DB.threads.length + DB.posts.length;
     saveLocal();
   }
@@ -250,20 +253,23 @@
   }
 
   /* ---------------- mutations ---------------- */
-  async function mutate(op, payload, optimistic) {
+  async function mutate(op, payload, optimistic, quiet) {
     const backup = { threads: JSON.stringify(DB.threads), posts: JSON.stringify(DB.posts), reads: JSON.stringify(DB.reads) };
-    if (optimistic) { try { optimistic(); } catch (_) {} render(); }
+    if (optimistic) { try { optimistic(); } catch (_) {} if (!quiet) render(); }
     try {
       const j = await call("forum_mutate", { op, payload });
       adopt(j); S.mode = "cloud"; S.error = "";
-      render(); updateBadge();
+      if (!quiet) render();
+      updateBadge();
       return true;
     } catch (e) {
       DB.threads = JSON.parse(backup.threads); DB.posts = JSON.parse(backup.posts); DB.reads = JSON.parse(backup.reads);
       S.mode = "local";
       S.error = tr("Облако недоступно — работаем локально", "Bulut mavjud emas — mahalliy işlaymiz");
       try { optimistic && optimistic(); } catch (_) {}
-      DB.seq++; saveLocal(); render(); updateBadge();
+      DB.seq++; saveLocal();
+      if (!quiet) render();
+      updateBadge();
       return true;
     }
   }
@@ -280,24 +286,155 @@
     bar.innerHTML = `<span>${esc(S.undo.label)}</span><button type="button" id="pfUndoBtn">${esc(tr("Отменить", "Bekor qiliş"))}</button>`;
     bar.querySelector("#pfUndoBtn").onclick = () => { const f = S.undo.fn; S.undo = null; renderUndo(); f(); sound("tap"); };
   }
-  function syncChatTask(t) {
+
+  /* ================================================================ *
+   * ДВУСТОРОННЯЯ СИНХРОНИЗАЦИЯ: форум-задания ⇄ задачи чата
+   * ================================================================ */
+  let _syncBusy = false, _syncT = null;
+  function chatTasks() { const s = st(); if (!Array.isArray(s.tasks)) s.tasks = []; return s.tasks; }
+  function chatTaskById(id) { return chatTasks().find(x => x && x.id === id) || null; }
+  function threadForChatTask(ct) {
+    if (!ct) return null;
+    if (ct.forumThreadId) { const t = DB.threads.find(x => x && x.id === ct.forumThreadId); if (t) return t; }
+    return DB.threads.find(x => x && x.id === "t_" + ct.id) || null;
+  }
+  function chatMsgBox(ct) {
+    const s = st();
+    if (s.taskMessages && Array.isArray(s.taskMessages[ct.id])) return s.taskMessages[ct.id];
+    if (Array.isArray(ct.messages)) { if (!s.taskMessages) s.taskMessages = {}; s.taskMessages[ct.id] = ct.messages; return ct.messages; }
+    if (Array.isArray(ct.comments)) { if (!s.taskMessages) s.taskMessages = {}; s.taskMessages[ct.id] = ct.comments; return ct.comments; }
+    if (!s.taskMessages) s.taskMessages = {};
+    if (!Array.isArray(s.taskMessages[ct.id])) s.taskMessages[ct.id] = [];
+    ct.messages = s.taskMessages[ct.id];
+    return ct.messages;
+  }
+  function msgText(m) { return String((m && (m.text || m.body || m.message)) || ""); }
+  function msgTs(m) { return Number((m && (m.ts || m.createdAt || m.time)) || 0) || Date.now(); }
+  function attText(list) { const a = attsOf({ attachments: list }); return a.length ? "\n" + a.map(x => x.url).join("\n") : ""; }
+
+  function ensureChatTask(t) {
+    const id = "task_" + t.id;
+    let ct = chatTaskById(id), dirty = false;
+    const fItems = (t.task && t.task.items) || [];
+    if (!ct) {
+      ct = {
+        id, title: t.title, authorId: t.authorId,
+        assignees: ((t.task && t.task.assignees) || []).slice(),
+        deadline: (t.task && t.task.deadline) || "",
+        status: (t.task && t.task.status) === "done" ? "done" : "active",
+        items: fItems.map(i => ({ id: i.id, text: i.text, done: !!i.done })),
+        forumThreadId: t.id, createdAt: t.createdAt, updatedAt: t.updatedAt || t.createdAt
+      };
+      chatTasks().unshift(ct); dirty = true;
+    } else {
+      if (ct.forumThreadId !== t.id) { ct.forumThreadId = t.id; dirty = true; }
+      if (ct.title !== t.title) { ct.title = t.title; dirty = true; }
+      if ((ct.deadline || "") !== ((t.task && t.task.deadline) || "")) { ct.deadline = (t.task && t.task.deadline) || ""; dirty = true; }
+      const fa = ((t.task && t.task.assignees) || []).slice().sort().join("|");
+      const ca = (ct.assignees || []).slice().sort().join("|");
+      if (fa !== ca) { ct.assignees = ((t.task && t.task.assignees) || []).slice(); dirty = true; }
+      const map = new Map((ct.items || []).map(i => [i.id, i]));
+      const merged = fItems.map(i => {
+        const ex = map.get(i.id);
+        if (!ex) { dirty = true; return { id: i.id, text: i.text, done: !!i.done }; }
+        if (ex.text !== i.text) { ex.text = i.text; dirty = true; }
+        return ex;
+      });
+      if ((ct.items || []).length !== merged.length) dirty = true;
+      ct.items = merged;
+    }
+    return { ct, dirty };
+  }
+
+  function scheduleSync(delay) {
+    if (_syncT) clearTimeout(_syncT);
+    _syncT = setTimeout(() => { _syncT = null; syncWithChat(); }, delay || 700);
+  }
+
+  async function syncWithChat() {
+    if (_syncBusy) return;
+    const u = me(); if (!u) return;
+    if (!Array.isArray(st().tasks) && !liveThreads().some(t => t.kind === "task")) return;
+    _syncBusy = true;
+    let chatDirty = false;
+    const ops = [];
     try {
-      if (!t || t.kind !== "task" || !t.task) return;
-      const s = st(); if (!Array.isArray(s.tasks)) s.tasks = [];
-      const id = "task_" + t.id;
-      let ct = s.tasks.find(x => x && x.id === id);
-      const items = (t.task.items || []).map(i => ({ id: i.id, text: i.text, done: !!i.done }));
-      if (!ct) {
-        ct = { id, title: t.title, authorId: t.authorId, assignees: (t.task.assignees || []).slice(), deadline: t.task.deadline || "", status: t.task.status === "done" ? "done" : "active", items, forumThreadId: t.id, createdAt: t.createdAt };
-        s.tasks.unshift(ct);
-      } else {
-        ct.title = t.title; ct.assignees = (t.task.assignees || []).slice();
-        ct.deadline = t.task.deadline || ""; ct.items = items;
-        ct.status = t.task.status === "done" ? "done" : "active";
-      }
-      if (typeof saveState === "function") saveState();
-      if (typeof syncChatHubToCloud === "function") syncChatHubToCloud();
-    } catch (_) {}
+      /* ---- 1. Форум → чат ---- */
+      liveThreads().filter(t => t.kind === "task" && t.task).forEach(t => {
+        const { ct, dirty } = ensureChatTask(t);
+        if (dirty) chatDirty = true;
+        const fTs = Number(t.updatedAt || t.createdAt || 0);
+        const cTs = Number(ct.updatedAt || ct.createdAt || 0);
+        if (fTs >= cTs) {
+          const wantStatus = t.task.status === "done" ? "done" : "active";
+          if (ct.status !== wantStatus) { ct.status = wantStatus; chatDirty = true; }
+          (t.task.items || []).forEach(fi => {
+            const ci = (ct.items || []).find(x => x.id === fi.id);
+            if (ci && !!ci.done !== !!fi.done) { ci.done = !!fi.done; chatDirty = true; }
+          });
+          if (ct.updatedAt !== fTs) { ct.updatedAt = fTs; chatDirty = true; }
+        } else {
+          const wantStatus = ct.status === "done" ? "done" : "active";
+          if ((t.task.status || "active") !== wantStatus) {
+            ops.push({ op: "taskStatus", payload: { id: t.id, status: wantStatus }, opt: () => { t.task.status = wantStatus; t.updatedAt = cTs; } });
+          }
+          (ct.items || []).forEach(ci => {
+            const fi = (t.task.items || []).find(x => x.id === ci.id);
+            if (fi && !!fi.done !== !!ci.done) {
+              ops.push({ op: "taskItem", payload: { id: t.id, itemId: fi.id }, opt: () => { fi.done = !!ci.done; fi.doneBy = ci.done ? (ci.doneBy || u.id) : ""; fi.doneAt = ci.done ? Date.now() : 0; t.updatedAt = cTs; } });
+            }
+          });
+        }
+        /* сообщения: форум → чат */
+        const box = chatMsgBox(ct);
+        postsOf(t.id).forEach(p => {
+          const exists = box.some(m => m && (m.forumPostId === p.id || m.id === LINKS.p2c[p.id]));
+          if (exists) return;
+          const mid = LINKS.p2c[p.id] || uid("cm");
+          box.push({ id: mid, taskId: ct.id, authorId: p.authorId, text: String(p.body || "") + attText(p.attachments), ts: p.createdAt, forumPostId: p.id });
+          LINKS.p2c[p.id] = mid; LINKS.c2p[mid] = p.id;
+          chatDirty = true;
+        });
+        /* сообщения: чат → форум */
+        box.forEach(m => {
+          if (!m || m.forumPostId || LINKS.c2p[m.id]) {
+            if (m && m.forumPostId && !LINKS.c2p[m.id]) { LINKS.c2p[m.id] = m.forumPostId; LINKS.p2c[m.forumPostId] = m.id; }
+            return;
+          }
+          const txt = msgText(m).trim();
+          if (!txt) return;
+          const pid = uid("p");
+          const post = { id: pid, threadId: t.id, authorId: m.authorId || u.id, body: txt, createdAt: msgTs(m), editedAt: 0, likes: [], replyTo: "", deleted: false, attachments: [] };
+          ops.push({ op: "createPost", payload: { post }, opt: () => { DB.posts.push(post); t.updatedAt = Math.max(t.updatedAt || 0, post.createdAt); } });
+          m.forumPostId = pid; LINKS.c2p[m.id] = pid; LINKS.p2c[pid] = m.id;
+          chatDirty = true;
+        });
+      });
+
+      /* ---- 2. Чат → форум: задачи, созданные в чате ---- */
+      let created = 0;
+      chatTasks().forEach(ct => {
+        if (!ct || !ct.id || ct.deleted) return;
+        if (threadForChatTask(ct)) return;
+        if (created >= 30) return;
+        const tid = "t_" + ct.id;
+        const items = (ct.items || []).map(i => ({ id: i.id || uid("i"), text: i.text || "", done: !!i.done, doneBy: i.done ? (i.doneBy || ct.authorId || u.id) : "", doneAt: i.done ? Date.now() : 0 }));
+        const th = {
+          id: tid, catId: "tasks", kind: "task", title: ct.title || tr("Задача из чата", "Çatdan vazifa"),
+          body: String(ct.description || ct.body || ct.title || ""), authorId: ct.authorId || u.id,
+          createdAt: Number(ct.createdAt || Date.now()), updatedAt: Number(ct.updatedAt || ct.createdAt || Date.now()),
+          pinned: false, locked: false, likes: [], views: 0, tags: [], answerPostId: "", deleted: false, attachments: [],
+          task: { assignees: (ct.assignees || []).slice(), deadline: ct.deadline || "", items, status: ct.status === "done" ? "done" : "active" }
+        };
+        ops.push({ op: "createThread", payload: { thread: th }, opt: () => { DB.threads.unshift(th); } });
+        ct.forumThreadId = tid; chatDirty = true; created++;
+      });
+
+      if (chatDirty) { saveLinks(); saveChat(); }
+      for (const o of ops) { await mutate(o.op, o.payload, o.opt, true); }
+      if (ops.length) { saveLinks(); render(); }
+    } catch (_) {
+    } finally { _syncBusy = false; }
   }
 
   /* ---------------- attachments ---------------- */
@@ -338,15 +475,11 @@
       const supported = /^image\/(jpeg|jpg|png|webp)$/.test(rawType);
       if (!supported || file.size > 2.5 * 1024 * 1024) {
         dataUrl = await reencodeImage(dataUrl, 1800);
-        mime = "image/jpeg";
-        name = name.replace(/\.[^.]+$/, "") + ".jpg";
+        mime = "image/jpeg"; name = name.replace(/\.[^.]+$/, "") + ".jpg";
         size = Math.round((dataUrl.length - dataUrl.indexOf(",") - 1) * 0.75);
       }
       if (typeof window.uploadImageToR2 === "function") {
-        try {
-          const u = await window.uploadImageToR2(dataUrl, "forum");
-          if (u) return { id: uid("a"), name, mime, size, url: u, kind: "image" };
-        } catch (_) {}
+        try { const u2 = await window.uploadImageToR2(dataUrl, "forum"); if (u2) return { id: uid("a"), name, mime, size, url: u2, kind: "image" }; } catch (_) {}
       }
     }
     const endpoint = isImg ? "/upload" : "/upload-file";
@@ -368,12 +501,9 @@
     if (room <= 0) { toast(tr(`Максимум ${MAX_ATT} вложений`, `Eng köpi ${MAX_ATT} fayl`)); return; }
     for (const f of arr.slice(0, room)) {
       S.uploading++; rerender();
-      try {
-        const a = await uploadOne(f);
-        list.push(a); sound("save");
-      } catch (e) {
-        toast(`${esc(f.name)}: ${esc(e && e.message || "error")}`);
-      } finally { S.uploading--; rerender(); }
+      try { list.push(await uploadOne(f)); sound("save"); }
+      catch (e) { toast(`${esc(f.name)}: ${esc(e && e.message || "error")}`); }
+      finally { S.uploading--; rerender(); }
     }
   }
   function attPreviewHtml(list, scope) {
@@ -393,8 +523,7 @@
   function attViewHtml(o) {
     const list = attsOf(o);
     if (!list.length) return "";
-    const imgs = list.filter(a => a.kind === "image");
-    const files = list.filter(a => a.kind !== "image");
+    const imgs = list.filter(a => a.kind === "image"), files = list.filter(a => a.kind !== "image");
     return `<div class="pf-atts">
       ${imgs.length ? `<div class="pf-att-grid">${imgs.map((a, i) => `<button type="button" class="pf-att-img" data-lb="${esc(o.id)}" data-lbi="${i}" title="${esc(a.name)}"><img src="${esc(a.url)}" alt="${esc(a.name)}" loading="lazy"><span class="pf-att-zoom">${IC.zoom}</span></button>`).join("")}</div>` : ""}
       ${files.length ? `<div class="pf-att-files">${files.map(a => `<a class="pf-att-file" href="${esc(a.url)}" target="_blank" rel="noopener noreferrer" download="${esc(a.name)}">${IC.file}<span class="pf-att-nm">${esc(a.name)}</span><span class="pf-att-sz">${esc(fmtSize(a.size))}</span>${IC.dl}</a>`).join("")}</div>` : ""}
@@ -415,7 +544,7 @@
     const paint = () => {
       const a = lbState.imgs[lbState.idx];
       box.innerHTML = `<button type="button" class="pf-lb-x" id="pfLbX">${IC.close}</button>
-        ${lbState.imgs.length > 1 ? `<button type="button" class="pf-lb-nav prev" id="pfLbP">${IC.back}</button><button type="button" class="pf-lb-nav next" id="pfLbN">${IC.chev}</button>` : ""}
+        ${lbState.imgs.length > 1 ? `<button type="button" class="pf-lb-nav prev" id="pfLbP">${IC.back}</button><button type="button" class="pf-lb-nav next" id="pfLbN">${IC.back}</button>` : ""}
         <img src="${esc(a.url)}" alt="${esc(a.name)}">
         <div class="pf-lb-bar"><span>${esc(a.name)} · ${lbState.idx + 1}/${lbState.imgs.length}</span><a href="${esc(a.url)}" target="_blank" rel="noopener noreferrer" download="${esc(a.name)}">${IC.dl}${esc(tr("Скачать", "Yuklab oliş"))}</a></div>`;
       box.querySelector("#pfLbX").onclick = closeLightbox;
@@ -424,8 +553,7 @@
       if (n) n.onclick = () => { lbState.idx = (lbState.idx + 1) % lbState.imgs.length; paint(); };
     };
     box.onclick = e => { if (e.target === box) closeLightbox(); };
-    paint();
-    box.classList.add("on");
+    paint(); box.classList.add("on");
   }
   function closeLightbox() {
     const box = root && root.querySelector("#pfLightbox");
@@ -479,7 +607,7 @@
         else if (e.key === "Escape") { e.preventDefault(); close(); btn.focus(); }
       });
       document.addEventListener("pointerdown", outside, true);
-      const on = menu.querySelector(".pf-sel-opt.on") || menu.querySelector(".pf-sel-opt");
+      const on = menu.querySelector(".ppc-sel-opt.on") || menu.querySelector(".pf-sel-opt.on") || menu.querySelector(".pf-sel-opt");
       if (on) { on.focus({ preventScroll: true }); on.scrollIntoView({ block: "nearest" }); }
     }
     btn.addEventListener("click", () => { menu ? close() : open(); });
@@ -516,7 +644,7 @@
   --a2:var(--a); --a2:color-mix(in srgb,var(--a) 60%,#d946ef);
   --ink:var(--text,#171432); --ink2:var(--text-muted,#6b7280);
   --sf:var(--surface,#fff); --sf2:var(--surface-alt,#f5f6fa); --ln:var(--border,#e8eaf0);
-  --ok:#10b981; --warn:#f59e0b; --bad:#ef4444; --info:#2563eb;
+  --ok:#10b981; --warn:#f59e0b; --bad:#ef4444;
   position:fixed!important; inset:0!important; z-index:${Z}!important; display:flex!important;
   align-items:center!important; justify-content:center!important; padding:18px!important;
   background:rgba(16,11,30,.5)!important; -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px);
@@ -531,7 +659,7 @@ body.dark #${ROOT_ID}{background:rgba(5,3,14,.68)!important}
 #${ROOT_ID}.on .pf-shell{transform:none;opacity:1}
 #${ROOT_ID} .pf-shell::before{content:"";position:absolute;inset:0 0 auto 0;height:180px;pointer-events:none;
   background:radial-gradient(60% 100% at 90% -20%,rgba(var(--ar),.18),transparent 62%),radial-gradient(50% 90% at 8% -10%,rgba(37,99,235,.12),transparent 60%)}
-#${ROOT_ID} .pf-head{position:relative;z-index:2;display:flex;align-items:center;gap:14px;padding:16px 20px;border-bottom:1px solid var(--ln)}
+#${ROOT_ID} .pf-head{position:relative;z-index:2;flex:0 0 auto;display:flex;align-items:center;gap:14px;padding:16px 20px;border-bottom:1px solid var(--ln)}
 #${ROOT_ID} .pf-logo{width:40px;height:40px;border-radius:13px;flex:0 0 auto;color:#fff;display:inline-flex;align-items:center;justify-content:center;background:linear-gradient(140deg,var(--a),var(--a2));box-shadow:0 10px 22px rgba(var(--ar),.34)}
 #${ROOT_ID} .pf-h1{font-size:17px;font-weight:800;letter-spacing:-.015em;line-height:1.15}
 #${ROOT_ID} .pf-h2{font-size:11.5px;color:var(--ink2);font-weight:600;margin-top:2px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -539,12 +667,13 @@ body.dark #${ROOT_ID}{background:rgba(5,3,14,.68)!important}
 #${ROOT_ID} .pf-mode.cloud{background:rgba(16,185,129,.13);color:#059669;border:1px solid rgba(16,185,129,.28)}
 #${ROOT_ID} .pf-mode.local{background:rgba(245,158,11,.15);color:#b45309;border:1px solid rgba(245,158,11,.3)}
 body.dark #${ROOT_ID} .pf-mode.cloud{color:#34d399} body.dark #${ROOT_ID} .pf-mode.local{color:#fcd34d}
+#${ROOT_ID} .pf-sync{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 8px;border-radius:999px;font-size:10px;font-weight:800;background:rgba(var(--ar),.1);color:var(--a);border:1px solid rgba(var(--ar),.24)}
 #${ROOT_ID} .pf-hstat{margin-left:auto;display:flex;align-items:center;gap:8px}
 #${ROOT_ID} .pf-stat{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border-radius:999px;background:var(--sf2);border:1px solid var(--ln);font-size:11.5px;font-weight:800;color:var(--ink2);font-variant-numeric:tabular-nums}
 #${ROOT_ID} .pf-stat b{color:var(--ink)}
 #${ROOT_ID} .pf-x{width:34px;height:34px;border-radius:50%;border:1px solid var(--ln);background:var(--sf2);color:var(--ink2);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:.18s}
 #${ROOT_ID} .pf-x:hover{background:var(--bad);border-color:var(--bad);color:#fff;transform:rotate(90deg)}
-#${ROOT_ID} .pf-main{flex:1;display:flex;min-height:0;position:relative;z-index:2}
+#${ROOT_ID} .pf-main{flex:1 1 auto;display:flex;min-height:0;position:relative;z-index:2;overflow:hidden}
 #${ROOT_ID} .pf-rail{width:236px;flex:0 0 auto;border-right:1px solid var(--ln);padding:14px 12px;overflow-y:auto;background:var(--sf2)}
 #${ROOT_ID} .pf-rail-t{font-size:9.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--ink2);margin:12px 8px 7px}
 #${ROOT_ID} .pf-rail-t:first-child{margin-top:0}
@@ -555,11 +684,12 @@ body.dark #${ROOT_ID} .pf-mode.cloud{color:#34d399} body.dark #${ROOT_ID} .pf-mo
 #${ROOT_ID} .pf-nav .pf-nl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #${ROOT_ID} .pf-nav b{font-size:10.5px;font-weight:800;color:var(--ink2);font-variant-numeric:tabular-nums}
 #${ROOT_ID} .pf-nav.on b{color:var(--a)}
-#${ROOT_ID} .pf-content{flex:1;min-width:0;display:flex;flex-direction:column}
-#${ROOT_ID} .pf-tools{display:flex;align-items:center;gap:9px;padding:12px 16px;border-bottom:1px solid var(--ln);flex-wrap:wrap}
+#${ROOT_ID} .pf-content{flex:1 1 auto;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+#${ROOT_ID} .pf-pane-wrap{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+#${ROOT_ID} .pf-tools{flex:0 0 auto;display:flex;align-items:center;gap:9px;padding:12px 16px;border-bottom:1px solid var(--ln);flex-wrap:wrap}
 #${ROOT_ID} .pf-search{position:relative;flex:1;min-width:170px}
 #${ROOT_ID} .pf-search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--ink2);pointer-events:none}
-#${ROOT_ID} .pf-inp{height:36px;width:100%;border-radius:11px;border:1px solid var(--ln);background:var(--sf2);color:var(--ink);font-family:inherit;font-size:12.5px;font-weight:600;padding:0 12px;outline:none;transition:.16s}
+#${ROOT_ID} .pf-inp{height:36px;width:100%;border-radius:11px;border:1px solid var(--ln);background:var(--sf2);color:var(--ink);font-family:inherit;font-size:12.5px;font-weight:600;padding:0 12px;outline:none;transition:.16s;box-sizing:border-box}
 #${ROOT_ID} .pf-search .pf-inp{padding-left:32px}
 #${ROOT_ID} .pf-inp:focus{border-color:rgba(var(--ar),.6);box-shadow:0 0 0 3px rgba(var(--ar),.14);background:var(--sf)}
 #${ROOT_ID} .pf-sel-trigger{display:inline-flex;align-items:center;justify-content:space-between;gap:8px;height:36px;min-width:150px;padding:0 11px;border-radius:11px;border:1px solid var(--ln);background:var(--sf2);color:var(--ink);font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer;text-align:left;transition:.16s}
@@ -585,7 +715,7 @@ body.dark #${ROOT_ID} .pf-mode.cloud{color:#34d399} body.dark #${ROOT_ID} .pf-mo
 #${ROOT_ID} .pf-btn.pri:hover{color:#fff;filter:brightness(1.07)}
 #${ROOT_ID} .pf-btn.icon{width:36px;padding:0;justify-content:center}
 #${ROOT_ID} .pf-btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
-#${ROOT_ID} .pf-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px 16px 18px}
+#${ROOT_ID} .pf-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:12px 16px 18px;-webkit-overflow-scrolling:touch}
 #${ROOT_ID} .pf-scroll,#${ROOT_ID} .pf-rail,#${ROOT_ID} .pf-modal-body,#${ROOT_ID} textarea,#${ROOT_ID} .pf-people{scrollbar-width:thin;scrollbar-color:rgba(var(--ar),.34) transparent}
 #${ROOT_ID} .pf-scroll::-webkit-scrollbar,#${ROOT_ID} .pf-rail::-webkit-scrollbar,#${ROOT_ID} .pf-modal-body::-webkit-scrollbar,#${ROOT_ID} textarea::-webkit-scrollbar,#${ROOT_ID} .pf-people::-webkit-scrollbar{width:9px;height:9px}
 #${ROOT_ID} .pf-scroll::-webkit-scrollbar-track,#${ROOT_ID} .pf-rail::-webkit-scrollbar-track,#${ROOT_ID} .pf-modal-body::-webkit-scrollbar-track,#${ROOT_ID} textarea::-webkit-scrollbar-track{background:transparent}
@@ -648,12 +778,12 @@ body.dark #${ROOT_ID} .pf-due.soon{color:#93c5fd} body.dark #${ROOT_ID} .pf-due.
 #${ROOT_ID} .pf-post-n{font-size:12.5px;font-weight:800}
 #${ROOT_ID} .pf-post-t{font-size:10.5px;color:var(--ink2);font-weight:600}
 #${ROOT_ID} .pf-quote{border-left:3px solid rgba(var(--ar),.4);padding:5px 9px;margin-bottom:7px;border-radius:0 8px 8px 0;background:var(--sf);font-size:11.5px;color:var(--ink2);font-weight:600}
-#${ROOT_ID} .pf-compose{padding:12px 16px;border-top:1px solid var(--ln);background:var(--sf)}
+#${ROOT_ID} .pf-compose{flex:0 0 auto;padding:12px 16px;border-top:1px solid var(--ln);background:var(--sf)}
 #${ROOT_ID} .pf-reply-to{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;color:var(--a);margin-bottom:7px}
 #${ROOT_ID} .pf-reply-to button{border:none;background:transparent;color:var(--ink2);cursor:pointer;font-size:14px;line-height:1}
 #${ROOT_ID} .pf-ta-wrap{position:relative;border-radius:13px;transition:box-shadow .16s}
 #${ROOT_ID} .pf-ta-wrap.drop{box-shadow:0 0 0 3px rgba(var(--ar),.3)}
-#${ROOT_ID} textarea.pf-ta{width:100%;min-height:74px;max-height:220px;border-radius:13px;border:1px solid var(--ln);background:var(--sf2);color:var(--ink);font-family:inherit;font-size:13px;font-weight:600;line-height:1.5;padding:11px 12px;outline:none;resize:vertical;transition:.16s;box-sizing:border-box}
+#${ROOT_ID} textarea.pf-ta{width:100%;min-height:74px;max-height:200px;border-radius:13px;border:1px solid var(--ln);background:var(--sf2);color:var(--ink);font-family:inherit;font-size:13px;font-weight:600;line-height:1.5;padding:11px 12px;outline:none;resize:vertical;transition:.16s;box-sizing:border-box}
 #${ROOT_ID} textarea.pf-ta:focus{border-color:rgba(var(--ar),.6);box-shadow:0 0 0 3px rgba(var(--ar),.14);background:var(--sf)}
 #${ROOT_ID} .pf-compose-f{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;flex-wrap:wrap}
 #${ROOT_ID} .pf-compose-l{display:flex;align-items:center;gap:8px}
@@ -691,7 +821,6 @@ body.dark #${ROOT_ID} .pf-due.soon{color:#93c5fd} body.dark #${ROOT_ID} .pf-due.
 #${ROOT_ID} .pf-lb-nav.next svg{transform:rotate(180deg)}
 #${ROOT_ID} .pf-lb-bar{position:absolute;left:0;right:0;bottom:16px;display:flex;align-items:center;justify-content:center;gap:16px;color:#fff;font-size:12px;font-weight:700}
 #${ROOT_ID} .pf-lb-bar a{display:inline-flex;align-items:center;gap:6px;color:#fff;text-decoration:none;background:rgba(255,255,255,.14);padding:7px 12px;border-radius:10px}
-#${ROOT_ID} .pf-lb-bar a:hover{background:rgba(255,255,255,.28)}
 #${ROOT_ID} .pf-undo{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:110;display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:13px;background:var(--ink);color:var(--sf);font-size:12px;font-weight:700;box-shadow:0 16px 40px rgba(10,6,26,.4);transition:opacity .2s,transform .2s}
 #${ROOT_ID} .pf-undo.off{opacity:0;pointer-events:none;transform:translate(-50%,10px)}
 #${ROOT_ID} .pf-undo button{border:none;background:rgba(255,255,255,.16);color:inherit;font-family:inherit;font-size:11.5px;font-weight:800;padding:5px 10px;border-radius:8px;cursor:pointer}
@@ -699,10 +828,10 @@ body.dark #${ROOT_ID} .pf-undo{background:#0d0a20;color:#f0eeff;border:1px solid
 #${ROOT_ID} .pf-modal{position:absolute;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(12,8,26,.5);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 #${ROOT_ID} .pf-modal.off{display:none}
 #${ROOT_ID} .pf-modal-box{width:min(96%,620px);max-height:92%;background:var(--sf);border:1px solid var(--ln);border-radius:20px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 30px 70px rgba(10,6,26,.4)}
-#${ROOT_ID} .pf-modal-h{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid var(--ln);background:linear-gradient(120deg,rgba(var(--ar),.1),transparent)}
+#${ROOT_ID} .pf-modal-h{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid var(--ln);background:linear-gradient(120deg,rgba(var(--ar),.1),transparent)}
 #${ROOT_ID} .pf-modal-t{font-size:15px;font-weight:800}
-#${ROOT_ID} .pf-modal-body{padding:16px 18px;overflow-y:auto;display:flex;flex-direction:column;gap:12px}
-#${ROOT_ID} .pf-modal-f{padding:12px 18px;border-top:1px solid var(--ln);display:flex;justify-content:flex-end;gap:8px}
+#${ROOT_ID} .pf-modal-body{flex:1 1 auto;min-height:0;padding:16px 18px;overflow-y:auto;display:flex;flex-direction:column;gap:12px}
+#${ROOT_ID} .pf-modal-f{flex:0 0 auto;padding:12px 18px;border-top:1px solid var(--ln);display:flex;justify-content:flex-end;gap:8px}
 #${ROOT_ID} .pf-lbl{font-size:9.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--ink2);margin-bottom:5px;display:block}
 #${ROOT_ID} .pf-seg{display:flex;gap:6px}
 #${ROOT_ID} .pf-seg button{flex:1;height:38px;border-radius:11px;border:1px solid var(--ln);background:var(--sf2);color:var(--ink2);font-family:inherit;font-size:12.5px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;transition:.16s}
@@ -721,7 +850,7 @@ body.dark #${ROOT_ID} .pf-err{color:#fca5a5}
   #${ROOT_ID}{padding:0!important}
   #${ROOT_ID} .pf-shell{width:100vw;height:100vh;height:100dvh;border-radius:0;border:none}
   #${ROOT_ID} .pf-main{flex-direction:column}
-  #${ROOT_ID} .pf-rail{width:auto;border-right:none;border-bottom:1px solid var(--ln);display:flex;gap:6px;overflow-x:auto;padding:10px 12px;align-items:center}
+  #${ROOT_ID} .pf-rail{width:auto;flex:0 0 auto;border-right:none;border-bottom:1px solid var(--ln);display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;padding:10px 12px;align-items:center}
   #${ROOT_ID} .pf-rail-t{display:none}
   #${ROOT_ID} .pf-nav{width:auto;flex:0 0 auto;margin:0;white-space:nowrap;padding:8px 11px}
   #${ROOT_ID} .pf-nav .pf-nl{max-width:120px}
@@ -731,12 +860,12 @@ body.dark #${ROOT_ID} .pf-err{color:#fca5a5}
   #${ROOT_ID} .pf-sel-trigger{flex:1;min-width:130px}
 }
 @media (prefers-reduced-motion:reduce){#${ROOT_ID} *{animation:none!important;transition:none!important}}
-.pf-top-btn{position:relative;width:40px;height:40px;flex:0 0 auto;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
+.pf-top-btn{position:relative!important}
+.pf-top-btn.pf-standalone{width:40px;height:40px;flex:0 0 auto;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
   border:1px solid var(--border,#e8eaf0);background:var(--surface,#fff);color:var(--text,#171432);cursor:pointer;padding:0;
   transition:transform .16s,border-color .16s,box-shadow .2s,color .16s,background .16s}
-.pf-top-btn:hover{transform:translateY(-1px);border-color:rgba(var(--accent-rgb,255,107,61),.5);color:var(--accent,#ff6b3d);background:var(--surface-alt,#f5f6fa);box-shadow:0 8px 18px rgba(var(--accent-rgb,255,107,61),.18)}
-.pf-top-btn:active{transform:scale(.95)}
-.pf-top-btn .pf-badge{position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--accent,#ff6b3d);color:#fff;font-size:9.5px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;border:2px solid var(--surface,#fff);font-variant-numeric:tabular-nums}
+.pf-top-btn.pf-standalone:hover{transform:translateY(-1px);border-color:rgba(var(--accent-rgb,255,107,61),.5);color:var(--accent,#ff6b3d);background:var(--surface-alt,#f5f6fa);box-shadow:0 8px 18px rgba(var(--accent-rgb,255,107,61),.18)}
+.pf-top-btn .pf-badge{position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--accent,#ff6b3d);color:#fff;font-size:9.5px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;border:2px solid var(--surface,#fff);font-variant-numeric:tabular-nums;pointer-events:none}
 .pf-top-btn .pf-badge.off{display:none}
 .pf-tip{position:fixed;z-index:2400;pointer-events:none;padding:6px 10px;border-radius:9px;background:var(--text,#171432);color:var(--surface,#fff);
   font-family:'Onest','Manrope',system-ui,sans-serif;font-size:11.5px;font-weight:700;white-space:nowrap;box-shadow:0 10px 26px rgba(10,6,26,.32);
@@ -746,48 +875,46 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
 `;
   }
 
-  /* ---------------- topbar button ---------------- */
-  function findChip() {
-    const u = me(); if (!u) return null;
+  /* ---------------- topbar button (в одном ряду с иконками) ---------------- */
+  function iconRowInfo() {
     const header = document.querySelector("header.topbar") || document.querySelector(".topbar");
     if (!header) return null;
-    const byClass = Array.from(header.querySelectorAll('[class*="profile"],[class*="user-chip"],[class*="account"]')).find(el => (el.textContent || "").includes(u.name));
-    if (byClass) return byClass;
-    let node = null;
-    Array.from(header.querySelectorAll("span,div,strong,b,p,button,a")).forEach(el => {
-      if ((el.textContent || "").trim() !== u.name) return;
-      if (Array.from(el.children).some(c => (c.textContent || "").trim() === u.name)) return;
-      node = el;
-    });
-    if (!node) return null;
-    let el = node;
-    while (el.parentElement && el.parentElement !== header) {
-      const p = el.parentElement;
-      if (p.querySelectorAll("button").length > 2) break;
-      el = p;
+    let donor = header.querySelector('#globalSearchBtn, [onclick*="GlobalSearch"], [onclick*="globalSearch"], [data-action="search"]');
+    if (!donor) {
+      const circles = Array.from(header.querySelectorAll('button.icon-circle-btn, button[class*="icon-circle"], button[class*="icon-btn"]'));
+      donor = circles[0] || null;
     }
-    return el === header ? node : el;
+    if (!donor || !donor.parentElement) return null;
+    return { row: donor.parentElement, donor, header };
   }
   function injectTopButton() {
     if (!me()) return;
+    const info = iconRowInfo();
     const header = document.querySelector("header.topbar") || document.querySelector(".topbar");
-    if (!header || document.getElementById("pfTopBtn")) return;
-    const btn = document.createElement("button");
-    btn.type = "button"; btn.id = "pfTopBtn"; btn.className = "pf-top-btn";
+    if (!header) return;
+    let btn = document.getElementById("pfTopBtn");
+    if (!btn) {
+      btn = document.createElement("button");
+      btn.type = "button"; btn.id = "pfTopBtn";
+      btn.innerHTML = `${IC.forum}<span class="pf-badge off" id="pfTopBadge">0</span>`;
+      btn.onclick = () => { tipHide(); openForum(); };
+      btn.addEventListener("mouseenter", e => tipShow(tr("Форум портала", "Portal forumi"), e));
+      btn.addEventListener("mousemove", tipMove);
+      btn.addEventListener("mouseleave", tipHide);
+      btn.addEventListener("focus", () => { const r = btn.getBoundingClientRect(); tipShow(tr("Форум портала", "Portal forumi"), { clientX: r.left, clientY: r.bottom }); });
+      btn.addEventListener("blur", tipHide);
+    }
     btn.setAttribute("aria-label", tr("Форум портала", "Portal forumi"));
-    btn.innerHTML = `${IC.forum}<span class="pf-badge off" id="pfTopBadge">0</span>`;
-    btn.onclick = () => { tipHide(); openForum(); };
-    btn.addEventListener("mouseenter", e => tipShow(tr("Форум портала", "Portal forumi"), e));
-    btn.addEventListener("mousemove", tipMove);
-    btn.addEventListener("mouseleave", tipHide);
-    btn.addEventListener("focus", () => { const r = btn.getBoundingClientRect(); tipShow(tr("Форум портала", "Portal forumi"), { clientX: r.left, clientY: r.bottom }); });
-    btn.addEventListener("blur", tipHide);
-    const chip = findChip();
-    if (chip && chip.parentElement) chip.parentElement.insertBefore(btn, chip);
-    else {
-      const search = header.querySelector('[onclick*="GlobalSearch"],#globalSearchBtn');
-      if (search && search.parentElement) search.parentElement.insertBefore(btn, search.nextSibling);
-      else header.appendChild(btn);
+    if (info) {
+      const cls = String(info.donor.className || "").replace(/\bpf-top-btn\b|\bpf-standalone\b/g, "").trim();
+      btn.className = (cls ? cls + " " : "") + "pf-top-btn";
+      if (btn.parentElement !== info.row) {
+        const chip = Array.from(info.row.children).find(el => el !== btn && (el.textContent || "").includes(me().name || ""));
+        if (chip) info.row.insertBefore(btn, chip); else info.row.appendChild(btn);
+      }
+    } else {
+      btn.className = "pf-top-btn pf-standalone";
+      if (btn.parentElement !== header) header.appendChild(btn);
     }
     updateBadge();
   }
@@ -848,7 +975,7 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
           <div class="pf-row-s">${esc(String(t.body).slice(0, 120))}</div>
           <div class="pf-meta">
             <span class="pf-tag" style="--tc:${c.c}">${IC[c.i]}${esc(catName(t.catId))}</span>
-            ${t.kind === "task" ? `<span class="pf-tag" style="--tc:#7c3aed">${IC.check}${esc(tr("Задание", "Vazifa"))}</span>` : ""}
+            ${t.kind === "task" ? `<span class="pf-tag" style="--tc:#7c3aed">${IC.sync}${esc(tr("Синхр. с чатом", "Çat bilan sinxron"))}</span>` : ""}
             ${dueChip(t)}
             <span class="pf-mi">${esc(uname(t.authorId))}</span>
             <span class="pf-mi">${IC.clock}${esc(ago(last ? last.createdAt : t.createdAt))}</span>
@@ -877,9 +1004,10 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
         <button type="button" class="pf-act" id="pfBack">${IC.back}${esc(tr("К списку", "Röyxatga"))}</button>
         <span class="pf-tag" style="--tc:${c.c}">${IC[c.i]}${esc(catName(t.catId))}</span>
-        ${t.kind === "task" ? `<span class="pf-tag" style="--tc:#7c3aed">${IC.check}${esc(tr("Задание", "Vazifa"))}</span>` : ""}
+        ${t.kind === "task" ? `<span class="pf-tag" style="--tc:#7c3aed">${IC.sync}${esc(tr("Синхр. с чатом", "Çat bilan sinxron"))}</span>` : ""}
         ${t.pinned ? `<span class="pf-tag" style="--tc:#f59e0b">${IC.pin}${esc(tr("Закреплено", "Mahkamlangan"))}</span>` : ""}
         ${t.locked ? `<span class="pf-tag" style="--tc:#ef4444">${IC.lock}${esc(tr("Закрыто", "Yopilgan"))}</span>` : ""}
+        ${t.kind === "task" ? `<button type="button" class="pf-act" id="pfOpenChat">${IC.chat}${esc(tr("Открыть в чате", "Çatda oçiş"))}</button>` : ""}
       </div>
       <div class="pf-ttl">${esc(t.title)}</div>
       <div style="display:flex;align-items:center;gap:9px;margin-bottom:10px;flex-wrap:wrap">
@@ -899,6 +1027,19 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
       </div>
     </div>`;
     box.querySelector("#pfBack").onclick = () => { S.view = "list"; S.threadId = null; sound("tap"); render(); };
+    const oc = box.querySelector("#pfOpenChat");
+    if (oc) oc.onclick = () => {
+      closeForum();
+      try {
+        if (typeof switchTab === "function") switchTab("calendar");
+        setTimeout(() => {
+          if (typeof activeChatTabId !== "undefined") window.activeChatTabId = "tasks";
+          if (typeof activeTaskDiscussionId !== "undefined") window.activeTaskDiscussionId = "task_" + t.id;
+          if (typeof openTaskDiscussion === "function") openTaskDiscussion("task_" + t.id);
+          else if (typeof toggleChatDrawer === "function") toggleChatDrawer(true);
+        }, 300);
+      } catch (_) {}
+    };
     box.querySelectorAll("[data-a]").forEach(b => b.onclick = () => threadAction(b.dataset.a, t));
     bindAttView(box);
   }
@@ -928,28 +1069,28 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
       ${canEdit ? `<div class="pf-item-row" style="margin-top:8px"><input class="pf-inp" id="pfNewItem" placeholder="${esc(tr("Новый пункт чек-листа…", "Yangi çek-list bandi…"))}"><button type="button" class="pf-btn icon" id="pfAddItem">${IC.plus}</button></div>` : ""}
     </div>`;
     const stBtn = box.querySelector('[data-ta="status"]');
-    if (stBtn) stBtn.onclick = () => {
+    if (stBtn) stBtn.onclick = async () => {
       const next = t.task.status === "done" ? "active" : "done";
-      mutate("taskStatus", { id: t.id, status: next }, () => { t.task.status = next; t.updatedAt = Date.now(); });
-      syncChatTask(t); sound(next === "done" ? "save" : "tap");
+      await mutate("taskStatus", { id: t.id, status: next }, () => { t.task.status = next; t.updatedAt = Date.now(); });
+      scheduleSync(200); sound(next === "done" ? "save" : "tap");
     };
-    box.querySelectorAll("[data-item]").forEach(b => b.onclick = () => {
+    box.querySelectorAll("[data-item]").forEach(b => b.onclick = async () => {
       const it = (t.task.items || []).find(x => x.id === b.dataset.item); if (!it || !u) return;
-      mutate("taskItem", { id: t.id, itemId: it.id }, () => { it.done = !it.done; it.doneBy = it.done ? u.id : ""; it.doneAt = it.done ? Date.now() : 0; t.updatedAt = Date.now(); });
-      syncChatTask(t); sound("tap");
+      await mutate("taskItem", { id: t.id, itemId: it.id }, () => { it.done = !it.done; it.doneBy = it.done ? u.id : ""; it.doneAt = it.done ? Date.now() : 0; t.updatedAt = Date.now(); });
+      scheduleSync(200); sound("tap");
     });
-    box.querySelectorAll("[data-itemdel]").forEach(b => b.onclick = () => {
+    box.querySelectorAll("[data-itemdel]").forEach(b => b.onclick = async () => {
       const id = b.dataset.itemdel;
-      mutate("taskItemDel", { id: t.id, itemId: id }, () => { t.task.items = (t.task.items || []).filter(x => x.id !== id); t.updatedAt = Date.now(); });
-      syncChatTask(t); sound("tap");
+      await mutate("taskItemDel", { id: t.id, itemId: id }, () => { t.task.items = (t.task.items || []).filter(x => x.id !== id); t.updatedAt = Date.now(); });
+      scheduleSync(200); sound("tap");
     });
     const add = box.querySelector("#pfAddItem"), inp = box.querySelector("#pfNewItem");
     if (add && inp) {
-      const doAdd = () => {
+      const doAdd = async () => {
         const v = inp.value.trim(); if (!v) return;
         const item = { id: uid("i"), text: v, done: false, doneBy: "", doneAt: 0 };
-        mutate("taskItemAdd", { id: t.id, item }, () => { t.task.items = (t.task.items || []).concat([item]); t.updatedAt = Date.now(); });
-        syncChatTask(t); inp.value = ""; sound("tap");
+        await mutate("taskItemAdd", { id: t.id, item }, () => { t.task.items = (t.task.items || []).concat([item]); t.updatedAt = Date.now(); });
+        inp.value = ""; scheduleSync(200); sound("tap");
       };
       add.onclick = doAdd;
       inp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); doAdd(); } };
@@ -968,12 +1109,14 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
       const liked = u && (p.likes || []).includes(u.id);
       const isAns = t.answerPostId === p.id;
       const q = p.replyTo ? DB.posts.find(x => x.id === p.replyTo) : null;
+      const fromChat = !!LINKS.c2p && Object.keys(LINKS.c2p).some(k => LINKS.c2p[k] === p.id);
       return `<div class="pf-post ${isAns ? "answer" : ""}" data-post="${esc(p.id)}">
         <div class="pf-av sm">${uphoto(p.authorId) ? `<img src="${esc(uphoto(p.authorId))}" alt="">` : esc(initials(uname(p.authorId)))}</div>
         <div style="flex:1;min-width:0">
           <div class="pf-post-h">
             <span class="pf-post-n">${esc(uname(p.authorId))}</span>
             <span class="pf-post-t">${esc(ago(p.createdAt))}${p.editedAt ? " · " + esc(tr("изменено", "tahrirlangan")) : ""}</span>
+            ${fromChat && t.kind === "task" ? `<span class="pf-tag" style="--tc:#7c3aed">${IC.chat}${esc(tr("из чата", "çatdan"))}</span>` : ""}
             ${isAns ? `<span class="pf-tag" style="--tc:#10b981">${IC.award}${esc(tr("Решение", "Yeçim"))}</span>` : ""}
           </div>
           ${q ? `<div class="pf-quote">${esc(uname(q.authorId))}: ${esc(String(q.body).slice(0, 110))}</div>` : ""}
@@ -1002,9 +1145,10 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
       box.innerHTML = `<div class="pf-hint" style="display:flex;align-items:center;gap:7px">${IC.lock}${esc(tr("Тема закрыта — новые ответы отключены.", "Mavzu yopilgan — yangi javoblar öçirilgan."))}</div>`;
       return;
     }
-    const draft = box.querySelector("#pfTa") ? box.querySelector("#pfTa").value : "";
+    const ta0 = box.querySelector("#pfTa");
+    const draft = ta0 ? ta0.value : "";
     box.innerHTML = `${S.replyTo ? `<div class="pf-reply-to">${IC.reply}<span id="pfReplyLbl"></span><button type="button" id="pfReplyX">✕</button></div>` : ""}
-      <div class="pf-ta-wrap" id="pfDrop"><textarea class="pf-ta" id="pfTa" placeholder="${esc(tr("Написать ответ… можно перетащить файлы сюда (Ctrl+Enter — отправить)", "Javob yozing… fayllarni bu yerga taşlasa böladi (Ctrl+Enter — yuboriş)"))}">${esc(draft)}</textarea></div>
+      <div class="pf-ta-wrap" id="pfDrop"><textarea class="pf-ta" id="pfTa" placeholder="${esc(t.kind === "task" ? tr("Ответ… он появится и в чате задачи (Ctrl+Enter)", "Javob… u vazifa çatida ham paydo böladi (Ctrl+Enter)") : tr("Написать ответ… можно перетащить файлы (Ctrl+Enter)", "Javob yozing… fayllarni taşlasa böladi (Ctrl+Enter)"))}">${esc(draft)}</textarea></div>
       ${attPreviewHtml(S.postAtt, "post")}
       <div class="pf-compose-f">
         <div class="pf-compose-l">
@@ -1034,15 +1178,15 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
       const items = e.clipboardData && e.clipboardData.files;
       if (items && items.length) { e.preventDefault(); addFiles(items, S.postAtt, rerender); }
     });
-    const send = () => {
+    const send = async () => {
       if (S.uploading) return;
       const v = ta.value.trim();
       if (!v && !S.postAtt.length) { ta.focus(); return; }
       const u = me(); if (!u) return;
       const p = { id: uid("p"), threadId: t.id, authorId: u.id, body: v, createdAt: Date.now(), editedAt: 0, likes: [], replyTo: S.replyTo || "", deleted: false, attachments: S.postAtt.slice() };
       S.replyTo = null; S.postAtt = [];
-      mutate("createPost", { post: p }, () => { DB.posts.push(p); t.updatedAt = p.createdAt; });
-      sound("save");
+      await mutate("createPost", { post: p }, () => { DB.posts.push(p); t.updatedAt = p.createdAt; });
+      scheduleSync(200); sound("save");
       setTimeout(() => { const sc = root.querySelector("#pfThreadScroll"); if (sc) sc.scrollTop = sc.scrollHeight; }, 60);
     };
     box.querySelector("#pfSend").onclick = send;
@@ -1093,7 +1237,6 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
       newItem: ""
     };
     const people = allUsers().filter(x => x && x.id);
-    let catSel = null;
     const paint = () => {
       modal.classList.remove("off");
       modal.innerHTML = `<div class="pf-modal-box">
@@ -1104,6 +1247,7 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
               <button type="button" data-kind="discussion" class="${draft.kind === "discussion" ? "on" : ""}">${IC.chat}${esc(tr("Обсуждение", "Muhokama"))}</button>
               <button type="button" data-kind="task" class="${draft.kind === "task" ? "on" : ""}">${IC.check}${esc(tr("Задание", "Vazifa"))}</button>
             </div>
+            ${draft.kind === "task" ? `<div class="pf-hint" style="margin-top:7px;display:flex;align-items:center;gap:6px">${IC.sync}${esc(tr("Ветка-задание автоматически появится в чате «Задачи» и будет синхронизироваться", "Vazifa-mavzu avtomatik «Vazifalar» çatida paydo böladi va sinxronlanadi"))}</div>` : ""}
           </div>
           <div class="pf-grid2">
             <div><span class="pf-lbl">${esc(tr("Раздел", "Bölim"))}</span><span id="pfCmCat"></span></div>
@@ -1113,7 +1257,7 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
           <div><span class="pf-lbl">${esc(tr("Сообщение", "Xabar"))}</span><div class="pf-ta-wrap" id="pfCmDrop"><textarea class="pf-ta" id="pfCmBody" placeholder="${esc(tr("Опишите подробно… можно перетащить файлы", "Batafsil yozing… fayllarni taşlasa böladi"))}">${esc(draft.body)}</textarea></div>
             ${attPreviewHtml(draft.attachments, "thread")}
             <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
-              <button type="button" class="pf-btn icon" id="pfCmAttach" title="${esc(tr("Прикрепить", "Biriktiriş"))}">${IC.clip}</button>
+              <button type="button" class="pf-btn icon" id="pfCmAttach">${IC.clip}</button>
               <input type="file" id="pfCmFile" multiple hidden accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv">
               <span class="pf-hint">${esc(tr(`До ${MAX_ATT} файлов`, `${MAX_ATT} tagacha fayl`))}</span>
             </div>
@@ -1146,7 +1290,7 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
         modal.querySelectorAll("[data-it]").forEach(inp => { const ix = Number(inp.dataset.it); if (draft.items[ix]) draft.items[ix].text = inp.value; });
       };
       const repaint = () => { grab(); paint(); };
-      catSel = pfSelect(modal.querySelector("#pfCmCat"), CATS.map(c => ({ v: c.id, l: tr(c.ru, c.oz) })), draft.catId, v => { draft.catId = v; });
+      pfSelect(modal.querySelector("#pfCmCat"), CATS.map(c => ({ v: c.id, l: tr(c.ru, c.oz) })), draft.catId, v => { draft.catId = v; });
       modal.querySelectorAll("[data-kind]").forEach(b => b.onclick = () => { grab(); draft.kind = b.dataset.kind; paint(); });
       modal.querySelectorAll("[data-as]").forEach(b => b.onclick = () => { grab(); const id = b.dataset.as; const i = draft.assignees.indexOf(id); if (i >= 0) draft.assignees.splice(i, 1); else draft.assignees.push(id); paint(); });
       modal.querySelectorAll("[data-itdel]").forEach(b => b.onclick = () => { grab(); draft.items.splice(Number(b.dataset.itdel), 1); paint(); });
@@ -1165,13 +1309,12 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
       ["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("drop"); }));
       ["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("drop"); }));
       drop.addEventListener("drop", e => { grab(); if (e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files, draft.attachments, repaint); });
-      const bodyTa = modal.querySelector("#pfCmBody");
-      bodyTa.addEventListener("paste", e => { const f = e.clipboardData && e.clipboardData.files; if (f && f.length) { e.preventDefault(); grab(); addFiles(f, draft.attachments, repaint); } });
+      modal.querySelector("#pfCmBody").addEventListener("paste", e => { const f = e.clipboardData && e.clipboardData.files; if (f && f.length) { e.preventDefault(); grab(); addFiles(f, draft.attachments, repaint); } });
       const close = () => { closeSelects(); modal.classList.add("off"); modal.innerHTML = ""; };
       modal.querySelector("#pfCmX").onclick = close;
       modal.querySelector("#pfCmCancel").onclick = close;
       modal.onclick = e => { if (e.target === modal) close(); };
-      modal.querySelector("#pfCmSave").onclick = () => {
+      modal.querySelector("#pfCmSave").onclick = async () => {
         grab();
         if (S.uploading) return;
         const err = modal.querySelector("#pfCmErr");
@@ -1182,9 +1325,8 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
         if (isEdit) {
           const patch = { title: draft.title.trim(), body: draft.body.trim(), catId: draft.catId, kind: draft.kind, attachments: draft.attachments.slice() };
           if (draft.kind === "task") patch.task = { assignees: draft.assignees.slice(), deadline: draft.deadline, items: draft.items.filter(i => i.text.trim()), status: (editThread.task && editThread.task.status) || "active" };
-          mutate("updateThread", { id: editThread.id, patch }, () => { Object.assign(editThread, patch); editThread.updatedAt = Date.now(); });
-          if (draft.kind === "task") syncChatTask(editThread);
-          close(); sound("save");
+          await mutate("updateThread", { id: editThread.id, patch }, () => { Object.assign(editThread, patch); editThread.updatedAt = Date.now(); });
+          close(); scheduleSync(200); sound("save");
         } else {
           const t = {
             id: uid("t"), catId: draft.kind === "task" && draft.catId === "general" ? "tasks" : draft.catId,
@@ -1193,9 +1335,8 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
             tags: [], answerPostId: "", deleted: false, attachments: draft.attachments.slice()
           };
           if (draft.kind === "task") t.task = { assignees: draft.assignees.slice(), deadline: draft.deadline, items: draft.items.filter(i => i.text.trim()), status: "active" };
-          mutate("createThread", { thread: t }, () => { DB.threads.unshift(t); });
-          if (t.kind === "task") syncChatTask(t);
-          close(); sound("save"); openThread(t.id, true);
+          await mutate("createThread", { thread: t }, () => { DB.threads.unshift(t); });
+          close(); sound("save"); openThread(t.id, true); scheduleSync(200);
         }
       };
       const f = modal.querySelector("#pfCmTitle"); if (f) f.focus();
@@ -1226,12 +1367,12 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
       modal.querySelector("#pfEpX").onclick = close;
       modal.querySelector("#pfEpC").onclick = close;
       modal.onclick = e => { if (e.target === modal) close(); };
-      modal.querySelector("#pfEpS").onclick = () => {
+      modal.querySelector("#pfEpS").onclick = async () => {
         if (S.uploading) return;
         const v = modal.querySelector("#pfEpTa").value.trim();
         if (!v && !atts.length) return;
-        mutate("updatePost", { id: p.id, body: v, attachments: atts.slice() }, () => { p.body = v; p.attachments = atts.slice(); p.editedAt = Date.now(); });
-        close(); sound("save");
+        await mutate("updatePost", { id: p.id, body: v, attachments: atts.slice() }, () => { p.body = v; p.attachments = atts.slice(); p.editedAt = Date.now(); });
+        close(); scheduleSync(300); sound("save");
       };
       modal.querySelector("#pfEpTa").focus();
     };
@@ -1251,13 +1392,19 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
     }
     if (!skipSound) sound("tap");
     render();
+    const sc = root && root.querySelector("#pfThreadScroll"); if (sc) sc.scrollTop = 0;
   }
   function render() {
     if (!root || root.classList.contains("off")) return;
     renderRail();
     const listWrap = root.querySelector("#pfListWrap"), threadWrap = root.querySelector("#pfThreadWrap");
-    if (S.view === "list") { listWrap.style.display = ""; threadWrap.style.display = "none"; renderList(); }
-    else { listWrap.style.display = "none"; threadWrap.style.display = ""; renderThreadHead(); renderTaskPanel(); renderPosts(); renderCompose(); }
+    if (S.view === "list") {
+      listWrap.style.display = "flex"; threadWrap.style.display = "none";
+      renderList();
+    } else {
+      listWrap.style.display = "none"; threadWrap.style.display = "flex";
+      renderThreadHead(); renderTaskPanel(); renderPosts(); renderCompose();
+    }
     const st1 = root.querySelector("#pfStatT"), st2 = root.querySelector("#pfStatP"), mode = root.querySelector("#pfMode"), sub = root.querySelector("#pfSub");
     if (st1) st1.textContent = liveThreads().length;
     if (st2) st2.textContent = DB.posts.filter(p => !p.deleted).length;
@@ -1277,6 +1424,7 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
       S.error = tr("Облако недоступно — локальный режим, данные сохраняются в браузере", "Bulut mavjud emas — mahalliy rejim, ma’lumotlar brauzerda saqlanadi");
     }
     S.loading = false; render();
+    scheduleSync(400);
   }
   function buildShell() {
     if (root) return root;
@@ -1288,7 +1436,6 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
     document.body.appendChild(root);
     return root;
   }
-  let sortSel = null;
   function openForum() {
     const u = me(); if (!u) return;
     buildShell();
@@ -1298,11 +1445,12 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
         <span class="pf-logo">${IC.forum}</span>
         <div style="min-width:0">
           <div class="pf-h1">${esc(tr("Форум портала", "Portal forumi"))}</div>
-          <div class="pf-h2"><span class="pf-mode cloud" id="pfMode"></span><span id="pfSub"></span></div>
+          <div class="pf-h2"><span class="pf-mode cloud" id="pfMode"></span><span class="pf-sync">${IC.sync}${esc(tr("Синхронизация с чатом", "Çat bilan sinxronizatsiya"))}</span><span id="pfSub"></span></div>
         </div>
         <div class="pf-hstat">
           <span class="pf-stat">${IC.chat}<b id="pfStatT">0</b> ${esc(tr("тем", "mavzu"))}</span>
           <span class="pf-stat">${IC.reply}<b id="pfStatP">0</b> ${esc(tr("ответов", "javob"))}</span>
+          <button type="button" class="pf-btn icon" id="pfSyncNow" title="${esc(tr("Синхронизировать с чатом", "Çat bilan sinxronlaş"))}">${IC.sync}</button>
           <button type="button" class="pf-btn icon" id="pfRefresh" title="${esc(tr("Обновить", "Yangilaş"))}">${IC.refresh}</button>
           <button type="button" class="pf-x" id="pfClose" aria-label="${esc(tr("Закрыть", "Yopiş"))}">${IC.close}</button>
         </div>
@@ -1310,7 +1458,7 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
       <div class="pf-main">
         <div class="pf-rail" id="pfRail"></div>
         <div class="pf-content">
-          <div id="pfListWrap" style="display:flex;flex-direction:column;min-height:0;flex:1">
+          <div id="pfListWrap" class="pf-pane-wrap">
             <div class="pf-tools">
               <span class="pf-search">${IC.search}<input class="pf-inp" id="pfQ" placeholder="${esc(tr("Поиск по темам и ответам…", "Mavzu va javoblardan qidiriş…"))}"></span>
               <span id="pfSortSel"></span>
@@ -1318,7 +1466,7 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
             </div>
             <div class="pf-scroll" id="pfScroll"></div>
           </div>
-          <div id="pfThreadWrap" style="display:none;flex-direction:column;min-height:0;flex:1">
+          <div id="pfThreadWrap" class="pf-pane-wrap" style="display:none">
             <div class="pf-scroll" id="pfThreadScroll"><div id="pfThreadHead"></div><div id="pfTask"></div><div id="pfPosts"></div></div>
             <div class="pf-compose" id="pfCompose"></div>
           </div>
@@ -1331,6 +1479,7 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
     requestAnimationFrame(() => root.classList.add("on"));
     root.querySelector("#pfClose").onclick = closeForum;
     root.querySelector("#pfRefresh").onclick = () => { refresh(true); sound("tap"); };
+    root.querySelector("#pfSyncNow").onclick = async () => { await syncWithChat(); await refresh(true); toast(tr("Синхронизировано с чатом задач", "Vazifalar çati bilan sinxronlandi")); sound("save"); };
     root.querySelector("#pfNew").onclick = () => openComposer();
     const q = root.querySelector("#pfQ");
     q.value = S.q; q.oninput = () => { S.q = q.value; renderList(); };
@@ -1373,19 +1522,26 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
       const q = root.querySelector("#pfQ"); if (q) { e.preventDefault(); q.focus(); }
     }
   });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && root && !root.classList.contains("off") && S.mode === "cloud") refresh(true); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) return;
+    if (root && !root.classList.contains("off") && S.mode === "cloud") refresh(true);
+    scheduleSync(500);
+  });
   window.addEventListener("resize", () => { closeSelects(); }, { passive: true });
 
+  /* ---------------- хуки ---------------- */
   let bindT = null;
   function scheduleBind() { if (bindT) return; bindT = setTimeout(() => { bindT = null; try { injectTopButton(); } catch (_) {} }, 200); }
   if (typeof MutationObserver !== "undefined") new MutationObserver(scheduleBind).observe(document.body, { childList: true, subtree: true });
-  ["renderAllViews", "updateHeaderAndGreeting", "setLanguage", "renderDashboard"].forEach(fn => {
+
+  ["renderAllViews", "updateHeaderAndGreeting", "setLanguage", "renderDashboard", "renderChatDrawerBody", "renderTasksList"].forEach(fn => {
     const orig = window[fn];
     if (typeof orig !== "function" || orig.__pfWrapped) return;
     const w = function () {
       const r = orig.apply(this, arguments);
       try {
         scheduleBind();
+        if (!_syncBusy) scheduleSync(900);
         const b = document.getElementById("pfTopBtn");
         if (b) b.setAttribute("aria-label", tr("Форум портала", "Portal forumi"));
         if (root && !root.classList.contains("off")) {
@@ -1398,6 +1554,12 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
     };
     w.__pfWrapped = true; window[fn] = w;
   });
+
+  const origSave = window.saveState;
+  if (typeof origSave === "function" && !origSave.__pfWrapped) {
+    const w = function () { const r = origSave.apply(this, arguments); try { if (!_syncBusy) scheduleSync(1200); } catch (_) {} return r; };
+    w.__pfWrapped = true; window.saveState = w;
+  }
 
   const origGS = window.renderGlobalSearchResults;
   if (typeof origGS === "function" && !origGS.__pfWrapped) {
@@ -1419,9 +1581,17 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
 
   window.openPortalForum = openForum;
   window.closePortalForum = closeForum;
+  window.syncForumWithChat = syncWithChat;
 
   ensureStyles();
   loadLocal();
   scheduleBind();
-  if (me()) { injectTopButton(); resolveApi().then(u => { if (u && token()) call("forum_load", {}).then(j => { adopt(j); S.mode = "cloud"; updateBadge(); }).catch(() => {}); }); }
+  if (me()) {
+    injectTopButton();
+    resolveApi().then(u2 => {
+      if (u2 && token()) call("forum_load", {}).then(j => { adopt(j); S.mode = "cloud"; updateBadge(); scheduleSync(600); }).catch(() => {});
+    });
+  }
+  if (syncPollT) clearInterval(syncPollT);
+  syncPollT = setInterval(() => { if (!document.hidden && me()) syncWithChat(); }, 30000);
 })();
