@@ -1,7 +1,8 @@
-// ==================== MYTUTORS · FORUM (js/portal-forum.js) ====================
-// Форум портала: ветки-обсуждения и ветки-задания (дублируются в чат-хаб задач).
-// Хранилище: Google Drive (forum.json + ежедневные снапшоты), удаления — мягкие.
-// Кнопка входа — слева от плашки профиля в шапке. Работает и без облака (локальный режим).
+// ==================== MYTUTORS · FORUM v2 (js/portal-forum.js) ====================
+// Замените файл целиком.
+// v2: круглая кнопка в шапке + подсказка у курсора; фирменные выпадающие списки;
+// вложения (изображения + документы) в темах и ответах: drag&drop, вставка из буфера,
+// превью, лайтбокс, загрузка в Cloudflare R2 через воркер портала.
 (function initPortalForum() {
   if (window.__pfLoaded) return;
   window.__pfLoaded = true;
@@ -11,6 +12,9 @@
   const LS_KEY = "mytutors_forum_local_v1_";
   const API_CACHE = "mytutors_auth_keys_map_v1";
   const Z = 1840;
+  const MAX_ATT = 6;
+  const IMG_MAX = 5 * 1024 * 1024;
+  const DOC_MAX = 15 * 1024 * 1024;
 
   /* ---------------- helpers ---------------- */
   function me() { try { return typeof currentUser !== "undefined" ? currentUser : null; } catch (_) { return null; } }
@@ -55,6 +59,16 @@
     return `${String(t.getDate()).padStart(2, "0")}.${String(t.getMonth() + 1).padStart(2, "0")}.${t.getFullYear()}`;
   }
   function fmtDate(iso) { const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}.${m[2]}.${m[1]}` : "—"; }
+  function fmtSize(b) {
+    const n = Number(b) || 0;
+    if (n < 1024) return n + " B";
+    if (n < 1048576) return (n / 1024).toFixed(0) + " KB";
+    return (n / 1048576).toFixed(1) + " MB";
+  }
+  function workerBase() {
+    try { if (typeof TELEGRAM_WORKER_URL === "string" && TELEGRAM_WORKER_URL.trim()) return TELEGRAM_WORKER_URL.trim().replace(/\/+$/, ""); } catch (_) {}
+    return "https://mytutors-parser.lanigirodesigner.workers.dev";
+  }
 
   const CATS = [
     { id: "general", ru: "Общий", oz: "Umumiy", c: "#ff6b3d", i: "chat" },
@@ -70,7 +84,7 @@
   function catName(id) { const c = cat(id); return tr(c.ru, c.oz); }
 
   const IC = {
-    forum: `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h13a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-6l-4 3v-3h-3a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2z"/><path d="M8 9h7"/><path d="M8 12h4"/></svg>`,
+    forum: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h13a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-6l-4 3v-3h-3a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2z"/><path d="M8 9h7"/><path d="M8 12h4"/></svg>`,
     chat: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8 9h8"/><path d="M8 13h6"/><path d="M18 4a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-5l-5 3v-3h-2a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3z"/></svg>`,
     book: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19a9 9 0 0 1 9 0a9 9 0 0 1 9 0"/><path d="M3 6a9 9 0 0 1 9 0a9 9 0 0 1 9 0"/><path d="M3 6v13"/><path d="M12 6v13"/><path d="M21 6v13"/></svg>`,
     home: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l-2 0l9 -9l9 9l-2 0"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7"/><path d="M9 21v-6h6v6"/></svg>`,
@@ -83,6 +97,7 @@
     search: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></svg>`,
     plus: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>`,
     back: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6l6 6"/></svg>`,
+    chev: `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6l6 -6"/></svg>`,
     pin: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4"/><path d="M9 15l-4.5 4.5"/><path d="M14.5 4l5.5 5.5"/></svg>`,
     lock: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2z"/><path d="M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0"/><path d="M8 11v-4a4 4 0 1 1 8 0v4"/></svg>`,
     unlock: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2z"/><path d="M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0"/><path d="M8 11v-5a4 4 0 0 1 8 0"/></svg>`,
@@ -97,13 +112,18 @@
     clock: `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M12 7v5l3 2"/></svg>`,
     users: `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><path d="M21 21v-2a4 4 0 0 0 -3 -3.85"/></svg>`,
     refresh: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg>`,
-    eye: `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6"/></svg>`
+    eye: `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6"/></svg>`,
+    clip: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7l-6.5 6.5a1.5 1.5 0 0 0 3 3l6.5 -6.5a3 3 0 0 0 -6 -6l-6.5 6.5a4.5 4.5 0 0 0 9 9l6.5 -6.5"/></svg>`,
+    image: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M15 8h.01"/><path d="M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3z"/><path d="M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5"/><path d="M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3"/></svg>`,
+    file: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z"/></svg>`,
+    dl: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 11l5 5l5 -5"/><path d="M12 4v12"/></svg>`,
+    zoom: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/><path d="M10 7v6"/><path d="M7 10h6"/></svg>`
   };
 
   /* ---------------- state ---------------- */
   const DB = { threads: [], posts: [], reads: {}, users: [], seq: 0 };
-  const S = { view: "list", cat: "all", q: "", sort: "active", threadId: null, mode: "cloud", loading: false, error: "", replyTo: null, editing: null, undo: null };
-  let root = null, pollT = null, lastFocus = null, apiPromise = null;
+  const S = { view: "list", cat: "all", q: "", sort: "active", threadId: null, mode: "cloud", loading: false, error: "", replyTo: null, undo: null, postAtt: [], uploading: 0 };
+  let root = null, pollT = null, lastFocus = null, apiPromise = null, selApis = [], lbState = null;
 
   /* ---------------- API ---------------- */
   function token() {
@@ -117,16 +137,11 @@
     if (apiPromise) return apiPromise;
     apiPromise = new Promise(resolve => {
       try { if (typeof APPS_SCRIPT_URL !== "undefined" && APPS_SCRIPT_URL) return resolve(String(APPS_SCRIPT_URL)); } catch (_) {}
-      try {
-        const c = JSON.parse(localStorage.getItem(API_CACHE) || "null");
-        if (c && c.url) return resolve(String(c.url));
-      } catch (_) {}
+      try { const c = JSON.parse(localStorage.getItem(API_CACHE) || "null"); if (c && c.url) return resolve(String(c.url)); } catch (_) {}
       fetch(location.origin + "/js/app.js", { cache: "force-cache" })
         .then(r => r.ok ? r.text() : "")
-        .then(src => {
-          const m = String(src).match(/APPS_SCRIPT_URL\s*=\s*["'`](https:\/\/[^"'`]+)["'`]/);
-          resolve(m ? m[1] : "");
-        }).catch(() => resolve(""));
+        .then(src => { const m = String(src).match(/APPS_SCRIPT_URL\s*=\s*["'`](https:\/\/[^"'`]+)["'`]/); resolve(m ? m[1] : ""); })
+        .catch(() => resolve(""));
     });
     return apiPromise;
   }
@@ -135,7 +150,7 @@
     const tk = token();
     if (!url || !tk) throw new Error("NO_CLOUD");
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 15000);
+    const timer = setTimeout(() => ctrl.abort(), 20000);
     try {
       const res = await fetch(url, {
         method: "POST",
@@ -151,16 +166,11 @@
 
   /* ---------------- local mirror ---------------- */
   function lsKey() { const u = me(); return LS_KEY + (u ? u.id : "guest"); }
-  function saveLocal() {
-    try { localStorage.setItem(lsKey(), JSON.stringify({ threads: DB.threads, posts: DB.posts, reads: DB.reads, seq: DB.seq })); } catch (_) {}
-  }
+  function saveLocal() { try { localStorage.setItem(lsKey(), JSON.stringify({ threads: DB.threads, posts: DB.posts, reads: DB.reads, seq: DB.seq })); } catch (_) {} }
   function loadLocal() {
     try {
       const raw = JSON.parse(localStorage.getItem(lsKey()) || "null");
-      if (raw && Array.isArray(raw.threads)) {
-        DB.threads = raw.threads; DB.posts = raw.posts || []; DB.reads = raw.reads || {}; DB.seq = raw.seq || 0;
-        return true;
-      }
+      if (raw && Array.isArray(raw.threads)) { DB.threads = raw.threads; DB.posts = raw.posts || []; DB.reads = raw.reads || {}; DB.seq = raw.seq || 0; return true; }
     } catch (_) {}
     return false;
   }
@@ -174,21 +184,21 @@
     saveLocal();
   }
 
-  /* ---------------- demo seed (local mode only) ---------------- */
+  /* ---------------- demo seed ---------------- */
   function seedDemo() {
     const us = allUsers().filter(u => u && u.role !== "admin");
-    const pick = i => (us[i % Math.max(1, us.length)] || { id: "u_demo_" + i, name: ["Ş. Zayniddinova", "M. Rahimberdiyeva", "M. Tilavov", "D. Turdiyeva", "S. Isakulov", "N. Boliyeva"][i % 6] }).id;
+    const pick = i => (us[i % Math.max(1, us.length)] || { id: "u_demo_" + i }).id;
     if (!us.length) DB.users = ["Ş. Zayniddinova", "M. Rahimberdiyeva", "M. Tilavov", "D. Turdiyeva", "S. Isakulov", "N. Boliyeva"].map((n, i) => ({ id: "u_demo_" + i, name: n }));
     const H = 3600000, now = Date.now();
-    const T = (o) => Object.assign({ id: uid("t"), kind: "discussion", pinned: false, locked: false, likes: [], views: 0, deleted: false, tags: [], answerPostId: "" }, o);
-    const P = (o) => Object.assign({ id: uid("p"), likes: [], deleted: false, editedAt: 0, replyTo: "" }, o);
+    const T = o => Object.assign({ id: uid("t"), kind: "discussion", pinned: false, locked: false, likes: [], views: 0, deleted: false, tags: [], answerPostId: "", attachments: [] }, o);
+    const P = o => Object.assign({ id: uid("p"), likes: [], deleted: false, editedAt: 0, replyTo: "", attachments: [] }, o);
     DB.threads = [
-      T({ catId: "general", title: tr("Добро пожаловать на форум портала", "Portal forumiga xuş kelibsiz"), body: tr("Здесь обсуждаем всё, что не помещается в чат: длинные разборы, инструкции, идеи. Ветки-задания дублируются в раздел «Задачи», поэтому ничего не теряется.", "Bu yerda çatga siğmaydigan hamma narsani muhokama qilamiz: uzun tahlillar, yöriqnomalar, ğoyalar. Vazifa-mavzular «Vazifalar» bölimida takrorlanadi, şuning uçun hech narsa yoqolmaydi."), authorId: pick(0), createdAt: now - 72 * H, updatedAt: now - 2 * H, pinned: true, views: 148, likes: [pick(1), pick(2), pick(3)] }),
-      T({ catId: "tasks", kind: "task", title: tr("Сверка паспортов группы BM-124", "BM-124 guruhi pasportlarini soluştiriş"), body: tr("Нужно проверить срок действия паспортов и внести данные в карточки. Дедлайн — конец недели.", "Pasportlarning amal qiliş muddatini tekşiriş va ma’lumotlarni kartalarga kiritiş kerak. Muddat — hafta oxiri."), authorId: pick(1), createdAt: now - 30 * H, updatedAt: now - 3 * H, views: 64, task: { assignees: [pick(2), pick(3)], deadline: new Date(now + 3 * 86400000).toISOString().slice(0, 10), status: "active", items: [ { id: uid("i"), text: tr("Выгрузить список группы", "Guruh röyxatini yuklab oliş"), done: true, doneBy: pick(2), doneAt: now - 10 * H }, { id: uid("i"), text: tr("Проверить сроки паспортов", "Pasport muddatlarini tekşiriş"), done: false, doneBy: "", doneAt: 0 }, { id: uid("i"), text: tr("Обновить карточки в портале", "Portaldagi kartalarni yangilaş"), done: false, doneBy: "", doneAt: 0 } ] } }),
-      T({ catId: "dorm", title: tr("Комната 304: график уборки на месяц", "304-xona: bir oylik tozalaş jadvali"), body: tr("Предлагаю закрепить график за каждой комнатой и повесить QR на дверь — студент отмечает уборку сам.", "Har bir xona uçun jadvalni biriktirişni va eshikka QR ilişni taklif qilaman — talaba tozalaşni özi belgilaydi."), authorId: pick(3), createdAt: now - 26 * H, updatedAt: now - 40 * 60000, views: 91, likes: [pick(0), pick(4)] }),
+      T({ catId: "general", title: tr("Добро пожаловать на форум портала", "Portal forumiga xuş kelibsiz"), body: tr("Здесь обсуждаем всё, что не помещается в чат: длинные разборы, инструкции, идеи. Ветки-задания дублируются в раздел «Задачи», поэтому ничего не теряется.", "Bu yerda çatga siğmaydigan hamma narsani muhokama qilamiz: uzun tahlillar, yöriqnomalar, ğoyalar. Vazifa-mavzular «Vazifalar» bölimida takrorlanadi."), authorId: pick(0), createdAt: now - 72 * H, updatedAt: now - 2 * H, pinned: true, views: 148, likes: [pick(1), pick(2), pick(3)] }),
+      T({ catId: "tasks", kind: "task", title: tr("Сверка паспортов группы BM-124", "BM-124 guruhi pasportlarini soluştiriş"), body: tr("Нужно проверить срок действия паспортов и внести данные в карточки. Дедлайн — конец недели.", "Pasportlarning amal qiliş muddatini tekşiriş va ma’lumotlarni kartalarga kiritiş kerak."), authorId: pick(1), createdAt: now - 30 * H, updatedAt: now - 3 * H, views: 64, task: { assignees: [pick(2), pick(3)], deadline: new Date(now + 3 * 86400000).toISOString().slice(0, 10), status: "active", items: [{ id: uid("i"), text: tr("Выгрузить список группы", "Guruh röyxatini yuklab oliş"), done: true, doneBy: pick(2), doneAt: now - 10 * H }, { id: uid("i"), text: tr("Проверить сроки паспортов", "Pasport muddatlarini tekşiriş"), done: false, doneBy: "", doneAt: 0 }, { id: uid("i"), text: tr("Обновить карточки", "Kartalarni yangilaş"), done: false, doneBy: "", doneAt: 0 }] } }),
+      T({ catId: "dorm", title: tr("Комната 304: график уборки на месяц", "304-xona: bir oylik tozalaş jadvali"), body: tr("Предлагаю закрепить график за каждой комнатой и повесить QR на дверь — студент отмечает уборку сам.", "Har bir xona uçun jadvalni biriktirişni va eshikka QR ilişni taklif qilaman."), authorId: pick(3), createdAt: now - 26 * H, updatedAt: now - 40 * 60000, views: 91, likes: [pick(0), pick(4)] }),
       T({ catId: "study", title: tr("Как быстро закрывать пробелы в анкетах", "Anketalardagi böşliqlarni tez yopiş"), body: tr("Делюсь приёмом: фильтр «без фото» + массовое редактирование. 20 карточек за 15 минут.", "Usul bilan bölüşaman: «rasmsiz» filtri + ommaviy tahrirlaş. 15 daqiqada 20 karta."), authorId: pick(2), createdAt: now - 50 * H, updatedAt: now - 6 * H, views: 133, likes: [pick(0), pick(1), pick(4), pick(5)] }),
-      T({ catId: "tasks", kind: "task", title: tr("Подготовить отчёт по обходам за неделю", "Haftalik obxodlar hisobotini tayyorlaş"), body: tr("Собрать фото и заметки, выгрузить DOCX и приложить ссылку в эту ветку.", "Foto va qaydlarni yiğiş, DOCX yuklab oliş va havolani şu mavzuga qöşiş."), authorId: pick(0), createdAt: now - 20 * H, updatedAt: now - 20 * H, views: 37, task: { assignees: [pick(4)], deadline: new Date(now + 86400000).toISOString().slice(0, 10), status: "active", items: [ { id: uid("i"), text: tr("Собрать фото обходов", "Obxod rasmlarini yiğiş"), done: false, doneBy: "", doneAt: 0 }, { id: uid("i"), text: tr("Выгрузить DOCX", "DOCX yuklab oliş"), done: false, doneBy: "", doneAt: 0 } ] } }),
-      T({ catId: "ideas", title: tr("Идея: доска «спасибо» между тюторами", "Ğoya: tyutorlar orasida «rahmat» taxtasi"), body: tr("Короткие благодарности коллегам прямо на дашборде. Поднимает настроение и виден вклад каждого.", "Hamkasblarga qisqa minnatdorçiliklar toğridan-toğri boshqaruv panelida. Kayfiyatni kötaradi va har biriniñ hissası körinadi."), authorId: pick(5), createdAt: now - 12 * H, updatedAt: now - 5 * H, views: 58, likes: [pick(1)] })
+      T({ catId: "tasks", kind: "task", title: tr("Подготовить отчёт по обходам за неделю", "Haftalik obxodlar hisobotini tayyorlaş"), body: tr("Собрать фото и заметки, выгрузить DOCX и приложить ссылку в эту ветку.", "Foto va qaydlarni yiğiş, DOCX yuklab oliş va havolani şu mavzuga qöşiş."), authorId: pick(0), createdAt: now - 20 * H, updatedAt: now - 20 * H, views: 37, task: { assignees: [pick(4)], deadline: new Date(now + 86400000).toISOString().slice(0, 10), status: "active", items: [{ id: uid("i"), text: tr("Собрать фото обходов", "Obxod rasmlarini yiğiş"), done: false, doneBy: "", doneAt: 0 }, { id: uid("i"), text: tr("Выгрузить DOCX", "DOCX yuklab oliş"), done: false, doneBy: "", doneAt: 0 }] } }),
+      T({ catId: "ideas", title: tr("Идея: доска «спасибо» между тюторами", "Ğoya: tyutorlar orasida «rahmat» taxtasi"), body: tr("Короткие благодарности коллегам прямо на дашборде.", "Hamkasblarga qisqa minnatdorçiliklar toğridan-toğri boshqaruv panelida."), authorId: pick(5), createdAt: now - 12 * H, updatedAt: now - 5 * H, views: 58, likes: [pick(1)] })
     ];
     const t0 = DB.threads[0].id, t2 = DB.threads[2].id, t3 = DB.threads[3].id, t1 = DB.threads[1].id;
     DB.posts = [
@@ -203,30 +213,23 @@
       P({ threadId: t1, authorId: pick(1), body: tr("Спасибо! Отметь пункт в чек-листе, чтобы прогресс был виден.", "Rahmat! Progress körinişi uçun çek-listdagi bandni belgilang."), createdAt: now - 3 * H })
     ];
     DB.threads[3].answerPostId = DB.posts[6].id;
-    DB.reads = {};
-    DB.seq = DB.threads.length + DB.posts.length;
+    DB.reads = {}; DB.seq = DB.threads.length + DB.posts.length;
     saveLocal();
   }
 
   /* ---------------- derived ---------------- */
   function liveThreads() { return DB.threads.filter(t => t && !t.deleted); }
   function postsOf(id) { return DB.posts.filter(p => p && p.threadId === id && !p.deleted).sort((a, b) => a.createdAt - b.createdAt); }
-  function lastActivity(t) {
-    const ps = postsOf(t.id);
-    return ps.length ? ps[ps.length - 1].createdAt : t.createdAt;
-  }
+  function lastActivity(t) { const ps = postsOf(t.id); return ps.length ? ps[ps.length - 1].createdAt : t.createdAt; }
   function myReads() { const u = me(); return (u && DB.reads[u.id]) || {}; }
-  function isUnread(t) {
-    const u = me(); if (!u || t.authorId === u.id) return false;
-    const r = myReads()[t.id] || 0;
-    return lastActivity(t) > r;
-  }
+  function isUnread(t) { const u = me(); if (!u || t.authorId === u.id) return false; return lastActivity(t) > (myReads()[t.id] || 0); }
   function unreadCount() { return liveThreads().filter(isUnread).length; }
   function taskProgress(t) {
     const it = (t.task && Array.isArray(t.task.items)) ? t.task.items : [];
     const done = it.filter(x => x && x.done).length;
     return { total: it.length, done, pct: it.length ? Math.round(done / it.length * 100) : 0 };
   }
+  function attsOf(o) { return (o && Array.isArray(o.attachments)) ? o.attachments : []; }
   function filtered() {
     const u = me(); const q = S.q.trim().toLowerCase();
     let list = liveThreads();
@@ -243,8 +246,7 @@
       popular: (a, b) => (postsOf(b.id).length + (b.likes || []).length * 2 + (b.views || 0) / 10) - (postsOf(a.id).length + (a.likes || []).length * 2 + (a.views || 0) / 10),
       unanswered: (a, b) => postsOf(a.id).length - postsOf(b.id).length
     }[S.sort] || ((a, b) => lastActivity(b) - lastActivity(a));
-    list = list.slice().sort(cmp);
-    return list.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+    return list.slice().sort(cmp).sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
   }
 
   /* ---------------- mutations ---------------- */
@@ -258,11 +260,6 @@
       return true;
     } catch (e) {
       DB.threads = JSON.parse(backup.threads); DB.posts = JSON.parse(backup.posts); DB.reads = JSON.parse(backup.reads);
-      if (S.mode === "local") {
-        try { optimistic && optimistic(); } catch (_) {}
-        DB.seq++; saveLocal(); render(); updateBadge();
-        return true;
-      }
       S.mode = "local";
       S.error = tr("Облако недоступно — работаем локально", "Bulut mavjud emas — mahalliy işlaymiz");
       try { optimistic && optimistic(); } catch (_) {}
@@ -283,8 +280,6 @@
     bar.innerHTML = `<span>${esc(S.undo.label)}</span><button type="button" id="pfUndoBtn">${esc(tr("Отменить", "Bekor qiliş"))}</button>`;
     bar.querySelector("#pfUndoBtn").onclick = () => { const f = S.undo.fn; S.undo = null; renderUndo(); f(); sound("tap"); };
   }
-
-  /* ---------------- chat-task duplication ---------------- */
   function syncChatTask(t) {
     try {
       if (!t || t.kind !== "task" || !t.task) return;
@@ -304,6 +299,212 @@
       if (typeof syncChatHubToCloud === "function") syncChatHubToCloud();
     } catch (_) {}
   }
+
+  /* ---------------- attachments ---------------- */
+  function fileToDataUrl(file) {
+    return new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(String(r.result || ""));
+      r.onerror = () => rej(new Error("READ_ERROR"));
+      r.readAsDataURL(file);
+    });
+  }
+  function reencodeImage(dataUrl, maxSide) {
+    return new Promise(res => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          let w = img.width, h = img.height;
+          const k = Math.min(1, (maxSide || 1800) / Math.max(w, h));
+          w = Math.round(w * k); h = Math.round(h * k);
+          const c = document.createElement("canvas"); c.width = w; c.height = h;
+          const ctx = c.getContext("2d");
+          ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          res(c.toDataURL("image/jpeg", 0.9));
+        } catch (_) { res(dataUrl); }
+      };
+      img.onerror = () => res(dataUrl);
+      img.src = dataUrl;
+    });
+  }
+  async function uploadOne(file) {
+    const rawType = String(file.type || "").toLowerCase();
+    const isImg = rawType.startsWith("image/");
+    if (file.size > (isImg ? IMG_MAX : DOC_MAX)) throw new Error(tr("Файл слишком большой", "Fayl juda katta"));
+    let dataUrl = await fileToDataUrl(file);
+    let mime = rawType, name = file.name || "file", size = file.size;
+    if (isImg) {
+      const supported = /^image\/(jpeg|jpg|png|webp)$/.test(rawType);
+      if (!supported || file.size > 2.5 * 1024 * 1024) {
+        dataUrl = await reencodeImage(dataUrl, 1800);
+        mime = "image/jpeg";
+        name = name.replace(/\.[^.]+$/, "") + ".jpg";
+        size = Math.round((dataUrl.length - dataUrl.indexOf(",") - 1) * 0.75);
+      }
+      if (typeof window.uploadImageToR2 === "function") {
+        try {
+          const u = await window.uploadImageToR2(dataUrl, "forum");
+          if (u) return { id: uid("a"), name, mime, size, url: u, kind: "image" };
+        } catch (_) {}
+      }
+    }
+    const endpoint = isImg ? "/upload" : "/upload-file";
+    const body = isImg ? { dataUrl, folder: "forum" } : { dataUrl, folder: "forum", fileName: name };
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 45000);
+    let j = null;
+    try {
+      const res = await fetch(workerBase() + endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctrl.signal });
+      j = await res.json();
+    } finally { clearTimeout(timer); }
+    if (!j || !j.ok || !j.url) throw new Error((j && j.error) || tr("Не удалось загрузить файл", "Faylni yuklab bölmadi"));
+    return { id: uid("a"), name: j.name || name, mime: j.mime || mime, size: j.size || size, url: j.url, kind: isImg ? "image" : "file" };
+  }
+  async function addFiles(files, list, rerender) {
+    const arr = Array.from(files || []).filter(Boolean);
+    if (!arr.length) return;
+    const room = MAX_ATT - list.length;
+    if (room <= 0) { toast(tr(`Максимум ${MAX_ATT} вложений`, `Eng köpi ${MAX_ATT} fayl`)); return; }
+    for (const f of arr.slice(0, room)) {
+      S.uploading++; rerender();
+      try {
+        const a = await uploadOne(f);
+        list.push(a); sound("save");
+      } catch (e) {
+        toast(`${esc(f.name)}: ${esc(e && e.message || "error")}`);
+      } finally { S.uploading--; rerender(); }
+    }
+  }
+  function attPreviewHtml(list, scope) {
+    if (!list.length && !S.uploading) return "";
+    return `<div class="pf-att-strip">${list.map(a => a.kind === "image"
+      ? `<span class="pf-att-thumb"><img src="${esc(a.url)}" alt=""><button type="button" class="pf-att-x" data-att-del="${esc(a.id)}" data-scope="${scope}">✕</button></span>`
+      : `<span class="pf-att-chip">${IC.file}<span class="pf-att-nm">${esc(a.name)}</span><span class="pf-att-sz">${esc(fmtSize(a.size))}</span><button type="button" class="pf-att-x" data-att-del="${esc(a.id)}" data-scope="${scope}">✕</button></span>`
+    ).join("")}${S.uploading ? `<span class="pf-att-chip up"><span class="pf-spin"></span>${esc(tr("Загрузка…", "Yuklanmoqda…"))}</span>` : ""}</div>`;
+  }
+  function bindAttPreview(container, list, scope, rerender) {
+    container.querySelectorAll(`[data-att-del][data-scope="${scope}"]`).forEach(b => b.onclick = () => {
+      const i = list.findIndex(x => x.id === b.dataset.attDel);
+      if (i >= 0) list.splice(i, 1);
+      sound("tap"); rerender();
+    });
+  }
+  function attViewHtml(o) {
+    const list = attsOf(o);
+    if (!list.length) return "";
+    const imgs = list.filter(a => a.kind === "image");
+    const files = list.filter(a => a.kind !== "image");
+    return `<div class="pf-atts">
+      ${imgs.length ? `<div class="pf-att-grid">${imgs.map((a, i) => `<button type="button" class="pf-att-img" data-lb="${esc(o.id)}" data-lbi="${i}" title="${esc(a.name)}"><img src="${esc(a.url)}" alt="${esc(a.name)}" loading="lazy"><span class="pf-att-zoom">${IC.zoom}</span></button>`).join("")}</div>` : ""}
+      ${files.length ? `<div class="pf-att-files">${files.map(a => `<a class="pf-att-file" href="${esc(a.url)}" target="_blank" rel="noopener noreferrer" download="${esc(a.name)}">${IC.file}<span class="pf-att-nm">${esc(a.name)}</span><span class="pf-att-sz">${esc(fmtSize(a.size))}</span>${IC.dl}</a>`).join("")}</div>` : ""}
+    </div>`;
+  }
+  function bindAttView(container) {
+    container.querySelectorAll("[data-lb]").forEach(b => b.onclick = () => {
+      const owner = DB.posts.find(p => p.id === b.dataset.lb) || DB.threads.find(t => t.id === b.dataset.lb);
+      if (!owner) return;
+      openLightbox(attsOf(owner).filter(a => a.kind === "image"), Number(b.dataset.lbi) || 0);
+    });
+  }
+  function openLightbox(imgs, idx) {
+    if (!imgs.length || !root) return;
+    lbState = { imgs, idx: Math.max(0, Math.min(imgs.length - 1, idx)) };
+    let box = root.querySelector("#pfLightbox");
+    if (!box) { box = document.createElement("div"); box.id = "pfLightbox"; box.className = "pf-lightbox"; root.appendChild(box); }
+    const paint = () => {
+      const a = lbState.imgs[lbState.idx];
+      box.innerHTML = `<button type="button" class="pf-lb-x" id="pfLbX">${IC.close}</button>
+        ${lbState.imgs.length > 1 ? `<button type="button" class="pf-lb-nav prev" id="pfLbP">${IC.back}</button><button type="button" class="pf-lb-nav next" id="pfLbN">${IC.chev}</button>` : ""}
+        <img src="${esc(a.url)}" alt="${esc(a.name)}">
+        <div class="pf-lb-bar"><span>${esc(a.name)} · ${lbState.idx + 1}/${lbState.imgs.length}</span><a href="${esc(a.url)}" target="_blank" rel="noopener noreferrer" download="${esc(a.name)}">${IC.dl}${esc(tr("Скачать", "Yuklab oliş"))}</a></div>`;
+      box.querySelector("#pfLbX").onclick = closeLightbox;
+      const p = box.querySelector("#pfLbP"), n = box.querySelector("#pfLbN");
+      if (p) p.onclick = () => { lbState.idx = (lbState.idx - 1 + lbState.imgs.length) % lbState.imgs.length; paint(); };
+      if (n) n.onclick = () => { lbState.idx = (lbState.idx + 1) % lbState.imgs.length; paint(); };
+    };
+    box.onclick = e => { if (e.target === box) closeLightbox(); };
+    paint();
+    box.classList.add("on");
+  }
+  function closeLightbox() {
+    const box = root && root.querySelector("#pfLightbox");
+    if (box) { box.classList.remove("on"); box.innerHTML = ""; }
+    lbState = null;
+  }
+
+  /* ---------------- custom select ---------------- */
+  function closeSelects() { selApis.forEach(s => { try { s.close(); } catch (_) {} }); }
+  function pfSelect(host, options, value, onChange, placeholder) {
+    host.innerHTML = "";
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.className = "pf-sel-trigger";
+    btn.setAttribute("aria-haspopup", "listbox"); btn.setAttribute("aria-expanded", "false");
+    const val = document.createElement("span"); val.className = "pf-sel-val";
+    const chev = document.createElement("span"); chev.className = "pf-sel-chev"; chev.innerHTML = IC.chev;
+    btn.append(val, chev); host.appendChild(btn);
+    let list = options.slice(), cur = value, menu = null;
+    function paint() { const f = list.find(o => o.v === cur); val.textContent = f ? f.l : (placeholder || "—"); val.classList.toggle("ph", !f); }
+    function close() {
+      if (menu) { menu.remove(); menu = null; }
+      btn.classList.remove("open"); btn.setAttribute("aria-expanded", "false");
+      document.removeEventListener("pointerdown", outside, true);
+    }
+    function outside(e) { if (menu && !menu.contains(e.target) && !btn.contains(e.target)) close(); }
+    function open() {
+      closeSelects();
+      menu = document.createElement("div"); menu.className = "pf-sel-list"; menu.setAttribute("role", "listbox");
+      menu.innerHTML = list.length
+        ? list.map(o => `<button type="button" role="option" aria-selected="${o.v === cur}" class="pf-sel-opt${o.v === cur ? " on" : ""}" data-v="${esc(o.v)}"><span>${esc(o.l)}</span>${o.v === cur ? IC.check : ""}</button>`).join("")
+        : `<div class="pf-sel-empty">${esc(placeholder || "—")}</div>`;
+      root.appendChild(menu);
+      const r = btn.getBoundingClientRect();
+      const w = Math.max(r.width, 200);
+      const mh = Math.min(280, Math.max(56, list.length * 38 + 12));
+      let top = r.bottom + 6;
+      if (top + mh > innerHeight - 10) top = Math.max(10, r.top - mh - 6);
+      menu.style.width = w + "px";
+      menu.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px";
+      menu.style.top = top + "px"; menu.style.maxHeight = mh + "px";
+      btn.classList.add("open"); btn.setAttribute("aria-expanded", "true");
+      menu.addEventListener("click", e => {
+        const o = e.target.closest("[data-v]"); if (!o) return;
+        cur = o.dataset.v; paint(); close(); sound("tap"); onChange(cur);
+      });
+      menu.addEventListener("keydown", e => {
+        const items = Array.from(menu.querySelectorAll(".pf-sel-opt"));
+        const i = items.indexOf(document.activeElement);
+        if (e.key === "ArrowDown") { e.preventDefault(); (items[i + 1] || items[0]).focus(); }
+        else if (e.key === "ArrowUp") { e.preventDefault(); (items[i - 1] || items[items.length - 1]).focus(); }
+        else if (e.key === "Escape") { e.preventDefault(); close(); btn.focus(); }
+      });
+      document.addEventListener("pointerdown", outside, true);
+      const on = menu.querySelector(".pf-sel-opt.on") || menu.querySelector(".pf-sel-opt");
+      if (on) { on.focus({ preventScroll: true }); on.scrollIntoView({ block: "nearest" }); }
+    }
+    btn.addEventListener("click", () => { menu ? close() : open(); });
+    btn.addEventListener("keydown", e => { if (e.key === "ArrowDown") { e.preventDefault(); open(); } });
+    const api = { close, set(v) { cur = v; paint(); } };
+    selApis.push(api); paint();
+    return api;
+  }
+
+  /* ---------------- cursor tooltip ---------------- */
+  function tipEl() {
+    let t = document.getElementById("pfTip");
+    if (!t) { t = document.createElement("div"); t.id = "pfTip"; t.className = "pf-tip"; document.body.appendChild(t); }
+    return t;
+  }
+  function tipMove(e) {
+    const t = document.getElementById("pfTip"); if (!t) return;
+    const pad = 16, r = t.getBoundingClientRect();
+    let x = e.clientX + pad, y = e.clientY + pad;
+    if (x + r.width > innerWidth - 8) x = e.clientX - r.width - pad;
+    if (y + r.height > innerHeight - 8) y = e.clientY - r.height - pad;
+    t.style.left = Math.max(8, x) + "px"; t.style.top = Math.max(8, y) + "px";
+  }
+  function tipShow(text, e) { const t = tipEl(); t.textContent = text; t.classList.add("on"); tipMove(e); }
+  function tipHide() { const t = document.getElementById("pfTip"); if (t) t.classList.remove("on"); }
 
   /* ---------------- styles ---------------- */
   function ensureStyles() {
@@ -331,11 +532,10 @@ body.dark #${ROOT_ID}{background:rgba(5,3,14,.68)!important}
 #${ROOT_ID} .pf-shell::before{content:"";position:absolute;inset:0 0 auto 0;height:180px;pointer-events:none;
   background:radial-gradient(60% 100% at 90% -20%,rgba(var(--ar),.18),transparent 62%),radial-gradient(50% 90% at 8% -10%,rgba(37,99,235,.12),transparent 60%)}
 #${ROOT_ID} .pf-head{position:relative;z-index:2;display:flex;align-items:center;gap:14px;padding:16px 20px;border-bottom:1px solid var(--ln)}
-#${ROOT_ID} .pf-logo{width:40px;height:40px;border-radius:13px;flex:0 0 auto;color:#fff;display:inline-flex;align-items:center;justify-content:center;
-  background:linear-gradient(140deg,var(--a),var(--a2));box-shadow:0 10px 22px rgba(var(--ar),.34)}
+#${ROOT_ID} .pf-logo{width:40px;height:40px;border-radius:13px;flex:0 0 auto;color:#fff;display:inline-flex;align-items:center;justify-content:center;background:linear-gradient(140deg,var(--a),var(--a2));box-shadow:0 10px 22px rgba(var(--ar),.34)}
 #${ROOT_ID} .pf-h1{font-size:17px;font-weight:800;letter-spacing:-.015em;line-height:1.15}
 #${ROOT_ID} .pf-h2{font-size:11.5px;color:var(--ink2);font-weight:600;margin-top:2px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-#${ROOT_ID} .pf-mode{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 8px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:.02em}
+#${ROOT_ID} .pf-mode{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 8px;border-radius:999px;font-size:10px;font-weight:800}
 #${ROOT_ID} .pf-mode.cloud{background:rgba(16,185,129,.13);color:#059669;border:1px solid rgba(16,185,129,.28)}
 #${ROOT_ID} .pf-mode.local{background:rgba(245,158,11,.15);color:#b45309;border:1px solid rgba(245,158,11,.3)}
 body.dark #${ROOT_ID} .pf-mode.cloud{color:#34d399} body.dark #${ROOT_ID} .pf-mode.local{color:#fcd34d}
@@ -348,12 +548,11 @@ body.dark #${ROOT_ID} .pf-mode.cloud{color:#34d399} body.dark #${ROOT_ID} .pf-mo
 #${ROOT_ID} .pf-rail{width:236px;flex:0 0 auto;border-right:1px solid var(--ln);padding:14px 12px;overflow-y:auto;background:var(--sf2)}
 #${ROOT_ID} .pf-rail-t{font-size:9.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--ink2);margin:12px 8px 7px}
 #${ROOT_ID} .pf-rail-t:first-child{margin-top:0}
-#${ROOT_ID} .pf-nav{display:flex;align-items:center;gap:9px;width:100%;padding:9px 10px;border-radius:11px;border:1px solid transparent;background:transparent;
-  font-family:inherit;font-size:12.5px;font-weight:700;color:var(--ink2);cursor:pointer;text-align:left;transition:.16s;margin-bottom:2px}
+#${ROOT_ID} .pf-nav{display:flex;align-items:center;gap:9px;width:100%;padding:9px 10px;border-radius:11px;border:1px solid transparent;background:transparent;font-family:inherit;font-size:12.5px;font-weight:700;color:var(--ink2);cursor:pointer;text-align:left;transition:.16s;margin-bottom:2px}
 #${ROOT_ID} .pf-nav:hover{background:var(--sf);border-color:var(--ln);color:var(--ink)}
 #${ROOT_ID} .pf-nav.on{background:rgba(var(--ar),.11);border-color:rgba(var(--ar),.3);color:var(--a)}
 #${ROOT_ID} .pf-nav .pf-ni{width:24px;height:24px;border-radius:8px;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;color:var(--nc,var(--a));background:color-mix(in srgb,var(--nc,var(--a)) 14%,transparent)}
-#${ROOT_ID} .pf-nav span.pf-nl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#${ROOT_ID} .pf-nav .pf-nl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #${ROOT_ID} .pf-nav b{font-size:10.5px;font-weight:800;color:var(--ink2);font-variant-numeric:tabular-nums}
 #${ROOT_ID} .pf-nav.on b{color:var(--a)}
 #${ROOT_ID} .pf-content{flex:1;min-width:0;display:flex;flex-direction:column}
@@ -363,22 +562,36 @@ body.dark #${ROOT_ID} .pf-mode.cloud{color:#34d399} body.dark #${ROOT_ID} .pf-mo
 #${ROOT_ID} .pf-inp{height:36px;width:100%;border-radius:11px;border:1px solid var(--ln);background:var(--sf2);color:var(--ink);font-family:inherit;font-size:12.5px;font-weight:600;padding:0 12px;outline:none;transition:.16s}
 #${ROOT_ID} .pf-search .pf-inp{padding-left:32px}
 #${ROOT_ID} .pf-inp:focus{border-color:rgba(var(--ar),.6);box-shadow:0 0 0 3px rgba(var(--ar),.14);background:var(--sf)}
-#${ROOT_ID} .pf-sel{height:36px;border-radius:11px;border:1px solid var(--ln);background:var(--sf2);color:var(--ink);font-family:inherit;font-size:12px;font-weight:700;padding:0 30px 0 11px;cursor:pointer;outline:none;appearance:none;
-  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238b87ad' stroke-width='3' stroke-linecap='round'><path d='M6 9l6 6l6-6'/></svg>");background-repeat:no-repeat;background-position:right 10px center}
-#${ROOT_ID} .pf-sel:focus{border-color:rgba(var(--ar),.6)}
+#${ROOT_ID} .pf-sel-trigger{display:inline-flex;align-items:center;justify-content:space-between;gap:8px;height:36px;min-width:150px;padding:0 11px;border-radius:11px;border:1px solid var(--ln);background:var(--sf2);color:var(--ink);font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer;text-align:left;transition:.16s}
+#${ROOT_ID} .pf-sel-trigger:hover{border-color:rgba(var(--ar),.45)}
+#${ROOT_ID} .pf-sel-trigger.open{border-color:rgba(var(--ar),.6);box-shadow:0 0 0 3px rgba(var(--ar),.14);background:var(--sf)}
+#${ROOT_ID} .pf-sel-val{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#${ROOT_ID} .pf-sel-val.ph{color:var(--ink2);font-weight:600}
+#${ROOT_ID} .pf-sel-chev{color:var(--ink2);display:inline-flex;transition:transform .2s}
+#${ROOT_ID} .pf-sel-trigger.open .pf-sel-chev{transform:rotate(180deg)}
+#${ROOT_ID} .pf-sel-list{position:fixed;z-index:200;background:var(--sf);border:1px solid var(--ln);border-radius:14px;box-shadow:0 18px 44px rgba(20,14,50,.24);padding:5px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(var(--ar),.34) transparent;animation:pfSelIn .16s cubic-bezier(.22,1,.36,1) both}
+@keyframes pfSelIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+#${ROOT_ID} .pf-sel-list::-webkit-scrollbar{width:7px}
+#${ROOT_ID} .pf-sel-list::-webkit-scrollbar-track{background:transparent}
+#${ROOT_ID} .pf-sel-list::-webkit-scrollbar-thumb{background:rgba(var(--ar),.32);border-radius:99px}
+#${ROOT_ID} .pf-sel-opt{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:9px 10px;border:none;background:transparent;border-radius:10px;font-family:inherit;font-size:12.5px;font-weight:700;color:var(--ink);cursor:pointer;text-align:left;transition:.14s}
+#${ROOT_ID} .pf-sel-opt span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#${ROOT_ID} .pf-sel-opt:hover,#${ROOT_ID} .pf-sel-opt:focus-visible{background:rgba(var(--ar),.12);color:var(--a);outline:none}
+#${ROOT_ID} .pf-sel-opt.on{color:var(--a)}
+#${ROOT_ID} .pf-sel-empty{padding:12px 10px;font-size:12px;font-weight:600;color:var(--ink2);text-align:center}
 #${ROOT_ID} .pf-btn{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px;border-radius:11px;border:1px solid var(--ln);background:var(--sf2);color:var(--ink);font-family:inherit;font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap;transition:.16s}
 #${ROOT_ID} .pf-btn:hover{border-color:rgba(var(--ar),.45);color:var(--a);transform:translateY(-1px)}
 #${ROOT_ID} .pf-btn.pri{background:linear-gradient(135deg,var(--a),var(--a2));border-color:transparent;color:#fff;box-shadow:0 6px 16px rgba(var(--ar),.3)}
-#${ROOT_ID} .pf-btn.pri:hover{color:#fff;filter:brightness(1.07);box-shadow:0 10px 22px rgba(var(--ar),.38)}
+#${ROOT_ID} .pf-btn.pri:hover{color:#fff;filter:brightness(1.07)}
 #${ROOT_ID} .pf-btn.icon{width:36px;padding:0;justify-content:center}
+#${ROOT_ID} .pf-btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
 #${ROOT_ID} .pf-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px 16px 18px}
-#${ROOT_ID} .pf-scroll,#${ROOT_ID} .pf-rail,#${ROOT_ID} .pf-modal-body,#${ROOT_ID} textarea{scrollbar-width:thin;scrollbar-color:rgba(var(--ar),.34) transparent}
-#${ROOT_ID} .pf-scroll::-webkit-scrollbar,#${ROOT_ID} .pf-rail::-webkit-scrollbar,#${ROOT_ID} .pf-modal-body::-webkit-scrollbar,#${ROOT_ID} textarea::-webkit-scrollbar{width:9px;height:9px}
+#${ROOT_ID} .pf-scroll,#${ROOT_ID} .pf-rail,#${ROOT_ID} .pf-modal-body,#${ROOT_ID} textarea,#${ROOT_ID} .pf-people{scrollbar-width:thin;scrollbar-color:rgba(var(--ar),.34) transparent}
+#${ROOT_ID} .pf-scroll::-webkit-scrollbar,#${ROOT_ID} .pf-rail::-webkit-scrollbar,#${ROOT_ID} .pf-modal-body::-webkit-scrollbar,#${ROOT_ID} textarea::-webkit-scrollbar,#${ROOT_ID} .pf-people::-webkit-scrollbar{width:9px;height:9px}
 #${ROOT_ID} .pf-scroll::-webkit-scrollbar-track,#${ROOT_ID} .pf-rail::-webkit-scrollbar-track,#${ROOT_ID} .pf-modal-body::-webkit-scrollbar-track,#${ROOT_ID} textarea::-webkit-scrollbar-track{background:transparent}
 #${ROOT_ID} .pf-scroll::-webkit-scrollbar-thumb,#${ROOT_ID} .pf-rail::-webkit-scrollbar-thumb,#${ROOT_ID} .pf-modal-body::-webkit-scrollbar-thumb,#${ROOT_ID} textarea::-webkit-scrollbar-thumb{background:rgba(var(--ar),.3);border-radius:99px;border:2px solid transparent;background-clip:padding-box}
-#${ROOT_ID} .pf-scroll::-webkit-scrollbar-thumb:hover,#${ROOT_ID} .pf-rail::-webkit-scrollbar-thumb:hover,#${ROOT_ID} textarea::-webkit-scrollbar-thumb:hover{background:rgba(var(--ar),.6);background-clip:padding-box}
-#${ROOT_ID} .pf-row{display:flex;gap:12px;padding:13px;border-radius:16px;border:1px solid var(--ln);background:var(--sf2);margin-bottom:9px;cursor:pointer;position:relative;overflow:hidden;
-  transition:transform .18s cubic-bezier(.22,1,.36,1),box-shadow .2s,border-color .18s}
+#${ROOT_ID} .pf-scroll::-webkit-scrollbar-thumb:hover,#${ROOT_ID} textarea::-webkit-scrollbar-thumb:hover{background:rgba(var(--ar),.6);background-clip:padding-box}
+#${ROOT_ID} .pf-row{display:flex;gap:12px;padding:13px;border-radius:16px;border:1px solid var(--ln);background:var(--sf2);margin-bottom:9px;cursor:pointer;position:relative;overflow:hidden;transition:transform .18s cubic-bezier(.22,1,.36,1),box-shadow .2s,border-color .18s}
 #${ROOT_ID} .pf-row:hover{transform:translateY(-2px);box-shadow:0 12px 26px rgba(20,14,50,.1);border-color:rgba(var(--ar),.35)}
 #${ROOT_ID} .pf-row::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--rc,var(--a));opacity:.85}
 #${ROOT_ID} .pf-row.unread{background:var(--sf)}
@@ -390,7 +603,7 @@ body.dark #${ROOT_ID} .pf-mode.cloud{color:#34d399} body.dark #${ROOT_ID} .pf-mo
 #${ROOT_ID} .pf-row-t .pf-dot{width:7px;height:7px;border-radius:50%;background:var(--a);flex:0 0 auto;box-shadow:0 0 0 3px rgba(var(--ar),.18)}
 #${ROOT_ID} .pf-row-s{font-size:11.5px;color:var(--ink2);font-weight:600;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #${ROOT_ID} .pf-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
-#${ROOT_ID} .pf-tag{display:inline-flex;align-items:center;gap:5px;height:21px;padding:0 8px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:.02em;background:color-mix(in srgb,var(--tc,var(--a)) 13%,transparent);color:var(--tc,var(--a));border:1px solid color-mix(in srgb,var(--tc,var(--a)) 28%,transparent)}
+#${ROOT_ID} .pf-tag{display:inline-flex;align-items:center;gap:5px;height:21px;padding:0 8px;border-radius:999px;font-size:10px;font-weight:800;background:color-mix(in srgb,var(--tc,var(--a)) 13%,transparent);color:var(--tc,var(--a));border:1px solid color-mix(in srgb,var(--tc,var(--a)) 28%,transparent)}
 #${ROOT_ID} .pf-mi{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:700;color:var(--ink2);font-variant-numeric:tabular-nums}
 #${ROOT_ID} .pf-row-r{flex:0 0 auto;text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:6px;min-width:78px}
 #${ROOT_ID} .pf-cnt{font-size:19px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1}
@@ -427,9 +640,9 @@ body.dark #${ROOT_ID} .pf-due.soon{color:#93c5fd} body.dark #${ROOT_ID} .pf-due.
 #${ROOT_ID} .pf-box.on{background:var(--ok);border-color:var(--ok)}
 #${ROOT_ID} .pf-chk-t{flex:1;min-width:0;font-size:12.5px;font-weight:600;line-height:1.4}
 #${ROOT_ID} .pf-chk.done .pf-chk-t{text-decoration:line-through;opacity:.6}
-#${ROOT_ID} .pf-chk-m{font-size:10px;color:var(--ink2);font-weight:700;margin-top:2px}
+#${ROOT_ID} .pf-chk-m{font-size:10px;color:var(--ink2);font-weight:700;margin-top:2px;display:block}
 #${ROOT_ID} .pf-assignees{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
-#${ROOT_ID} .pf-post{display:flex;gap:11px;padding:12px;border-radius:15px;border:1px solid var(--ln);background:var(--sf2);margin-bottom:8px;position:relative}
+#${ROOT_ID} .pf-post{display:flex;gap:11px;padding:12px;border-radius:15px;border:1px solid var(--ln);background:var(--sf2);margin-bottom:8px}
 #${ROOT_ID} .pf-post.answer{border-color:rgba(16,185,129,.4);background:rgba(16,185,129,.06)}
 #${ROOT_ID} .pf-post-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:5px}
 #${ROOT_ID} .pf-post-n{font-size:12.5px;font-weight:800}
@@ -438,16 +651,52 @@ body.dark #${ROOT_ID} .pf-due.soon{color:#93c5fd} body.dark #${ROOT_ID} .pf-due.
 #${ROOT_ID} .pf-compose{padding:12px 16px;border-top:1px solid var(--ln);background:var(--sf)}
 #${ROOT_ID} .pf-reply-to{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;color:var(--a);margin-bottom:7px}
 #${ROOT_ID} .pf-reply-to button{border:none;background:transparent;color:var(--ink2);cursor:pointer;font-size:14px;line-height:1}
-#${ROOT_ID} textarea.pf-ta{width:100%;min-height:74px;max-height:220px;border-radius:13px;border:1px solid var(--ln);background:var(--sf2);color:var(--ink);font-family:inherit;font-size:13px;font-weight:600;line-height:1.5;padding:11px 12px;outline:none;resize:vertical;transition:.16s}
+#${ROOT_ID} .pf-ta-wrap{position:relative;border-radius:13px;transition:box-shadow .16s}
+#${ROOT_ID} .pf-ta-wrap.drop{box-shadow:0 0 0 3px rgba(var(--ar),.3)}
+#${ROOT_ID} textarea.pf-ta{width:100%;min-height:74px;max-height:220px;border-radius:13px;border:1px solid var(--ln);background:var(--sf2);color:var(--ink);font-family:inherit;font-size:13px;font-weight:600;line-height:1.5;padding:11px 12px;outline:none;resize:vertical;transition:.16s;box-sizing:border-box}
 #${ROOT_ID} textarea.pf-ta:focus{border-color:rgba(var(--ar),.6);box-shadow:0 0 0 3px rgba(var(--ar),.14);background:var(--sf)}
-#${ROOT_ID} .pf-compose-f{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}
+#${ROOT_ID} .pf-compose-f{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;flex-wrap:wrap}
+#${ROOT_ID} .pf-compose-l{display:flex;align-items:center;gap:8px}
 #${ROOT_ID} .pf-hint{font-size:10.5px;color:var(--ink2);font-weight:600}
-#${ROOT_ID} .pf-undo{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:13px;
-  background:var(--ink);color:var(--sf);font-size:12px;font-weight:700;box-shadow:0 16px 40px rgba(10,6,26,.4);transition:opacity .2s,transform .2s}
+#${ROOT_ID} .pf-att-strip{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
+#${ROOT_ID} .pf-att-thumb{position:relative;width:66px;height:66px;border-radius:11px;overflow:hidden;border:1px solid var(--ln);background:var(--sf2)}
+#${ROOT_ID} .pf-att-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+#${ROOT_ID} .pf-att-chip{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 9px;border-radius:11px;border:1px solid var(--ln);background:var(--sf2);font-size:11.5px;font-weight:700;color:var(--ink);max-width:260px}
+#${ROOT_ID} .pf-att-chip.up{color:var(--ink2)}
+#${ROOT_ID} .pf-att-nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px}
+#${ROOT_ID} .pf-att-sz{font-size:10px;color:var(--ink2);font-variant-numeric:tabular-nums}
+#${ROOT_ID} .pf-att-x{width:19px;height:19px;border-radius:50%;border:none;background:rgba(15,23,42,.55);color:#fff;font-size:10px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
+#${ROOT_ID} .pf-att-thumb .pf-att-x{position:absolute;top:3px;right:3px}
+#${ROOT_ID} .pf-att-x:hover{background:var(--bad)}
+#${ROOT_ID} .pf-spin{width:13px;height:13px;border-radius:50%;border:2px solid rgba(var(--ar),.25);border-top-color:var(--a);animation:pfSpin .7s linear infinite;display:inline-block}
+@keyframes pfSpin{to{transform:rotate(360deg)}}
+#${ROOT_ID} .pf-atts{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+#${ROOT_ID} .pf-att-grid{display:flex;flex-wrap:wrap;gap:7px}
+#${ROOT_ID} .pf-att-img{position:relative;width:104px;height:104px;border-radius:12px;overflow:hidden;border:1px solid var(--ln);background:var(--sf);padding:0;cursor:zoom-in;transition:transform .18s,box-shadow .2s}
+#${ROOT_ID} .pf-att-img img{width:100%;height:100%;object-fit:cover;display:block}
+#${ROOT_ID} .pf-att-img:hover{transform:translateY(-2px);box-shadow:0 10px 22px rgba(20,14,50,.18)}
+#${ROOT_ID} .pf-att-zoom{position:absolute;right:5px;bottom:5px;width:22px;height:22px;border-radius:7px;background:rgba(10,6,26,.6);color:#fff;display:inline-flex;align-items:center;justify-content:center;opacity:0;transition:.18s}
+#${ROOT_ID} .pf-att-img:hover .pf-att-zoom{opacity:1}
+#${ROOT_ID} .pf-att-files{display:flex;flex-wrap:wrap;gap:7px}
+#${ROOT_ID} .pf-att-file{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 11px;border-radius:11px;border:1px solid var(--ln);background:var(--sf);color:var(--ink);font-size:11.5px;font-weight:700;text-decoration:none;max-width:280px;transition:.16s}
+#${ROOT_ID} .pf-att-file:hover{border-color:rgba(var(--ar),.45);color:var(--a);transform:translateY(-1px)}
+#${ROOT_ID} .pf-lightbox{position:absolute;inset:0;z-index:120;display:none;align-items:center;justify-content:center;background:rgba(6,4,16,.92);padding:24px}
+#${ROOT_ID} .pf-lightbox.on{display:flex}
+#${ROOT_ID} .pf-lightbox img{max-width:92%;max-height:82%;object-fit:contain;border-radius:12px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+#${ROOT_ID} .pf-lb-x{position:absolute;top:16px;right:16px;width:38px;height:38px;border-radius:50%;border:none;background:rgba(255,255,255,.14);color:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+#${ROOT_ID} .pf-lb-x:hover{background:var(--bad)}
+#${ROOT_ID} .pf-lb-nav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:none;background:rgba(255,255,255,.14);color:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+#${ROOT_ID} .pf-lb-nav:hover{background:rgba(255,255,255,.3)}
+#${ROOT_ID} .pf-lb-nav.prev{left:16px} #${ROOT_ID} .pf-lb-nav.next{right:16px}
+#${ROOT_ID} .pf-lb-nav.next svg{transform:rotate(180deg)}
+#${ROOT_ID} .pf-lb-bar{position:absolute;left:0;right:0;bottom:16px;display:flex;align-items:center;justify-content:center;gap:16px;color:#fff;font-size:12px;font-weight:700}
+#${ROOT_ID} .pf-lb-bar a{display:inline-flex;align-items:center;gap:6px;color:#fff;text-decoration:none;background:rgba(255,255,255,.14);padding:7px 12px;border-radius:10px}
+#${ROOT_ID} .pf-lb-bar a:hover{background:rgba(255,255,255,.28)}
+#${ROOT_ID} .pf-undo{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:110;display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:13px;background:var(--ink);color:var(--sf);font-size:12px;font-weight:700;box-shadow:0 16px 40px rgba(10,6,26,.4);transition:opacity .2s,transform .2s}
 #${ROOT_ID} .pf-undo.off{opacity:0;pointer-events:none;transform:translate(-50%,10px)}
 #${ROOT_ID} .pf-undo button{border:none;background:rgba(255,255,255,.16);color:inherit;font-family:inherit;font-size:11.5px;font-weight:800;padding:5px 10px;border-radius:8px;cursor:pointer}
 body.dark #${ROOT_ID} .pf-undo{background:#0d0a20;color:#f0eeff;border:1px solid var(--ln)}
-#${ROOT_ID} .pf-modal{position:absolute;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(12,8,26,.5);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+#${ROOT_ID} .pf-modal{position:absolute;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(12,8,26,.5);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 #${ROOT_ID} .pf-modal.off{display:none}
 #${ROOT_ID} .pf-modal-box{width:min(96%,620px);max-height:92%;background:var(--sf);border:1px solid var(--ln);border-radius:20px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 30px 70px rgba(10,6,26,.4)}
 #${ROOT_ID} .pf-modal-h{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid var(--ln);background:linear-gradient(120deg,rgba(var(--ar),.1),transparent)}
@@ -458,7 +707,7 @@ body.dark #${ROOT_ID} .pf-undo{background:#0d0a20;color:#f0eeff;border:1px solid
 #${ROOT_ID} .pf-seg{display:flex;gap:6px}
 #${ROOT_ID} .pf-seg button{flex:1;height:38px;border-radius:11px;border:1px solid var(--ln);background:var(--sf2);color:var(--ink2);font-family:inherit;font-size:12.5px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;transition:.16s}
 #${ROOT_ID} .pf-seg button.on{background:rgba(var(--ar),.12);border-color:rgba(var(--ar),.4);color:var(--a)}
-#${ROOT_ID} .pf-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#${ROOT_ID} .pf-grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 #${ROOT_ID} .pf-people{display:flex;flex-wrap:wrap;gap:6px;max-height:132px;overflow-y:auto;padding:2px}
 #${ROOT_ID} .pf-person{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px 0 4px;border-radius:999px;border:1px solid var(--ln);background:var(--sf2);color:var(--ink2);font-family:inherit;font-size:11.5px;font-weight:700;cursor:pointer;transition:.15s}
 #${ROOT_ID} .pf-person.on{background:rgba(var(--ar),.12);border-color:rgba(var(--ar),.4);color:var(--a)}
@@ -476,19 +725,24 @@ body.dark #${ROOT_ID} .pf-err{color:#fca5a5}
   #${ROOT_ID} .pf-rail-t{display:none}
   #${ROOT_ID} .pf-nav{width:auto;flex:0 0 auto;margin:0;white-space:nowrap;padding:8px 11px}
   #${ROOT_ID} .pf-nav .pf-nl{max-width:120px}
-  #${ROOT_ID} .pf-grid{grid-template-columns:1fr}
+  #${ROOT_ID} .pf-grid2{grid-template-columns:1fr}
   #${ROOT_ID} .pf-hstat .pf-stat{display:none}
   #${ROOT_ID} .pf-row-r{min-width:60px}
+  #${ROOT_ID} .pf-sel-trigger{flex:1;min-width:130px}
 }
 @media (prefers-reduced-motion:reduce){#${ROOT_ID} *{animation:none!important;transition:none!important}}
-.pf-top-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:7px;height:40px;padding:0 14px;border-radius:999px;
-  border:1px solid var(--border,#e8eaf0);background:var(--surface,#fff);color:var(--text,#171432);font-family:inherit;font-size:12.5px;font-weight:800;cursor:pointer;
-  transition:transform .16s,border-color .16s,box-shadow .2s,color .16s}
-.pf-top-btn:hover{transform:translateY(-1px);border-color:rgba(var(--accent-rgb,255,107,61),.5);color:var(--accent,#ff6b3d);box-shadow:0 8px 18px rgba(var(--accent-rgb,255,107,61),.16)}
-.pf-top-btn .pf-badge{position:absolute;top:-4px;right:-4px;min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:var(--accent,#ff6b3d);color:#fff;
-  font-size:10px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;border:2px solid var(--surface,#fff);font-variant-numeric:tabular-nums}
+.pf-top-btn{position:relative;width:40px;height:40px;flex:0 0 auto;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
+  border:1px solid var(--border,#e8eaf0);background:var(--surface,#fff);color:var(--text,#171432);cursor:pointer;padding:0;
+  transition:transform .16s,border-color .16s,box-shadow .2s,color .16s,background .16s}
+.pf-top-btn:hover{transform:translateY(-1px);border-color:rgba(var(--accent-rgb,255,107,61),.5);color:var(--accent,#ff6b3d);background:var(--surface-alt,#f5f6fa);box-shadow:0 8px 18px rgba(var(--accent-rgb,255,107,61),.18)}
+.pf-top-btn:active{transform:scale(.95)}
+.pf-top-btn .pf-badge{position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--accent,#ff6b3d);color:#fff;font-size:9.5px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;border:2px solid var(--surface,#fff);font-variant-numeric:tabular-nums}
 .pf-top-btn .pf-badge.off{display:none}
-@media (max-width:760px){.pf-top-btn{width:40px;padding:0}.pf-top-btn .pf-lbl{display:none}}
+.pf-tip{position:fixed;z-index:2400;pointer-events:none;padding:6px 10px;border-radius:9px;background:var(--text,#171432);color:var(--surface,#fff);
+  font-family:'Onest','Manrope',system-ui,sans-serif;font-size:11.5px;font-weight:700;white-space:nowrap;box-shadow:0 10px 26px rgba(10,6,26,.32);
+  opacity:0;transform:translateY(4px);transition:opacity .14s ease,transform .14s ease;left:0;top:0}
+.pf-tip.on{opacity:1;transform:none}
+body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border,#332b5c)}
 `;
   }
 
@@ -497,8 +751,7 @@ body.dark #${ROOT_ID} .pf-err{color:#fca5a5}
     const u = me(); if (!u) return null;
     const header = document.querySelector("header.topbar") || document.querySelector(".topbar");
     if (!header) return null;
-    const byClass = Array.from(header.querySelectorAll('[class*="profile"],[class*="user-chip"],[class*="account"]'))
-      .find(el => (el.textContent || "").includes(u.name));
+    const byClass = Array.from(header.querySelectorAll('[class*="profile"],[class*="user-chip"],[class*="account"]')).find(el => (el.textContent || "").includes(u.name));
     if (byClass) return byClass;
     let node = null;
     Array.from(header.querySelectorAll("span,div,strong,b,p,button,a")).forEach(el => {
@@ -521,9 +774,14 @@ body.dark #${ROOT_ID} .pf-err{color:#fca5a5}
     if (!header || document.getElementById("pfTopBtn")) return;
     const btn = document.createElement("button");
     btn.type = "button"; btn.id = "pfTopBtn"; btn.className = "pf-top-btn";
-    btn.innerHTML = `${IC.forum}<span class="pf-lbl">${esc(tr("Форум", "Forum"))}</span><span class="pf-badge off" id="pfTopBadge">0</span>`;
-    btn.title = tr("Форум портала", "Portal forumi");
-    btn.onclick = () => openForum();
+    btn.setAttribute("aria-label", tr("Форум портала", "Portal forumi"));
+    btn.innerHTML = `${IC.forum}<span class="pf-badge off" id="pfTopBadge">0</span>`;
+    btn.onclick = () => { tipHide(); openForum(); };
+    btn.addEventListener("mouseenter", e => tipShow(tr("Форум портала", "Portal forumi"), e));
+    btn.addEventListener("mousemove", tipMove);
+    btn.addEventListener("mouseleave", tipHide);
+    btn.addEventListener("focus", () => { const r = btn.getBoundingClientRect(); tipShow(tr("Форум портала", "Portal forumi"), { clientX: r.left, clientY: r.bottom }); });
+    btn.addEventListener("blur", tipHide);
     const chip = findChip();
     if (chip && chip.parentElement) chip.parentElement.insertBefore(btn, chip);
     else {
@@ -541,15 +799,12 @@ body.dark #${ROOT_ID} .pf-err{color:#fca5a5}
     b.classList.toggle("off", n === 0);
   }
 
-  /* ---------------- render: rail ---------------- */
+  /* ---------------- render ---------------- */
   function renderRail() {
-    const rail = root.querySelector("#pfRail");
-    if (!rail) return;
-    const u = me();
-    const counts = {};
+    const rail = root.querySelector("#pfRail"); if (!rail) return;
+    const u = me(), counts = {};
     liveThreads().forEach(t => { counts[t.catId] = (counts[t.catId] || 0) + 1; });
-    const nav = (id, label, icon, color, count) => `<button type="button" class="pf-nav ${S.cat === id ? "on" : ""}" data-cat="${id}" style="--nc:${color}">
-      <span class="pf-ni">${icon}</span><span class="pf-nl">${esc(label)}</span>${count !== null ? `<b>${count}</b>` : ""}</button>`;
+    const nav = (id, label, icon, color, count) => `<button type="button" class="pf-nav ${S.cat === id ? "on" : ""}" data-cat="${id}" style="--nc:${color}"><span class="pf-ni">${icon}</span><span class="pf-nl">${esc(label)}</span><b>${count}</b></button>`;
     rail.innerHTML =
       `<div class="pf-rail-t">${esc(tr("Ленты", "Lentalar"))}</div>` +
       nav("all", tr("Все темы", "Barça mavzular"), IC.chat, "var(--a)", liveThreads().length) +
@@ -559,12 +814,8 @@ body.dark #${ROOT_ID} .pf-err{color:#fca5a5}
       nav("pinned", tr("Закреплённые", "Mahkamlangan"), IC.pin, "#f59e0b", liveThreads().filter(t => t.pinned).length) +
       `<div class="pf-rail-t">${esc(tr("Разделы", "Bölimlar"))}</div>` +
       CATS.map(c => nav(c.id, tr(c.ru, c.oz), IC[c.i], c.c, counts[c.id] || 0)).join("");
-    rail.querySelectorAll("[data-cat]").forEach(b => b.onclick = () => {
-      S.cat = b.dataset.cat; S.view = "list"; S.threadId = null; sound("tap"); render();
-    });
+    rail.querySelectorAll("[data-cat]").forEach(b => b.onclick = () => { S.cat = b.dataset.cat; S.view = "list"; S.threadId = null; sound("tap"); render(); });
   }
-
-  /* ---------------- render: list ---------------- */
   function dueChip(t) {
     if (t.kind !== "task" || !t.task) return "";
     if (t.task.status === "done") return `<span class="pf-due done">${IC.check}${esc(tr("Выполнено", "Bajarilgan"))}</span>`;
@@ -575,23 +826,21 @@ body.dark #${ROOT_ID} .pf-err{color:#fca5a5}
     return `<span class="pf-due soon">${IC.clock}${esc(tr(`${d} дн`, `${d} kun`))}</span>`;
   }
   function renderList() {
-    const box = root.querySelector("#pfScroll");
-    if (!box) return;
+    const box = root.querySelector("#pfScroll"); if (!box) return;
     if (S.loading) { box.innerHTML = Array.from({ length: 5 }).map(() => `<div class="pf-skel"></div>`).join(""); return; }
     const list = filtered();
     if (!list.length) {
-      box.innerHTML = `<div class="pf-empty">
-        <div class="pf-empty-ic">${IC.forum}</div>
+      box.innerHTML = `<div class="pf-empty"><div class="pf-empty-ic">${IC.forum}</div>
         <h4>${esc(S.q ? tr("Ничего не найдено", "Heç narsa topilmadi") : tr("Здесь пока пусто", "Bu yer hozirça boş"))}</h4>
         <p>${esc(S.q ? tr("Попробуйте другой запрос или раздел.", "Bösqa sörov yoki bölimni sinab köriñ.") : tr("Создайте первую тему — обсуждение или задание с чек-листом.", "Birinçi mavzuni yaratiñ — muhokama yoki çek-listli vazifa."))}</p>
-        <button type="button" class="pf-btn pri" id="pfEmptyNew">${IC.plus}${esc(tr("Новая тема", "Yangi mavzu"))}</button>
-      </div>`;
+        <button type="button" class="pf-btn pri" id="pfEmptyNew">${IC.plus}${esc(tr("Новая тема", "Yangi mavzu"))}</button></div>`;
       const b = box.querySelector("#pfEmptyNew"); if (b) b.onclick = () => openComposer();
       return;
     }
     box.innerHTML = list.map(t => {
       const c = cat(t.catId), ps = postsOf(t.id), pr = taskProgress(t), un = isUnread(t);
       const last = ps.length ? ps[ps.length - 1] : null;
+      const att = attsOf(t).length + ps.reduce((a, p) => a + attsOf(p).length, 0);
       return `<div class="pf-row ${un ? "unread" : ""}" data-thread="${esc(t.id)}" style="--rc:${c.c}">
         <div class="pf-av">${uphoto(t.authorId) ? `<img src="${esc(uphoto(t.authorId))}" alt="">` : esc(initials(uname(t.authorId)))}</div>
         <div class="pf-row-b">
@@ -605,6 +854,7 @@ body.dark #${ROOT_ID} .pf-err{color:#fca5a5}
             <span class="pf-mi">${IC.clock}${esc(ago(last ? last.createdAt : t.createdAt))}</span>
             <span class="pf-mi">${IC.eye}${t.views || 0}</span>
             ${(t.likes || []).length ? `<span class="pf-mi">${IC.heart}${t.likes.length}</span>` : ""}
+            ${att ? `<span class="pf-mi">${IC.clip}${att}</span>` : ""}
             ${t.answerPostId ? `<span class="pf-tag" style="--tc:#10b981">${IC.award}${esc(tr("Есть решение", "Yeçim bor"))}</span>` : ""}
           </div>
           ${t.kind === "task" && pr.total ? `<div style="display:flex;align-items:center;gap:8px;margin-top:8px"><span class="pf-tp"><i style="width:${pr.pct}%"></i></span><span class="pf-mi">${pr.done}/${pr.total}</span></div>` : ""}
@@ -617,12 +867,9 @@ body.dark #${ROOT_ID} .pf-err{color:#fca5a5}
     }).join("");
     box.querySelectorAll("[data-thread]").forEach(r => r.onclick = () => openThread(r.dataset.thread));
   }
-
-  /* ---------------- render: thread ---------------- */
   function renderThreadHead() {
     const t = DB.threads.find(x => x.id === S.threadId);
-    const box = root.querySelector("#pfThreadHead");
-    if (!t || !box) return;
+    const box = root.querySelector("#pfThreadHead"); if (!t || !box) return;
     const c = cat(t.catId), u = me();
     const canMod = u && (t.authorId === u.id || isAdmin());
     const liked = u && (t.likes || []).includes(u.id);
@@ -642,6 +889,7 @@ body.dark #${ROOT_ID} .pf-err{color:#fca5a5}
         <span class="pf-mi">${IC.eye}${t.views || 0}</span>
       </div>
       <div class="pf-body">${esc(t.body)}</div>
+      ${attViewHtml(t)}
       <div class="pf-acts">
         <button type="button" class="pf-act ${liked ? "on" : ""}" data-a="like">${IC.heart}${(t.likes || []).length}</button>
         ${isAdmin() ? `<button type="button" class="pf-act ${t.pinned ? "on" : ""}" data-a="pin">${IC.pin}${esc(t.pinned ? tr("Открепить", "Mahkamlashni bekor") : tr("Закрепить", "Mahkamlash"))}</button>` : ""}
@@ -652,20 +900,18 @@ body.dark #${ROOT_ID} .pf-err{color:#fca5a5}
     </div>`;
     box.querySelector("#pfBack").onclick = () => { S.view = "list"; S.threadId = null; sound("tap"); render(); };
     box.querySelectorAll("[data-a]").forEach(b => b.onclick = () => threadAction(b.dataset.a, t));
+    bindAttView(box);
   }
   function renderTaskPanel() {
     const t = DB.threads.find(x => x.id === S.threadId);
-    const box = root.querySelector("#pfTask");
-    if (!box) return;
+    const box = root.querySelector("#pfTask"); if (!box) return;
     if (!t || t.kind !== "task" || !t.task) { box.innerHTML = ""; return; }
     const pr = taskProgress(t), u = me();
     const canEdit = u && (t.authorId === u.id || isAdmin() || (t.task.assignees || []).includes(u.id));
     box.innerHTML = `<div class="pf-task">
       <div class="pf-task-h">
-        <span class="pf-task-t">${esc(tr("Задание", "Vazifa"))}</span>
-        ${dueChip(t)}
-        <span class="pf-mi">${pr.done}/${pr.total} · ${pr.pct}%</span>
-        <span style="flex:1"></span>
+        <span class="pf-task-t">${esc(tr("Задание", "Vazifa"))}</span>${dueChip(t)}
+        <span class="pf-mi">${pr.done}/${pr.total} · ${pr.pct}%</span><span style="flex:1"></span>
         ${canEdit ? `<button type="button" class="pf-act ${t.task.status === "done" ? "on" : ""}" data-ta="status">${IC.check}${esc(t.task.status === "done" ? tr("Вернуть в работу", "İşka qaytariş") : tr("Отметить выполненным", "Bajarilgan deb belgilaş"))}</button>` : ""}
       </div>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
@@ -675,11 +921,11 @@ body.dark #${ROOT_ID} .pf-err{color:#fca5a5}
       </div>
       <div class="pf-tp" style="width:100%;margin-bottom:10px"><i style="width:${pr.pct}%"></i></div>
       ${(t.task.items || []).map(i => `<div class="pf-chk ${i.done ? "done" : ""}">
-        <button type="button" class="pf-box ${i.done ? "on" : ""}" data-item="${esc(i.id)}" ${canEdit ? "" : "disabled"} aria-pressed="${!!i.done}">${i.done ? IC.check : ""}</button>
+        <button type="button" class="pf-box ${i.done ? "on" : ""}" data-item="${esc(i.id)}" ${canEdit ? "" : "disabled"}>${i.done ? IC.check : ""}</button>
         <span class="pf-chk-t">${esc(i.text)}${i.done && i.doneBy ? `<span class="pf-chk-m">${esc(uname(i.doneBy))} · ${esc(ago(i.doneAt))}</span>` : ""}</span>
-        ${canEdit ? `<button type="button" class="pf-act danger" data-itemdel="${esc(i.id)}" title="${esc(tr("Убрать пункт", "Bandni olib taşlaş"))}">${IC.trash}</button>` : ""}
+        ${canEdit ? `<button type="button" class="pf-act danger" data-itemdel="${esc(i.id)}">${IC.trash}</button>` : ""}
       </div>`).join("")}
-      ${canEdit ? `<div class="pf-item-row" style="margin-top:8px"><input class="pf-inp" id="pfNewItem" placeholder="${esc(tr("Новый пункт чек-листа…", "Yangi çek-list bandi…"))}"><button type="button" class="pf-btn" id="pfAddItem">${IC.plus}</button></div>` : ""}
+      ${canEdit ? `<div class="pf-item-row" style="margin-top:8px"><input class="pf-inp" id="pfNewItem" placeholder="${esc(tr("Новый пункт чек-листа…", "Yangi çek-list bandi…"))}"><button type="button" class="pf-btn icon" id="pfAddItem">${IC.plus}</button></div>` : ""}
     </div>`;
     const stBtn = box.querySelector('[data-ta="status"]');
     if (stBtn) stBtn.onclick = () => {
@@ -689,9 +935,7 @@ body.dark #${ROOT_ID} .pf-err{color:#fca5a5}
     };
     box.querySelectorAll("[data-item]").forEach(b => b.onclick = () => {
       const it = (t.task.items || []).find(x => x.id === b.dataset.item); if (!it || !u) return;
-      mutate("taskItem", { id: t.id, itemId: it.id }, () => {
-        it.done = !it.done; it.doneBy = it.done ? u.id : ""; it.doneAt = it.done ? Date.now() : 0; t.updatedAt = Date.now();
-      });
+      mutate("taskItem", { id: t.id, itemId: it.id }, () => { it.done = !it.done; it.doneBy = it.done ? u.id : ""; it.doneAt = it.done ? Date.now() : 0; t.updatedAt = Date.now(); });
       syncChatTask(t); sound("tap");
     });
     box.querySelectorAll("[data-itemdel]").forEach(b => b.onclick = () => {
@@ -713,15 +957,14 @@ body.dark #${ROOT_ID} .pf-err{color:#fca5a5}
   }
   function renderPosts() {
     const t = DB.threads.find(x => x.id === S.threadId);
-    const box = root.querySelector("#pfPosts");
-    if (!t || !box) return;
+    const box = root.querySelector("#pfPosts"); if (!t || !box) return;
     const u = me(), ps = postsOf(t.id);
     if (!ps.length) {
       box.innerHTML = `<div class="pf-empty" style="padding:26px 16px"><h4>${esc(tr("Пока нет ответов", "Hozirça javoblar yöq"))}</h4><p>${esc(tr("Будьте первым — напишите ответ ниже.", "Birinçi böliñ — quyida javob yozing."))}</p></div>`;
       return;
     }
     box.innerHTML = ps.map(p => {
-      const mine = u && p.authorId === u.id, canMod = mine || isAdmin();
+      const canMod = (u && p.authorId === u.id) || isAdmin();
       const liked = u && (p.likes || []).includes(u.id);
       const isAns = t.answerPostId === p.id;
       const q = p.replyTo ? DB.posts.find(x => x.id === p.replyTo) : null;
@@ -735,6 +978,7 @@ body.dark #${ROOT_ID} .pf-err{color:#fca5a5}
           </div>
           ${q ? `<div class="pf-quote">${esc(uname(q.authorId))}: ${esc(String(q.body).slice(0, 110))}</div>` : ""}
           <div class="pf-body">${esc(p.body)}</div>
+          ${attViewHtml(p)}
           <div class="pf-acts" style="margin-top:9px;padding-top:8px">
             <button type="button" class="pf-act ${liked ? "on" : ""}" data-pa="like">${IC.heart}${(p.likes || []).length}</button>
             ${!t.locked ? `<button type="button" class="pf-act" data-pa="reply">${IC.reply}${esc(tr("Ответить", "Javob"))}</button>` : ""}
@@ -749,20 +993,26 @@ body.dark #${ROOT_ID} .pf-err{color:#fca5a5}
       const p = DB.posts.find(x => x.id === row.dataset.post);
       row.querySelectorAll("[data-pa]").forEach(b => b.onclick = () => postAction(b.dataset.pa, t, p));
     });
+    bindAttView(box);
   }
   function renderCompose() {
     const t = DB.threads.find(x => x.id === S.threadId);
-    const box = root.querySelector("#pfCompose");
-    if (!t || !box) return;
+    const box = root.querySelector("#pfCompose"); if (!t || !box) return;
     if (t.locked) {
       box.innerHTML = `<div class="pf-hint" style="display:flex;align-items:center;gap:7px">${IC.lock}${esc(tr("Тема закрыта — новые ответы отключены.", "Mavzu yopilgan — yangi javoblar öçirilgan."))}</div>`;
       return;
     }
+    const draft = box.querySelector("#pfTa") ? box.querySelector("#pfTa").value : "";
     box.innerHTML = `${S.replyTo ? `<div class="pf-reply-to">${IC.reply}<span id="pfReplyLbl"></span><button type="button" id="pfReplyX">✕</button></div>` : ""}
-      <textarea class="pf-ta" id="pfTa" placeholder="${esc(tr("Написать ответ… (Ctrl+Enter — отправить)", "Javob yozing… (Ctrl+Enter — yuboriş)"))}"></textarea>
+      <div class="pf-ta-wrap" id="pfDrop"><textarea class="pf-ta" id="pfTa" placeholder="${esc(tr("Написать ответ… можно перетащить файлы сюда (Ctrl+Enter — отправить)", "Javob yozing… fayllarni bu yerga taşlasa böladi (Ctrl+Enter — yuboriş)"))}">${esc(draft)}</textarea></div>
+      ${attPreviewHtml(S.postAtt, "post")}
       <div class="pf-compose-f">
-        <span class="pf-hint">${esc(tr("Ответ увидят все участники форума", "Javobni forumning Barça a’zolari köradi"))}</span>
-        <button type="button" class="pf-btn pri" id="pfSend">${IC.send}${esc(tr("Отправить", "Yuboriş"))}</button>
+        <div class="pf-compose-l">
+          <button type="button" class="pf-btn icon" id="pfAttach" title="${esc(tr("Прикрепить файл или изображение", "Fayl yoki rasm biriktiriş"))}">${IC.clip}</button>
+          <input type="file" id="pfFile" multiple hidden accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv">
+          <span class="pf-hint">${esc(tr(`До ${MAX_ATT} файлов · фото 5 МБ · документы 15 МБ`, `${MAX_ATT} tagacha fayl · rasm 5 MB · hujjat 15 MB`))}</span>
+        </div>
+        <button type="button" class="pf-btn pri" id="pfSend" ${S.uploading ? "disabled" : ""}>${IC.send}${esc(tr("Отправить", "Yuboriş"))}</button>
       </div>`;
     const ta = box.querySelector("#pfTa");
     if (S.replyTo) {
@@ -771,14 +1021,29 @@ body.dark #${ROOT_ID} .pf-err{color:#fca5a5}
       if (lbl && q) lbl.textContent = `${uname(q.authorId)}: ${String(q.body).slice(0, 70)}`;
       const x = box.querySelector("#pfReplyX"); if (x) x.onclick = () => { S.replyTo = null; renderCompose(); };
     }
+    const rerender = () => { const v = ta.value; renderCompose(); const nt = root.querySelector("#pfTa"); if (nt) { nt.value = v; nt.focus(); nt.setSelectionRange(v.length, v.length); } };
+    bindAttPreview(box, S.postAtt, "post", rerender);
+    const fileInp = box.querySelector("#pfFile");
+    box.querySelector("#pfAttach").onclick = () => fileInp.click();
+    fileInp.onchange = () => { addFiles(fileInp.files, S.postAtt, rerender); fileInp.value = ""; };
+    const drop = box.querySelector("#pfDrop");
+    ["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("drop"); }));
+    ["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("drop"); }));
+    drop.addEventListener("drop", e => { if (e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files, S.postAtt, rerender); });
+    ta.addEventListener("paste", e => {
+      const items = e.clipboardData && e.clipboardData.files;
+      if (items && items.length) { e.preventDefault(); addFiles(items, S.postAtt, rerender); }
+    });
     const send = () => {
-      const v = ta.value.trim(); if (!v) { ta.focus(); return; }
+      if (S.uploading) return;
+      const v = ta.value.trim();
+      if (!v && !S.postAtt.length) { ta.focus(); return; }
       const u = me(); if (!u) return;
-      const p = { id: uid("p"), threadId: t.id, authorId: u.id, body: v, createdAt: Date.now(), editedAt: 0, likes: [], replyTo: S.replyTo || "", deleted: false };
-      S.replyTo = null;
+      const p = { id: uid("p"), threadId: t.id, authorId: u.id, body: v, createdAt: Date.now(), editedAt: 0, likes: [], replyTo: S.replyTo || "", deleted: false, attachments: S.postAtt.slice() };
+      S.replyTo = null; S.postAtt = [];
       mutate("createPost", { post: p }, () => { DB.posts.push(p); t.updatedAt = p.createdAt; });
       sound("save");
-      setTimeout(() => { const sc = root.querySelector("#pfScroll"); if (sc) sc.scrollTop = sc.scrollHeight; }, 60);
+      setTimeout(() => { const sc = root.querySelector("#pfThreadScroll"); if (sc) sc.scrollTop = sc.scrollHeight; }, 60);
     };
     box.querySelector("#pfSend").onclick = send;
     ta.onkeydown = e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } };
@@ -787,45 +1052,26 @@ body.dark #${ROOT_ID} .pf-err{color:#fca5a5}
   /* ---------------- actions ---------------- */
   function threadAction(a, t) {
     const u = me(); if (!u) return;
-    if (a === "like") {
-      mutate("like", { target: "thread", id: t.id }, () => {
-        t.likes = t.likes || [];
-        const i = t.likes.indexOf(u.id); if (i >= 0) t.likes.splice(i, 1); else t.likes.push(u.id);
-      }); sound("tap");
-    } else if (a === "pin") {
-      mutate("pin", { id: t.id }, () => { t.pinned = !t.pinned; }); sound("tap");
-    } else if (a === "lock") {
-      mutate("lock", { id: t.id }, () => { t.locked = !t.locked; }); sound("tap");
-    } else if (a === "edit") {
-      openComposer(t);
-    } else if (a === "del") {
+    if (a === "like") { mutate("like", { target: "thread", id: t.id }, () => { t.likes = t.likes || []; const i = t.likes.indexOf(u.id); if (i >= 0) t.likes.splice(i, 1); else t.likes.push(u.id); }); sound("tap"); }
+    else if (a === "pin") { mutate("pin", { id: t.id }, () => { t.pinned = !t.pinned; }); sound("tap"); }
+    else if (a === "lock") { mutate("lock", { id: t.id }, () => { t.locked = !t.locked; }); sound("tap"); }
+    else if (a === "edit") openComposer(t);
+    else if (a === "del") {
       mutate("deleteThread", { id: t.id }, () => { t.deleted = true; t.deletedAt = Date.now(); t.deletedBy = u.id; });
       S.view = "list"; S.threadId = null; render();
-      showUndo(tr("Тема удалена (хранится в архиве)", "Mavzu öçirildi (arxivda saqlanadi)"), () => {
-        mutate("restoreThread", { id: t.id }, () => { t.deleted = false; });
-      });
+      showUndo(tr("Тема удалена (хранится в архиве)", "Mavzu öçirildi (arxivda saqlanadi)"), () => mutate("restoreThread", { id: t.id }, () => { t.deleted = false; }));
       sound("tap");
     }
   }
   function postAction(a, t, p) {
     const u = me(); if (!u) return;
-    if (a === "like") {
-      mutate("like", { target: "post", id: p.id }, () => {
-        p.likes = p.likes || [];
-        const i = p.likes.indexOf(u.id); if (i >= 0) p.likes.splice(i, 1); else p.likes.push(u.id);
-      }); sound("tap");
-    } else if (a === "reply") {
-      S.replyTo = p.id; renderCompose();
-      const ta = root.querySelector("#pfTa"); if (ta) ta.focus();
-    } else if (a === "answer") {
-      mutate("answer", { id: t.id, postId: p.id }, () => { t.answerPostId = t.answerPostId === p.id ? "" : p.id; }); sound("save");
-    } else if (a === "edit") {
-      openEditPost(p);
-    } else if (a === "del") {
+    if (a === "like") { mutate("like", { target: "post", id: p.id }, () => { p.likes = p.likes || []; const i = p.likes.indexOf(u.id); if (i >= 0) p.likes.splice(i, 1); else p.likes.push(u.id); }); sound("tap"); }
+    else if (a === "reply") { S.replyTo = p.id; renderCompose(); const ta = root.querySelector("#pfTa"); if (ta) ta.focus(); }
+    else if (a === "answer") { mutate("answer", { id: t.id, postId: p.id }, () => { t.answerPostId = t.answerPostId === p.id ? "" : p.id; }); sound("save"); }
+    else if (a === "edit") openEditPost(p);
+    else if (a === "del") {
       mutate("deletePost", { id: p.id }, () => { p.deleted = true; p.deletedAt = Date.now(); p.deletedBy = u.id; });
-      showUndo(tr("Ответ удалён (хранится в архиве)", "Javob öçirildi (arxivda saqlanadi)"), () => {
-        mutate("restorePost", { id: p.id }, () => { p.deleted = false; });
-      });
+      showUndo(tr("Ответ удалён (хранится в архиве)", "Javob öçirildi (arxivda saqlanadi)"), () => mutate("restorePost", { id: p.id }, () => { p.deleted = false; }));
       sound("tap");
     }
   }
@@ -842,40 +1088,38 @@ body.dark #${ROOT_ID} .pf-err{color:#fca5a5}
       body: isEdit ? editThread.body : "",
       deadline: isEdit && editThread.task ? (editThread.task.deadline || "") : "",
       assignees: isEdit && editThread.task ? (editThread.task.assignees || []).slice() : [],
-      items: isEdit && editThread.task ? (editThread.task.items || []).map(i => ({ ...i })) : []
+      items: isEdit && editThread.task ? (editThread.task.items || []).map(i => Object.assign({}, i)) : [],
+      attachments: isEdit ? attsOf(editThread).map(a => Object.assign({}, a)) : [],
+      newItem: ""
     };
     const people = allUsers().filter(x => x && x.id);
+    let catSel = null;
     const paint = () => {
       modal.classList.remove("off");
       modal.innerHTML = `<div class="pf-modal-box">
-        <div class="pf-modal-h">
-          <div class="pf-modal-t">${esc(isEdit ? tr("Изменить тему", "Mavzuni tahrirlaş") : tr("Новая тема", "Yangi mavzu"))}</div>
-          <button type="button" class="pf-x" id="pfCmX">${IC.close}</button>
-        </div>
+        <div class="pf-modal-h"><div class="pf-modal-t">${esc(isEdit ? tr("Изменить тему", "Mavzuni tahrirlaş") : tr("Новая тема", "Yangi mavzu"))}</div><button type="button" class="pf-x" id="pfCmX">${IC.close}</button></div>
         <div class="pf-modal-body">
-          <div>
-            <span class="pf-lbl">${esc(tr("Тип ветки", "Mavzu turi"))}</span>
+          <div><span class="pf-lbl">${esc(tr("Тип ветки", "Mavzu turi"))}</span>
             <div class="pf-seg">
               <button type="button" data-kind="discussion" class="${draft.kind === "discussion" ? "on" : ""}">${IC.chat}${esc(tr("Обсуждение", "Muhokama"))}</button>
               <button type="button" data-kind="task" class="${draft.kind === "task" ? "on" : ""}">${IC.check}${esc(tr("Задание", "Vazifa"))}</button>
             </div>
           </div>
-          <div class="pf-grid">
-            <div><span class="pf-lbl">${esc(tr("Раздел", "Bölim"))}</span>
-              <select class="pf-sel" id="pfCmCat" style="width:100%">${CATS.map(c => `<option value="${c.id}" ${draft.catId === c.id ? "selected" : ""}>${esc(tr(c.ru, c.oz))}</option>`).join("")}</select>
-            </div>
-            <div><span class="pf-lbl">${esc(tr("Автор", "Muallif"))}</span>
-              <div class="pf-inp" style="display:flex;align-items:center;gap:8px;font-weight:700">${esc(u.name)}</div>
-            </div>
+          <div class="pf-grid2">
+            <div><span class="pf-lbl">${esc(tr("Раздел", "Bölim"))}</span><span id="pfCmCat"></span></div>
+            <div><span class="pf-lbl">${esc(tr("Автор", "Muallif"))}</span><div class="pf-inp" style="display:flex;align-items:center;font-weight:700">${esc(u.name)}</div></div>
           </div>
-          <div><span class="pf-lbl">${esc(tr("Заголовок", "Sarlavha"))}</span>
-            <input class="pf-inp" id="pfCmTitle" value="${esc(draft.title)}" placeholder="${esc(tr("О чём тема?", "Mavzu nima haqida?"))}">
-          </div>
-          <div><span class="pf-lbl">${esc(tr("Сообщение", "Xabar"))}</span>
-            <textarea class="pf-ta" id="pfCmBody" placeholder="${esc(tr("Опишите подробно…", "Batafsil yozing…"))}">${esc(draft.body)}</textarea>
+          <div><span class="pf-lbl">${esc(tr("Заголовок", "Sarlavha"))}</span><input class="pf-inp" id="pfCmTitle" value="${esc(draft.title)}" placeholder="${esc(tr("О чём тема?", "Mavzu nima haqida?"))}"></div>
+          <div><span class="pf-lbl">${esc(tr("Сообщение", "Xabar"))}</span><div class="pf-ta-wrap" id="pfCmDrop"><textarea class="pf-ta" id="pfCmBody" placeholder="${esc(tr("Опишите подробно… можно перетащить файлы", "Batafsil yozing… fayllarni taşlasa böladi"))}">${esc(draft.body)}</textarea></div>
+            ${attPreviewHtml(draft.attachments, "thread")}
+            <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
+              <button type="button" class="pf-btn icon" id="pfCmAttach" title="${esc(tr("Прикрепить", "Biriktiriş"))}">${IC.clip}</button>
+              <input type="file" id="pfCmFile" multiple hidden accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv">
+              <span class="pf-hint">${esc(tr(`До ${MAX_ATT} файлов`, `${MAX_ATT} tagacha fayl`))}</span>
+            </div>
           </div>
           ${draft.kind === "task" ? `
-          <div class="pf-grid">
+          <div class="pf-grid2">
             <div><span class="pf-lbl">${esc(tr("Срок", "Muddat"))}</span><input class="pf-inp" type="date" id="pfCmDue" value="${esc(draft.deadline)}"></div>
             <div><span class="pf-lbl">${esc(tr("Пунктов чек-листа", "Çek-list bandlari"))}</span><div class="pf-inp" style="display:flex;align-items:center;font-weight:800">${draft.items.length}</div></div>
           </div>
@@ -884,27 +1128,27 @@ body.dark #${ROOT_ID} .pf-err{color:#fca5a5}
           </div>
           <div><span class="pf-lbl">${esc(tr("Чек-лист", "Çek-list"))}</span>
             ${draft.items.map((i, ix) => `<div class="pf-item-row"><input class="pf-inp" data-it="${ix}" value="${esc(i.text)}"><button type="button" class="pf-btn icon" data-itdel="${ix}">${IC.trash}</button></div>`).join("")}
-            <div class="pf-item-row"><input class="pf-inp" id="pfCmItem" placeholder="${esc(tr("Добавить пункт…", "Band qöşiş…"))}"><button type="button" class="pf-btn icon" id="pfCmAdd">${IC.plus}</button></div>
+            <div class="pf-item-row"><input class="pf-inp" id="pfCmItem" value="${esc(draft.newItem)}" placeholder="${esc(tr("Добавить пункт…", "Band qöşiş…"))}"><button type="button" class="pf-btn icon" id="pfCmAdd">${IC.plus}</button></div>
           </div>` : ""}
           <div id="pfCmErr"></div>
         </div>
         <div class="pf-modal-f">
           <button type="button" class="pf-btn" id="pfCmCancel">${esc(tr("Отмена", "Bekor"))}</button>
-          <button type="button" class="pf-btn pri" id="pfCmSave">${IC.send}${esc(isEdit ? tr("Сохранить", "Saqlaş") : tr("Создать тему", "Mavzu yaratiş"))}</button>
+          <button type="button" class="pf-btn pri" id="pfCmSave" ${S.uploading ? "disabled" : ""}>${IC.send}${esc(isEdit ? tr("Сохранить", "Saqlaş") : tr("Создать тему", "Mavzu yaratiş"))}</button>
         </div>
       </div>`;
       const grab = () => {
-        const t = modal.querySelector("#pfCmTitle"), b = modal.querySelector("#pfCmBody"), c = modal.querySelector("#pfCmCat"), d = modal.querySelector("#pfCmDue");
-        if (t) draft.title = t.value; if (b) draft.body = b.value; if (c) draft.catId = c.value; if (d) draft.deadline = d.value;
+        const t = modal.querySelector("#pfCmTitle"), b = modal.querySelector("#pfCmBody"), d = modal.querySelector("#pfCmDue"), ni = modal.querySelector("#pfCmItem");
+        if (t) draft.title = t.value;
+        if (b) draft.body = b.value;
+        if (d) draft.deadline = d.value;
+        if (ni) draft.newItem = ni.value;
         modal.querySelectorAll("[data-it]").forEach(inp => { const ix = Number(inp.dataset.it); if (draft.items[ix]) draft.items[ix].text = inp.value; });
-        const ni = modal.querySelector("#pfCmItem"); if (ni) draft.newItem = ni.value;
       };
-      modal.querySelectorAll("[data-kind]").forEach(b => b.onclick = () => { grab(); draft.kind = b.dataset.kind; if (draft.kind === "task" && !CATS.some(c => c.id === draft.catId)) draft.catId = "tasks"; paint(); });
-      modal.querySelectorAll("[data-as]").forEach(b => b.onclick = () => {
-        grab(); const id = b.dataset.as;
-        const i = draft.assignees.indexOf(id); if (i >= 0) draft.assignees.splice(i, 1); else draft.assignees.push(id);
-        paint();
-      });
+      const repaint = () => { grab(); paint(); };
+      catSel = pfSelect(modal.querySelector("#pfCmCat"), CATS.map(c => ({ v: c.id, l: tr(c.ru, c.oz) })), draft.catId, v => { draft.catId = v; });
+      modal.querySelectorAll("[data-kind]").forEach(b => b.onclick = () => { grab(); draft.kind = b.dataset.kind; paint(); });
+      modal.querySelectorAll("[data-as]").forEach(b => b.onclick = () => { grab(); const id = b.dataset.as; const i = draft.assignees.indexOf(id); if (i >= 0) draft.assignees.splice(i, 1); else draft.assignees.push(id); paint(); });
       modal.querySelectorAll("[data-itdel]").forEach(b => b.onclick = () => { grab(); draft.items.splice(Number(b.dataset.itdel), 1); paint(); });
       const addBtn = modal.querySelector("#pfCmAdd");
       if (addBtn) {
@@ -913,34 +1157,45 @@ body.dark #${ROOT_ID} .pf-err{color:#fca5a5}
         const ni = modal.querySelector("#pfCmItem");
         if (ni) ni.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); addItem(); } };
       }
-      const close = () => { modal.classList.add("off"); modal.innerHTML = ""; };
+      bindAttPreview(modal, draft.attachments, "thread", repaint);
+      const fi = modal.querySelector("#pfCmFile");
+      modal.querySelector("#pfCmAttach").onclick = () => fi.click();
+      fi.onchange = () => { grab(); addFiles(fi.files, draft.attachments, repaint); fi.value = ""; };
+      const drop = modal.querySelector("#pfCmDrop");
+      ["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("drop"); }));
+      ["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("drop"); }));
+      drop.addEventListener("drop", e => { grab(); if (e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files, draft.attachments, repaint); });
+      const bodyTa = modal.querySelector("#pfCmBody");
+      bodyTa.addEventListener("paste", e => { const f = e.clipboardData && e.clipboardData.files; if (f && f.length) { e.preventDefault(); grab(); addFiles(f, draft.attachments, repaint); } });
+      const close = () => { closeSelects(); modal.classList.add("off"); modal.innerHTML = ""; };
       modal.querySelector("#pfCmX").onclick = close;
       modal.querySelector("#pfCmCancel").onclick = close;
       modal.onclick = e => { if (e.target === modal) close(); };
       modal.querySelector("#pfCmSave").onclick = () => {
         grab();
+        if (S.uploading) return;
         const err = modal.querySelector("#pfCmErr");
-        if (!draft.title.trim() || !draft.body.trim()) {
-          err.innerHTML = `<div class="pf-err">${esc(tr("Заполните заголовок и сообщение.", "Sarlavha va xabarni töldiring."))}</div>`;
+        if (!draft.title.trim() || (!draft.body.trim() && !draft.attachments.length)) {
+          err.innerHTML = `<div class="pf-err">${esc(tr("Заполните заголовок и сообщение (или приложите файл).", "Sarlavha va xabarni töldiring (yoki fayl biriktiring)."))}</div>`;
           return;
         }
         if (isEdit) {
-          const patch = { title: draft.title.trim(), body: draft.body.trim(), catId: draft.catId, kind: draft.kind };
+          const patch = { title: draft.title.trim(), body: draft.body.trim(), catId: draft.catId, kind: draft.kind, attachments: draft.attachments.slice() };
           if (draft.kind === "task") patch.task = { assignees: draft.assignees.slice(), deadline: draft.deadline, items: draft.items.filter(i => i.text.trim()), status: (editThread.task && editThread.task.status) || "active" };
           mutate("updateThread", { id: editThread.id, patch }, () => { Object.assign(editThread, patch); editThread.updatedAt = Date.now(); });
           if (draft.kind === "task") syncChatTask(editThread);
           close(); sound("save");
         } else {
           const t = {
-            id: uid("t"), catId: draft.kind === "task" ? (draft.catId === "general" ? "tasks" : draft.catId) : draft.catId,
+            id: uid("t"), catId: draft.kind === "task" && draft.catId === "general" ? "tasks" : draft.catId,
             kind: draft.kind, title: draft.title.trim(), body: draft.body.trim(), authorId: u.id,
-            createdAt: Date.now(), updatedAt: Date.now(), pinned: false, locked: false, likes: [], views: 1, tags: [], answerPostId: "", deleted: false
+            createdAt: Date.now(), updatedAt: Date.now(), pinned: false, locked: false, likes: [], views: 1,
+            tags: [], answerPostId: "", deleted: false, attachments: draft.attachments.slice()
           };
           if (draft.kind === "task") t.task = { assignees: draft.assignees.slice(), deadline: draft.deadline, items: draft.items.filter(i => i.text.trim()), status: "active" };
           mutate("createThread", { thread: t }, () => { DB.threads.unshift(t); });
           if (t.kind === "task") syncChatTask(t);
-          close(); sound("save");
-          openThread(t.id, true);
+          close(); sound("save"); openThread(t.id, true);
         }
       };
       const f = modal.querySelector("#pfCmTitle"); if (f) f.focus();
@@ -949,27 +1204,43 @@ body.dark #${ROOT_ID} .pf-err{color:#fca5a5}
   }
   function openEditPost(p) {
     const modal = root.querySelector("#pfModal");
-    modal.classList.remove("off");
-    modal.innerHTML = `<div class="pf-modal-box" style="max-width:540px">
-      <div class="pf-modal-h"><div class="pf-modal-t">${esc(tr("Изменить ответ", "Javobni tahrirlaş"))}</div><button type="button" class="pf-x" id="pfEpX">${IC.close}</button></div>
-      <div class="pf-modal-body"><textarea class="pf-ta" id="pfEpTa" style="min-height:140px">${esc(p.body)}</textarea></div>
-      <div class="pf-modal-f"><button type="button" class="pf-btn" id="pfEpC">${esc(tr("Отмена", "Bekor"))}</button><button type="button" class="pf-btn pri" id="pfEpS">${esc(tr("Сохранить", "Saqlaş"))}</button></div>
-    </div>`;
-    const close = () => { modal.classList.add("off"); modal.innerHTML = ""; };
-    modal.querySelector("#pfEpX").onclick = close;
-    modal.querySelector("#pfEpC").onclick = close;
-    modal.onclick = e => { if (e.target === modal) close(); };
-    modal.querySelector("#pfEpS").onclick = () => {
-      const v = modal.querySelector("#pfEpTa").value.trim(); if (!v) return;
-      mutate("updatePost", { id: p.id, body: v }, () => { p.body = v; p.editedAt = Date.now(); });
-      close(); sound("save");
+    const atts = attsOf(p).map(a => Object.assign({}, a));
+    const paint = () => {
+      modal.classList.remove("off");
+      modal.innerHTML = `<div class="pf-modal-box" style="max-width:560px">
+        <div class="pf-modal-h"><div class="pf-modal-t">${esc(tr("Изменить ответ", "Javobni tahrirlaş"))}</div><button type="button" class="pf-x" id="pfEpX">${IC.close}</button></div>
+        <div class="pf-modal-body">
+          <textarea class="pf-ta" id="pfEpTa" style="min-height:140px">${esc(p.body)}</textarea>
+          ${attPreviewHtml(atts, "editpost")}
+          <div style="display:flex;align-items:center;gap:8px"><button type="button" class="pf-btn icon" id="pfEpAttach">${IC.clip}</button><input type="file" id="pfEpFile" multiple hidden accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv"><span class="pf-hint">${esc(tr("Вложения ответа", "Javob fayllari"))}</span></div>
+        </div>
+        <div class="pf-modal-f"><button type="button" class="pf-btn" id="pfEpC">${esc(tr("Отмена", "Bekor"))}</button><button type="button" class="pf-btn pri" id="pfEpS" ${S.uploading ? "disabled" : ""}>${esc(tr("Сохранить", "Saqlaş"))}</button></div>
+      </div>`;
+      const ta = modal.querySelector("#pfEpTa");
+      const repaint = () => { const v = ta.value; paint(); const nt = modal.querySelector("#pfEpTa"); if (nt) { nt.value = v; nt.focus(); } };
+      bindAttPreview(modal, atts, "editpost", repaint);
+      const fi = modal.querySelector("#pfEpFile");
+      modal.querySelector("#pfEpAttach").onclick = () => fi.click();
+      fi.onchange = () => { addFiles(fi.files, atts, repaint); fi.value = ""; };
+      const close = () => { modal.classList.add("off"); modal.innerHTML = ""; };
+      modal.querySelector("#pfEpX").onclick = close;
+      modal.querySelector("#pfEpC").onclick = close;
+      modal.onclick = e => { if (e.target === modal) close(); };
+      modal.querySelector("#pfEpS").onclick = () => {
+        if (S.uploading) return;
+        const v = modal.querySelector("#pfEpTa").value.trim();
+        if (!v && !atts.length) return;
+        mutate("updatePost", { id: p.id, body: v, attachments: atts.slice() }, () => { p.body = v; p.attachments = atts.slice(); p.editedAt = Date.now(); });
+        close(); sound("save");
+      };
+      modal.querySelector("#pfEpTa").focus();
     };
-    modal.querySelector("#pfEpTa").focus();
+    paint();
   }
 
   /* ---------------- open / render ---------------- */
-  function openThread(id, skipView) {
-    S.threadId = id; S.view = "thread"; S.replyTo = null;
+  function openThread(id, skipSound) {
+    S.threadId = id; S.view = "thread"; S.replyTo = null; S.postAtt = [];
     const t = DB.threads.find(x => x.id === id);
     if (t) {
       const u = me();
@@ -978,40 +1249,30 @@ body.dark #${ROOT_ID} .pf-err{color:#fca5a5}
         if (u) { DB.reads[u.id] = DB.reads[u.id] || {}; DB.reads[u.id][id] = Date.now(); }
       });
     }
-    if (!skipView) sound("tap");
+    if (!skipSound) sound("tap");
     render();
   }
   function render() {
     if (!root || root.classList.contains("off")) return;
     renderRail();
-    const listWrap = root.querySelector("#pfListWrap");
-    const threadWrap = root.querySelector("#pfThreadWrap");
-    if (S.view === "list") {
-      listWrap.style.display = ""; threadWrap.style.display = "none";
-      renderList();
-    } else {
-      listWrap.style.display = "none"; threadWrap.style.display = "";
-      renderThreadHead(); renderTaskPanel(); renderPosts(); renderCompose();
-    }
-    const st1 = root.querySelector("#pfStatT"), st2 = root.querySelector("#pfStatP"), mode = root.querySelector("#pfMode");
+    const listWrap = root.querySelector("#pfListWrap"), threadWrap = root.querySelector("#pfThreadWrap");
+    if (S.view === "list") { listWrap.style.display = ""; threadWrap.style.display = "none"; renderList(); }
+    else { listWrap.style.display = "none"; threadWrap.style.display = ""; renderThreadHead(); renderTaskPanel(); renderPosts(); renderCompose(); }
+    const st1 = root.querySelector("#pfStatT"), st2 = root.querySelector("#pfStatP"), mode = root.querySelector("#pfMode"), sub = root.querySelector("#pfSub");
     if (st1) st1.textContent = liveThreads().length;
     if (st2) st2.textContent = DB.posts.filter(p => !p.deleted).length;
     if (mode) {
       mode.className = "pf-mode " + (S.mode === "cloud" ? "cloud" : "local");
-      mode.innerHTML = (S.mode === "cloud" ? IC.cloud : IC.disk) + esc(S.mode === "cloud" ? tr("Google Drive", "Google Drive") : tr("Локально", "Mahalliy"));
+      mode.innerHTML = (S.mode === "cloud" ? IC.cloud : IC.disk) + esc(S.mode === "cloud" ? "Google Drive" : tr("Локально", "Mahalliy"));
     }
-    const sub = root.querySelector("#pfSub");
     if (sub) sub.textContent = S.error || tr("Ветки, задания и обсуждения команды", "Jamoa mavzulari, vazifalari va muhokamalari");
     renderUndo(); updateBadge();
   }
   async function refresh(soft) {
     if (!soft) { S.loading = true; render(); }
-    try {
-      const j = await call("forum_load", {});
-      adopt(j); S.mode = "cloud"; S.error = "";
-    } catch (e) {
-      const had = loadLocal();
-      S.mode = "local";
+    try { const j = await call("forum_load", {}); adopt(j); S.mode = "cloud"; S.error = ""; }
+    catch (e) {
+      const had = loadLocal(); S.mode = "local";
       if (!had) seedDemo();
       S.error = tr("Облако недоступно — локальный режим, данные сохраняются в браузере", "Bulut mavjud emas — mahalliy rejim, ma’lumotlar brauzerda saqlanadi");
     }
@@ -1027,6 +1288,7 @@ body.dark #${ROOT_ID} .pf-err{color:#fca5a5}
     document.body.appendChild(root);
     return root;
   }
+  let sortSel = null;
   function openForum() {
     const u = me(); if (!u) return;
     buildShell();
@@ -1051,20 +1313,13 @@ body.dark #${ROOT_ID} .pf-err{color:#fca5a5}
           <div id="pfListWrap" style="display:flex;flex-direction:column;min-height:0;flex:1">
             <div class="pf-tools">
               <span class="pf-search">${IC.search}<input class="pf-inp" id="pfQ" placeholder="${esc(tr("Поиск по темам и ответам…", "Mavzu va javoblardan qidiriş…"))}"></span>
-              <select class="pf-sel" id="pfSort">
-                <option value="active">${esc(tr("Активные", "Faol"))}</option>
-                <option value="new">${esc(tr("Новые", "Yangi"))}</option>
-                <option value="popular">${esc(tr("Популярные", "Ommabop"))}</option>
-                <option value="unanswered">${esc(tr("Без ответа", "Javobsiz"))}</option>
-              </select>
+              <span id="pfSortSel"></span>
               <button type="button" class="pf-btn pri" id="pfNew">${IC.plus}${esc(tr("Новая тема", "Yangi mavzu"))}</button>
             </div>
             <div class="pf-scroll" id="pfScroll"></div>
           </div>
           <div id="pfThreadWrap" style="display:none;flex-direction:column;min-height:0;flex:1">
-            <div class="pf-scroll" id="pfThreadScroll">
-              <div id="pfThreadHead"></div><div id="pfTask"></div><div id="pfPosts"></div>
-            </div>
+            <div class="pf-scroll" id="pfThreadScroll"><div id="pfThreadHead"></div><div id="pfTask"></div><div id="pfPosts"></div></div>
             <div class="pf-compose" id="pfCompose"></div>
           </div>
         </div>
@@ -1078,20 +1333,24 @@ body.dark #${ROOT_ID} .pf-err{color:#fca5a5}
     root.querySelector("#pfRefresh").onclick = () => { refresh(true); sound("tap"); };
     root.querySelector("#pfNew").onclick = () => openComposer();
     const q = root.querySelector("#pfQ");
-    q.value = S.q;
-    q.oninput = () => { S.q = q.value; renderList(); };
-    const sort = root.querySelector("#pfSort");
-    sort.value = S.sort;
-    sort.onchange = () => { S.sort = sort.value; renderList(); sound("tap"); };
-    S.view = "list"; S.threadId = null;
+    q.value = S.q; q.oninput = () => { S.q = q.value; renderList(); };
+    sortSel = pfSelect(root.querySelector("#pfSortSel"), [
+      { v: "active", l: tr("Активные", "Faol") },
+      { v: "new", l: tr("Новые", "Yangi") },
+      { v: "popular", l: tr("Популярные", "Ommabop") },
+      { v: "unanswered", l: tr("Без ответа", "Javobsiz") }
+    ], S.sort, v => { S.sort = v; renderList(); });
+    root.querySelectorAll(".pf-scroll").forEach(sc => sc.addEventListener("scroll", closeSelects, { passive: true }));
+    S.view = "list"; S.threadId = null; S.postAtt = [];
     refresh(false);
     if (pollT) clearInterval(pollT);
-    pollT = setInterval(() => { if (!document.hidden && root && !root.classList.contains("off") && S.mode === "cloud") refresh(true); }, 25000);
+    pollT = setInterval(() => { if (!document.hidden && root && !root.classList.contains("off") && S.mode === "cloud" && !S.uploading) refresh(true); }, 25000);
     setTimeout(() => { const c = root.querySelector("#pfClose"); if (c) c.focus({ preventScroll: true }); }, 80);
     sound("tap");
   }
   function closeForum() {
     if (!root || root.classList.contains("off")) return;
+    closeSelects(); selApis = []; closeLightbox();
     root.classList.remove("on"); sound("tap");
     if (pollT) { clearInterval(pollT); pollT = null; }
     setTimeout(() => { root.classList.add("off"); root.innerHTML = ""; if (lastFocus && lastFocus.focus) { try { lastFocus.focus({ preventScroll: true }); } catch (_) {} } }, reduce() ? 0 : 240);
@@ -1099,18 +1358,23 @@ body.dark #${ROOT_ID} .pf-err{color:#fca5a5}
 
   document.addEventListener("keydown", e => {
     if (!root || root.classList.contains("off")) return;
+    if (lbState) {
+      if (e.key === "Escape") { e.preventDefault(); closeLightbox(); return; }
+      if (e.key === "ArrowRight") { lbState.idx = (lbState.idx + 1) % lbState.imgs.length; openLightbox(lbState.imgs, lbState.idx); return; }
+      if (e.key === "ArrowLeft") { lbState.idx = (lbState.idx - 1 + lbState.imgs.length) % lbState.imgs.length; openLightbox(lbState.imgs, lbState.idx); return; }
+    }
     if (e.key === "Escape") {
+      if (root.querySelector(".pf-sel-list")) { closeSelects(); return; }
       const m = root.querySelector("#pfModal");
-      if (m && !m.classList.contains("off")) { m.classList.add("off"); m.innerHTML = ""; return; }
+      if (m && !m.classList.contains("off")) { closeSelects(); m.classList.add("off"); m.innerHTML = ""; return; }
       e.preventDefault(); closeForum();
     }
     if (e.key === "/" && !/input|textarea|select/i.test((document.activeElement || {}).tagName || "")) {
       const q = root.querySelector("#pfQ"); if (q) { e.preventDefault(); q.focus(); }
     }
   });
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && root && !root.classList.contains("off") && S.mode === "cloud") refresh(true);
-  });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && root && !root.classList.contains("off") && S.mode === "cloud") refresh(true); });
+  window.addEventListener("resize", () => { closeSelects(); }, { passive: true });
 
   let bindT = null;
   function scheduleBind() { if (bindT) return; bindT = setTimeout(() => { bindT = null; try { injectTopButton(); } catch (_) {} }, 200); }
@@ -1123,9 +1387,10 @@ body.dark #${ROOT_ID} .pf-err{color:#fca5a5}
       try {
         scheduleBind();
         const b = document.getElementById("pfTopBtn");
-        if (b) { const l = b.querySelector(".pf-lbl"); if (l) l.textContent = tr("Форум", "Forum"); b.title = tr("Форум портала", "Portal forumi"); }
+        if (b) b.setAttribute("aria-label", tr("Форум портала", "Portal forumi"));
         if (root && !root.classList.contains("off")) {
           const h1 = root.querySelector(".pf-h1"); if (h1) h1.textContent = tr("Форум портала", "Portal forumi");
+          if (sortSel) sortSel.set(S.sort);
           render();
         }
       } catch (_) {}
@@ -1143,7 +1408,7 @@ body.dark #${ROOT_ID} .pf-err{color:#fca5a5}
         box.innerHTML = `<div class="gs-group-title">${esc(tr("Форум", "Forum"))}</div>
           <div class="gs-item" onclick="closeModal('globalSearchModal'); window.openPortalForum();">
             <div><div class="gs-item-title">${esc(tr("Открыть форум портала", "Portal forumini oçiş"))}</div>
-            <div class="gs-item-sub">${esc(tr("Ветки, задания, обсуждения команды", "Mavzular, vazifalar, jamoa muhokamalari"))}</div></div>
+            <div class="gs-item-sub">${esc(tr("Ветки, задания, файлы и обсуждения", "Mavzular, vazifalar, fayllar va muhokamalar"))}</div></div>
             <span class="badge-pill">${esc(tr("Форум", "Forum"))}</span></div>`;
         return;
       }
