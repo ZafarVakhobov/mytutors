@@ -1,9 +1,10 @@
-// ==================== MYTUTORS · FORUM v6 (js/portal-forum.js) ====================
-// v6: исправлен бесконечный цикл задач.
-//  • единая карта пар «ветка ⇄ задача» (PAIR) вместо двух несовместимых схем id;
-//  • надгробия удалённых задач (DEAD) — удалённое не воскресает;
-//  • системные задачи (Документ-радар и др.) не превращаются в ветки форума;
-//  • гигиена: схлопывание уже созданных дублей и удаление веток-клонов радара.
+// ==================== MYTUTORS · FORUM v7 (js/portal-forum.js) ====================
+// v7: системные ветки (Документ-радар) больше не появляются в форуме и не воскресаут.
+//  • постоянный реестр системных веток (SYS) — распознавание по id, заголовку и паре;
+//  • ветка-клон радара скрывается мгновенно и мягко удаляется на сервере;
+//  • чат-задачи, созданные форумом из радара, удаляются с надгробием;
+//  • настоящие напоминания радара остаются только в чате;
+//  • кнопка «Вычистить системные ветки» с счётчиком в шапке.
 (function initPortalForum() {
   if (window.__pfLoaded) return;
   window.__pfLoaded = true;
@@ -16,6 +17,7 @@
   const SIG_KEY = "mytutors_forum_sync_sig_v1";
   const PAIR_KEY = "mytutors_forum_task_pairs_v1";
   const DEAD_KEY = "mytutors_forum_dead_tasks_v1";
+  const SYS_KEY = "mytutors_forum_system_threads_v1";
   const LEDGER_KEY = "mytutors_r2_asset_ledger_v1";
   const API_CACHE = "mytutors_auth_keys_map_v1";
   const Z = 1840;
@@ -23,6 +25,8 @@
   const IMG_MAX = 5 * 1024 * 1024;
   const DOC_MAX = 15 * 1024 * 1024;
   const LEDGER_MAX = 500;
+  const SYS_TITLE_RE = /документ[\s-]*радар|hujjat\s+radari|doc[\s-]*radar/i;
+  const SYS_ID_RE = /^t_.*docradar/i;
 
   /* ---------------- helpers ---------------- */
   function me() { try { return typeof currentUser !== "undefined" ? currentUser : null; } catch (_) { return null; } }
@@ -87,15 +91,17 @@
   function isHttpUrl(s) { return /^https?:\/\//i.test(String(s || "")); }
 
   /* ---------------- persistent stores ---------------- */
-  let LINKS = { p2c: {}, c2p: {} }, SIGS = {}, PAIR = { t2c: {}, c2t: {} }, DEAD = {};
+  let LINKS = { p2c: {}, c2p: {} }, SIGS = {}, PAIR = { t2c: {}, c2t: {} }, DEAD = {}, SYS = {};
   try { const l = JSON.parse(localStorage.getItem(LINK_KEY) || "null"); if (l && typeof l === "object") LINKS = { p2c: l.p2c || {}, c2p: l.c2p || {} }; } catch (_) {}
   try { const g = JSON.parse(localStorage.getItem(SIG_KEY) || "null"); if (g && typeof g === "object") SIGS = g; } catch (_) {}
   try { const p = JSON.parse(localStorage.getItem(PAIR_KEY) || "null"); if (p && typeof p === "object") PAIR = { t2c: p.t2c || {}, c2t: p.c2t || {} }; } catch (_) {}
   try { const d = JSON.parse(localStorage.getItem(DEAD_KEY) || "null"); if (d && typeof d === "object") DEAD = d; } catch (_) {}
+  try { const y = JSON.parse(localStorage.getItem(SYS_KEY) || "null"); if (y && typeof y === "object") SYS = y; } catch (_) {}
   function saveLinks() { try { localStorage.setItem(LINK_KEY, JSON.stringify(LINKS)); } catch (_) {} }
   function saveSigs() { try { localStorage.setItem(SIG_KEY, JSON.stringify(SIGS)); } catch (_) {} }
   function savePairs() { try { localStorage.setItem(PAIR_KEY, JSON.stringify(PAIR)); } catch (_) {} }
   function saveDead() { try { localStorage.setItem(DEAD_KEY, JSON.stringify(DEAD)); } catch (_) {} }
+  function saveSys() { try { localStorage.setItem(SYS_KEY, JSON.stringify(SYS)); } catch (_) {} }
   function pairSet(tid, cid) { PAIR.t2c[tid] = cid; PAIR.c2t[cid] = tid; savePairs(); }
   function pairDrop(tid) {
     const cid = PAIR.t2c[tid];
@@ -105,6 +111,7 @@
     return cid;
   }
   function killChat(cid) { if (!cid) return; DEAD[cid] = Date.now(); saveDead(); }
+  function markSys(tid) { if (!tid || SYS[tid]) return false; SYS[tid] = Date.now(); saveSys(); return true; }
 
   /* ---------------- asset ledger ---------------- */
   let LEDGER = {};
@@ -230,6 +237,7 @@
     reply: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14l-4 -4l4 -4"/><path d="M5 10h11a4 4 0 1 1 0 8h-1"/></svg>`,
     edit: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1"/><path d="M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3z"/><path d="M16 5l3 3"/></svg>`,
     trash: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg>`,
+    broom: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M19 3l-7 7"/><path d="M13 9l-6.5 6.5a3.5 3.5 0 0 0 -1 2.5v3h3a3.5 3.5 0 0 0 2.5 -1l6.5 -6.5"/><path d="M9 13l4 4"/><path d="M5 21l-2 -2"/></svg>`,
     award: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9m-6 0a6 6 0 1 0 12 0a6 6 0 1 0 -12 0"/><path d="M12 15l3.4 5.89l1.598 -3.233l3.598 .232l-3.4 -5.889"/><path d="M6.802 12l-3.4 5.89l3.598 -.233l1.598 3.232l3.4 -5.889"/></svg>`,
     cloud: `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6.657 18c-2.572 0 -4.657 -2.086 -4.657 -4.657c0 -2.571 2.085 -4.657 4.657 -4.657c.28 0 .554 .025 .821 .073a6.5 6.5 0 0 1 12.022 3.42c.29 -.038 .585 -.058 .885 -.058c2.209 0 4 1.791 4 4s-1.791 4 -4 4z"/></svg>`,
     disk: `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M7 12a5 5 0 0 1 5 -5"/></svg>`,
@@ -290,13 +298,67 @@
     } finally { clearTimeout(timer); }
   }
 
+  /* ---------------- system thread detection ---------------- */
+  function chatTasks() { const s = st(); if (!Array.isArray(s.tasks)) s.tasks = []; return s.tasks; }
+  function chatTaskById(id) { return chatTasks().find(x => x && x.id === id) || null; }
+  function removeChatTask(id) {
+    const arr = chatTasks();
+    const i = arr.findIndex(x => x && x.id === id);
+    if (i >= 0) { arr.splice(i, 1); return true; }
+    return false;
+  }
+  function isSystemTask(ct) {
+    if (!ct) return false;
+    if (ct.system === true) return true;
+    const o = String(ct.origin || "");
+    if (o === "doc-radar" || o === "bot" || o === "system" || o === "auto") return true;
+    if (/docradar/i.test(String(ct.id || ""))) return true;
+    if (SYS_TITLE_RE.test(String(ct.title || ""))) return true;
+    return false;
+  }
+  function systemThreadMarker(t) {
+    if (!t) return false;
+    const id = String(t.id || "");
+    if (SYS[id]) return true;
+    if (SYS_ID_RE.test(id)) return true;
+    if (/docradar/i.test(id)) return true;
+    if (SYS_TITLE_RE.test(String(t.title || ""))) return true;
+    const cid = PAIR.t2c[id];
+    const ct = cid ? chatTaskById(cid) : null;
+    if (ct && isSystemTask(ct)) return true;
+    return false;
+  }
+  function registerSystemThreads() {
+    let n = 0;
+    DB.threads.forEach(t => { if (t && t.id && systemThreadMarker(t) && markSys(t.id)) n++; });
+    return n;
+  }
+  function sysPendingCount() { return DB.threads.filter(t => t && SYS[t.id] && !t.deleted).length; }
+  function removeSystemChatClones() {
+    const arr = chatTasks();
+    let removed = 0;
+    for (let i = arr.length - 1; i >= 0; i--) {
+      const ct = arr[i];
+      if (!ct || !isSystemTask(ct)) continue;
+      const isClone = !!ct.forumThreadId || !!PAIR.c2t[ct.id] || /^task_t_/i.test(String(ct.id || ""));
+      if (!isClone) continue;
+      const tid = PAIR.c2t[ct.id] || ct.forumThreadId;
+      if (tid) { markSys(tid); delete PAIR.t2c[tid]; delete PAIR.c2t[ct.id]; }
+      killChat(ct.id);
+      arr.splice(i, 1);
+      removed++;
+    }
+    if (removed) savePairs();
+    return removed;
+  }
+
   /* ---------------- local mirror ---------------- */
   function lsKey() { const u = me(); return LS_KEY + (u ? u.id : "guest"); }
   function saveLocal() { try { localStorage.setItem(lsKey(), JSON.stringify({ threads: DB.threads, posts: DB.posts, reads: DB.reads, seq: DB.seq })); } catch (_) {} }
   function loadLocal() {
     try {
       const raw = JSON.parse(localStorage.getItem(lsKey()) || "null");
-      if (raw && Array.isArray(raw.threads)) { DB.threads = raw.threads; DB.posts = raw.posts || []; DB.reads = raw.reads || {}; DB.seq = raw.seq || 0; return true; }
+      if (raw && Array.isArray(raw.threads)) { DB.threads = raw.threads; DB.posts = raw.posts || []; DB.reads = raw.reads || {}; DB.seq = raw.seq || 0; registerSystemThreads(); return true; }
     } catch (_) {}
     return false;
   }
@@ -307,6 +369,7 @@
     DB.reads = f.reads || {};
     DB.seq = f.seq || 0;
     if (Array.isArray(j.users) && j.users.length) DB.users = j.users;
+    registerSystemThreads();
     saveLocal();
   }
 
@@ -319,7 +382,7 @@
     const T = o => Object.assign({ id: uid("t"), kind: "discussion", pinned: false, locked: false, likes: [], views: 0, deleted: false, tags: [], answerPostId: "", attachments: [] }, o);
     const P = o => Object.assign({ id: uid("p"), likes: [], deleted: false, editedAt: 0, replyTo: "", attachments: [] }, o);
     DB.threads = [
-      T({ catId: "general", title: tr("Добро пожаловать на форум портала", "Portal forumiga xuş kelibsiz"), body: tr("Ветки-задания синхронизированы с чатом: авторы, текст, файлы и картинки. Системные напоминания радара в форум не попадают.", "Vazifa-mavzular çat bilan sinxron: mualliflar, matn, fayl va rasmlar. Radar eslatmalari forumga tushmaydi."), authorId: pick(0), createdAt: now - 72 * H, updatedAt: now - 2 * H, pinned: true, views: 148, likes: [pick(1), pick(2)] }),
+      T({ catId: "general", title: tr("Добро пожаловать на форум портала", "Portal forumiga xuş kelibsiz"), body: tr("Ветки-задания синхронизированы с чатом: авторы, текст, файлы и картинки. Системные напоминания радара живут только в чате.", "Vazifa-mavzular çat bilan sinxron: mualliflar, matn, fayl va rasmlar. Radar eslatmalari faqat çatda yaşaydi."), authorId: pick(0), createdAt: now - 72 * H, updatedAt: now - 2 * H, pinned: true, views: 148, likes: [pick(1), pick(2)] }),
       T({ catId: "tasks", kind: "task", title: tr("Сверка паспортов группы BM-124", "BM-124 guruhi pasportlarini soluştiriş"), body: tr("Проверить сроки паспортов и внести данные в карточки.", "Pasport muddatlarini tekşiriş va kartalarga kiritiş."), authorId: pick(1), createdAt: now - 30 * H, updatedAt: now - 3 * H, views: 64, task: { assignees: [pick(2)], deadline: new Date(now + 3 * 86400000).toISOString().slice(0, 10), status: "active", items: [{ id: uid("i"), text: tr("Выгрузить список группы", "Guruh röyxatini yuklab oliş"), done: true, doneBy: pick(2), doneAt: now - 10 * H }, { id: uid("i"), text: tr("Проверить сроки", "Muddatlarni tekşiriş"), done: false, doneBy: "", doneAt: 0 }] } }),
       T({ catId: "dorm", title: tr("Комната 304: график уборки", "304-xona: tozalaş jadvali"), body: tr("Предлагаю закрепить график за каждой комнатой и повесить QR на дверь.", "Har bir xona uçun jadvalni biriktiriş va eshikka QR ilişni taklif qilaman."), authorId: pick(3), createdAt: now - 26 * H, updatedAt: now - 40 * 60000, views: 91, likes: [pick(0)] }),
       T({ catId: "study", title: tr("Как быстро закрывать пробелы в анкетах", "Anketalardagi böşliqlarni tez yopiş"), body: tr("Фильтр «без фото» + массовое редактирование: 20 карточек за 15 минут.", "«Rasmsiz» filtri + ommaviy tahrirlaş: 15 daqiqada 20 karta."), authorId: pick(2), createdAt: now - 50 * H, updatedAt: now - 6 * H, views: 133, likes: [pick(0), pick(1)] })
@@ -337,7 +400,9 @@
   }
 
   /* ---------------- derived ---------------- */
-  function liveThreads() { return DB.threads.filter(t => t && !t.deleted); }
+  function liveThreads() { return DB.threads.filter(t => t && !t.deleted && !SYS[t.id] && !systemThreadMarker(t)); }
+  function liveIds() { return new Set(liveThreads().map(t => t.id)); }
+  function livePosts() { const ids = liveIds(); return DB.posts.filter(p => p && !p.deleted && ids.has(p.threadId)); }
   function postsOf(id) { return DB.posts.filter(p => p && p.threadId === id && !p.deleted).sort((a, b) => a.createdAt - b.createdAt); }
   function lastActivity(t) { const ps = postsOf(t.id); return ps.length ? ps[ps.length - 1].createdAt : t.createdAt; }
   function myReads() { const u = me(); return (u && DB.reads[u.id]) || {}; }
@@ -381,6 +446,7 @@
       return true;
     } catch (e) {
       DB.threads = JSON.parse(backup.threads); DB.posts = JSON.parse(backup.posts); DB.reads = JSON.parse(backup.reads);
+      registerSystemThreads();
       S.mode = "local";
       S.error = tr("Облако недоступно — работаем локально", "Bulut mavjud emas — mahalliy işlaymiz");
       try { optimistic && optimistic(); } catch (_) {}
@@ -405,39 +471,17 @@
   }
 
   /* ================================================================ *
-   * МОСТ СИНХРОНИЗАЦИИ (исправленный)
+   * МОСТ СИНХРОНИЗАЦИИ
    * ================================================================ */
   let _syncBusy = false, _syncT = null;
   const _decoHits = new Map();
 
-  function chatTasks() { const s = st(); if (!Array.isArray(s.tasks)) s.tasks = []; return s.tasks; }
-  function chatTaskById(id) { return chatTasks().find(x => x && x.id === id) || null; }
-  function removeChatTask(id) {
-    const arr = chatTasks();
-    const i = arr.findIndex(x => x && x.id === id);
-    if (i >= 0) { arr.splice(i, 1); return true; }
-    return false;
-  }
-  function isSystemTask(ct) {
-    if (!ct) return false;
-    if (ct.system === true) return true;
-    const o = String(ct.origin || "");
-    if (o === "doc-radar" || o === "bot" || o === "system" || o === "auto") return true;
-    if (/^task_docradar_/i.test(String(ct.id || ""))) return true;
-    if (/документ-радар|hujjat radari/i.test(String(ct.title || ""))) return true;
-    return false;
-  }
-  function isRadarThread(t) {
-    if (!t) return false;
-    if (/^t_task_docradar_/i.test(String(t.id || ""))) return true;
-    const cid = PAIR.t2c[t.id];
-    const ct = cid ? chatTaskById(cid) : null;
-    return !!(ct && isSystemTask(ct));
-  }
   function threadForChatTask(ct) {
     if (!ct) return null;
     const tid = PAIR.c2t[ct.id] || ct.forumThreadId || ("t_" + ct.id);
-    return DB.threads.find(x => x && x.id === tid) || DB.threads.find(x => x && x.id === "t_" + ct.id) || null;
+    const t = DB.threads.find(x => x && x.id === tid) || DB.threads.find(x => x && x.id === "t_" + ct.id) || null;
+    if (!t || SYS[t.id] || systemThreadMarker(t)) return null;
+    return t;
   }
   function chatBox(ct) {
     const s = st();
@@ -639,10 +683,12 @@
     return "task_" + t.id;
   }
   function ensureChatTask(t) {
+    if (SYS[t.id] || systemThreadMarker(t)) { markSys(t.id); return { ct: null, created: false, dead: true }; }
     const cid = resolveChatIdForThread(t);
     if (DEAD[cid]) return { ct: null, created: false, dead: true };
     let ct = chatTaskById(cid);
     if (ct) {
+      if (isSystemTask(ct)) { markSys(t.id); return { ct: null, created: false, dead: true }; }
       if (ct.forumThreadId !== t.id) ct.forumThreadId = t.id;
       pairSet(t.id, cid);
       return { ct, created: false };
@@ -659,8 +705,6 @@
     pairSet(t.id, cid);
     return { ct, created: true };
   }
-
-  /* ---- гигиена: схлопывание дублей, оставшихся от прежних версий ---- */
   function chatTaskHygiene() {
     const arr = chatTasks();
     let removed = 0;
@@ -699,7 +743,6 @@
     }
     return removed;
   }
-
   function scheduleSync(delay) {
     if (_syncT) clearTimeout(_syncT);
     _syncT = setTimeout(() => { _syncT = null; syncWithChat(); }, delay || 700);
@@ -708,20 +751,34 @@
   async function syncWithChat() {
     if (_syncBusy) return;
     const u = me(); if (!u) return;
-    if (!Array.isArray(st().tasks) && !liveThreads().some(t => t.kind === "task")) return;
+    if (!Array.isArray(st().tasks) && !DB.threads.length) return;
     _syncBusy = true;
     let chatDirty = false;
     const ops = [];
     try {
+      if (registerSystemThreads() > 0) chatDirty = true;
+      if (removeSystemChatClones() > 0) chatDirty = true;
       if (chatTaskHygiene() > 0) chatDirty = true;
       try { if (await promoteChatDataUrls(4)) chatDirty = true; } catch (_) {}
 
-      /* ---- надгробия: задача удалена в чате / ветка удалена в форуме ---- */
+      /* мягкое удаление системных веток на сервере */
+      let purged = 0;
+      DB.threads.forEach(t => {
+        if (!t || !t.id || !SYS[t.id] || t.deleted) return;
+        if (purged >= 25) return;
+        const cid = pairDrop(t.id);
+        const ct = cid ? chatTaskById(cid) : null;
+        if (ct && ct.forumThreadId === t.id) { delete ct.forumThreadId; chatDirty = true; }
+        ops.push({ op: "deleteThread", payload: { id: t.id }, opt: () => { t.deleted = true; t.deletedAt = Date.now(); } });
+        purged++;
+      });
+
+      /* надгробия */
       const arrNow = chatTasks();
       Object.keys(PAIR.t2c).forEach(tid => {
         const cid = PAIR.t2c[tid];
         const t = DB.threads.find(x => x && x.id === tid);
-        if (!t || t.deleted) {
+        if (!t || t.deleted || SYS[tid]) {
           if (chatTaskById(cid)) { removeChatTask(cid); chatDirty = true; }
           killChat(cid);
           return;
@@ -730,20 +787,8 @@
         if (arrNow.length > 0 && !chatTaskById(cid) && !DEAD[cid]) killChat(cid);
       });
 
-      /* ---- ветки-клоны системных задач: мягко удаляем и разрываем пару ---- */
-      let unlinked = 0;
-      liveThreads().forEach(t => {
-        if (unlinked >= 10) return;
-        if (!isRadarThread(t)) return;
-        const cid = pairDrop(t.id);
-        const ct = cid ? chatTaskById(cid) : null;
-        if (ct && ct.forumThreadId === t.id) { delete ct.forumThreadId; chatDirty = true; }
-        ops.push({ op: "deleteThread", payload: { id: t.id }, opt: () => { t.deleted = true; t.deletedAt = Date.now(); } });
-        unlinked++;
-      });
-
-      /* ---- форум → чат и обратно ---- */
-      liveThreads().filter(t => t.kind === "task" && t.task && !isRadarThread(t)).forEach(t => {
+      /* форум → чат и обратно */
+      liveThreads().filter(t => t.kind === "task" && t.task).forEach(t => {
         const { ct, created, dead } = ensureChatTask(t);
         if (dead || !ct) return;
         if (created) chatDirty = true;
@@ -829,15 +874,17 @@
         });
       });
 
-      /* ---- задачи, созданные в чате → ветки (системные пропускаем) ---- */
+      /* задачи чата → ветки (системные исключены навсегда) */
       let created = 0;
       chatTasks().forEach(ct => {
         if (!ct || !ct.id || ct.deleted) return;
         if (isSystemTask(ct)) return;
         if (DEAD[ct.id]) return;
-        if (threadForChatTask(ct)) { pairSet(threadForChatTask(ct).id, ct.id); return; }
+        const exist = threadForChatTask(ct);
+        if (exist) { pairSet(exist.id, ct.id); return; }
         if (created >= 30) return;
         const tid = "t_" + ct.id;
+        if (SYS[tid]) return;
         const th = {
           id: tid, catId: "tasks", kind: "task", title: ct.title || tr("Задача из чата", "Çatdan vazifa"),
           body: String(ct.description || ct.body || ct.title || ""), authorId: ct.authorId || u.id,
@@ -846,6 +893,7 @@
           attachments: attsFromChatMsg(ct),
           task: taskFromChat(ct)
         };
+        if (systemThreadMarker(th)) { markSys(tid); return; }
         ops.push({ op: "createThread", payload: { thread: th }, opt: () => { DB.threads.unshift(th); } });
         ct.forumThreadId = tid;
         pairSet(tid, ct.id);
@@ -855,11 +903,25 @@
 
       if (chatDirty) { saveLinks(); saveSigs(); saveChat(); }
       for (const o of ops) { await mutate(o.op, o.payload, o.opt, true); }
-      saveLinks(); saveSigs();
+      registerSystemThreads();
+      saveLinks(); saveSigs(); saveLocal();
       if (ops.length || chatDirty) render();
       scheduleDeco(120);
     } catch (_) {
     } finally { _syncBusy = false; }
+  }
+
+  async function purgeSystemNow() {
+    const before = sysPendingCount();
+    registerSystemThreads();
+    render();
+    await syncWithChat();
+    await refresh(true);
+    const left = sysPendingCount();
+    sound("save");
+    toast(left === 0
+      ? tr(`Системные ветки убраны: ${before || 0}`, `Tizim mavzulari tozalandi: ${before || 0}`)
+      : tr(`Убрано ${before - left}, осталось ${left} — повторите через пару секунд`, `${before - left} tozalandi, ${left} qoldi — birozdan söng qaytaring`));
   }
 
   /* ---------------- декорирование чата ---------------- */
@@ -1331,6 +1393,10 @@ body.dark #${ROOT_ID} .pf-mode.cloud{color:#34d399} body.dark #${ROOT_ID} .pf-mo
 #${ROOT_ID} .pf-btn.pri{background:linear-gradient(135deg,var(--a),var(--a2));border-color:transparent;color:#fff;box-shadow:0 6px 16px rgba(var(--ar),.3)}
 #${ROOT_ID} .pf-btn.pri:hover{color:#fff;filter:brightness(1.07)}
 #${ROOT_ID} .pf-btn.icon{width:36px;padding:0;justify-content:center}
+#${ROOT_ID} .pf-btn.warn{border-color:rgba(245,158,11,.45);background:rgba(245,158,11,.12);color:#b45309}
+#${ROOT_ID} .pf-btn.warn:hover{background:#f59e0b;border-color:#f59e0b;color:#fff}
+body.dark #${ROOT_ID} .pf-btn.warn{color:#fcd34d}
+#${ROOT_ID} .pf-btn .pf-bn{min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:currentColor;color:var(--sf);font-size:10px;display:inline-flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
 #${ROOT_ID} .pf-btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
 #${ROOT_ID} .pf-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:12px 16px 18px;-webkit-overflow-scrolling:touch}
 #${ROOT_ID} .pf-scroll,#${ROOT_ID} .pf-rail,#${ROOT_ID} .pf-modal-body,#${ROOT_ID} textarea,#${ROOT_ID} .pf-people{scrollbar-width:thin;scrollbar-color:rgba(var(--ar),.34) transparent}
@@ -1542,6 +1608,14 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
     const el = root && root.querySelector("#pfReuse");
     if (el) el.innerHTML = `${IC.recycle}<span>${REUSE_COUNT}</span>`;
   }
+  function updatePurgeBtn() {
+    const b = root && root.querySelector("#pfPurge");
+    if (!b) return;
+    const n = sysPendingCount();
+    b.style.display = n > 0 ? "" : "none";
+    b.innerHTML = `${IC.broom}<span class="pf-bn">${n}</span>`;
+    b.setAttribute("title", tr(`Убрать системные ветки радара (${n})`, `Radar tizim mavzularini tozalaş (${n})`));
+  }
 
   /* ---------------- render ---------------- */
   function renderRail() {
@@ -1576,7 +1650,7 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
     if (!list.length) {
       box.innerHTML = `<div class="pf-empty"><div class="pf-empty-ic">${IC.forum}</div>
         <h4>${esc(S.q ? tr("Ничего не найдено", "Heç narsa topilmadi") : tr("Здесь пока пусто", "Bu yer hozirça boş"))}</h4>
-        <p>${esc(S.q ? tr("Попробуйте другой запрос или раздел.", "Bösqa sörov yoki bölimni sinab köriñ.") : tr("Создайте первую тему — обсуждение или задание с чек-листом.", "Birinçi mavzuni yaratiñ — muhokama yoki çek-listli vazifa."))}</p>
+        <p>${esc(S.q ? tr("Попробуйте другой запрос или раздел.", "Bösqa sörov yoki bölimni sinab köriñ.") : tr("Создайте первую тему — обсуждение или задание с чек-листом. Напоминания радара остаются в чате.", "Birinçi mavzuni yaratiñ — muhokama yoki çek-listli vazifa. Radar eslatmalari çatda qoladi."))}</p>
         <button type="button" class="pf-btn pri" id="pfEmptyNew">${IC.plus}${esc(tr("Новая тема", "Yangi mavzu"))}</button></div>`;
       const b = box.querySelector("#pfEmptyNew"); if (b) b.onclick = () => openComposer();
       return;
@@ -1822,12 +1896,14 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
     else if (a === "edit") openComposer(t);
     else if (a === "del") {
       const cid = PAIR.t2c[t.id];
+      markSys(t.id);
       mutate("deleteThread", { id: t.id }, () => { t.deleted = true; t.deletedAt = Date.now(); t.deletedBy = u.id; }).then(() => {
         if (cid) { removeChatTask(cid); killChat(cid); saveChat(); }
         syncWithChat();
       });
       S.view = "list"; S.threadId = null; render();
       showUndo(tr("Тема удалена (хранится в архиве)", "Mavzu öçirildi (arxivda saqlanadi)"), () => {
+        delete SYS[t.id]; saveSys();
         if (cid) { delete DEAD[cid]; saveDead(); }
         mutate("restoreThread", { id: t.id }, () => { t.deleted = false; }).then(() => syncWithChat());
       });
@@ -2008,6 +2084,7 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
 
   /* ---------------- open / render ---------------- */
   function openThread(id, skipSound) {
+    if (SYS[id]) { toast(tr("Эта ветка системная и скрыта", "Bu mavzu tizimli va yashirilgan")); return; }
     S.threadId = id; S.view = "thread"; S.replyTo = null; S.postAtt = [];
     const t = DB.threads.find(x => x.id === id);
     if (t) {
@@ -2023,19 +2100,21 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
   }
   function render() {
     if (!root || root.classList.contains("off")) return;
+    registerSystemThreads();
+    if (S.threadId && SYS[S.threadId]) { S.view = "list"; S.threadId = null; }
     renderRail();
     const listWrap = root.querySelector("#pfListWrap"), threadWrap = root.querySelector("#pfThreadWrap");
     if (S.view === "list") { listWrap.style.display = "flex"; threadWrap.style.display = "none"; renderList(); }
     else { listWrap.style.display = "none"; threadWrap.style.display = "flex"; renderThreadHead(); renderTaskPanel(); renderPosts(); renderCompose(); }
     const st1 = root.querySelector("#pfStatT"), st2 = root.querySelector("#pfStatP"), mode = root.querySelector("#pfMode"), sub = root.querySelector("#pfSub");
     if (st1) st1.textContent = liveThreads().length;
-    if (st2) st2.textContent = DB.posts.filter(p => !p.deleted).length;
+    if (st2) st2.textContent = livePosts().length;
     if (mode) {
       mode.className = "pf-mode " + (S.mode === "cloud" ? "cloud" : "local");
       mode.innerHTML = (S.mode === "cloud" ? IC.cloud : IC.disk) + esc(S.mode === "cloud" ? "Google Drive" : tr("Локально", "Mahalliy"));
     }
-    if (sub) sub.textContent = S.error || tr("Ветка и задача чата — один объект, без дублей", "Mavzu va çat vazifasi — bitta obyekt, dublikatlarsiz");
-    updateReuseChip(); renderUndo(); updateBadge();
+    if (sub) sub.textContent = S.error || tr("Напоминания радара — только в чате, форум без дублей", "Radar eslatmalari — faqat çatda, forum dublikatlarsiz");
+    updateReuseChip(); updatePurgeBtn(); renderUndo(); updateBadge();
   }
   async function refresh(soft) {
     if (!soft) { S.loading = true; render(); }
@@ -2045,6 +2124,7 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
       if (!had) seedDemo();
       S.error = tr("Облако недоступно — локальный режим, данные сохраняются в браузере", "Bulut mavjud emas — mahalliy rejim, ma’lumotlar brauzerda saqlanadi");
     }
+    registerSystemThreads();
     S.loading = false; render();
     scheduleSync(300);
   }
@@ -2072,6 +2152,7 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
         <div class="pf-hstat">
           <span class="pf-stat">${IC.chat}<b id="pfStatT">0</b> ${esc(tr("тем", "mavzu"))}</span>
           <span class="pf-stat">${IC.reply}<b id="pfStatP">0</b> ${esc(tr("ответов", "javob"))}</span>
+          <button type="button" class="pf-btn warn" id="pfPurge"></button>
           <button type="button" class="pf-btn icon" id="pfSyncNow" title="${esc(tr("Синхронизировать и убрать дубли", "Sinxronlaş va dublikatlarni tozalaş"))}">${IC.sync}</button>
           <button type="button" class="pf-btn icon" id="pfRefresh" title="${esc(tr("Обновить", "Yangilaş"))}">${IC.refresh}</button>
           <button type="button" class="pf-x" id="pfClose" aria-label="${esc(tr("Закрыть", "Yopiş"))}">${IC.close}</button>
@@ -2101,9 +2182,10 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
     requestAnimationFrame(() => root.classList.add("on"));
     root.querySelector("#pfClose").onclick = closeForum;
     root.querySelector("#pfRefresh").onclick = () => { refresh(true); sound("tap"); };
+    root.querySelector("#pfPurge").onclick = () => purgeSystemNow();
     root.querySelector("#pfSyncNow").onclick = async () => {
       await syncWithChat(); await refresh(true);
-      toast(tr("Синхронизировано, дубли задач убраны", "Sinxronlandi, dublikat vazifalar tozalandi")); sound("save");
+      toast(tr("Синхронизировано, системные ветки и дубли убраны", "Sinxronlandi, tizim mavzulari va dublikatlar tozalandi")); sound("save");
     };
     root.querySelector("#pfNew").onclick = () => openComposer();
     const q = root.querySelector("#pfQ");
@@ -2196,7 +2278,7 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
         box.innerHTML = `<div class="gs-group-title">${esc(tr("Форум", "Forum"))}</div>
           <div class="gs-item" onclick="closeModal('globalSearchModal'); window.openPortalForum();">
             <div><div class="gs-item-title">${esc(tr("Открыть форум портала", "Portal forumini oçiş"))}</div>
-            <div class="gs-item-sub">${esc(tr("Ветка и задача чата — один объект, без дублей", "Mavzu va çat vazifasi — bitta obyekt, dublikatlarsiz"))}</div></div>
+            <div class="gs-item-sub">${esc(tr("Напоминания радара — только в чате, форум без дублей", "Radar eslatmalari — faqat çatda, forum dublikatlarsiz"))}</div></div>
             <span class="badge-pill">${esc(tr("Форум", "Forum"))}</span></div>`;
         return;
       }
@@ -2208,18 +2290,21 @@ body.dark .pf-tip{background:#0d0a20;color:#f0eeff;border:1px solid var(--border
   window.openPortalForum = openForum;
   window.closePortalForum = closeForum;
   window.syncForumWithChat = syncWithChat;
+  window.purgeForumSystemThreads = purgeSystemNow;
   window.forgetForumTask = function (chatTaskId) { killChat(chatTaskId); removeChatTask(chatTaskId); saveChat(); };
 
   installFetchDedupe();
   ensureStyles();
   ensureChatStyles();
   loadLocal();
+  registerSystemThreads();
   scheduleBind();
   if (me()) {
     injectTopButton();
     resolveApi().then(u2 => {
-      if (u2 && token()) call("forum_load", {}).then(j => { adopt(j); S.mode = "cloud"; updateBadge(); scheduleSync(500); }).catch(() => {});
+      if (u2 && token()) call("forum_load", {}).then(j => { adopt(j); S.mode = "cloud"; updateBadge(); scheduleSync(400); }).catch(() => {});
     });
+    setTimeout(() => { if (sysPendingCount() > 0 || Object.keys(SYS).length) syncWithChat(); }, 2500);
   }
   if (syncPollT) clearInterval(syncPollT);
   syncPollT = setInterval(() => { if (!document.hidden && me()) { syncWithChat(); scheduleDeco(200); } }, 15000);
