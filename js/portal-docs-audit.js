@@ -1,9 +1,8 @@
-// ==================== MYTUTORS · DOC RADAR + AUDIT PACKAGE (js/portal-docs-audit.js) ====================
-// Подключение: <script src="js/portal-docs-audit.js"></script> (после остальных модулей портала).
-// 1) Документ-радар: радиальный экран сроков паспортов/загранпаспортов/платежей по контракту,
-//    клик по блипу → карточка, «Напомнить» → задача в чате + Telegram, недельный авто-дайджест.
-// 2) Пакет для проверки: один клик → ZIP (оглавление, реестр CSV, акты .doc, журнал, фото)
-//    и печать/PDF всего пакета через системный диалог печати.
+// ==================== MYTUTORS · DOC RADAR + AUDIT PACKAGE v2 (js/portal-docs-audit.js) ====================
+// Замените файл целиком.
+// v2: фирменные выпадающие списки вместо нативных; тумблеры без дубля-чекбокса;
+//     «Xorijga çiqiş» (исправлено); колокольчик-уведомление имеет состояние «включено»
+//     и заливается акцентным цветом, повторное нажатие выключает.
 (function initPortalDocsAudit() {
   if (window.__drApLoaded) return;
   window.__drApLoaded = true;
@@ -11,6 +10,7 @@
   const DR_ID = "drRoot", AP_ID = "apRoot", STYLE_ID = "drApStyles";
   const STRIP_ID = "drStrip", BTN_RADAR = "drOpenBtn", BTN_AUDIT = "apOpenBtn";
   const DIGEST_KEY = "mytutors_doc_radar_last_digest_v1";
+  const REM_KEY = "mytutors_doc_radar_reminders_v1";
   const Z = 1860;
 
   /* ---------------- helpers ---------------- */
@@ -26,7 +26,6 @@
   function users() { const u = st().users; return Array.isArray(u) ? u : []; }
   function userById(id) { return users().find(u => u && u.id === id) || null; }
   function uname(id) { const u = userById(id); return u ? u.name : "—"; }
-  function uphoto(id) { const u = userById(id); return u && u.photo ? u.photo : ""; }
   function initials(n) { const p = String(n || "").trim().split(/\s+/).filter(Boolean); return p.length ? (p[0][0] + (p[1] ? p[1][0] : "")).toUpperCase() : "?"; }
   function isAdmin() { const u = me(); return !!u && (u.role === "admin" || u.partialAdmin === true || /admin|rahbar|руковод/i.test(String(u.role || "") + " " + String(u.roleTitle || ""))); }
   function allStudents() { const s = st().students; return Array.isArray(s) ? s : []; }
@@ -98,26 +97,33 @@
     saveAll();
   }
 
+  /* ---------------- reminder state ---------------- */
+  let REM = {};
+  try { const r = JSON.parse(localStorage.getItem(REM_KEY) || "null"); if (r && typeof r === "object") REM = r; } catch (_) {}
+  function saveRem() { try { localStorage.setItem(REM_KEY, JSON.stringify(REM)); } catch (_) {} }
+  function remOn(key) { return !!REM[key]; }
+
   /* ---------------- icons ---------------- */
   const IC = {
     radar: `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M12 12m-4.5 0a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0 -9 0"/><path d="M12 12l6.5 -6.5"/><path d="M12 3v2"/><path d="M21 12h-2"/><path d="M12 21v-2"/><path d="M3 12h2"/></svg>`,
     box: `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9l-8 4.5l-8 -4.5v-9z"/><path d="M12 12l8 -4.5"/><path d="M12 12v9"/><path d="M12 12l-8 -4.5"/><path d="M16 5.25l-8 4.5"/></svg>`,
     close: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>`,
+    chev: `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6l6 -6"/></svg>`,
     passport: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11a3 3 0 0 1 3 3v13l-4 -2l-4 2l-4 -2l-2 1z"/><path d="M12 9m-2.5 0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0"/><path d="M9.5 14h5"/></svg>`,
     globe: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M3.6 9h16.8"/><path d="M3.6 15h16.8"/><path d="M11.5 3a17 17 0 0 0 0 18"/><path d="M12.5 3a17 17 0 0 1 0 18"/></svg>`,
     card: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5m0 3a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3z"/><path d="M3 10h18"/><path d="M7 15h4"/></svg>`,
     bell: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6"/><path d="M9 17v1a3 3 0 0 0 6 0v-1"/></svg>`,
+    bellOff: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6"/><path d="M9 17v1a3 3 0 0 0 6 0v-1"/><path d="M4 4l16 16"/></svg>`,
     open: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6h-6a2 2 0 0 0 -2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-6"/><path d="M11 13l9 -9"/><path d="M15 4h5v5"/></svg>`,
     print: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M17 17h2a2 2 0 0 0 2 -2v-4a2 2 0 0 0 -2 -2h-14a2 2 0 0 0 -2 2v4a2 2 0 0 0 2 2h2"/><path d="M17 9v-4a2 2 0 0 0 -2 -2h-6a2 2 0 0 0 -2 2v4"/><path d="M7 13m0 2a2 2 0 0 1 2 -2h6a2 2 0 0 1 2 2v4a2 2 0 0 1 -2 2h-6a2 2 0 0 1 -2 -2z"/></svg>`,
     zip: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 11l5 5l5 -5"/><path d="M12 4v12"/></svg>`,
     reset: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5"/></svg>`,
     send: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14l11 -11"/><path d="M21 3l-6.5 18a.55 .55 0 0 1 -1 0l-3.5 -7l-7 -3.5a.55 .55 0 0 1 0 -1z"/></svg>`,
     check: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5l9 -11"/></svg>`,
-    search: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></svg>`,
-    shield: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5 -3 8.5 -7 10c-4 -1.5 -7 -5.5 -7 -10v-5z"/><path d="M9.5 12l2 2l3.5 -4"/></svg>`
+    search: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></svg>`
   };
 
-  /* ---------------- contract payments state ---------------- */
+  /* ---------------- contract payments ---------------- */
   function payMap() { const s = st(); if (!s.contractPayments || typeof s.contractPayments !== "object") s.contractPayments = {}; return s.contractPayments; }
   function payOf(sid) { const m = payMap(); if (!m[sid]) m[sid] = { paid: 0, dueDate: "" }; return m[sid]; }
   function contractTotal(s) { return Number(String(s.contractAmount || "").replace(/\D/g, "")) || 0; }
@@ -126,10 +132,12 @@
   /* ---------------- document items ---------------- */
   const TYPE_META = {
     passport: { ru: "Паспорт", oz: "Pasport", icon: IC.passport, shape: "circle" },
-    foreign: { ru: "Загранпаспорт", oz: "Xoriğa çiqiş pasporti", icon: IC.globe, shape: "diamond" },
+    foreign: { ru: "Загранпаспорт", oz: "Xorijga çiqiş pasporti", icon: IC.globe, shape: "diamond" },
     contract: { ru: "Контракт", oz: "Kontrakt", icon: IC.card, shape: "square" }
   };
   function typeLabel(t) { const m = TYPE_META[t]; return m ? tr(m.ru, m.oz) : t; }
+  function typeLabelRu(t) { return TYPE_META[t].ru; }
+  function typeLabelOz(t) { return TYPE_META[t].oz; }
   function docItems() {
     const out = [];
     scopedStudents().forEach(s => {
@@ -156,7 +164,8 @@
     scopedStudents().forEach(s => {
       if (!isContract(s)) return;
       n++; const t = contractTotal(s), p = Math.min(t, Number(payOf(s.id).paid) || 0);
-      total += t; paid += p; if (p < t) { debt += t - p; const d = payOf(s.id).dueDate ? daysUntil(payOf(s.id).dueDate) : null; if (d !== null && d < 0) over++; }
+      total += t; paid += p;
+      if (p < t) { debt += t - p; const d = payOf(s.id).dueDate ? daysUntil(payOf(s.id).dueDate) : null; if (d !== null && d < 0) over++; }
     });
     return { n, total, paid, debt, over, pct: total ? Math.round(paid / total * 100) : 0 };
   }
@@ -171,7 +180,7 @@
   --a2:var(--a); --a2:color-mix(in srgb,var(--a) 58%,#d946ef);
   --ink:var(--text,#171432); --ink2:var(--text-muted,#6b7280);
   --sf:var(--surface,#fff); --sf2:var(--surface-alt,#f5f6fa); --ln:var(--border,#e8eaf0);
-  --scr:#071018; --scr2:#0c1c2a; --grid:#14324a; --ph:#22d3ee;
+  --scr:#071018; --scr2:#0c1c2a; --grid:#14324a;
   position:fixed!important; inset:0!important; z-index:${Z}!important; display:flex!important;
   align-items:center!important; justify-content:center!important; padding:18px!important;
   background:rgba(14,10,28,.52)!important; -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px);
@@ -195,6 +204,7 @@ body.dark #${DR_ID},body.dark #${AP_ID}{background:rgba(4,3,12,.68)!important}
 .da-x:hover{background:#ef4444;border-color:#ef4444;color:#fff;transform:rotate(90deg)}
 .da-btn{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 13px;border-radius:11px;border:1px solid var(--ln);background:var(--sf2);color:var(--ink);font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;transition:.16s}
 .da-btn:hover{border-color:rgba(var(--ar),.45);color:var(--a);transform:translateY(-1px)}
+.da-btn.on{background:rgba(var(--ar),.14);border-color:rgba(var(--ar),.45);color:var(--a)}
 .da-btn.pri{background:linear-gradient(135deg,var(--a),var(--a2));border-color:transparent;color:#fff;box-shadow:0 6px 16px rgba(var(--ar),.3)}
 .da-btn.pri:hover{color:#fff;filter:brightness(1.07)}
 .da-btn.icon{width:34px;padding:0;justify-content:center}
@@ -208,7 +218,26 @@ body.dark #${DR_ID},body.dark #${AP_ID}{background:rgba(4,3,12,.68)!important}
 .da-scroll::-webkit-scrollbar-track{background:transparent}
 .da-scroll::-webkit-scrollbar-thumb{background:rgba(var(--ar),.3);border-radius:99px;border:2px solid transparent;background-clip:padding-box}
 .da-scroll::-webkit-scrollbar-thumb:hover{background:rgba(var(--ar),.6);background-clip:padding-box}
-/* ---- radar screen ---- */
+/* ---- фирменный выпадающий список ---- */
+.da-sel-trigger{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;height:36px;padding:0 11px;border-radius:11px;border:1px solid var(--ln);background:var(--sf2);color:var(--ink);font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer;text-align:left;transition:border-color .16s,box-shadow .16s,background .16s}
+.da-sel-trigger:hover{border-color:rgba(var(--ar),.45)}
+.da-sel-trigger.open{border-color:rgba(var(--ar),.6);box-shadow:0 0 0 3px rgba(var(--ar),.14);background:var(--sf)}
+.da-sel-val{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.da-sel-val.ph{color:var(--ink2);font-weight:600}
+.da-sel-chev{color:var(--ink2);display:inline-flex;transition:transform .2s}
+.da-sel-trigger.open .da-sel-chev{transform:rotate(180deg)}
+.da-sel-list{position:fixed;z-index:220;background:var(--sf);border:1px solid var(--ln);border-radius:14px;box-shadow:0 18px 44px rgba(18,12,46,.24);padding:5px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(var(--ar),.34) transparent;animation:daSelIn .16s cubic-bezier(.22,1,.36,1) both}
+@keyframes daSelIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.da-sel-list::-webkit-scrollbar{width:7px}
+.da-sel-list::-webkit-scrollbar-track{background:transparent}
+.da-sel-list::-webkit-scrollbar-thumb{background:rgba(var(--ar),.32);border-radius:99px}
+.da-sel-list::-webkit-scrollbar-thumb:hover{background:rgba(var(--ar),.6)}
+.da-sel-opt{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:9px 10px;border:none;background:transparent;border-radius:10px;font-family:inherit;font-size:12.5px;font-weight:700;color:var(--ink);cursor:pointer;text-align:left;transition:background .14s,color .14s}
+.da-sel-opt span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.da-sel-opt:hover,.da-sel-opt:focus-visible{background:rgba(var(--ar),.12);color:var(--a);outline:none}
+.da-sel-opt.on{color:var(--a)}
+.da-sel-empty{padding:12px 10px;font-size:12px;font-weight:600;color:var(--ink2);text-align:center}
+/* ---- radar ---- */
 .dr-left{width:430px;flex:0 0 auto;padding:16px 14px 16px 20px;display:flex;flex-direction:column;gap:12px;overflow-y:auto}
 .dr-screen{position:relative;border-radius:20px;background:radial-gradient(120% 120% at 50% 0%,var(--scr2),var(--scr) 70%);border:1px solid #16344c;box-shadow:inset 0 0 60px rgba(34,211,238,.06),0 14px 34px rgba(4,10,18,.4);padding:10px;overflow:hidden}
 .dr-screen svg{display:block;width:100%;height:auto}
@@ -231,7 +260,6 @@ body.dark #${DR_ID},body.dark #${AP_ID}{background:rgba(4,3,12,.68)!important}
 .dr-stat.on{border-color:var(--sc);box-shadow:0 0 0 2px color-mix(in srgb,var(--sc) 22%,transparent)}
 .dr-stat b{display:block;font-size:19px;font-weight:800;letter-spacing:-.03em;color:var(--sc);font-variant-numeric:tabular-nums;line-height:1.1}
 .dr-stat span{font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--ink2)}
-/* ---- right list ---- */
 .dr-right{flex:1;min-width:0;display:flex;flex-direction:column;border-left:1px solid var(--ln)}
 .dr-tools{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--ln);flex-wrap:wrap}
 .dr-search{position:relative;flex:1;min-width:150px}
@@ -239,8 +267,6 @@ body.dark #${DR_ID},body.dark #${AP_ID}{background:rgba(4,3,12,.68)!important}
 .da-inp{height:34px;width:100%;border-radius:11px;border:1px solid var(--ln);background:var(--sf2);color:var(--ink);font-family:inherit;font-size:12.5px;font-weight:600;padding:0 11px;outline:none;transition:.16s;box-sizing:border-box}
 .dr-search .da-inp{padding-left:30px}
 .da-inp:focus{border-color:rgba(var(--ar),.6);box-shadow:0 0 0 3px rgba(var(--ar),.14);background:var(--sf)}
-.da-sel{height:34px;border-radius:11px;border:1px solid var(--ln);background:var(--sf2);color:var(--ink);font-family:inherit;font-size:12px;font-weight:700;padding:0 28px 0 11px;cursor:pointer;outline:none;appearance:none;
-  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238b87ad' stroke-width='3' stroke-linecap='round'><path d='M6 9l6 6l6-6'/></svg>");background-repeat:no-repeat;background-position:right 9px center}
 .dr-chips{display:flex;gap:5px;flex-wrap:wrap}
 .dr-chip{height:28px;padding:0 11px;border-radius:999px;border:1px solid var(--ln);background:var(--sf2);color:var(--ink2);font-family:inherit;font-size:11px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:.15s}
 .dr-chip.on{background:rgba(var(--ar),.12);border-color:rgba(var(--ar),.4);color:var(--a)}
@@ -260,6 +286,8 @@ body.dark #${DR_ID},body.dark #${AP_ID}{background:rgba(4,3,12,.68)!important}
 .dr-acts{display:flex;gap:5px;flex:0 0 auto}
 .dr-act{width:30px;height:30px;border-radius:9px;border:1px solid var(--ln);background:var(--sf);color:var(--ink2);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:.15s}
 .dr-act:hover{border-color:rgba(var(--ar),.5);color:var(--a);transform:translateY(-1px)}
+.dr-act.on{background:var(--a);border-color:var(--a);color:#fff;box-shadow:0 4px 12px rgba(var(--ar),.38)}
+.dr-act.on:hover{background:var(--a);border-color:var(--a);color:#fff;filter:brightness(1.08)}
 .dr-empty{text-align:center;padding:38px 16px;border:1.5px dashed var(--ln);border-radius:18px;background:var(--sf2)}
 .dr-empty .ic{width:54px;height:54px;margin:0 auto 12px;border-radius:17px;display:flex;align-items:center;justify-content:center;color:#fff;background:linear-gradient(140deg,#10b981,#22d3ee);box-shadow:0 12px 26px rgba(16,185,129,.3)}
 .dr-empty h4{margin:0;font-size:14.5px;font-weight:800}
@@ -278,7 +306,6 @@ body.dark #${DR_ID},body.dark #${AP_ID}{background:rgba(4,3,12,.68)!important}
 .ct-fields{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px;align-items:flex-end}
 .ct-f{display:flex;flex-direction:column;gap:4px}
 .ct-f .da-inp{height:32px;width:150px}
-.ct-f input[type=date].da-inp{width:150px}
 .ct-status{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;font-size:10px;font-weight:800}
 .ct-status.ok{background:rgba(16,185,129,.13);color:#059669}
 .ct-status.part{background:rgba(245,158,11,.15);color:#b45309}
@@ -292,13 +319,14 @@ body.dark .ct-status.ok{color:#34d399}body.dark .ct-status.part{color:#fcd34d}bo
 .ap-lbl{font-size:9.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--ink2);margin-bottom:5px;display:block}
 .ap-grid2{display:grid;grid-template-columns:1fr 1fr;gap:9px}
 .ap-sect{border:1px solid var(--ln);border-radius:14px;background:var(--sf2);padding:10px 12px}
-.ap-sect-t{font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);margin-bottom:8px}
-.ap-tog{display:flex;align-items:center;gap:9px;padding:6px 2px;cursor:pointer;font-size:12.5px;font-weight:700;color:var(--ink)}
-.ap-tog input{display:none}
+.ap-sect-t{font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);margin-bottom:6px}
+.ap-tog{display:flex;align-items:center;gap:10px;width:100%;padding:7px 6px;border:none;background:transparent;border-radius:10px;cursor:pointer;font-family:inherit;font-size:12.5px;font-weight:700;color:var(--ink);text-align:left;transition:background .15s}
+.ap-tog:hover{background:var(--sf)}
 .ap-tog .sw{position:relative;width:36px;height:20px;border-radius:99px;background:var(--ln);flex:0 0 auto;transition:background .2s}
 .ap-tog .sw::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s cubic-bezier(.22,1,.36,1)}
-.ap-tog input:checked + .sw{background:var(--a)}
-.ap-tog input:checked + .sw::after{transform:translateX(16px)}
+.ap-tog.on .sw{background:var(--a)}
+.ap-tog.on .sw::after{transform:translateX(16px)}
+.ap-tog-l{flex:1;min-width:0}
 .ap-preview{flex:1;min-width:0;display:flex;flex-direction:column}
 .ap-prev-head{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--ln);flex-wrap:wrap}
 .ap-count{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 11px;border-radius:999px;background:rgba(var(--ar),.1);border:1px solid rgba(var(--ar),.26);color:var(--a);font-size:11.5px;font-weight:800;font-variant-numeric:tabular-nums}
@@ -320,7 +348,7 @@ body.dark .ct-status.ok{color:#34d399}body.dark .ct-status.part{color:#fcd34d}bo
 .ap-pbar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--a),var(--a2));transition:width .25s}
 .ap-plabel{display:flex;align-items:center;justify-content:space-between;margin-top:6px;font-size:11px;font-weight:700;color:var(--ink2)}
 .ap-cancel{border:none;background:transparent;color:#ef4444;font-family:inherit;font-size:11px;font-weight:800;cursor:pointer}
-/* ---- dashboard strip ---- */
+/* ---- strip ---- */
 #${STRIP_ID}{display:flex;align-items:center;gap:14px;padding:12px 16px;border-radius:18px;border:1px solid rgba(var(--accent-rgb,255,107,61),.22);
   background:linear-gradient(120deg,rgba(var(--accent-rgb,255,107,61),.07),rgba(34,211,238,.05) 55%,rgba(16,185,129,.05));flex-wrap:wrap}
 #${STRIP_ID} .drs-ic{width:38px;height:38px;border-radius:12px;flex:0 0 auto;color:#fff;display:inline-flex;align-items:center;justify-content:center;background:linear-gradient(140deg,var(--accent,#ff6b3d),#0ea5e9);box-shadow:0 8px 18px rgba(var(--accent-rgb,255,107,61),.28)}
@@ -341,7 +369,6 @@ body.dark .ct-status.ok{color:#34d399}body.dark .ct-status.part{color:#fcd34d}bo
   .da-body,.ap-body{flex-direction:column;overflow-y:auto}
   .dr-left{width:auto;border-bottom:1px solid var(--ln)}
   .dr-right{border-left:none}
-  .dr-list{max-height:none}
   .ap-controls{width:auto;border-right:none;border-bottom:1px solid var(--ln)}
   .da-hstat .da-btn span.lbl{display:none}
 }
@@ -349,8 +376,66 @@ body.dark .ct-status.ok{color:#34d399}body.dark .ct-status.part{color:#fcd34d}bo
 `;
   }
 
+  /* ---------------- фирменный select ---------------- */
+  let selApis = [];
+  function closeSelects() { selApis.forEach(s => { try { s.close(); } catch (_) {} }); }
+  function daSelect(host, options, value, onChange, placeholder) {
+    host.innerHTML = "";
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.className = "da-sel-trigger";
+    btn.setAttribute("aria-haspopup", "listbox"); btn.setAttribute("aria-expanded", "false");
+    const val = document.createElement("span"); val.className = "da-sel-val";
+    const chev = document.createElement("span"); chev.className = "da-sel-chev"; chev.innerHTML = IC.chev;
+    btn.append(val, chev); host.appendChild(btn);
+    const layer = host.closest("#" + AP_ID) || host.closest("#" + DR_ID) || document.body;
+    let list = options.slice(), cur = value, menu = null;
+    function paint() { const f = list.find(o => o.v === cur); val.textContent = f ? f.l : (placeholder || "—"); val.classList.toggle("ph", !f); }
+    function close() {
+      if (menu) { menu.remove(); menu = null; }
+      btn.classList.remove("open"); btn.setAttribute("aria-expanded", "false");
+      document.removeEventListener("pointerdown", outside, true);
+    }
+    function outside(e) { if (menu && !menu.contains(e.target) && !btn.contains(e.target)) close(); }
+    function open() {
+      closeSelects();
+      menu = document.createElement("div"); menu.className = "da-sel-list"; menu.setAttribute("role", "listbox");
+      menu.innerHTML = list.length
+        ? list.map(o => `<button type="button" role="option" aria-selected="${o.v === cur}" class="da-sel-opt${o.v === cur ? " on" : ""}" data-v="${esc(o.v)}"><span>${esc(o.l)}</span>${o.v === cur ? IC.check : ""}</button>`).join("")
+        : `<div class="da-sel-empty">${esc(placeholder || "—")}</div>`;
+      layer.appendChild(menu);
+      const r = btn.getBoundingClientRect();
+      const w = Math.max(r.width, 210);
+      const mh = Math.min(280, Math.max(56, list.length * 38 + 12));
+      let top = r.bottom + 6;
+      if (top + mh > innerHeight - 10) top = Math.max(10, r.top - mh - 6);
+      menu.style.width = w + "px";
+      menu.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px";
+      menu.style.top = top + "px"; menu.style.maxHeight = mh + "px";
+      btn.classList.add("open"); btn.setAttribute("aria-expanded", "true");
+      menu.addEventListener("click", e => {
+        const o = e.target.closest("[data-v]"); if (!o) return;
+        cur = o.dataset.v; paint(); close(); sound("tap"); onChange(cur);
+      });
+      menu.addEventListener("keydown", e => {
+        const items = Array.from(menu.querySelectorAll(".da-sel-opt"));
+        const i = items.indexOf(document.activeElement);
+        if (e.key === "ArrowDown") { e.preventDefault(); (items[i + 1] || items[0]).focus(); }
+        else if (e.key === "ArrowUp") { e.preventDefault(); (items[i - 1] || items[items.length - 1]).focus(); }
+        else if (e.key === "Escape") { e.preventDefault(); close(); btn.focus(); }
+      });
+      document.addEventListener("pointerdown", outside, true);
+      const on = menu.querySelector(".da-sel-opt.on") || menu.querySelector(".da-sel-opt");
+      if (on) { on.focus({ preventScroll: true }); on.scrollIntoView({ block: "nearest" }); }
+    }
+    btn.addEventListener("click", () => { menu ? close() : open(); });
+    btn.addEventListener("keydown", e => { if (e.key === "ArrowDown") { e.preventDefault(); open(); } });
+    const api = { close, set(v) { cur = v; paint(); }, setOptions(o, v) { list = o.slice(); cur = v; paint(); close(); } };
+    selApis.push(api); paint();
+    return api;
+  }
+
   /* ================================================================ *
-   * RADAR MODAL
+   * RADAR
    * ================================================================ */
   const DR = { tab: "radar", urg: "all", type: "all", q: "", items: [], filtered: [] };
   let drRoot = null, drTip = null;
@@ -373,7 +458,7 @@ body.dark .ct-status.ok{color:#34d399}body.dark .ct-status.part{color:#fcd34d}bo
     const items = radarItems().filter(i => DR.type === "all" || i.type === DR.type);
     const C = 200, MAXR = 160;
     let blips = "";
-    items.forEach((it, idx) => {
+    items.forEach(it => {
       const h = hashN(it.key);
       const ang = (h % 360) * Math.PI / 180;
       const r = it.days < 0 ? 12 + (h % 13) : Math.max(30, (it.days / 90) * MAXR);
@@ -409,6 +494,11 @@ body.dark .ct-status.ok{color:#34d399}body.dark .ct-status.part{color:#fcd34d}bo
     </svg>`;
   }
 
+  function bellBtn(attr, key) {
+    const on = remOn(key);
+    return `<button type="button" class="dr-act ${on ? "on" : ""}" ${attr}="${esc(key)}" aria-pressed="${on}" title="${esc(on ? tr("Уведомление включено — нажмите, чтобы выключить", "Eslatma yoniq — öçiriş uçun bosing") : tr("Включить уведомление (задача + Telegram)", "Eslatmani yoqiş (vazifa + Telegram)"))}">${on ? IC.bell : IC.bell}</button>`;
+  }
+
   function drRowHtml(it, idx) {
     const s = it.student, col = URG_C[it.urg];
     const extra = it.type === "contract" ? `${money(it.paid)} / ${money(it.total)} ${tr("сум", "söm")}` : (it.number ? esc(it.number) : "");
@@ -427,9 +517,16 @@ body.dark .ct-status.ok{color:#34d399}body.dark .ct-status.part{color:#fcd34d}bo
       <span class="dr-days">${esc(daysChipTxt(it.days))}</span>
       <span class="dr-acts">
         <button type="button" class="dr-act" data-open="${esc(s.id)}" title="${esc(tr("Открыть карточку", "Kartani oçiş"))}">${IC.open}</button>
-        <button type="button" class="dr-act" data-remind="${esc(it.key)}" title="${esc(tr("Напомнить (задача + Telegram)", "Eslatma (vazifa + Telegram)"))}">${IC.bell}</button>
+        ${bellBtn("data-remind", it.key)}
       </span>
     </div>`;
+  }
+
+  function updateBulkBtn() {
+    const b = drRoot && drRoot.querySelector("#drRemindAll"); if (!b) return;
+    const allOn = DR.filtered.length > 0 && DR.filtered.every(i => remOn(i.key));
+    b.classList.toggle("on", allOn);
+    b.innerHTML = `${allOn ? IC.bellOff : IC.bell}<span>${esc(allOn ? tr("Отключить все", "Barçasini öçiriş") : tr("Напомнить всем", "Barchaga eslatma"))}</span>`;
   }
 
   function renderRadarTab() {
@@ -441,7 +538,7 @@ body.dark .ct-status.ok{color:#34d399}body.dark .ct-status.part{color:#fcd34d}bo
         <div class="dr-screen" id="drScreen">${radarSvg()}<div class="dr-tip" id="drTip"></div></div>
         <div class="dr-legend">
           <span class="dr-lg"><i class="c" style="background:#38bdf8"></i>${esc(tr("Паспорт", "Pasport"))}</span>
-          <span class="dr-lg"><i class="d" style="background:#38bdf8"></i>${esc(tr("Загранпаспорт", "Xoriğa çiqiş"))}</span>
+          <span class="dr-lg"><i class="d" style="background:#38bdf8"></i>${esc(tr("Загранпаспорт", "Xorijga çiqiş"))}</span>
           <span class="dr-lg"><i class="s" style="background:#38bdf8"></i>${esc(tr("Контракт", "Kontrakt"))}</span>
           <span class="dr-lg"><i class="c" style="background:#ef4444"></i>${esc(tr("Просрочено", "Ötgan"))}</span>
           <span class="dr-lg"><i class="c" style="background:#f97316"></i>≤30</span>
@@ -461,10 +558,10 @@ body.dark .ct-status.ok{color:#34d399}body.dark .ct-status.part{color:#fcd34d}bo
           <div class="dr-chips">
             <button type="button" class="dr-chip ${DR.type === "all" ? "on" : ""}" data-type="all">${esc(tr("Все", "Barçasi"))}</button>
             <button type="button" class="dr-chip ${DR.type === "passport" ? "on" : ""}" data-type="passport">${IC.passport}${esc(tr("Паспорта", "Pasportlar"))}</button>
-            <button type="button" class="dr-chip ${DR.type === "foreign" ? "on" : ""}" data-type="foreign">${IC.globe}${esc(tr("Загран", "Xoriğa"))}</button>
+            <button type="button" class="dr-chip ${DR.type === "foreign" ? "on" : ""}" data-type="foreign">${IC.globe}${esc(tr("Загран", "Xorijga"))}</button>
             <button type="button" class="dr-chip ${DR.type === "contract" ? "on" : ""}" data-type="contract">${IC.card}${esc(tr("Контракты", "Kontraktlar"))}</button>
           </div>
-          <button type="button" class="da-btn" id="drRemindAll">${IC.bell}<span>${esc(tr("Напомнить всем", "Barchaga eslatma"))}</span></button>
+          <button type="button" class="da-btn" id="drRemindAll"></button>
         </div>
         <div class="dr-list da-scroll" id="drList"></div>
       </div>`;
@@ -473,14 +570,17 @@ body.dark .ct-status.ok{color:#34d399}body.dark .ct-status.part{color:#fcd34d}bo
     body.querySelectorAll("[data-type]").forEach(b => b.onclick = () => { DR.type = b.dataset.type; sound("tap"); renderRadarTab(); });
     const q = body.querySelector("#drQ");
     q.oninput = () => { DR.q = q.value; renderDrList(); };
-    body.querySelector("#drRemindAll").onclick = () => remindMany(DR.filtered);
+    body.querySelector("#drRemindAll").onclick = () => {
+      const allOn = DR.filtered.length > 0 && DR.filtered.every(i => remOn(i.key));
+      if (allOn) disableMany(DR.filtered); else remindMany(DR.filtered);
+    };
     const screen = body.querySelector("#drScreen");
     screen.addEventListener("mousemove", e => {
       const g = e.target.closest(".dr-blip");
       if (!g) { drTip.classList.remove("on"); return; }
       const it = DR.items.find(x => x.key === g.dataset.key);
       if (!it) return;
-      drTip.innerHTML = `<b>${esc(it.student.name)}</b> · ${esc(it.student.group || "")}<br>${esc(typeLabel(it.type))} — ${esc(fmtD(it.date))}<br>${esc(urgLabel(it.urg))} · ${esc(daysChipTxt(it.days))}`;
+      drTip.innerHTML = `<b>${esc(it.student.name)}</b> · ${esc(it.student.group || "")}<br>${esc(typeLabel(it.type))} — ${esc(fmtD(it.date))}<br>${esc(urgLabel(it.urg))} · ${esc(daysChipTxt(it.days))}${remOn(it.key) ? "<br>🔔 " + esc(tr("уведомление включено", "eslatma yoniq")) : ""}`;
       const r = screen.getBoundingClientRect();
       let x = e.clientX - r.left + 14, y = e.clientY - r.top + 12;
       drTip.classList.add("on");
@@ -504,7 +604,7 @@ body.dark .ct-status.ok{color:#34d399}body.dark .ct-status.part{color:#fcd34d}bo
     const list = drRoot.querySelector("#drList"); if (!list) return;
     if (!DR.filtered.length) {
       list.innerHTML = `<div class="dr-empty"><div class="ic">${IC.check}</div><h4>${esc(tr("В этой зоне чисто", "Bu zonada hammasi joyida"))}</h4><p>${esc(tr("Документов с таким сроком не найдено. Радар продолжает сканирование.", "Bunday muddatli hujjatlar topilmadi. Radar kuzatuvda davom etadi."))}</p></div>`;
-      return;
+      updateBulkBtn(); return;
     }
     list.innerHTML = DR.filtered.map((it, i) => drRowHtml(it, i)).join("");
     list.querySelectorAll("[data-open]").forEach(b => b.onclick = () => {
@@ -512,8 +612,11 @@ body.dark .ct-status.ok{color:#34d399}body.dark .ct-status.part{color:#fcd34d}bo
       try { if (typeof switchTab === "function") switchTab("students"); setTimeout(() => { if (typeof openStudentModal === "function") openStudentModal(b.dataset.open); }, 280); } catch (_) {}
     });
     list.querySelectorAll("[data-remind]").forEach(b => b.onclick = () => {
-      const it = DR.items.find(x => x.key === b.dataset.remind); if (it) remindMany([it]);
+      const key = b.dataset.remind;
+      const it = DR.items.find(x => x.key === key); if (!it) return;
+      if (remOn(key)) disableMany([it]); else remindMany([it]);
     });
+    updateBulkBtn();
   }
 
   /* ---------------- contracts tab ---------------- */
@@ -534,7 +637,7 @@ body.dark .ct-status.ok{color:#34d399}body.dark .ct-status.part{color:#fcd34d}bo
           <span class="dr-acts">
             <button type="button" class="dr-act" data-ctopen="${esc(s.id)}" title="${esc(tr("Карточка", "Karta"))}">${IC.open}</button>
             ${done ? "" : `<button type="button" class="dr-act" data-ctpaid="${esc(s.id)}" title="${esc(tr("Отметить оплаченным", "Tölangan deb belgilaş"))}">${IC.check}</button>
-            <button type="button" class="dr-act" data-ctrem="${esc(s.id)}" title="${esc(tr("Напомнить", "Eslatma"))}">${IC.bell}</button>`}
+            ${bellBtn("data-ctrem", s.id + ":c")}`}
           </span>
         </div>
         <div class="ct-fields">
@@ -557,28 +660,36 @@ body.dark .ct-status.ok{color:#34d399}body.dark .ct-status.part{color:#fcd34d}bo
         </div>
         <div class="ct-bar"><i style="width:${cs.pct}%"></i></div>
       </div>
-      <div class="dr-list da-scroll" style="padding-top:12px">${rows || `<div class="dr-empty"><div class="ic">${IC.card}</div><h4>${esc(tr("Контрактников нет", "Kontrakt talabalar yöq"))}</h4><p>${esc(tr("Как только появятся студенты с суммой контракта — они будут здесь.", "Kontrakt summasi bölgan talabalar paydo bölşi bilan şu yerda körinadi."))}</p></div>`}</div>
+      <div class="dr-list da-scroll" style="padding-top:12px">${rows || `<div class="dr-empty"><div class="ic">${IC.card}</div><h4>${esc(tr("Контрактников нет", "Kontrakt talabalar yöq"))}</h4><p>${esc(tr("Как только появятся студенты с суммой контракта — они будут здесь.", "Kontrakt summasi bölgan talabalar paydo bölişi bilan şu yerda körinadi."))}</p></div>`}</div>
     </div>`;
     body.querySelectorAll("[data-ctpaidinp]").forEach(inp => inp.onchange = () => {
-      const p = payOf(inp.dataset.ctpaidinp); p.paid = Math.max(0, Number(inp.value) || 0); saveAll(); sound("save"); renderContractsTab(); refreshStrip();
+      const p = payOf(inp.dataset.ctpaidinp); p.paid = Math.max(0, Number(inp.value) || 0); saveAll(); sound("save"); DR.items = docItems(); renderContractsTab(); refreshStrip();
     });
     body.querySelectorAll("[data-ctdue]").forEach(inp => inp.onchange = () => {
       const p = payOf(inp.dataset.ctdue); p.dueDate = inp.value || ""; saveAll(); sound("save"); DR.items = docItems(); renderContractsTab(); refreshStrip();
     });
     body.querySelectorAll("[data-ctpaid]").forEach(b => b.onclick = () => {
       const s = allStudents().find(x => x.id === b.dataset.ctpaid); if (!s) return;
-      payOf(s.id).paid = contractTotal(s); saveAll(); sound("save"); toast(tr("Контракт отмечен оплаченным", "Kontrakt tölangan deb belgilandi")); DR.items = docItems(); renderContractsTab(); refreshStrip();
+      payOf(s.id).paid = contractTotal(s);
+      delete REM[s.id + ":c"]; saveRem();
+      saveAll(); sound("save"); toast(tr("Контракт отмечен оплаченным", "Kontrakt tölangan deb belgilandi"));
+      DR.items = docItems(); renderContractsTab(); refreshStrip();
     });
     body.querySelectorAll("[data-ctopen]").forEach(b => b.onclick = () => {
       closeRadar(); try { if (typeof switchTab === "function") switchTab("students"); setTimeout(() => { if (typeof openStudentModal === "function") openStudentModal(b.dataset.ctopen); }, 280); } catch (_) {}
     });
     body.querySelectorAll("[data-ctrem]").forEach(b => b.onclick = () => {
-      const it = docItems().find(x => x.type === "contract" && x.student.id === b.dataset.ctrem);
-      if (it) remindMany([it]); else toast(tr("Контракт уже оплачен", "Kontrakt allaqachon tölangan"));
+      const key = b.dataset.ctrem;
+      const it = docItems().find(x => x.key === key);
+      if (!it) { toast(tr("Контракт уже оплачен", "Kontrakt allaqachon tölangan")); return; }
+      if (remOn(key)) disableMany([it]); else remindMany([it]);
     });
   }
 
   /* ---------------- reminders ---------------- */
+  function daysRu(d) { return d === null ? "срок не задан" : d < 0 ? `просрочено ${Math.abs(d)} дн.` : d === 0 ? "сегодня" : `осталось ${d} дн.`; }
+  function daysOz(d) { return d === null ? "muddat belgilanmagan" : d < 0 ? `${Math.abs(d)} kun ötgan` : d === 0 ? "bugun" : `${d} kun qoldi`; }
+
   async function remindMany(items) {
     if (!items || !items.length) { toast(tr("Нечего напоминать — список пуст", "Eslatma yöq — röyxat boş")); return; }
     const u = me(); if (!u) return;
@@ -603,16 +714,26 @@ body.dark .ct-status.ok{color:#34d399}body.dark .ct-status.part{color:#fcd34d}bo
       const textOz = `🛂 Hujjat radari\n${title}\n\n${linesOz.join("\n")}\n\nVazifa portalda yaratildi: mytutors.uz`;
       if (await botNotify(tid, textRu, textOz)) sent++;
     }
-    saveAll();
+    items.forEach(it => { REM[it.key] = { ts: Date.now(), tutorId: it.student.tutorId || u.id }; });
+    saveRem(); saveAll();
     auditPush("doc_radar_remind", { items: items.length, tutors: byTutor.size });
     sound("save");
-    toast(tr(`Создано задач: ${tasks} · Telegram-уведомлений: ${sent}`, `Vazifalar: ${tasks} · Telegram xabarlari: ${sent}`));
+    toast(tr(`Уведомления включены · задач: ${tasks} · Telegram: ${sent}`, `Eslatmalar yondi · vazifalar: ${tasks} · Telegram: ${sent}`));
+    refreshAfterRem();
+  }
+  function disableMany(items) {
+    if (!items || !items.length) return;
+    items.forEach(it => { delete REM[it.key]; });
+    saveRem(); sound("tap");
+    toast(tr(`Уведомления выключены: ${items.length}`, `Eslatmalar öçirildi: ${items.length}`));
+    refreshAfterRem();
+  }
+  function refreshAfterRem() {
+    if (!drRoot || drRoot.classList.contains("off")) { refreshStrip(); return; }
+    if (DR.tab === "contracts") renderContractsTab();
+    else { renderDrList(); }
     refreshStrip();
   }
-  function typeLabelRu(t) { return TYPE_META[t].ru; }
-  function typeLabelOz(t) { return TYPE_META[t].oz; }
-  function daysRu(d) { return d === null ? "срок не задан" : d < 0 ? `просрочено ${Math.abs(d)} дн.` : d === 0 ? "сегодня" : `осталось ${d} дн.`; }
-  function daysOz(d) { return d === null ? "muddat belgilanmagan" : d < 0 ? `${Math.abs(d)} kun ötgan` : d === 0 ? "bugun" : `${d} kun qoldi`; }
 
   /* ---------------- digest ---------------- */
   function digestText(lang) {
@@ -638,7 +759,7 @@ body.dark .ct-status.ok{color:#34d399}body.dark .ct-status.part{color:#fcd34d}bo
     const u = me(); if (!u) return;
     const ok = await botNotify(u.id, digestText("ru"), digestText("oz"));
     try { localStorage.setItem(DIGEST_KEY, String(Date.now())); } catch (_) {}
-    if (manual) { sound("send"); toast(ok ? tr("Дайджест отправлен в Telegram", "Dayjest Telegram ga yuborildi") : tr("Telegram не привязан — дайджест не отправлен", "Telegram ulanmagan — dayjest yuborilmadi")); }
+    if (manual) { sound("send"); toast(ok ? tr("Дайджест отправлен в Telegram", "Dayjest Telegramga yuborildi") : tr("Telegram не привязан — дайджест не отправлен", "Telegram ulanmagan — dayjest yuborilmadi")); }
   }
   function scheduleDigest() {
     setTimeout(async () => {
@@ -663,7 +784,7 @@ body.dark .ct-status.ok{color:#34d399}body.dark .ct-status.part{color:#fcd34d}bo
     drRoot.innerHTML = `<div class="da-shell">
       <div class="da-head">
         <span class="da-logo">${IC.radar}</span>
-        <div style="min-width:0"><div class="da-h1">${esc(tr("Документ-радар", "Hujjat radari"))}</div><div class="da-h2">${esc(tr("Сроки паспортов, загранпаспортов и платежей — на одном экране", "Pasport, xoriğa çiqiş va tölov muddatlari — bitta ekranda"))}</div></div>
+        <div style="min-width:0"><div class="da-h1">${esc(tr("Документ-радар", "Hujjat radari"))}</div><div class="da-h2">${esc(tr("Сроки паспортов, загранпаспортов и платежей — на одном экране", "Pasport, xorijga çiqiş va tölov muddatlari — bitta ekranda"))}</div></div>
         <div class="da-hstat">
           <button type="button" class="da-btn" id="drDigest">${IC.send}<span class="lbl">${esc(tr("Дайджест в Telegram", "Telegram dayjest"))}</span></button>
           <button type="button" class="da-btn icon" id="drRefresh" title="${esc(tr("Обновить", "Yangilaş"))}">${IC.reset}</button>
@@ -682,6 +803,7 @@ body.dark .ct-status.ok{color:#34d399}body.dark .ct-status.part{color:#fcd34d}bo
     drRoot.querySelector("#drRefresh").onclick = () => { DR.items = docItems(); renderDrTab(); sound("tap"); };
     drRoot.querySelector("#drDigest").onclick = () => sendDigest(true);
     drRoot.querySelectorAll("[data-drtab]").forEach(b => b.onclick = () => { DR.tab = b.dataset.drtab; drRoot.querySelectorAll("[data-drtab]").forEach(x => x.classList.toggle("on", x === b)); sound("tap"); renderDrTab(); });
+    drRoot.querySelectorAll(".da-scroll").forEach(sc => sc.addEventListener("scroll", closeSelects, { passive: true }));
     renderDrTab();
     sound("tap");
     setTimeout(() => { const c = drRoot.querySelector("#drClose"); if (c) c.focus({ preventScroll: true }); }, 80);
@@ -689,6 +811,7 @@ body.dark .ct-status.ok{color:#34d399}body.dark .ct-status.part{color:#fcd34d}bo
   function renderDrTab() { if (DR.tab === "contracts") renderContractsTab(); else renderRadarTab(); }
   function closeRadar() {
     if (!drRoot || drRoot.classList.contains("off")) return;
+    closeSelects();
     drRoot.classList.remove("on"); sound("tap");
     setTimeout(() => { drRoot.classList.add("off"); drRoot.innerHTML = ""; }, reduce() ? 0 : 240);
   }
@@ -697,7 +820,7 @@ body.dark .ct-status.ok{color:#34d399}body.dark .ct-status.part{color:#fcd34d}bo
    * AUDIT PACKAGE
    * ================================================================ */
   const AP = { building: false, cancel: false };
-  let apRoot = null;
+  let apRoot = null, apPresetSel = null, apScopeSel = null, apTutorSel = null;
 
   function apDefaults() {
     const to = new Date(), from = new Date(); from.setDate(from.getDate() - 29);
@@ -768,7 +891,11 @@ body.dark .ct-status.ok{color:#34d399}body.dark .ct-status.part{color:#fcd34d}bo
   };
   function kindLabel(k) { const m = KIND_LABEL[k]; return m ? tr(m[0], m[1]) : k; }
 
-  /* ---------------- audit modal ---------------- */
+  function togBtn(key, label) {
+    const on = !!apCfg[key];
+    return `<button type="button" class="ap-tog ${on ? "on" : ""}" role="switch" aria-checked="${on}" data-ap-tog="${key}"><span class="sw"></span><span class="ap-tog-l">${esc(label)}</span></button>`;
+  }
+
   function openAudit() {
     const u = me(); if (!u) return;
     ensureStyles();
@@ -780,7 +907,7 @@ body.dark .ct-status.ok{color:#34d399}body.dark .ct-status.part{color:#fcd34d}bo
       document.body.appendChild(apRoot);
     }
     const tutors = users().filter(x => x && /tutor|tyutor|тютор/i.test(String(x.role || "")));
-    const tog = (id, label, on) => `<label class="ap-tog"><input type="checkbox" id="${id}" ${on ? "checked" : ""}><span class="sw"></span><span>${esc(label)}</span></label>`;
+    if (tutors.length && !apCfg.tutor) apCfg.tutor = tutors[0].id;
     apRoot.innerHTML = `<div class="da-shell">
       <div class="da-head">
         <span class="da-logo">${IC.box}</span>
@@ -789,40 +916,24 @@ body.dark .ct-status.ok{color:#34d399}body.dark .ct-status.part{color:#fcd34d}bo
       </div>
       <div class="ap-body">
         <div class="ap-controls da-scroll">
-          <div><span class="ap-lbl">${esc(tr("Период", "Davr"))}</span>
-            <select class="da-sel" id="apPreset" style="width:100%">
-              <option value="7">${esc(tr("Последние 7 дней", "Sönggi 7 kun"))}</option>
-              <option value="30">${esc(tr("Последние 30 дней", "Sönggi 30 kun"))}</option>
-              <option value="90">${esc(tr("Последние 90 дней", "Sönggi 90 kun"))}</option>
-              <option value="180">${esc(tr("Семестр (180 дней)", "Semestr (180 kun)"))}</option>
-              <option value="custom">${esc(tr("Произвольный период", "İxtiyoriy davr"))}</option>
-            </select>
-          </div>
+          <div><span class="ap-lbl">${esc(tr("Период", "Davr"))}</span><span id="apPresetSel"></span></div>
           <div class="ap-grid2">
             <div><span class="ap-lbl">${esc(tr("С даты", "Sanadan"))}</span><input class="da-inp" type="date" id="apFrom" value="${esc(apCfg.from)}"></div>
             <div><span class="ap-lbl">${esc(tr("По дату", "Sanagacha"))}</span><input class="da-inp" type="date" id="apTo" value="${esc(apCfg.to)}"></div>
           </div>
-          <div><span class="ap-lbl">${esc(tr("Охват студентов", "Talabalar qamrovi"))}</span>
-            <select class="da-sel" id="apScope" style="width:100%">
-              <option value="all">${esc(tr("Все студенты", "Barça talabalar"))}</option>
-              <option value="my">${esc(tr("Мои студенты", "Mening talabalarim"))}</option>
-              <option value="tutor">${esc(tr("Конкретный тютор", "Aniq tyutor"))}</option>
-            </select>
-          </div>
-          <div id="apTutorWrap" style="display:none"><span class="ap-lbl">${esc(tr("Тютор", "Tyutor"))}</span>
-            <select class="da-sel" id="apTutor" style="width:100%">${tutors.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}</select>
-          </div>
+          <div><span class="ap-lbl">${esc(tr("Охват студентов", "Talabalar qamrovi"))}</span><span id="apScopeSel"></span></div>
+          <div id="apTutorWrap" style="display:${apCfg.scope === "tutor" ? "" : "none"}"><span class="ap-lbl">${esc(tr("Тютор", "Tyutor"))}</span><span id="apTutorSel"></span></div>
           <div class="ap-sect"><div class="ap-sect-t">${esc(tr("Состав пакета", "Paket tarkibi"))}</div>
-            ${tog("apRegistry", tr("Реестр студентов (CSV)", "Talabalar reyestri (CSV)"), apCfg.registry)}
-            ${tog("apDorm", tr("Акты обходов ТТЖ", "TTJ obxod dalolatnomalari"), apCfg.dorm)}
-            ${tog("apRent", tr("Акты проверки аренды", "Ijara tekşiruvi dalolatnomalari"), apCfg.rent)}
-            ${tog("apJournal", tr("Журнал бесед и мониторинга", "Suhbat va monitoring jurnali"), apCfg.journal)}
-            ${tog("apPhotos", tr("Фото обходов (в ZIP)", "Obxod rasmlari (ZIP da)"), apCfg.photos)}
-            ${tog("apKpi", tr("Сводка активности тюторов", "Tyutorlar faolligi xulosasi"), apCfg.kpi)}
+            ${togBtn("registry", tr("Реестр студентов (CSV)", "Talabalar reyestri (CSV)"))}
+            ${togBtn("dorm", tr("Акты обходов ТТЖ", "TTJ obxod dalolatnomalari"))}
+            ${togBtn("rent", tr("Акты проверки аренды", "Ijara tekşiruvi dalolatnomalari"))}
+            ${togBtn("journal", tr("Журнал бесед и мониторинга", "Suhbat va monitoring jurnali"))}
+            ${togBtn("photos", tr("Фото обходов (в ZIP)", "Obxod rasmlari (ZIPda)"))}
+            ${togBtn("kpi", tr("Сводка активности тюторов", "Tyutorlar faolligi xulosasi"))}
           </div>
           <div class="ap-sect"><div class="ap-sect-t">${esc(tr("Конфиденциальность", "Maxfiylik"))}</div>
-            ${tog("apMask", tr("Маскировать номера документов", "Hujjat raqamlarini niqoblaş"), apCfg.mask)}
-            ${tog("apPsych", tr("Включить психологические записи", "Psixologik yozuvlarni qöşiş"), apCfg.psych)}
+            ${togBtn("mask", tr("Маскировать номера документов", "Hujjat raqamlarini niqoblaş"))}
+            ${togBtn("psych", tr("Включить психологические записи", "Psixologik yozuvlarni qöşiş"))}
           </div>
           <div><span class="ap-lbl">${esc(tr("Ответственный (подпись)", "Mas’ul (imzo)"))}</span><input class="da-inp" id="apResp" value="${esc(apCfg.responsible)}"></div>
           <div><span class="ap-lbl">${esc(tr("Организация", "Tashkilot"))}</span><input class="da-inp" id="apOrg" value="${esc(apCfg.org)}"></div>
@@ -844,53 +955,75 @@ body.dark .ct-status.ok{color:#34d399}body.dark .ct-status.part{color:#fcd34d}bo
     requestAnimationFrame(() => apRoot.classList.add("on"));
     const $ = id => apRoot.querySelector("#" + id);
     $("apClose").onclick = () => { if (!AP.building) closeAudit(); };
-    $("apPreset").value = apCfg.preset;
-    $("apScope").value = apCfg.scope;
-    $("apTutorWrap").style.display = apCfg.scope === "tutor" ? "" : "none";
-    if (tutors.length && !apCfg.tutor) apCfg.tutor = tutors[0].id;
-    $("apTutor").value = apCfg.tutor;
-    const readCfg = () => {
-      apCfg.preset = $("apPreset").value;
-      if (apCfg.preset !== "custom") { const to = new Date(), from = new Date(); from.setDate(from.getDate() - (Number(apCfg.preset) - 1)); apCfg.from = isoD(from); apCfg.to = isoD(to); $("apFrom").value = apCfg.from; $("apTo").value = apCfg.to; }
-      else { apCfg.from = $("apFrom").value || apCfg.from; apCfg.to = $("apTo").value || apCfg.to; }
-      apCfg.scope = $("apScope").value; $("apTutorWrap").style.display = apCfg.scope === "tutor" ? "" : "none";
-      apCfg.tutor = $("apTutor").value || apCfg.tutor;
-      apCfg.registry = $("apRegistry").checked; apCfg.dorm = $("apDorm").checked; apCfg.rent = $("apRent").checked;
-      apCfg.journal = $("apJournal").checked; apCfg.photos = $("apPhotos").checked; apCfg.kpi = $("apKpi").checked;
-      apCfg.mask = $("apMask").checked; apCfg.psych = $("apPsych").checked;
-      apCfg.responsible = $("apResp").value; apCfg.org = $("apOrg").value;
+
+    apPresetSel = daSelect($("apPresetSel"), [
+      { v: "7", l: tr("Последние 7 дней", "Sönggi 7 kun") },
+      { v: "30", l: tr("Последние 30 дней", "Sönggi 30 kun") },
+      { v: "90", l: tr("Последние 90 дней", "Sönggi 90 kun") },
+      { v: "180", l: tr("Семестр (180 дней)", "Semestr (180 kun)") },
+      { v: "custom", l: tr("Произвольный период", "Ixtiyoriy davr") }
+    ], apCfg.preset, v => {
+      apCfg.preset = v;
+      if (v !== "custom") {
+        const to = new Date(), from = new Date(); from.setDate(from.getDate() - (Number(v) - 1));
+        apCfg.from = isoD(from); apCfg.to = isoD(to);
+        $("apFrom").value = apCfg.from; $("apTo").value = apCfg.to;
+      }
       renderApPreview();
-    };
-    ["apPreset", "apScope", "apTutor"].forEach(id => $(id).onchange = () => { readCfg(); sound("tap"); });
-    ["apFrom", "apTo"].forEach(id => $(id).onchange = () => { $("apPreset").value = "custom"; readCfg(); });
-    ["apRegistry", "apDorm", "apRent", "apJournal", "apPhotos", "apKpi", "apMask", "apPsych"].forEach(id => $(id).onchange = () => { readCfg(); sound("tap"); });
-    ["apResp", "apOrg"].forEach(id => $(id).oninput = readCfg);
-    $("apReset").onclick = () => { apCfg = apDefaults(); closeAudit(); openAudit(); sound("tap"); };
+    });
+    apScopeSel = daSelect($("apScopeSel"), [
+      { v: "all", l: tr("Все студенты", "Barça talabalar") },
+      { v: "my", l: tr("Мои студенты", "Mening talabalarim") },
+      { v: "tutor", l: tr("Конкретный тютор", "Aniq tyutor") }
+    ], apCfg.scope, v => {
+      apCfg.scope = v;
+      $("apTutorWrap").style.display = v === "tutor" ? "" : "none";
+      renderApPreview();
+    });
+    apTutorSel = daSelect($("apTutorSel"), tutors.map(t => ({ v: t.id, l: t.name })), apCfg.tutor, v => { apCfg.tutor = v; renderApPreview(); }, tr("Тюторов нет", "Tyutorlar yöq"));
+
+    ["apFrom", "apTo"].forEach(id => $(id).onchange = () => {
+      apCfg.from = $("apFrom").value || apCfg.from;
+      apCfg.to = $("apTo").value || apCfg.to;
+      apCfg.preset = "custom"; apPresetSel.set("custom");
+      renderApPreview();
+    });
+    apRoot.querySelectorAll("[data-ap-tog]").forEach(b => b.onclick = () => {
+      const k = b.dataset.apTog;
+      apCfg[k] = !apCfg[k];
+      b.classList.toggle("on", apCfg[k]);
+      b.setAttribute("aria-checked", String(apCfg[k]));
+      sound("tap"); renderApPreview();
+    });
+    ["apResp", "apOrg"].forEach(id => $(id).oninput = () => { apCfg.responsible = $("apResp").value; apCfg.org = $("apOrg").value; renderApPreview(); });
+    $("apReset").onclick = () => { apCfg = apDefaults(); closeAudit(); setTimeout(openAudit, reduce() ? 0 : 250); sound("tap"); };
     $("apPrint").onclick = printPackage;
     $("apBuild").onclick = buildZip;
     $("apCancel").onclick = () => { AP.cancel = true; };
+    apRoot.querySelectorAll(".da-scroll").forEach(sc => sc.addEventListener("scroll", closeSelects, { passive: true }));
     renderApPreview();
     sound("tap");
     setTimeout(() => { const c = $("apClose"); if (c) c.focus({ preventScroll: true }); }, 80);
   }
   function closeAudit() {
     if (!apRoot || apRoot.classList.contains("off")) return;
+    closeSelects();
     apRoot.classList.remove("on"); sound("tap");
     setTimeout(() => { apRoot.classList.add("off"); apRoot.innerHTML = ""; }, reduce() ? 0 : 240);
   }
   function renderApPreview() {
-    if (!apRoot) return;
+    if (!apRoot || apRoot.classList.contains("off")) return;
     const g = gather();
     const acts = (apCfg.dorm ? g.dorm.length : 0) + (apCfg.rent ? g.rent.length : 0);
     const chips = apRoot.querySelector("#apCounts");
+    if (!chips) return;
     chips.innerHTML = `
       <span class="ap-count">${esc(tr("Студенты", "Talabalar"))}: ${g.students.length}</span>
       <span class="ap-count">${esc(tr("Акты", "Dalolatnomalar"))}: ${acts}</span>
       <span class="ap-count">${esc(tr("Записи журнала", "Jurnal yozuvlari"))}: ${apCfg.journal ? g.journal.length : 0}</span>
       <span class="ap-count">${esc(tr("Фото", "Foto"))}: ${apCfg.photos ? g.photoUrls.length : 0}</span>
       <span style="font-size:11px;font-weight:700;color:var(--ink2)">${esc(fmtD(apCfg.from))} — ${esc(fmtD(apCfg.to))}</span>`;
-    const rows = [];
-    let n = 0;
+    const rows = []; let n = 0;
     const row = (on, title, cnt) => { n++; rows.push(`<div class="ap-toc-row ${on ? "" : "off"}"><span class="n">${String(n).padStart(2, "0")}</span><span class="t">${esc(title)}</span><span class="c">${cnt}</span></div>`); };
     row(true, tr("Титульный лист и оглавление", "Titul varaq va mundarija"), "index.html");
     row(apCfg.registry, tr("Реестр студентов", "Talabalar reyestri"), g.students.length + " → CSV");
@@ -917,7 +1050,7 @@ body.dark .ct-status.ok{color:#34d399}body.dark .ct-status.part{color:#fcd34d}bo
   }
   function hideProgress() { const w = apRoot && apRoot.querySelector("#apProg"); if (w) w.classList.remove("on"); }
 
-  /* ---------------- document builders ---------------- */
+  /* ---------------- documents ---------------- */
   function csvEsc(v) { return '"' + String(v ?? "").replace(/"/g, '""') + '"'; }
   function registryCsv(students) {
     const head = ["№", "Ф.И.О.", "Группа", "Курс", "Тютор", "Проживание", "Комната/Адрес", "Телефон", "Паспорт", "Срок паспорта", "Загранпаспорт", "Срок загранп.", "Контракт (сум)", "Оплачено (сум)"];
@@ -934,7 +1067,7 @@ body.dark .ct-status.ok{color:#34d399}body.dark .ct-status.part{color:#fcd34d}bo
   }
   function docShell(title, bodyHtml) {
     return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>${esc(title)}</title>
-<style>@page{size:A4;margin:2cm}body{font-family:'Times New Roman',serif;font-size:12pt;color:#111}h1{font-size:15pt;text-align:center;margin:6pt 0 14pt}h2{font-size:13pt;margin:14pt 0 6pt}table{border-collapse:collapse;width:100%;font-size:11pt}td,th{border:1px solid #444;padding:4pt 6pt;vertical-align:top}.meta td{border:none;padding:2pt 6pt}.sig{margin-top:28pt}.sig td{border:none;padding-top:26pt}.org{text-align:center;font-size:10.5pt;color:#333;margin-bottom:4pt}.num{text-align:center;font-size:10.5pt;color:#555}</style>
+<style>@page{size:A4;margin:2cm}body{font-family:'Times New Roman',serif;font-size:12pt;color:#111}h1{font-size:15pt;text-align:center;margin:6pt 0 14pt}h2{font-size:13pt;margin:14pt 0 6pt}table{border-collapse:collapse;width:100%;font-size:11pt}td,th{border:1px solid #444;padding:4pt 6pt;vertical-align:top}.sig{margin-top:28pt}.sig td{border:none;padding-top:26pt}.org{text-align:center;font-size:10.5pt;color:#333;margin-bottom:4pt}.num{text-align:center;font-size:10.5pt;color:#555}</style>
 </head><body>${bodyHtml}</body></html>`;
   }
   function actBody(num, title, fields, text, photos) {
@@ -983,7 +1116,7 @@ ${apCfg.kpi ? `<tr><td>—</td><td>${esc(tr("Сводка тюторов", "Tyut
 </table></body></html>`;
   }
 
-  /* ---------------- ZIP writer (store) ---------------- */
+  /* ---------------- ZIP ---------------- */
   const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
   function crc32(b) { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
   function makeZip(files) {
@@ -1014,7 +1147,6 @@ ${apCfg.kpi ? `<tr><td>—</td><td>${esc(tr("Сводка тюторов", "Tyut
   function txt(s) { return new TextEncoder().encode(s); }
   function download(blob, name) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
 
-  /* ---------------- build zip ---------------- */
   async function buildZip() {
     if (AP.building) return;
     AP.building = true; AP.cancel = false;
@@ -1025,7 +1157,7 @@ ${apCfg.kpi ? `<tr><td>—</td><td>${esc(tr("Сводка тюторов", "Tyut
       const files = []; const actIndex = []; let num = 0;
       const year = new Date().getFullYear();
       const nextNum = () => `MT-${year}-${String(++num).padStart(3, "0")}`;
-      if (apCfg.dorm) g.dorm.forEach((a, i) => {
+      if (apCfg.dorm) g.dorm.forEach(a => {
         const n = nextNum();
         const title = tr(`АКТ обследования комнаты №${a.room}`, `№${a.room} xonani tekşiriş DALOLATNOMASI`);
         const body = actBody(n, title, [[tr("Комната", "Xona"), a.room], [tr("Дата проверки", "Tekşiruv sanasi"), fmtD(a.date)], [tr("Проверку провёл", "Tekşiruvni ötkazdi"), a.author], [tr("Период пакета", "Paket davri"), `${fmtD(apCfg.from)} — ${fmtD(apCfg.to)}`]], a.text, apCfg.photos ? a.photos : []);
@@ -1081,7 +1213,6 @@ ${apCfg.kpi ? `<tr><td>—</td><td>${esc(tr("Сводка тюторов", "Tyut
     } finally { AP.building = false; if (btn) btn.disabled = false; }
   }
 
-  /* ---------------- print / PDF ---------------- */
   function printPackage() {
     const g = gather();
     const year = new Date().getFullYear(); let num = 0;
@@ -1119,8 +1250,9 @@ ${apCfg.journal ? `<section class="pg"><h1>${esc(tr("Журнал бесед и 
     fr.id = "apPrintFrame";
     fr.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
     document.body.appendChild(fr);
+    let printed = false;
     fr.onload = () => {
-      const go = () => { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (_) { toast(tr("Разрешите печать для сайта", "Sayt uçun bosmaga ruxsat bering")); } };
+      const go = () => { if (printed) return; printed = true; try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (_) { toast(tr("Разрешите печать для сайта", "Sayt uçun bosmaga ruxsat bering")); } };
       const imgs = Array.from(fr.contentDocument.images || []);
       if (!imgs.length) return setTimeout(go, 150);
       let left = imgs.length; const done = () => { if (--left <= 0) go(); };
@@ -1135,24 +1267,18 @@ ${apCfg.journal ? `<section class="pg"><h1>${esc(tr("Журнал бесед и 
   }
 
   /* ================================================================ *
-   * DASHBOARD STRIP + BUTTONS + HOOKS
+   * STRIP + BUTTONS + HOOKS
    * ================================================================ */
   function btnRow() { return document.getElementById("dlpWidgetBtnRow") || document.getElementById("dashboardFilters"); }
   function injectButtons() {
     if (!me()) return;
     const row = btnRow(); if (!row) return;
     let b1 = document.getElementById(BTN_RADAR);
-    if (!b1) {
-      b1 = document.createElement("button"); b1.type = "button"; b1.id = BTN_RADAR; b1.className = "btn-export"; b1.style.height = "40px";
-      b1.onclick = openRadar; row.appendChild(b1);
-    }
+    if (!b1) { b1 = document.createElement("button"); b1.type = "button"; b1.id = BTN_RADAR; b1.className = "btn-export"; b1.style.height = "40px"; b1.onclick = openRadar; row.appendChild(b1); }
     const l1 = tr("Документ-радар", "Hujjat radari");
     if (b1.dataset.lbl !== l1) { b1.dataset.lbl = l1; b1.innerHTML = `${IC.radar}<span>${esc(l1)}</span>`; }
     let b2 = document.getElementById(BTN_AUDIT);
-    if (!b2) {
-      b2 = document.createElement("button"); b2.type = "button"; b2.id = BTN_AUDIT; b2.className = "btn-export"; b2.style.height = "40px";
-      b2.onclick = openAudit; row.appendChild(b2);
-    }
+    if (!b2) { b2 = document.createElement("button"); b2.type = "button"; b2.id = BTN_AUDIT; b2.className = "btn-export"; b2.style.height = "40px"; b2.onclick = openAudit; row.appendChild(b2); }
     const l2 = tr("Пакет для проверки", "Tekşiruv paketi");
     if (b2.dataset.lbl !== l2) { b2.dataset.lbl = l2; b2.innerHTML = `${IC.box}<span>${esc(l2)}</span>`; }
   }
@@ -1163,15 +1289,13 @@ ${apCfg.journal ? `<section class="pg"><h1>${esc(tr("Журнал бесед и 
     if (!strip) {
       strip = document.createElement("div"); strip.id = STRIP_ID;
       const anchor = document.getElementById("attentionAlertsContainer") || dash.querySelector(".kpi-grid");
-      if (anchor && anchor.parentElement === dash) anchor.insertAdjacentElement("afterend", strip);
-      else if (anchor) anchor.insertAdjacentElement("afterend", strip);
-      else dash.appendChild(strip);
+      if (anchor) anchor.insertAdjacentElement("afterend", strip); else dash.appendChild(strip);
     }
     const c = counts(), cs = contractStats();
     const chip = (u, label, n) => `<button type="button" class="drs-chip" data-drs="${u}" style="--dc:${URG_C[u]}"><i></i>${esc(label)} <b>${n}</b></button>`;
     strip.innerHTML = `
       <span class="drs-ic">${IC.radar}</span>
-      <span><span class="drs-t">${esc(tr("Документ-радар", "Hujjat radari"))}</span><div class="drs-s">${esc(tr("Паспорта • загранпаспорта • контракты", "Pasportlar • xoriğa çiqiş • kontraktlar"))}</div></span>
+      <span><span class="drs-t">${esc(tr("Документ-радар", "Hujjat radari"))}</span><div class="drs-s">${esc(tr("Паспорта • загранпаспорта • контракты", "Pasportlar • xorijga çiqiş • kontraktlar"))}</div></span>
       <span class="drs-chips">
         ${chip("over", tr("Просрочено", "Ötgan"), c.over)}
         ${chip("d30", "≤30", c.d30)}
@@ -1195,7 +1319,7 @@ ${apCfg.journal ? `<section class="pg"><h1>${esc(tr("Журнал бесед и 
       try {
         scheduleSync();
         if (drRoot && !drRoot.classList.contains("off")) { DR.items = docItems(); openRadar(); }
-        if (apRoot && !apRoot.classList.contains("off")) { const cfg = apCfg; closeAudit(); apCfg = cfg; openAudit(); }
+        if (apRoot && !apRoot.classList.contains("off")) { const cfg = apCfg; closeAudit(); apCfg = cfg; setTimeout(openAudit, reduce() ? 0 : 250); }
       } catch (_) {}
       return r;
     };
@@ -1204,10 +1328,12 @@ ${apCfg.journal ? `<section class="pg"><h1>${esc(tr("Журнал бесед и 
   if (typeof MutationObserver !== "undefined") new MutationObserver(scheduleSync).observe(document.body, { childList: true, subtree: true });
   document.addEventListener("keydown", e => {
     if (e.key !== "Escape") return;
+    if (document.querySelector(".da-sel-list")) { closeSelects(); return; }
     if (apRoot && !apRoot.classList.contains("off") && !AP.building) { closeAudit(); return; }
     if (drRoot && !drRoot.classList.contains("off")) closeRadar();
   });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) scheduleSync(); });
+  window.addEventListener("resize", closeSelects, { passive: true });
 
   const origGS = window.renderGlobalSearchResults;
   if (typeof origGS === "function" && !origGS.__drApWrapped) {
@@ -1219,7 +1345,7 @@ ${apCfg.journal ? `<section class="pg"><h1>${esc(tr("Журнал бесед и 
         box.innerHTML = `<div class="gs-group-title">${esc(audit ? tr("Пакет для проверки", "Tekşiruv paketi") : tr("Документ-радар", "Hujjat radari"))}</div>
           <div class="gs-item" onclick="closeModal('globalSearchModal'); ${audit ? "window.openAuditPackage()" : "window.openDocRadar()"};">
             <div><div class="gs-item-title">${esc(audit ? tr("Собрать пакет для проверки", "Tekşiruv paketini yiğiş") : tr("Открыть радар сроков", "Muddatlar radarini oçiş"))}</div>
-            <div class="gs-item-sub">${esc(audit ? tr("ZIP: акты, реестр, журнал, фото + печать/PDF", "ZIP: dalolatnomalar, reyestr, jurnal, foto + bosma/PDF") : tr("Паспорта, загранпаспорта, платежи по контрактам", "Pasportlar, xoriğa çiqiş, kontrakt tölovlari"))}</div></div>
+            <div class="gs-item-sub">${esc(audit ? tr("ZIP: акты, реестр, журнал, фото + печать/PDF", "ZIP: dalolatnomalar, reyestr, jurnal, foto + bosma/PDF") : tr("Паспорта, загранпаспорта, платежи по контрактам", "Pasportlar, xorijga çiqiş, kontrakt tölovlari"))}</div></div>
             <span class="badge-pill">${esc(audit ? "ZIP" : "90")}</span></div>`;
         return;
       }
