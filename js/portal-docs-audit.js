@@ -702,14 +702,24 @@ body.dark .ct-status.ok{color:#34d399}body.dark .ct-status.part{color:#fcd34d}bo
       const nearest = list.find(i => i.date);
       const linesRu = list.map(i => `• ${i.student.name} (${i.student.group || "—"}) — ${typeLabelRu(i.type)}: ${fmtD(i.date)} (${daysRu(i.days)})`);
       const linesOz = list.map(i => `• ${i.student.name} (${i.student.group || "—"}) — ${typeLabelOz(i.type)}: ${fmtD(i.date)} (${daysOz(i.days)})`);
-      const title = tr(`Документ-радар: проверить сроки (${list.length})`, `Hujjat radari: muddatlarni tekşiriş (${list.length})`);
-      s.tasks.unshift({
-        id: "task_docradar_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
-        title, authorId: u.id, assignees: [tid], deadline: nearest ? String(nearest.date).slice(0, 10) : "",
-        status: "active", origin: "doc-radar", createdAt: Date.now(),
-        items: list.map(i => ({ id: uid("i"), text: `${i.student.name} — ${typeLabel(i.type)} ${tr("до", "gacha")} ${fmtD(i.date)}`, done: false }))
-      });
-      tasks++;
+            const title = tr(`Документ-радар: проверить сроки (${list.length})`, `Hujjat radari: muddatlarni tekşiriş (${list.length})`);
+      const sigKeys = list.map(i => i.key).sort().join("|");
+      const existing = s.tasks.find(x => x && x.origin === "doc-radar" && x.status === "active" &&
+        String(x.assignees && x.assignees[0] || "") === String(tid) && x.docRadarKeys === sigKeys);
+      if (existing) {
+        existing.title = title;
+        existing.deadline = nearest ? String(nearest.date).slice(0, 10) : "";
+        existing.items = list.map(i => ({ id: uid("i"), text: `${i.student.name} — ${typeLabel(i.type)} ${tr("до", "gacha")} ${fmtD(i.date)}`, done: false }));
+        existing.updatedAt = Date.now();
+      } else {
+        s.tasks.unshift({
+          id: "task_docradar_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+          title, authorId: u.id, assignees: [tid], deadline: nearest ? String(nearest.date).slice(0, 10) : "",
+          status: "active", origin: "doc-radar", system: true, docRadarKeys: sigKeys, createdAt: Date.now(),
+          items: list.map(i => ({ id: uid("i"), text: `${i.student.name} — ${typeLabel(i.type)} ${tr("до", "gacha")} ${fmtD(i.date)}`, done: false }))
+        });
+        tasks++;
+      }
       const textRu = `🛂 Документ-радар\n${title}\n\n${linesRu.join("\n")}\n\nЗадача создана в портале: mytutors.uz`;
       const textOz = `🛂 Hujjat radari\n${title}\n\n${linesOz.join("\n")}\n\nVazifa portalda yaratildi: mytutors.uz`;
       if (await botNotify(tid, textRu, textOz)) sent++;
